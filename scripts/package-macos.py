@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -18,16 +19,34 @@ def run(*args, capture=False):
                           stdout=subprocess.PIPE if capture else None).stdout
 
 
+MACHO_MAGIC = {bytes.fromhex(value) for value in ('cffaedfe','cefaedfe','feedfacf','feedface','cafebabe','bebafeca','cafebabf','bfbafeca')}
+
+
+def is_macho(path):
+    with path.open('rb') as file:
+        return file.read(4) in MACHO_MAGIC
+
+
+def check_minimum_macos(paths, minimum):
+    """每個執行檔的最低系統都不得高於 Info.plist 宣告的版本。"""
+    def number(text):
+        return tuple(map(int,(text.split('.')+['0'])[:2]))
+    failures = []
+    for path in paths:
+        versions = re.findall(r'^\s*minos (\S+)$',run('xcrun','vtool','-show-build',path,capture=True),re.M)
+        if not versions or any(number(value) > number(minimum) for value in versions):
+            failures.append(f"{path.name}（{'、'.join(versions) or '未標示'}）")
+    if failures:
+        raise ValueError(f'最低系統版本高於 macOS {minimum}：'+'；'.join(failures))
+
+
 def sign_app(app, identity):
-    magic = {bytes.fromhex(value) for value in ('cffaedfe','cefaedfe','feedfacf','feedface','cafebabe','bebafeca','cafebabf','bfbafeca')}
     paths = sorted(app.rglob('*'),key=lambda path:len(path.parts),reverse=True)
     for path in paths:
         if path.is_symlink():
             continue
         if path.is_file():
-            with path.open('rb') as file:
-                executable = file.read(4) in magic
-            if executable:
+            if is_macho(path):
                 run('codesign','--force','--timestamp','--options','runtime','--sign',identity,path)
         elif path.suffix in ('.app','.framework','.xpc','.bundle'):
             # SwiftPM 資源 bundle 沒有可執行檔，由外層 App 的資源簽章封存。
@@ -91,6 +110,8 @@ def main():
     bridge = ROOT/'build/desktop/FilmDevelopBridge'
     if args.variant != 'current' and not bridge.is_file():
         raise ValueError('請先建置 FilmDevelopBridge 過渡啟動器')
+    executables = [path for path in app.rglob('*') if path.is_file() and not path.is_symlink() and is_macho(path)]
+    check_minimum_macos(executables+([bridge] if args.variant != 'current' else []),info['LSMinimumSystemVersion'])
     destination = ROOT/'dist/macos-arm64'
     destination.mkdir(parents=True,exist_ok=True)
     variants = ('current', 'legacy') if args.variant == 'all' else (args.variant,)

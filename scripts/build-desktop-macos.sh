@@ -14,6 +14,10 @@ APP="$ROOT_DIR/build/desktop/FilmDevelopGo.app"
 python3 "$ROOT_DIR/scripts/prepare-desktop.py"
 bash "$ROOT_DIR/scripts/build-engine-macos.sh"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Engine"
+# cgo 預設以建置機的 SDK 版本為最低系統；明確指定後，新系統 API 才會弱連結並在執行時檢查。
+MINIMUM_MACOS=14.0
+export CGO_CFLAGS="-O2 -g -mmacosx-version-min=$MINIMUM_MACOS"
+export CGO_LDFLAGS="-O2 -g -mmacosx-version-min=$MINIMUM_MACOS"
 go -C "$ROOT_DIR/desktop" build -trimpath -ldflags '-s -w' -tags desktop,production -o "$APP/Contents/MacOS/FilmDevelopGo" ./cmd/filmdevelop-desktop
 go -C "$ROOT_DIR/desktop" build -trimpath -ldflags '-s -w' -o "$ROOT_DIR/build/desktop/FilmDevelopBridge" ./cmd/filmdevelop-bridge
 python3 "$ROOT_DIR/scripts/macos-bundle.py" "$APP"
