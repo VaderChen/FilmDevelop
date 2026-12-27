@@ -18,7 +18,8 @@
     }
   }
   const post = (action, fields) => window.PhotoNativeBridge.post(Object.assign({action}, fields));
-  const idle = () => until(() => latest.outputImage && !latest.isRenderingPreview && !latest.isLoadingImage, '完成原生預覽');
+  // 裁切或液化的照片先發布成品，未裁切的編輯來源隨後補上。
+  const idle = () => until(() => latest.outputImage && latest.liquifySourceImage && !latest.isRenderingPreview && !latest.isLoadingImage, '完成原生預覽');
   function check(value, name) { if (!value) throw new Error(name); completed.push(name); }
   function brushWheel(canvasSelector, sliderID, outputID, cursorSelector, name) {
     const canvas = document.querySelector(canvasSelector), slider = document.getElementById(sliderID);

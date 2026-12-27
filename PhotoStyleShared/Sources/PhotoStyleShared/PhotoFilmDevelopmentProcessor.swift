@@ -22,9 +22,10 @@ public enum PhotoFilmDevelopmentProcessor {
     public static func apply(
         to image: CIImage,
         effects: PhotoFilmEffects,
-        strength: Double = 1
+        strength: Double = 1,
+        renderContext: CIContext? = nil
     ) -> CIImage {
-        apply(to: image, effects: effects, strength: strength, stepCount: defaultStepCount)
+        apply(to: image, effects: effects, strength: strength, stepCount: defaultStepCount, renderContext: renderContext)
     }
 
     /// Internal step-count override is used to check numerical convergence.
@@ -33,7 +34,8 @@ public enum PhotoFilmDevelopmentProcessor {
         to image: CIImage,
         effects: PhotoFilmEffects,
         strength: Double,
-        stepCount: Int
+        stepCount: Int,
+        renderContext: CIContext? = nil
     ) -> CIImage {
         let effects = effects.clamped()
         let amount = PhotoFilmEffects.effectAmount(effects.developmentAmount) * unit(strength)
@@ -69,7 +71,8 @@ public enum PhotoFilmDevelopmentProcessor {
         } else {
             reduced = local
         }
-        guard let active = activation.apply(extent: fieldExtent, arguments: [reduced]) else { return image }
+        guard let activationGraph = activation.apply(extent: fieldExtent, arguments: [reduced]) else { return image }
+        let active = PhotoFilmFieldSnapshot.resolve(activationGraph, context: renderContext, tileEdge: 128)
         let one = CIImage(color: CIColor(red: 1, green: 1, blue: 1)).cropped(to: fieldExtent)
         var salt = one
         var developer = one
@@ -93,9 +96,12 @@ public enum PhotoFilmDevelopmentProcessor {
             salt = nextSalt
             developer = supplied
         }
-        guard let ratio = relativeGrowth.apply(extent: fieldExtent, arguments: [
+        guard let growth = relativeGrowth.apply(extent: fieldExtent, arguments: [
             active, salt, reaction, replenishment, Double(steps), amount
         ]) else { return image }
+        // 輸出以圖塊分批算圖；未先固定反應場時，每一塊都會連同鄰域重跑
+        // 全部擴散步驟。場的長邊有上限，算一次即可供所有圖塊共用。
+        let ratio = PhotoFilmFieldSnapshot.resolve(growth, context: renderContext)
         // The correction field, never the source photograph, is interpolated.
         // Clamping before upsampling prevents a dark border at the frame edge.
         let fullRatio = ratio.clampedToExtent()

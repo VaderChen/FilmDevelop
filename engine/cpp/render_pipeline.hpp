@@ -38,6 +38,8 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       float y = p.r * .2125f + p.g * .7154f + p.b * .0721f; p.r = p.g = p.b = y;
       return p;
     };
+    // 只有拖曳會要求 1024；放開後的一般與原尺寸預覽仍使用完整顆粒取樣。
+    const bool live = job.preview && job.previewMaxPixel <= 1024 && !(job.policy && job.policy->fullResolution);
     auto process = [&](const Image &original, const Json &adjustment, const film_cpu::Profile *profile, const std::string &style, bool useGPU) {
       const CropGeometry geometry(original.width, original.height, job.recipe.adjustment);
       auto auxiliaryGeometry=[&](const Image &image) {
@@ -95,7 +97,7 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
         auto stage = [&](const char *name, const Json &settings, size_t index) {
           nodes.push_back({{"source", index}, {"operation", {{"schema", 1}, {"stage", name},
             {"effects", settings}, {"strength", strength}, {"monochrome", mono},
-            {"stock", profile ? profile->id : "original"}, {"style", style}, {"hdr", !job.policy || job.policy->hdr}, {"adjustment", adjustment}, {"preview", job.preview},
+            {"stock", profile ? profile->id : "original"}, {"style", style}, {"hdr", !job.policy || job.policy->hdr}, {"adjustment", adjustment}, {"preview", job.preview}, {"live", live},
             {"highlightProtection", exposure.protect_highlights}, {"modernExposure", exposure.protect_peak},
             {"originX", geometry.left}, {"originY", geometry.bottom}}}});
           return nodes.size();
@@ -173,7 +175,7 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       input = film_cpu::expose_rows(std::move(input), digitalExposure);
       input = film_cpu::expose_rows(std::move(input), exposure);
       input = film_cpu::light_scatter(std::move(input), e, strength);
-      input = film_cpu::emulsion(std::move(input), e, adjustment, strength, mono, job.preview);
+      input = film_cpu::emulsion(std::move(input), e, adjustment, strength, mono, job.preview, live);
       input = film_cpu::develop(std::move(input), e, strength);
       if (!digital) input = film_cpu::chemistry(std::move(input), e, strength, mono);
       // 以下階段的結果只與同一像素混合，逐像素完成即可就地寫回，不另存第二張影像。

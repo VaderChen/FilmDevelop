@@ -18,7 +18,8 @@
     this.active = active;
     this.toolbar = function () {
       if (state().supportsLiquify !== true) return '';
-      return '<button type="button" class="photo-directory-button liquify-toggle" data-liquify-toggle title="' + escape(text('液化筆刷：拖曳照片，局部推移或還原畫面。')) + '" aria-label="' + escape(text('液化筆刷')) + '" aria-pressed="' + active() + '"' + (!state().hasImage || env.busy() || state().isRenderingPreview ? ' disabled' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4c8-4 0 12 8 8s0 16 8 8M3 12c3 0 4-2 7-2s5 4 8 4h3M12 3v3m0 12v3"/></svg></button>';
+      // 裁切或液化的照片先顯示成品，編輯來源稍後備妥；在此之前不開啟空白的編輯畫面。
+      return '<button type="button" class="photo-directory-button liquify-toggle" data-liquify-toggle title="' + escape(text('液化筆刷：拖曳照片，局部推移或還原畫面。')) + '" aria-label="' + escape(text('液化筆刷')) + '" aria-pressed="' + active() + '"' + (!state().hasImage || env.busy() || state().isRenderingPreview || !active() && !state().liquifySourceImage ? ' disabled' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4c8-4 0 12 8 8s0 16 8 8M3 12c3 0 4-2 7-2s5 4 8 4h3M12 3v3m0 12v3"/></svg></button>';
     };
     this.panel = function () {
       if (!active()) return '';

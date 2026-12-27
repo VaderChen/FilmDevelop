@@ -14,13 +14,27 @@ final class PhotoProcessingPipeline {
             let key: String
             let image: CIImage
             let mask: CIImage?
+            var skinMask: CIImage? = nil
             let bytes: Int
         }
+        /// film：底片成像前（乳劑、顯影與藥水完成）；look：底片成像與膚色完成，進入色調之前。
+        struct Keys { let film: String, look: String }
         private var entries: [Entry] = []
+        private var previousFilmKey = ""
         static let limit = 128 * 1024 * 1024
         private(set) var hits = 0
 
-        func key(style: PhotoStyle, adjustment: StyleAdjustment, scope: String) throws -> String {
+        // 只在底片成像之後讀取的欄位。乳劑、顯影或曝光若開始使用其中任何一項，須先移出此清單。
+        static let filmLookFields: Set<String> = ["skinWhitening", "skinSmoothing", "skinWarmth", "sourceToneZones",
+            "shadowIntensity", "midtoneIntensity", "highlightIntensity", "shadowWarmth", "midtoneWarmth", "highlightWarmth"]
+        static let filmLookEffects: Set<String> = ["layer_response", "coupler_amount", "coupler_radius",
+            "monochrome_filter", "monochrome_filter_strength", "print_contrast", "print_illuminant", "view_illuminant",
+            "scanner_source", "scanner_profile", "scanner_illuminant", "scan_exposure", "scan_contrast", "scan_saturation",
+            "scan_density_correction", "scan_flare", "scan_midtone_warmth", "scan_highlight_warmth",
+            "paper_profile", "paper_white", "paper_scatter", "paper_density_offset", "silver_retention"]
+
+        /// adjustsSkin 決定前段是否建立膚色遮罩；膚色強度本身只影響後段。
+        func keys(style: PhotoStyle, adjustment: StyleAdjustment, adjustsSkin: Bool, scope: String) throws -> Keys {
             let encoder = JSONEncoder()
             var fields = try JSONSerialization.jsonObject(with: encoder.encode(adjustment)) as! [String: Any]
             // 僅排除確定在 tone 階段之後讀取的欄位；新增欄位預設使快取失效。
@@ -28,9 +42,25 @@ final class PhotoProcessingPipeline {
                           "vignette", "devignette", "backgroundBlur", "frameEnabled", "frameStyle", "dateEnabled", "dateStyle"] {
                 fields.removeValue(forKey: field)
             }
-            let data = try JSONSerialization.data(withJSONObject: ["style": style.rawValue,
-                "adjustment": fields, "scope": scope], options: [.sortedKeys])
-            return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+            func digest(_ stage: String, _ fields: [String: Any]) throws -> String {
+                let data = try JSONSerialization.data(withJSONObject: ["style": style.rawValue, "stage": stage,
+                    "adjustsSkin": adjustsSkin, "adjustment": fields, "scope": scope], options: [.sortedKeys])
+                return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+            }
+            let look = try digest("look", fields)
+            fields = fields.filter { !Self.filmLookFields.contains($0.key) }
+            if let effects = fields["filmEffects"] as? [String: Any] {
+                fields["filmEffects"] = effects.filter { !Self.filmLookEffects.contains($0.key) }
+            }
+            return try Keys(film: digest("film", fields), look: look)
+        }
+
+        /// 拖曳大小的中間圖一律保留；較大的圖只在連續調整底片成像之後的參數時才值得多占一份。
+        func putFilm(_ keys: Keys, from pipeline: PhotoProcessingPipeline, mask: CIImage?, skinMask: CIImage?) throws {
+            defer { previousFilmKey = keys.film }
+            let bytes = pipeline.extent.width * pipeline.extent.height * 16
+            guard previousFilmKey == keys.film || bytes <= 16 * 1024 * 1024 else { return }
+            try put(keys.film, from: pipeline, mask: mask, skinMask: skinMask)
         }
         func get(_ key: String) -> Entry? {
             guard let index = entries.firstIndex(where: { $0.key == key }) else { return nil }
@@ -39,13 +69,19 @@ final class PhotoProcessingPipeline {
             hits += 1
             return entry
         }
-        func put(_ key: String, image: CIImage, mask: CIImage?) {
-            let cost = image.extent.integral.width * image.extent.integral.height * 16
+        /// 確定保存才建立影像；否則多出的參照會使流程無法重用整張 FP32 緩衝區。
+        /// keeping 指定的項目不會被擠掉；兩者放不下時不存新的一份，因為重算底片成像遠比重算乳劑便宜。
+        func put(_ key: String, from pipeline: PhotoProcessingPipeline, mask: CIImage?, skinMask: CIImage? = nil, keeping kept: String? = nil) throws {
+            let cost = pipeline.extent.width * pipeline.extent.height * 16
                 + (mask.map { $0.extent.integral.width * $0.extent.integral.height * 16 } ?? 0)
+                + (skinMask.map { $0.extent.integral.width * $0.extent.integral.height * 4 } ?? 0)
             guard cost.isFinite, cost > 0, cost <= CGFloat(Self.limit) else { return }
+            if let kept, kept != key, let entry = entries.first(where: { $0.key == kept }), entry.bytes + Int(cost) > Self.limit { return }
             entries.removeAll { $0.key == key }
-            entries.append(Entry(key: key, image: image, mask: mask, bytes: Int(cost)))
-            while entries.count > 2 || entries.reduce(0, { $0 + $1.bytes }) > Self.limit { entries.removeFirst() }
+            entries.append(Entry(key: key, image: try pipeline.checkpoint(), mask: mask, skinMask: skinMask, bytes: Int(cost)))
+            while entries.count > 4 || entries.reduce(0, { $0 + $1.bytes }) > Self.limit {
+                entries.remove(at: entries.firstIndex { $0.key != key && $0.key != kept } ?? 0)
+            }
         }
     }
     private let progress: ((String, Double) -> Void)?
@@ -78,6 +114,7 @@ final class PhotoProcessingPipeline {
     }
 
     func checkpoint() throws -> CIImage { try inputImage() }
+    var extent: CGRect { (current?.bounds ?? source?.extent ?? .zero).integral }
 
     func restore(_ image: CIImage) {
         // CGImage provider 保有原 Buffer；後續階段的唯一持有檢查會避免覆寫快取。

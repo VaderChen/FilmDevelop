@@ -14,9 +14,23 @@ struct WorkerFailure: Error {
 /// Go 排程、取消與發布；預覽工作階段只保留目前照片的原生影像資源。
 @main enum NativeWorker {
     final class PreviewCache {
+        // 解碼後長期需要的只有這些資訊；一般編輯不必繼續持有原尺寸像素。
+        struct SourceInfo {
+            let size: CGSize
+            let backend: PhotoRAWBackend?
+            let softwareFallback: Bool
+            let embeddedPreview: Bool
+            init(_ image: PhotoImage) {
+                size = image.decodedSourceSize ?? image.size
+                backend = image.rawDecoderBackend
+                softwareFallback = image.softwareRAWFallback
+                embeddedPreview = image.usesEmbeddedRAWPreview
+            }
+        }
         var key = ""
+        var info: SourceInfo?
+        // 原尺寸編輯才保留整張 FP32 來源；一般預覽建好處理圖便釋放。
         var source: PhotoImage?
-        var sourcePurpose: PhotoRAWDecodePurpose?
         // 同時保留編輯縮圖與清晰處理圖；切換手勢不用反覆縮放同一張 RAW。
         // 每張照片至多兩份，來源或 RAW 設定改變時整個快取一起替換。
         var processing: [(size: Int, image: PhotoImage)] = []
@@ -301,7 +315,7 @@ struct WorkerFailure: Error {
     }
 
     static func decodeSource(_ input: ImageInput, data: Data, url: URL, purpose: PhotoRAWDecodePurpose,
-                             rendition: PhotoRAWRendition = .all) throws -> PhotoImage {
+                             rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = []) throws -> PhotoImage {
         guard let backend = PhotoRAWBackend(rawValue: input.rawDecoder) else {
             throw WorkerFailure(code: "invalidRequest", message: "RAW 解析設定不符")
         }
@@ -310,7 +324,8 @@ struct WorkerFailure: Error {
             throw WorkerFailure(code: "rawConversionRequired", message: "此 RAW 壓縮方式需要補充解碼器")
         }
         guard let image = PhotoBackendRouter.decode(data: data, url: url, backend: backend,
-                                                   lensCorrection: input.lensCorrection, purpose: purpose, rendition: rendition) else {
+                                                   lensCorrection: input.lensCorrection, purpose: purpose, rendition: rendition,
+                                                   processingSizes: processingSizes) else {
             if PhotoSoftwareRAWDecoder.probe(data: data)["supported"] as? Bool == false {
                 throw WorkerFailure(code: "rawConversionRequired", message: "此 RAW 壓縮方式需要補充解碼器")
             }
@@ -395,6 +410,11 @@ struct WorkerFailure: Error {
             adjustment.filmEffects.modernFilmExposureEnabled = policy.modernExposure
             if !policy.hdr { adjustment.hdrAmount = 0 }
         }
+        // omit：未裁切編輯圖有現成才附上；only：只算編輯圖，供宿主在成品顯示後補上。
+        guard job.editorImage == nil || (job.preview && ["omit", "only"].contains(job.editorImage)) else {
+            throw WorkerFailure(code: "invalidRequest", message: "編輯圖設定不符")
+        }
+        if job.editorImage == "only" { adjustment = adjustment.forSourceEditingPreview }
         guard let raw = PhotoRAWBackend(rawValue: job.input.rawDecoder),
               let compute = PhotoComputeBackend(rawValue: job.computeBackend),
               let format = PhotoExportFormat(rawValue: job.output.format),
@@ -417,42 +437,57 @@ struct WorkerFailure: Error {
                 && patch.width > 0 && patch.height > 0 && patch.linearGain > 0
                 && CIImage(data: patch.imageData) != nil && CIImage(data: patch.maskData) != nil
         }) else { throw WorkerFailure(code: "invalidRepair", message: "修復紀錄不完整或影像無法解碼") }
-        let decodePurpose: PhotoRAWDecodePurpose = job.preview && job.policy?.fullResolution != true ? .preview
+        let usesProcessing = job.preview && job.policy?.fullResolution != true
+        // 只有拖曳會要求 1024；小照片放開後仍以 2048 送出，不會停在較低的顆粒取樣。
+        let live = usesProcessing && CGFloat(job.previewMaxPixel) <= PhotoImage.previewMaxPixel
+        // 兩種互動尺寸一起備妥，之後切換拖曳與靜止預覽都不再需要原圖。
+        let processingSizes = !usesProcessing ? []
+            : (PhotoImage.processingSizes.contains(CGFloat(job.previewMaxPixel)) ? PhotoImage.processingSizes : [CGFloat(job.previewMaxPixel)])
+        let decodePurpose: PhotoRAWDecodePurpose = usesProcessing ? .preview
             : (job.preview && job.recipe.detectSubject && job.subjectMask == nil ? .completeWithPreview : .complete)
         let bytes = try Data(contentsOf: inputURL, options: .mappedIfSafe)
         let key = useCache ? SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
             + ":" + raw.rawValue + ":" + String(job.input.lensCorrection) + ":" + inputURL.pathExtension.lowercased() : ""
-        let sourceCacheHit = useCache && previewCache.key == key && previewCache.source != nil
-            && (previewCache.source?.rawDecoderBackend != .software || previewCache.sourcePurpose == decodePurpose)
         let cache: PreviewCache
         if useCache {
-            if !sourceCacheHit { previewCache = PreviewCache(); previewCache.key = key }
+            if previewCache.key != key { previewCache = PreviewCache(); previewCache.key = key }
             cache = previewCache
         } else { cache = PreviewCache() }
-        if cache.source == nil {
+        var sourceCacheHit = true
+        func decode() throws -> PhotoImage {
+            sourceCacheHit = false
             let decoded = try decodeSource(job.input, data: bytes, url: inputURL, purpose: decodePurpose,
-                rendition: job.preview ? .all : PhotoStyleProcessor.requiredRendition(style: style, adjustment: adjustment))
-            cache.source = decoded
-            cache.sourcePurpose = decodePurpose
+                rendition: job.preview ? .all : PhotoStyleProcessor.requiredRendition(style: style, adjustment: adjustment),
+                processingSizes: processingSizes)
+            cache.info = PreviewCache.SourceInfo(decoded)
+            return decoded
         }
-        var image: PhotoImage! = cache.source
-        let sourceSize = image.decodedSourceSize ?? image.size
-        // 匯出算圖途中會釋放來源；回報用的解碼結果先行取出。
-        let decoder = (backend: image.rawDecoderBackend, softwareFallback: image.softwareRAWFallback,
-                       embeddedPreview: image.usesEmbeddedRAWPreview)
+        var image: PhotoImage!
         var processingCacheHit = false
-        if job.preview && job.policy?.fullResolution != true {
+        if usesProcessing {
             if let index = cache.processing.firstIndex(where: { $0.size == job.previewMaxPixel }) {
                 let entry = cache.processing.remove(at: index)
                 cache.processing.append(entry)
                 image = entry.image
                 processingCacheHit = true
             } else {
-                image = image.processingPreview(maxPixel: CGFloat(job.previewMaxPixel))
-                cache.processing.append((size: job.previewMaxPixel, image: image))
-                if cache.processing.count > 2 { cache.processing.removeFirst() }
+                // LibRaw 預覽另有半尺寸解碼，不能由完整解碼代替；其餘可直接縮小現有來源。
+                let source = try cache.source.flatMap { $0.rawDecoderBackend == .software ? nil : $0 } ?? decode()
+                for size in processingSizes.map({ Int($0) }) where !cache.processing.contains(where: { $0.size == size }) {
+                    cache.processing.append((size: size, image: source.processingPreview(maxPixel: CGFloat(size))))
+                }
+                while cache.processing.count > 2 { cache.processing.removeFirst() }
+                image = cache.processing.first { $0.size == job.previewMaxPixel }!.image
             }
+            // 原尺寸編輯的拖曳縮圖仍保留來源；放開後的一般預覽代表已離開該模式。
+            if CGFloat(job.previewMaxPixel) > PhotoImage.previewMaxPixel { cache.source = nil }
+        } else {
+            if cache.source == nil { cache.source = try decode() }
+            image = cache.source
         }
+        // 匯出算圖途中會釋放來源；回報用的解碼結果先行取出。
+        let decoder = cache.info!
+        let sourceSize = decoder.size
         let decodedAt = ProcessInfo.processInfo.systemUptime
         var subjectMask: CIImage?
         var maskCacheHit = false
@@ -466,7 +501,9 @@ struct WorkerFailure: Error {
                 // 與原 Swift UI 相同，以編輯縮圖偵測一次，重用於成品及裁切預覽。
                 if let saved = job.subjectMask { cache.mask = try savedSubjectMask(saved) }
                 else { cache.mask = PhotoStyleProcessor.detectSubjectMask(for:
-                    PhotoStyleProcessor.repairedSource(cache.source!.editingWebPreview(), patches: patches)) }
+                    PhotoStyleProcessor.repairedSource(
+                        (cache.source ?? cache.processing.first { $0.size == Int(PhotoImage.previewMaxPixel) }?.image ?? image).editingWebPreview(),
+                        patches: patches)) }
                 cache.maskKey = maskKey
             }
             subjectMask = cache.mask
@@ -488,7 +525,7 @@ struct WorkerFailure: Error {
         let renderSource = PhotoRenderSource(image, releasesAfterUse: !job.preview)
         if !job.preview { image = nil; cache.source = nil }
         let rendered = try PhotoStyleProcessor.render(style: style, adjustment: adjustment, from: renderSource,
-            subjectMask: subjectMask, shouldDetectSubjectMask: !job.preview && job.recipe.detectSubject, repairPatches: patches, liquify: liquify, isPreview: job.preview,
+            subjectMask: subjectMask, shouldDetectSubjectMask: !job.preview && job.recipe.detectSubject, repairPatches: patches, liquify: liquify, isPreview: job.preview, isLive: live,
             progress: { value in
                 completion.update(value)
                 try? emit(Response(version: 1, id: id, kind: "progress", payload: .number(value), error: nil))
@@ -517,7 +554,7 @@ struct WorkerFailure: Error {
             let editing = adjustment.forSourceEditingPreview
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
-            func editorPayload(mesh: PhotoLiquifyMesh?, value: JSONValue?, canReuseRendered: Bool) throws -> (String,Bool) {
+            func editorPayload(mesh: PhotoLiquifyMesh?, value: JSONValue?, canReuseRendered: Bool) throws -> (String,Bool)? {
                 let settings = EditorCacheKey(style: job.recipe.style, adjustment: editing,
                     repairs: job.recipe.repairPatches, liquify: value, maskKey: job.recipe.detectSubject ? cache.maskKey : nil,
                     detectSubject: job.recipe.detectSubject, computeBackend: job.computeBackend,
@@ -528,9 +565,10 @@ struct WorkerFailure: Error {
                     return (entry.image,true)
                 }
                 let reuse = canReuseRendered && editing == adjustment
+                if !reuse && job.editorImage == "omit" { return nil }
                 let editor = reuse ? rendered : try PhotoStyleProcessor.render(style: style,
                     adjustment: editing, to: image, subjectMask: subjectMask, shouldDetectSubjectMask: false,
-                    repairPatches: patches, liquify: mesh, isPreview: true, compute: PhotoBackendRouter.compute(compute),
+                    repairPatches: patches, liquify: mesh, isPreview: true, isLive: live, compute: PhotoBackendRouter.compute(compute),
                     cache: stageCache, cacheScope: try scopeKey(value))
                 let data: Data
                 if reuse && format == .jpeg && job.output.quality == 0.88
@@ -553,11 +591,13 @@ struct WorkerFailure: Error {
                 }
                 return (payload,false)
             }
-            let (cropPayload,editorCacheHit) = try editorPayload(mesh: liquify,value: job.recipe.liquify,canReuseRendered: true)
-            previewFields["cropImage"] = cropPayload
-            if let liquify, !liquify.isIdentity {
-                previewFields["liquifyImage"] = try editorPayload(mesh: nil,value: nil,canReuseRendered: false).0
-            } else { previewFields["liquifyImage"] = cropPayload }
+            let crop = try editorPayload(mesh: liquify,value: job.recipe.liquify,canReuseRendered: true)
+            let editorCacheHit = crop?.1 ?? false
+            let unwarped = liquify.map { !$0.isIdentity } == true
+                ? try editorPayload(mesh: nil,value: nil,canReuseRendered: false) : crop
+            previewFields["cropImage"] = crop?.0
+            previewFields["liquifyImage"] = unwarped?.0
+            if crop == nil || unwarped == nil { previewFields["editorSkipped"] = true }
             let comparisonKey = "\(job.policy?.fullResolution == true):\(job.previewMaxPixel):"
                 + "\(adjustment.cropAspectRatio):\(adjustment.cropRotation):\(adjustment.cropScale):"
                 + "\(adjustment.cropWidth):\(adjustment.cropHeight):\(adjustment.cropHorizontalPosition):\(adjustment.cropVerticalPosition)"
@@ -577,7 +617,8 @@ struct WorkerFailure: Error {
                 }
                 comparison = "data:image/jpeg;base64," + data.base64EncodedString()
                 cache.comparisons.append((key: comparisonKey, image: comparison))
-                if cache.comparisons.count > 2 { cache.comparisons.removeFirst() }
+                // 拖曳、靜止及未裁切編輯圖各一份顯示用 JPEG。
+                if cache.comparisons.count > 3 { cache.comparisons.removeFirst() }
             }
             previewFields["sourceImage"] = comparison
             previewFields["timing"] = ["decodeMilliseconds": (decodedAt - started) * 1000,

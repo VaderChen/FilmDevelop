@@ -68,13 +68,16 @@ Image light_scatter(Image source, const Effects &e, double strength) {
     }
     return source;
 }
-Image emulsion(Image source, const Effects &e, const Json &adjustment, double strength, bool mono, bool preview) {
-    EmulsionSettings s(source.width, source.height, e, adjustment, strength, mono, preview);
+Image emulsion(Image source, const Effects &e, const Json &adjustment, double strength, bool mono, bool preview, bool live) {
+    EmulsionSettings s(source.width, source.height, e, adjustment, strength, mono, preview, live);
     if (!s.active) return source;
     // 沒有背向散射時不配置反射光影像，合成時以零計。
     const bool reflects = s.halo > 0;
     Image captured(s.width, s.height), bounced(reflects ? s.width : 1, reflects ? s.height : 1);
-    const float pitch = float(s.pitch), scale = float(s.scale), spacing = 3.6f * float(s.size);
+    const float pitch = float(s.pitch), scale = float(s.scale);
+    const bool layered = s.layering > 0;
+    std::array<float, 3> spacings;
+    for (std::size_t layer = 0; layer < 3; ++layer) spacings[layer] = 3.6f * float(s.size) * float(s.diameter(layer));
     auto sourceAt = [&](float x, float y) { return sample(source, x * scale - .5, source.height - y * scale - .5); };
     auto radiance = [&](float x, float y) { return max(straight(sourceAt(x / pitch, y / pitch)), 0); };
     // 命中數是有限整數；每層的吸收與透射可先算好，數值與逐點呼叫 exp 相同。
@@ -82,15 +85,14 @@ Image emulsion(Image source, const Effects &e, const Json &adjustment, double st
     std::array<double, maximumHits + 1> transmitted;
     for (int hits = 0; hits <= maximumHits; ++hits) {
         for (int layer = 0; layer < 3; ++layer) {
-            V tau = mix(V(.70), layer == 0 ? V(.25,.5,1.35) : layer == 1 ? V(.5,1.35,.25) : V(1.35,.25,.5), s.chroma);
-            absorbed[std::size_t(layer)][std::size_t(hits)] = V(1) - exp(tau * -double(hits));
+            absorbed[std::size_t(layer)][std::size_t(hits)] = V(1) - exp(s.depth(std::size_t(layer)) * -double(hits));
         }
         transmitted[std::size_t(hits)] = std::exp(-.70 * double(hits));
     }
     const V reflection = min(V(.65,.16,.035) * exp(V(1,1.8,2.5) * (.5 - s.base)), 1);
     const float spread = float(s.spread);
     // 一列網格的顆粒，依格號與格內次序排列。
-    auto grain_row = [&](int gy, uint32_t seed, int firstCell, int lastCell) {
+    auto grain_row = [&](int gy, uint32_t seed, float spacing, int firstCell, int lastCell) {
         std::vector<Grain> grains;
         for (int gx = firstCell; gx <= lastCell; ++gx) {
             auto key = cell(gx, gy, seed);
@@ -109,7 +111,7 @@ Image emulsion(Image source, const Effects &e, const Json &adjustment, double st
         }
         return grains;
     };
-    auto cellOf = [&](float position) { return int(std::floor(position / spacing)); };
+    auto cellOf = [](float position, float spacing) { return int(std::floor(position / spacing)); };
     // 每個像素左右各一個子取樣；水平位置全部影像列共用。
     std::vector<float> columns(2 * s.width);
     for (std::size_t x = 0; x < s.width; ++x) {
@@ -118,18 +120,21 @@ Image emulsion(Image source, const Effects &e, const Json &adjustment, double st
         columns[2 * x + 1] = px + .25f * pitch;
     }
     // 每帶約六格高：相鄰帶只重算邊界格，各執行緒的暫存也維持固定上限。
-    const auto bandRows = std::size_t(std::clamp(6 * spacing / pitch, 1.f, 64.f));
+    const auto bandRows = std::size_t(std::clamp(6 * spacings[1] / pitch, 1.f, 64.f));
     const auto bands = (s.height + bandRows - 1) / bandRows;
-    const int firstCell = cellOf(columns.front()) - 1, lastCell = cellOf(columns.back()) + 1;
     parallel_rows(bands, s.width * bandRows, [&](std::size_t band) {
         const std::size_t begin = band * bandRows, end = std::min(s.height, begin + bandRows);
-        const int lowest = cellOf((float(s.height - (end - 1)) - .5f) * pitch - .25f * pitch) - 1,
-                  highest = cellOf((float(s.height - begin) - .5f) * pitch + .25f * pitch) + 1;
+        std::array<int, 3> lowests;
         std::array<std::vector<std::vector<Grain>>, 3> layers;
         for (uint32_t layer = 0; layer < 3; ++layer) {
+            const float spacing = spacings[layer];
+            const int lowest = cellOf((float(s.height - (end - 1)) - .5f) * pitch - .25f * pitch, spacing) - 1,
+                      highest = cellOf((float(s.height - begin) - .5f) * pitch + .25f * pitch, spacing) + 1;
+            const int firstCell = cellOf(columns.front(), spacing) - 1, lastCell = cellOf(columns.back(), spacing) + 1;
+            lowests[layer] = lowest;
             layers[layer].reserve(std::size_t(highest - lowest) + 1);
             for (int gy = lowest; gy <= highest; ++gy)
-                layers[layer].push_back(grain_row(gy, 0x243f6a88U + layer * 0x9e3779b9U, firstCell, lastCell));
+                layers[layer].push_back(grain_row(gy, 0x243f6a88U + layer * 0x9e3779b9U, spacing, firstCell, lastCell));
         }
         struct Exposed { Pixel original; V incident, total; double opacity; };
         struct Ray { V remaining; double throughput; };
@@ -145,9 +150,9 @@ Image emulsion(Image source, const Effects &e, const Json &adjustment, double st
             const float py = (float(s.height - y) - .5f) * pitch;
             for (const float offset : {-.25f, .25f}) {
                 const float qy = py + offset * pitch;
-                const auto row = std::size_t(cellOf(qy) - 1 - lowest);
                 for (std::size_t x = 0; x < s.width; ++x) rays[2 * x] = rays[2 * x + 1] = {line[x].incident, 1};
                 for (std::size_t layer = 0; layer < 3; ++layer) {
+                    const auto row = std::size_t(cellOf(qy, spacings[layer]) - 1 - lowests[layer]);
                     // 由顆粒找出它蓋到的取樣點。顆粒半徑小於一格，只需鄰近三列；依列、格、格內次序走訪，
                     // 因此每個取樣點累加受光的順序與逐點搜尋鄰近九格相同。
                     std::fill(footprints.begin(), footprints.end(), Footprint{V(0), 0});
@@ -167,7 +172,8 @@ Image emulsion(Image source, const Effects &e, const Json &adjustment, double st
                     // 沒有命中時吸收為零、透射為一，數值不變。
                     for (std::size_t i = 0; i < rays.size(); ++i) if (const auto hits = footprints[i].hits) {
                         rays[i].throughput *= transmitted[hits];
-                        rays[i].remaining -= min(rays[i].remaining, footprints[i].light / double(hits)) * absorbed[layer][hits];
+                        rays[i].remaining -= min(rays[i].remaining, footprints[i].light / double(hits)) *
+                            (layered ? V(1) - exp(s.depth(layer) * (-double(hits) * s.capture(layer, line[i / 2].incident))) : absorbed[layer][hits]);
                     }
                 }
                 for (std::size_t i = 0; i < rays.size(); ++i) {
@@ -180,7 +186,7 @@ Image emulsion(Image source, const Effects &e, const Json &adjustment, double st
                 const auto &[original, incident, total, opacity] = line[x];
                 auto &c = captured.pixels[y * s.width + x];
                 if (!(original.a > 0)) { c = {0,0,0,0}; continue; }
-                c = pixel(total * (.25 * original.a), float(opacity * .25 * original.a));
+                c = pixel((layered ? total * s.gain(incident) : total) * (.25 * original.a), float(opacity * .25 * original.a));
                 if (!reflects) continue;
                 const double gate = smooth(s.threshold, s.threshold + .25, dot(incident, w));
                 bounced.pixels[y * s.width + x] = pixel(max(rgb(original) - rgb(c), 0) * reflection * (s.halo * gate), original.a);

@@ -92,6 +92,7 @@ enum PhotoStyleProcessor {
         repairPatches: [PhotoRepairPatch] = [],
         liquify: PhotoLiquifyMesh? = nil,
         isPreview: Bool = false,
+        isLive: Bool = false,
         progress: (@Sendable (Double) -> Void)? = nil,
         compute: any PhotoComputeProvider,
         cache: PhotoProcessingPipeline.Cache? = nil,
@@ -99,7 +100,7 @@ enum PhotoStyleProcessor {
     ) throws -> PhotoImage {
         try render(style: style, adjustment: adjustment, from: PhotoRenderSource(image), subjectMask: subjectMask,
             shouldDetectSubjectMask: shouldDetectSubjectMask, repairPatches: repairPatches, liquify: liquify,
-            isPreview: isPreview, progress: progress, compute: compute, cache: cache, cacheScope: cacheScope)
+            isPreview: isPreview, isLive: isLive, progress: progress, compute: compute, cache: cache, cacheScope: cacheScope)
     }
 
     static func render(
@@ -111,6 +112,7 @@ enum PhotoStyleProcessor {
         repairPatches: [PhotoRepairPatch] = [],
         liquify: PhotoLiquifyMesh? = nil,
         isPreview: Bool = false,
+        isLive: Bool = false,
         progress: (@Sendable (Double) -> Void)? = nil,
         compute: any PhotoComputeProvider,
         cache: PhotoProcessingPipeline.Cache? = nil,
@@ -120,7 +122,7 @@ enum PhotoStyleProcessor {
         guard blendsWithOriginal(style: style, adjustment: adjustment) else {
             return try applyPipeline(style: style, adjustment: adjustment, from: source, isLastUse: true,
                 subjectMask: subjectMask, shouldDetectSubjectMask: shouldDetectSubjectMask,
-                repairPatches: repairPatches, liquify: liquify, isPreview: isPreview, progress: progress, compute: compute, cache: cache, cacheScope: cacheScope)
+                repairPatches: repairPatches, liquify: liquify, isPreview: isPreview, isLive: isLive, progress: progress, compute: compute, cache: cache, cacheScope: cacheScope)
         }
 
         // Re-anchor only the lower half of film strength. The established default
@@ -138,7 +140,7 @@ enum PhotoStyleProcessor {
         originalAdjustment.dateEnabled = false
         let original = try applyPipeline(style: .original, adjustment: originalAdjustment, from: source, isLastUse: amount <= 0,
             subjectMask: subjectMask, shouldDetectSubjectMask: false,
-            repairPatches: repairPatches, liquify: liquify, isPreview: isPreview,
+            repairPatches: repairPatches, liquify: liquify, isPreview: isPreview, isLive: isLive,
             progress: progress.map { report in
                 { @Sendable fraction in report(fraction * (amount > 0 ? 0.15 : 0.99)) }
             }, compute: compute, cache: cache, cacheScope: cacheScope)
@@ -154,7 +156,7 @@ enum PhotoStyleProcessor {
         filmAdjustment.dateEnabled = false
         let film = try applyPipeline(style: style, adjustment: filmAdjustment, from: source, isLastUse: true,
             subjectMask: subjectMask, shouldDetectSubjectMask: shouldDetectSubjectMask,
-            repairPatches: repairPatches, liquify: liquify, isPreview: isPreview,
+            repairPatches: repairPatches, liquify: liquify, isPreview: isPreview, isLive: isLive,
             progress: progress.map { report in
                 { @Sendable fraction in report(0.15 + fraction * 0.84) }
             }, compute: compute, cache: cache, cacheScope: cacheScope)
@@ -188,6 +190,7 @@ enum PhotoStyleProcessor {
         repairPatches: [PhotoRepairPatch] = [],
         liquify: PhotoLiquifyMesh? = nil,
         isPreview: Bool = false,
+        isLive: Bool = false,
         progress: (@Sendable (Double) -> Void)? = nil,
         compute: any PhotoComputeProvider,
         cache: PhotoProcessingPipeline.Cache? = nil,
@@ -227,121 +230,132 @@ enum PhotoStyleProcessor {
         let amounts = PhotoToneZoneProcessor.resolvedGrainAmounts(
             globalAmount: adjustment.grain / 100 * strength, highlightAmount: adjustment.highlightGrain / 100 * strength,
             midtoneAmount: adjustment.midtoneGrain / 100 * strength, shadowAmount: adjustment.shadowGrain / 100 * strength)
-        let cacheKey = try cache?.key(style: style, adjustment: adjustment, scope: cacheScope)
+        let whitening = adjustment.skinWhitening / 100 * strength
+        let smoothing = adjustment.skinSmoothing / 100 * strength
+        let warmth = adjustment.skinWarmth / 100 * strength
+        let adjustsSkin = whitening > 0.005 || smoothing > 0.005 || abs(warmth) > 0.001
+        let cacheKeys = try cache?.keys(style: style, adjustment: adjustment, adjustsSkin: adjustsSkin, scope: cacheScope)
         var resolvedSubjectMask: CIImage?
         do {
-            if let cacheKey, let entry = cache?.get(cacheKey) {
+            if let cacheKeys, let entry = cache?.get(cacheKeys.look) {
                 pipeline.restore(entry.image)
                 resolvedSubjectMask = entry.mask
             } else {
-                try pipeline.process("physical-input") {
-                    // Patches stay in their saved original-image coordinates. Composite
-                    // first, then crop/rotate the whole image once; never remap patches.
-                    let repaired = PhotoRepairPatch.applying(repairPatches, to: $0)
-                    let warped = try liquify?.applying(to: repaired) ?? repaired
-                    return warped.transformed(by: geometry.1).cropped(to: geometry.0)
-                }
-                try pipeline.process("input-calibration") {
-                    PhotoColorCalibrationProcessor.apply(to: $0,
-                        calibration: adjustment.colorCalibration?.stage == .input ? adjustment.colorCalibration : nil)
-                }
-                resolvedSubjectMask = try pipeline.inspect("subject-mask") { input in
-                    try subjectMask.map {
-                        let fitted = $0.extent == source.extent ? $0 : PhotoSubjectMaskGenerator.fitMask($0, to: source.extent)
-                        let warped = try liquify?.applying(to: fitted) ?? fitted
-                        return warped.transformed(by: geometry.1).cropped(to: input.extent)
-                    }
-                        ?? (shouldDetectSubjectMask ? makeSubjectMask(from: input, extent: input.extent) : nil)
-                }
-                let whitening = adjustment.skinWhitening / 100 * strength
-                let smoothing = adjustment.skinSmoothing / 100 * strength
-                let warmth = adjustment.skinWarmth / 100 * strength
-                let adjustsSkin = whitening > 0.005 || smoothing > 0.005 || abs(warmth) > 0.001
-                let adjustsSkinWB = strength > 0 && !style.isMonochrome && style != .original && resolvedSubjectMask != nil
                 var skinMask: CIImage?
-                if adjustsSkin || adjustsSkinWB {
-                    // Both skin operations use the same pre-WB mask. Store just its
-                    // scalar samples; retaining its lazy graph would retain an old buffer.
-                    skinMask = try pipeline.inspect("skin-mask") {
-                        try pipeline.mask(makeSkinMask(from: $0, subjectMask: resolvedSubjectMask, extent: $0.extent))
+                // GPU 常駐計畫把底片成像併在顯影階段，沒有可重用的中間圖。
+                if !compute.supportsResidentPlan, let cacheKeys, let entry = cache?.get(cacheKeys.film) {
+                    pipeline.restore(entry.image)
+                    resolvedSubjectMask = entry.mask
+                    skinMask = entry.skinMask
+                } else {
+                    try pipeline.process("physical-input") {
+                        // Patches stay in their saved original-image coordinates. Composite
+                        // first, then crop/rotate the whole image once; never remap patches.
+                        let repaired = PhotoRepairPatch.applying(repairPatches, to: $0)
+                        let warped = try liquify?.applying(to: repaired) ?? repaired
+                        return warped.transformed(by: geometry.1).cropped(to: geometry.0)
                     }
-                    if adjustsSkinWB, let skinMask {
-                        try pipeline.process("skin-white-balance") {
-                            blend(applySkinWhiteBalance(to: $0, skinMask: skinMask, context: pipeline.context), with: $0, intensity: strength)
-                        }
+                    try pipeline.process("input-calibration") {
+                        PhotoColorCalibrationProcessor.apply(to: $0,
+                            calibration: adjustment.colorCalibration?.stage == .input ? adjustment.colorCalibration : nil)
                     }
-                }
-                try pipeline.process("white-balance") {
-                    applyWhiteBalanceAdjustment(to: $0, warmth: adjustment.whiteBalanceWarmth * strength,
-                                                tint: adjustment.whiteBalanceTint * strength)
-                }
-                try pipeline.process("sensor-denoise") {
-                    applyDenoise(to: $0, amount: adjustment.denoise / 100 * strength)
-                }
-                // User EV acts on scene light, before film curves or SDR companding.
-                // All four digital exposure controls share a chromaticity-preserving gain.
-                try pipeline.process("digital-exposure") { input in
-                    let global = applyExposure(to: input, amount: adjustment.exposure * strength, renderContext: pipeline.context)
-                    return PhotoExposureProcessor.apply(to: global,
-                        highlightsEV: PhotoExposureScale.ev(fromSlider: adjustment.highlightExposure * strength),
-                        midtonesEV: PhotoExposureScale.ev(fromSlider: adjustment.midtoneExposure * strength),
-                        shadowsEV: PhotoExposureScale.ev(fromSlider: adjustment.shadowExposure * strength))
-                }
-                try pipeline.process("luminance-exposure") {
-                    PhotoFilmEffectsProcessor.applyExposure(to: $0, effects: effects, renderContext: pipeline.context)
-                }
-                try pipeline.process("light-scatter") {
-                    PhotoFilmEffectsProcessor.applyLightScatter(to: $0, effects: effects, strength: strength)
-                }
-                try pipeline.process("emulsion") {
-                    PhotoEmulsionExposureProcessor.apply(to: $0, effects: effects, amounts: amounts,
-                        strength: strength, monochrome: style.isMonochrome, renderContext: pipeline.context,
-                        sampling: isPreview ? .preview : .reference)
-                }
-                if compute.supportsResidentPlan {
-                    try pipeline.process("development") { input in
-                        var plan = PhotoComputePlan()
-                        let origin = input.extent.integral.origin
-                        var current = plan.append(.development, source: 0, effects: effects,
-                            strength: strength, monochrome: style.isMonochrome, stock: style.filmStock, origin: origin)
-                        if style.filmStock != nil || style == .original {
-                            current = plan.append(.chemistry, source: current, effects: effects,
-                                strength: strength, monochrome: style.isMonochrome, stock: style.filmStock, origin: origin)
+                    resolvedSubjectMask = try pipeline.inspect("subject-mask") { input in
+                        try subjectMask.map {
+                            let fitted = $0.extent == source.extent ? $0 : PhotoSubjectMaskGenerator.fitMask($0, to: source.extent)
+                            let warped = try liquify?.applying(to: fitted) ?? fitted
+                            return warped.transformed(by: geometry.1).cropped(to: input.extent)
                         }
-                        if let stock = style.filmStock {
-                            let base = current
-                            var filmEffects = effects
-                            filmEffects.clearPrintExposure()
-                            // 曝光已由共用階段完成，清除後為精確 identity。
-                            filmEffects.modernFilmExposureEnabled = false
-                            if filmEffects.scannerProfile == .off { filmEffects.scannerProfile = .neutral }
-                            current = plan.append(.spectral, source: current, effects: filmEffects,
-                                strength: strength, monochrome: style.isMonochrome, stock: stock, origin: origin)
-                            current = plan.append(.character, source: current, effects: filmEffects,
-                                strength: strength, monochrome: style.isMonochrome, stock: stock, origin: origin)
-                            if strength < 1 {
-                                var neutral = base
-                                if source.requiresRAWDisplayMapping { neutral = plan.append(.rawMapping, source: neutral) }
-                                if style.isMonochrome { neutral = plan.append(.monochrome, source: neutral) }
-                                plan.append(.blend, source: neutral, secondary: current, strength: strength)
+                            ?? (shouldDetectSubjectMask ? makeSubjectMask(from: input, extent: input.extent) : nil)
+                    }
+                    let adjustsSkinWB = strength > 0 && !style.isMonochrome && style != .original && resolvedSubjectMask != nil
+                    if adjustsSkin || adjustsSkinWB {
+                        // Both skin operations use the same pre-WB mask. Store just its
+                        // scalar samples; retaining its lazy graph would retain an old buffer.
+                        skinMask = try pipeline.inspect("skin-mask") {
+                            try pipeline.mask(makeSkinMask(from: $0, subjectMask: resolvedSubjectMask, extent: $0.extent))
+                        }
+                        if adjustsSkinWB, let skinMask {
+                            try pipeline.process("skin-white-balance") {
+                                blend(applySkinWhiteBalance(to: $0, skinMask: skinMask, context: pipeline.context), with: $0, intensity: strength)
                             }
                         }
-                        return try compute.apply(plan, to: input)
                     }
-                } else {
-                    try pipeline.process("development") { input in
-                        try compute.apply(.development, to: input, effects: effects, strength: strength,
-                            monochrome: style.isMonochrome, stock: style.filmStock) {
-                            PhotoFilmDevelopmentProcessor.apply(to: input, effects: effects, strength: strength)
+                    try pipeline.process("white-balance") {
+                        applyWhiteBalanceAdjustment(to: $0, warmth: adjustment.whiteBalanceWarmth * strength,
+                                                    tint: adjustment.whiteBalanceTint * strength)
+                    }
+                    try pipeline.process("sensor-denoise") {
+                        applyDenoise(to: $0, amount: adjustment.denoise / 100 * strength)
+                    }
+                    // User EV acts on scene light, before film curves or SDR companding.
+                    // All four digital exposure controls share a chromaticity-preserving gain.
+                    try pipeline.process("digital-exposure") { input in
+                        let global = applyExposure(to: input, amount: adjustment.exposure * strength, renderContext: pipeline.context)
+                        return PhotoExposureProcessor.apply(to: global,
+                            highlightsEV: PhotoExposureScale.ev(fromSlider: adjustment.highlightExposure * strength),
+                            midtonesEV: PhotoExposureScale.ev(fromSlider: adjustment.midtoneExposure * strength),
+                            shadowsEV: PhotoExposureScale.ev(fromSlider: adjustment.shadowExposure * strength))
+                    }
+                    try pipeline.process("luminance-exposure") {
+                        PhotoFilmEffectsProcessor.applyExposure(to: $0, effects: effects, renderContext: pipeline.context)
+                    }
+                    try pipeline.process("light-scatter") {
+                        PhotoFilmEffectsProcessor.applyLightScatter(to: $0, effects: effects, strength: strength)
+                    }
+                    try pipeline.process("emulsion") {
+                        PhotoEmulsionExposureProcessor.apply(to: $0, effects: effects, amounts: amounts,
+                            strength: strength, monochrome: style.isMonochrome, renderContext: pipeline.context,
+                            sampling: isPreview ? (isLive ? .live : .preview) : .reference)
+                    }
+                    if compute.supportsResidentPlan {
+                        try pipeline.process("development") { input in
+                            var plan = PhotoComputePlan()
+                            let origin = input.extent.integral.origin
+                            var current = plan.append(.development, source: 0, effects: effects,
+                                strength: strength, monochrome: style.isMonochrome, stock: style.filmStock, origin: origin)
+                            if style.filmStock != nil || style == .original {
+                                current = plan.append(.chemistry, source: current, effects: effects,
+                                    strength: strength, monochrome: style.isMonochrome, stock: style.filmStock, origin: origin)
+                            }
+                            if let stock = style.filmStock {
+                                let base = current
+                                var filmEffects = effects
+                                filmEffects.clearPrintExposure()
+                                // 曝光已由共用階段完成，清除後為精確 identity。
+                                filmEffects.modernFilmExposureEnabled = false
+                                if filmEffects.scannerProfile == .off { filmEffects.scannerProfile = .neutral }
+                                current = plan.append(.spectral, source: current, effects: filmEffects,
+                                    strength: strength, monochrome: style.isMonochrome, stock: stock, origin: origin)
+                                current = plan.append(.character, source: current, effects: filmEffects,
+                                    strength: strength, monochrome: style.isMonochrome, stock: stock, origin: origin)
+                                if strength < 1 {
+                                    var neutral = base
+                                    if source.requiresRAWDisplayMapping { neutral = plan.append(.rawMapping, source: neutral) }
+                                    if style.isMonochrome { neutral = plan.append(.monochrome, source: neutral) }
+                                    plan.append(.blend, source: neutral, secondary: current, strength: strength)
+                                }
+                            }
+                            return try compute.apply(plan, to: input)
+                        }
+                    } else {
+                        try pipeline.process("development") { input in
+                            try compute.apply(.development, to: input, effects: effects, strength: strength,
+                                monochrome: style.isMonochrome, stock: style.filmStock) {
+                                PhotoFilmDevelopmentProcessor.apply(to: input, effects: effects, strength: strength,
+                                    renderContext: pipeline.context)
+                            }
+                        }
+                        try pipeline.process("developer-chemistry") { input in
+                            guard style.filmStock != nil || style == .original else { return input }
+                            return try compute.apply(.chemistry, to: input, effects: effects, strength: strength,
+                                monochrome: style.isMonochrome, stock: style.filmStock) {
+                                PhotoDeveloperChemistryProcessor.apply(to: input, settings: effects.developerChemistry,
+                                    strength: strength, monochrome: style.isMonochrome)
+                            }
                         }
                     }
-                    try pipeline.process("developer-chemistry") { input in
-                        guard style.filmStock != nil || style == .original else { return input }
-                        return try compute.apply(.chemistry, to: input, effects: effects, strength: strength,
-                            monochrome: style.isMonochrome, stock: style.filmStock) {
-                            PhotoDeveloperChemistryProcessor.apply(to: input, settings: effects.developerChemistry,
-                                strength: strength, monochrome: style.isMonochrome)
-                        }
+                    if !compute.supportsResidentPlan, let cacheKeys {
+                        try cache?.putFilm(cacheKeys, from: pipeline, mask: resolvedSubjectMask, skinMask: skinMask)
                     }
                 }
                 try pipeline.process("raw-display-mapping") {
@@ -362,8 +376,8 @@ enum PhotoStyleProcessor {
                             smoothing: smoothing, profile: .app, warmth: warmth)
                     }
                 }
-                if let cacheKey {
-                    cache?.put(cacheKey, image: try pipeline.checkpoint(), mask: resolvedSubjectMask)
+                if let cacheKeys {
+                    try cache?.put(cacheKeys.look, from: pipeline, mask: resolvedSubjectMask, keeping: cacheKeys.film)
                 }
             }
             try pipeline.process("tone") {

@@ -1,6 +1,7 @@
 import Foundation
 import AppKit
 import CoreImage
+import CoreVideo
 import ImageIO
 import UniformTypeIdentifiers
 import PhotoStyleShared
@@ -14,6 +15,8 @@ struct PhotoRAWDecodeRequest {
     let lensCorrection: Bool
     let purpose: PhotoRAWDecodePurpose
     var rendition = PhotoRAWRendition.all
+    /// 僅供 .preview：系統解碼完成後只留下這些長邊的處理圖。
+    var processingSizes: [CGFloat] = []
 }
 protocol PhotoRAWDecodeProvider {
     var route: String { get }
@@ -22,7 +25,8 @@ protocol PhotoRAWDecodeProvider {
 struct PhotoSystemRAWProvider: PhotoRAWDecodeProvider {
     let route = "mac-native-raw"
     func decode(_ request: PhotoRAWDecodeRequest) -> PhotoImage? {
-        PhotoImageDecoder.decodeRAWImage(data: request.data, url: request.url, lensCorrection: request.lensCorrection, rendition: request.rendition)
+        PhotoImageDecoder.decodeRAWImage(data: request.data, url: request.url, lensCorrection: request.lensCorrection, rendition: request.rendition,
+                                         processingSizes: request.purpose == .preview ? request.processingSizes : [])
     }
 }
 struct PhotoSoftwareRAWProvider: PhotoRAWDecodeProvider {
@@ -38,16 +42,16 @@ extension PhotoBackendRouter {
         case .software: return PhotoSoftwareRAWProvider()
         }
     }
-    static func decodeRAW(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all) -> PhotoImage? {
-        let request = PhotoRAWDecodeRequest(data: data, url: url, lensCorrection: lensCorrection, purpose: purpose, rendition: rendition)
+    static func decodeRAW(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = []) -> PhotoImage? {
+        let request = PhotoRAWDecodeRequest(data: data, url: url, lensCorrection: lensCorrection, purpose: purpose, rendition: rendition, processingSizes: processingSizes)
         if let result = raw(backend).decode(request) { return result }
         let alternative: PhotoRAWBackend = backend == .system ? .software : .system
         guard var fallback = raw(alternative).decode(request) else { return nil }
         fallback.softwareRAWFallback = backend == .software
         return fallback
     }
-    static func decode(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all) -> PhotoImage? {
-        PhotoImageDecoder.decode(data: data, url: url, backend: backend, lensCorrection: lensCorrection, purpose: purpose, rendition: rendition)
+    static func decode(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = []) -> PhotoImage? {
+        PhotoImageDecoder.decode(data: data, url: url, backend: backend, lensCorrection: lensCorrection, purpose: purpose, rendition: rendition, processingSizes: processingSizes)
     }
 }
 
@@ -55,7 +59,7 @@ extension PhotoBackendRouter {
 enum PhotoImageDecoder {
     // UTI 登錄受系統版本及其他 App 影響，已知 RAW 副檔名仍須走感光資料解碼。
     private static let rawExtensions = Set("3fr arw cr2 cr3 crw dng erf fff gpr iiq kdc mef mos mrw nef nrw orf pef raf raw rw2 rwl sr2 srf srw x3f".split(separator: " ").map(String.init))
-    static func decode(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all) -> PhotoImage? {
+    static func decode(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = []) -> PhotoImage? {
         let correctLens = lensCorrection
         let selectedBackend = backend
         let isRAWFile = rawExtensions.contains(url.pathExtension.lowercased())
@@ -64,14 +68,14 @@ enum PhotoImageDecoder {
             // Nikon NEF can be reported as public.tiff with a tiny embedded JPEG
             // at index zero. Decode camera RAW before accepting that raster image.
             if sourceContainsRAWData(source) || isRAWFile {
-                return PhotoBackendRouter.decodeRAW(data: data, url: url, backend: selectedBackend, lensCorrection: correctLens, purpose: purpose, rendition: rendition)
+                return PhotoBackendRouter.decodeRAW(data: data, url: url, backend: selectedBackend, lensCorrection: correctLens, purpose: purpose, rendition: rendition, processingSizes: processingSizes)
             }
             if let image = decodeImageSource(source) {
                 return image
             }
         }
 
-        if let image = PhotoBackendRouter.decodeRAW(data: data, url: url, backend: selectedBackend, lensCorrection: correctLens, purpose: purpose, rendition: rendition) { return image }
+        if let image = PhotoBackendRouter.decodeRAW(data: data, url: url, backend: selectedBackend, lensCorrection: correctLens, purpose: purpose, rendition: rendition, processingSizes: processingSizes) { return image }
         if isRAWFile { return nil }
 
         if let image = PhotoImage(data: data) {
@@ -116,7 +120,11 @@ enum PhotoImageDecoder {
         return type.conforms(to: .rawImage)
     }
 
-    static func decodeRAWImage(data: Data, url: URL, lensCorrection: Bool, rendition: PhotoRAWRendition = .all) -> PhotoImage? {
+    static func decodeRAWImage(data: Data, url: URL, lensCorrection: Bool, rendition: PhotoRAWRendition = .all,
+                               processingSizes: [CGFloat] = []) -> PhotoImage? {
+        if !processingSizes.isEmpty {
+            return decodeRAWPreviews(data: data, url: url, lensCorrection: lensCorrection, sizes: processingSizes)
+        }
         // RAW 濾鏡及其 GPU 暫存約為成品的兩倍；每份顯影完成就釋放，不跨到下一份或後續階段。
         func sceneLinear() -> (image: PhotoImage, extent: CGRect, colorSpaceName: CFString)? {
             releasingDecodeResources { decodeSceneLinear(data: data, url: url, lensCorrection: lensCorrection, context: $0) }
@@ -131,13 +139,41 @@ enum PhotoImageDecoder {
         return decoded.keeping(rendition)
     }
 
+    /// 一般編輯只使用縮小後的處理圖。RAW 直接算入一塊共享記憶體，縮圖由 GPU 讀同一塊，
+    /// 兩份顯影輪流使用：不回讀成影像再上傳，也不會同時存在兩張原尺寸像素。
+    private static func decodeRAWPreviews(data: Data, url: URL, lensCorrection: Bool, sizes: [CGFloat]) -> PhotoImage? {
+        let canvas = PhotoRAWCanvas()
+        // 先釋放 RAW 濾鏡的 GPU 暫存才縮圖；兩者重疊會讓開啟照片的峰值更高。
+        func linear() -> (previews: [PhotoImage], extent: CGRect, colorSpaceName: CFString)? {
+            releasingDecodeResources {
+                decodeSceneLinear(data: data, url: url, lensCorrection: lensCorrection, context: $0, canvas: canvas)
+            }.flatMap { scene in
+                canvas.previews(sizes: sizes, of: scene.image).map { ($0, scene.extent, scene.colorSpaceName) }
+            }
+        }
+        guard let scene = linear() else { return nil }
+        var previews = scene.previews
+        let originals = releasingDecodeResources {
+            decodeCameraDisplay(data: data, url: url, lensCorrection: lensCorrection, extent: scene.extent,
+                                colorSpaceName: scene.colorSpaceName, context: $0, canvas: canvas)
+        }.flatMap { canvas.previews(sizes: sizes, of: PhotoImage(cgImage: $0)) }
+        for index in previews.indices {
+            previews[index].cameraOriginal = originals?[index].cgImage
+            previews[index].rawDecoderBackend = .system
+        }
+        var result = previews[0]
+        result.decodedSourceSize = scene.extent.integral.size
+        result.processingPreviews = zip(sizes, previews).map { PhotoImage.ProcessingPreview(maxPixel: $0, image: $1) }
+        return result
+    }
+
     /// clearCaches 只把 RAW 解碼的 GPU 暫存標為可回收，約一秒後才歸還，會與後續階段疊加；
     /// 每份顯影使用自己的 context，結束時整批釋放。
     private static func releasingDecodeResources<T>(_ body: (CIContext) -> T) -> T {
         autoreleasepool { body(PhotoImageRenderPrecision.makeContext()) }
     }
 
-    private static func decodeSceneLinear(data: Data, url: URL, lensCorrection: Bool, context: CIContext)
+    private static func decodeSceneLinear(data: Data, url: URL, lensCorrection: Bool, context: CIContext, canvas: PhotoRAWCanvas? = nil)
         -> (image: PhotoImage, extent: CGRect, colorSpaceName: CFString)? {
         let identifierHint = UTType(filenameExtension: url.pathExtension)?.identifier
         let rawFilter = PhotoRAWDecoder.makeSceneLinearFilter(
@@ -163,17 +199,11 @@ enum PhotoImageDecoder {
         let colorSpaceName = profileName?.localizedCaseInsensitiveContains("P3") == true
             ? CGColorSpace.extendedLinearDisplayP3
             : CGColorSpace.extendedLinearSRGB
-        guard var decoded = PhotoImageRenderPrecision.renderedImage(
-            from: output,
-            context: context,
-            highPrecision: true,
-            colorSpace: CGColorSpace(name: colorSpaceName),
-            // Finish RAW decoding before any preview, statistics or development
-            // branch resamples it. A deferred RAW provider can replay decoding
-            // and return corrupt tiles when those branches request different scales.
-            scale: 1,
-            deferred: false
-        ) else { return nil }
+        // Finish RAW decoding before any preview, statistics or development
+        // branch resamples it. A deferred RAW provider can replay decoding
+        // and return corrupt tiles when those branches request different scales.
+        guard var decoded = renderedRAW(output, context: context, highPrecision: true,
+                                        colorSpace: CGColorSpace(name: colorSpaceName)!, canvas: canvas) else { return nil }
         // CIRAWFilter can succeed yet return only near-zero pixels for a NEF.
         // Require contradictory, visible camera-JPEG content before replacing
         // a dark RAW: real black frames and ordinary underexposure stay RAW.
@@ -190,7 +220,7 @@ enum PhotoImageDecoder {
     /// 另存預設 RAW 顯影，保留每張照片的基準曝光、色調增強與白平衡。
     /// 不使用內嵌 JPEG 代替 RAW，也不把顯示曲線灌入底片的線性輸入。
     private static func decodeCameraDisplay(data: Data, url: URL, lensCorrection: Bool, extent: CGRect,
-                                            colorSpaceName: CFString, context: CIContext) -> CGImage? {
+                                            colorSpaceName: CFString, context: CIContext, canvas: PhotoRAWCanvas? = nil) -> CGImage? {
         let identifierHint = UTType(filenameExtension: url.pathExtension)?.identifier
         let cameraFilter = CIRAWFilter(imageData: data, identifierHint: identifierHint)
         if let cameraFilter, cameraFilter.isLensCorrectionSupported {
@@ -199,9 +229,17 @@ enum PhotoImageDecoder {
         guard let cameraFilter,
               let cameraOutput = cameraFilter.outputImage,
               cameraOutput.extent == extent else { return nil }
-        return PhotoImageRenderPrecision.renderedImage(
-            from: cameraOutput, context: context, highPrecision: false,
-            colorSpace: CGColorSpace(name: colorSpaceName), scale: 1, deferred: false)?.cgImage
+        return renderedRAW(cameraOutput, context: context, highPrecision: false,
+                           colorSpace: CGColorSpace(name: colorSpaceName)!, canvas: canvas)?.cgImage
+    }
+
+    private static func renderedRAW(_ output: CIImage, context: CIContext, highPrecision: Bool,
+                                    colorSpace: CGColorSpace, canvas: PhotoRAWCanvas?) -> PhotoImage? {
+        if let bitmap = canvas?.render(output, context: context, colorSpace: colorSpace) {
+            return PhotoImage(cgImage: bitmap, requiresRAWDisplayMapping: highPrecision)
+        }
+        return PhotoImageRenderPrecision.renderedImage(from: output, context: context, highPrecision: highPrecision,
+                                                       colorSpace: colorSpace, scale: 1, deferred: false)
     }
 
     /// Inspect stable FP32 storage directly: no second RAW decode, resampling or GPU allocation.
@@ -246,5 +284,68 @@ enum PhotoImageDecoder {
         let orientation = rawOrientation
             .flatMap(CGImagePropertyOrientation.init(rawValue:)) ?? .up
         return PhotoImage(cgImage: cgImage, scale: 1, orientation: orientation)
+    }
+}
+
+/// 一張 RAW 的原尺寸 FP32 共享記憶體。render 回傳的影像只是同一塊記憶體的唯讀檢視，
+/// 下一次 render 會覆寫內容；要保留的像素須先由 previews 複製出去。
+final class PhotoRAWCanvas {
+    private var buffer: CVPixelBuffer?
+    private var view: CGImage?
+
+    /// 建立失敗時回傳 nil，由呼叫端改用一般解碼。
+    func render(_ image: CIImage, context: CIContext, colorSpace: CGColorSpace) -> CGImage? {
+        let extent = image.extent
+        guard extent == extent.integral, !extent.isEmpty, !extent.isInfinite else { return nil }
+        let width = Int(extent.width), height = Int(extent.height)
+        view = nil
+        if buffer.map({ CVPixelBufferGetWidth($0) != width || CVPixelBufferGetHeight($0) != height }) ?? true {
+            buffer = nil
+            CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_128RGBAFloat, [
+                kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary, kCVPixelBufferMetalCompatibilityKey: true
+            ] as CFDictionary, &buffer)
+        }
+        guard let buffer else { return nil }
+        let destination = CIRenderDestination(pixelBuffer: buffer)
+        destination.colorSpace = colorSpace
+        destination.alphaMode = .premultiplied
+        // 分上下兩半，RAW 濾鏡的 GPU 暫存約少兩成。再分細會更省，但系統解碼器會改走
+        // 小範圍路徑，少數像素與整張解碼不同（實測 NEF 三帶以上）。
+        let half = (height + 1) / 2
+        for y in stride(from: 0, to: height, by: half) {
+            let rows = CGRect(x: extent.minX, y: extent.minY + CGFloat(y), width: extent.width, height: CGFloat(min(half, height - y)))
+            let finished = autoreleasepool {
+                (try? context.startTask(toRender: image, from: rows, to: destination, at: CGPoint(x: 0, y: y)).waitUntilCompleted()) != nil
+            }
+            guard finished else { return nil }
+        }
+        // 檢視存在期間保持唯讀鎖定；最後一位使用者放開後才解除並允許覆寫。
+        guard CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return nil }
+        let rowBytes = CVPixelBufferGetBytesPerRow(buffer)
+        guard let base = CVPixelBufferGetBaseAddress(buffer),
+              let provider = CGDataProvider(dataInfo: Unmanaged.passRetained(buffer).toOpaque(), data: base, size: rowBytes * height,
+                                            releaseData: { info, _, _ in
+                                                let buffer = Unmanaged<CVPixelBuffer>.fromOpaque(info!).takeRetainedValue()
+                                                CVPixelBufferUnlockBaseAddress(buffer, .readOnly)
+                                            }) else {
+            CVPixelBufferUnlockBaseAddress(buffer, .readOnly)
+            return nil
+        }
+        view = CGImage(width: width, height: height, bitsPerComponent: 32, bitsPerPixel: 128, bytesPerRow: rowBytes, space: colorSpace,
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue
+                           | CGBitmapInfo.floatComponents.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+        return view
+    }
+
+    /// 各尺寸的獨立副本；影像不是這塊記憶體的檢視時沿用一般縮圖。
+    /// 任一尺寸縮圖失敗就回傳 nil：退回來源等於交出稍後會被覆寫的記憶體。
+    func previews(sizes: [CGFloat], of image: PhotoImage) -> [PhotoImage]? {
+        guard let buffer, let view, image.cgImage === view, let colorSpace = view.colorSpace else {
+            return autoreleasepool { sizes.map { image.resizedForWebPreview(maxPixel: $0) } }
+        }
+        let shared = CIImage(cvPixelBuffer: buffer, options: [.colorSpace: colorSpace])
+        let results = autoreleasepool { sizes.map { image.resizedForWebPreview(maxPixel: $0, reading: shared) } }
+        return results.contains { $0.cgImage === view } ? nil : results
     }
 }

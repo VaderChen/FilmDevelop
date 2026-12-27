@@ -8,11 +8,11 @@
   "kernelCount": 95,
   "file": "frame-sampling.bin",
   "sha256": "b350bb3eec70b633d5ae654e98979cedbcb43e57617b386b88baffc680548413",
-  "referenceOS": "27.3",
+  "referenceOS": "27.2.1",
   "generator": "engine/verification/frame-sampling-reference.swift",
   "generatorSHA256": "23213fd9e293de58ea6ea066d8c3f2e8ea269ac49d7701f9ae7073a5de01d018",
   "referenceSources": {
-    "PhotoStyleApp/PhotoImage.swift": "811b90f8b680684adea16c554352429bbf1ad1353e16700815b8267581c866e9",
-    "PhotoStyleApp/PhotoStyleProcessor.swift": "27d66714e5566d245913879c44a9004d9c4f4ac3e5391efcb953072ab2c2a1ec"
+    "PhotoStyleApp/PhotoImage.swift": "cdfcbe0b5635dc21fe46bbfac6c2afd92d95092ee5c8091aaa02e053c3d2ced5",
+    "PhotoStyleApp/PhotoStyleProcessor.swift": "2e4129321ac755c1c090da1460e89907a3761f6a198189a363673d96a1996f06"
   }
 }

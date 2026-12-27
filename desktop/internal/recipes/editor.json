@@ -174,6 +174,10 @@
       "filmEffects",
       "grain_distribution"
     ],
+    "grainLayering" : [
+      "filmEffects",
+      "grain_layering"
+    ],
     "grainMode" : [
       "filmEffects",
       "grain_mode"
@@ -632,6 +636,12 @@
     },
     "grainDistribution" : {
       "description" : "增加大小晶體的分布寬度，並校正平均覆蓋面積；需啟用顆粒。",
+      "maximum" : 100,
+      "minimum" : 0,
+      "type" : "number"
+    },
+    "grainLayering" : {
+      "description" : "讓暗部由粗晶體、亮部由細晶體構成，平均亮度不變；0 為各階調粒徑相同，需啟用顆粒。",
       "maximum" : 100,
       "minimum" : 0,
       "type" : "number"

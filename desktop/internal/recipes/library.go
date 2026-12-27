@@ -241,7 +241,8 @@ func optionalShape(path string) (any, bool) {
 		return object{"black": float64(0), "shadows": float64(0), "midtones": float64(0), "highlights": float64(0), "white": float64(0), "detail": float64(0)}, true
 	case "adjustment.colorCalibration":
 		return object{"version": float64(1), "name": "", "provenance": "", "workingSpace": "", "stage": "", "rows": []any{}}, true
-	case "adjustment.filmEffects.print_exposure_highlights", "adjustment.filmEffects.print_exposure_midtones", "adjustment.filmEffects.print_exposure_shadows":
+	case "adjustment.filmEffects.print_exposure_highlights", "adjustment.filmEffects.print_exposure_midtones", "adjustment.filmEffects.print_exposure_shadows",
+		"adjustment.filmEffects.grain_layering":
 		return float64(0), true
 	}
 	return nil, false
@@ -361,6 +362,9 @@ func (l *Library) Project(recipe contract.Recipe) (object, error) {
 		value, exists := get(document, path)
 		if !exists && strings.HasPrefix(key, "printExposure") {
 			value, _ = get(document, l.paths["printExposure"])
+		}
+		if !exists && key == "grainLayering" {
+			continue // 未使用時由介面採用預設 0。
 		}
 		result[key] = value
 	}

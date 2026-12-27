@@ -289,6 +289,8 @@ class Worker {
     if (job.previewMaxPixel < 1 || job.previewMaxPixel > 8192 ||
         job.output.maxPixel < 0 || job.output.maxPixel > 65536)
       throw Failure("invalidRequest", "影像尺寸設定不符");
+    if (job.editorImage && (!job.preview || (*job.editorImage != "omit" && *job.editorImage != "only")))
+      throw Failure("invalidRequest", "編輯圖設定不符");
     if (job.output.colorSpace != "sRGB" && job.output.colorSpace != "adobeRGB" && job.output.colorSpace != "displayP3")
       throw Failure("unsupportedParameter", "匯出色彩空間不符");
     // 以共用 Go 配方的中性資料判斷未移植的有效效果，不能偷偷忽略後輸出原片。
@@ -315,7 +317,7 @@ class Worker {
         "scan_highlight_warmth",   "scan_flare", "emulsion_mtf", "bloom_amount",
         "bloom_radius", "bloom_threshold", "halation_amount", "halation_radius",
         "halation_threshold", "halation_base", "film_width_mm", "grain_size",
-        "grain_clumping", "grain_chroma", "grain_distribution", "layer_response",
+        "grain_clumping", "grain_chroma", "grain_distribution", "grain_layering", "layer_response",
         "monochrome_filter", "monochrome_filter_strength", "print_illuminant",
         "scanner_illuminant", "view_illuminant", "coupler_amount", "coupler_radius",
         "print_contrast", "scan_contrast", "scan_density_correction", "scan_exposure",
@@ -350,6 +352,13 @@ class Worker {
   Json render(const filmdevelop::contract::RenderJob &job,
               const std::string &id, bool session) {
     validate(job);
+    if (job.editorImage && *job.editorImage == "only") {
+      // 只算未裁切的來源編輯圖：成品本身即為編輯圖，不重複顯影裁切後主圖。
+      auto editing = job;
+      editing.recipe.adjustment = filmdevelop::source_editing_adjustment(job.recipe.adjustment);
+      editing.editorImage.reset();
+      return render(editing, id, session);
+    }
     const Json noLiquify;
     const filmdevelop::LiquifyMesh liquify(job.recipe.liquify ? *job.recipe.liquify : noLiquify);
     bool accelerated = false;
@@ -473,7 +482,10 @@ class Worker {
     if (job.preview) {
       auto editing = job; editing.recipe.adjustment = filmdevelop::source_editing_adjustment(job.recipe.adjustment);
       std::optional<Image> editor;
-      if(editing.recipe.adjustment != job.recipe.adjustment) {
+      // omit：編輯圖與成品相同才附上；其餘由宿主在成品顯示後以 only 補算。
+      const bool omitEditor = job.editorImage && *job.editorImage == "omit";
+      const bool sameAsOutput = editing.recipe.adjustment == job.recipe.adjustment;
+      if(!sameAsOutput && !omitEditor) {
         filmdevelop::ComputeImage compute;
         if(accelerated)compute=[&](const Image &input,const Json &plan,const std::vector<Image> &auxiliary){return accelerator().apply(input,plan,auxiliary);};
         try { editor=filmdevelop::render_style(*linear,*source,editing,neutral,catalog,monochromes,data(),compute,patches,subject,depth,&liquify); }
@@ -487,12 +499,12 @@ class Worker {
         if (std::max(value.width, value.height) <= std::size_t(job.previewMaxPixel)) return codec.encode(value, "jpeg", 8, .88);
         return codec.encode(resized(value, job.previewMaxPixel), "jpeg", 8, .88);
       };
-      result["cropImage"] =
+      if(sameAsOutput || !omitEditor) result["cropImage"] =
           "data:image/jpeg;base64," +
-          base64(editing.recipe.adjustment == job.recipe.adjustment && job.output.format == "jpeg" && job.output.quality == .88 && job.output.maxPixel == job.previewMaxPixel && job.output.colorSpace == "sRGB"
+          base64(sameAsOutput && job.output.format == "jpeg" && job.output.quality == .88 && job.output.maxPixel == job.previewMaxPixel && job.output.colorSpace == "sRGB"
                      ? bytes
                      : encodePreview(editor ? *editor : image));
-      if(!liquify.identity) {
+      if(!liquify.identity && !omitEditor) {
         editing.recipe.liquify.reset();
         filmdevelop::ComputeImage compute;
         if(accelerated)compute=[&](const Image &input,const Json &plan,const std::vector<Image> &auxiliary){return accelerator().apply(input,plan,auxiliary);};
@@ -505,7 +517,8 @@ class Worker {
           }
         }();
         result["liquifyImage"]="data:image/jpeg;base64,"+base64(encodePreview(canonical));
-      } else result["liquifyImage"]=result["cropImage"];
+      } else if(liquify.identity && result.contains("cropImage")) result["liquifyImage"]=result["cropImage"];
+      if(!result.contains("cropImage") || !result.contains("liquifyImage")) result["editorSkipped"]=true;
       const filmdevelop::CropGeometry comparisonGeometry(source->width, source->height, job.recipe.adjustment);
       result["sourceImage"] = "data:image/jpeg;base64," + base64(comparisonGeometry.is_identity(*source)
           ? encodePreview(*source) : encodePreview(comparisonGeometry.apply(*source)));

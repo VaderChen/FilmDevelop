@@ -230,6 +230,11 @@ func (a *App) filmHover(message object) error {
 	recipe = preserveGeometry(recipe, a.recipes[a.selected])
 	recipe.DetectSubject = false
 	job := a.job("", recipe, true)
+	if job.Policy.FullResolution {
+		// 滑過底片只是暫時比較；原尺寸編輯時沿用拖曳預覽大小，不為每款底片重算整張原圖。
+		job.Policy.FullResolution = false
+		job.PreviewMaxPixel, job.Output.MaxPixel = 1024, 1024
+	}
 	generation, revision := a.generation, a.revision
 	ctx, cancel := context.WithCancel(a.ctx)
 	a.hoverCancel = cancel

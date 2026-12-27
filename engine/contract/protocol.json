@@ -49,7 +49,8 @@
       "previewMaxPixel": "int",
       "policy": "RenderPolicy?",
       "subjectMask": "SubjectMaskInput?",
-      "subjectMaskOutputPath": "string?"
+      "subjectMaskOutputPath": "string?",
+      "editorImage": "string?"
     },
     "Request": {
       "version": "int",

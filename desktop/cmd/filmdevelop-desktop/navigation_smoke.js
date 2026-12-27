@@ -14,6 +14,12 @@
       if(payload.photoDirectory)measuring.thumbnailPayloadBytes+=JSON.stringify(payload.photoDirectory).length;
     }
   };
+  const originalDirectory=window.handlePhotoDirectoryState;
+  window.handlePhotoDirectoryState=function(payload) {
+    latest=Object.assign({},latest,{photoDirectory:payload});
+    originalDirectory(payload);
+    if(measuring)measuring.thumbnailPayloadBytes+=JSON.stringify(payload).length;
+  };
   let failure=null;
   window.handleNativeToast=function(payload) { failure=payload.message; };
   const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));

@@ -166,7 +166,8 @@ textarea, input:not([type=range]) { -webkit-user-select: text; user-select: text
 .preview-histogram canvas { display:block; width:100%; height:94px; }
 .histogram-scale { display:flex; justify-content:space-between; font-size:9px; color:#aaa; margin-top:3px; }
 
-.photo-thumbnail { position:relative; }
+/* 卡片寬高固定，畫面外的內容可略過版面與繪製；不支援的 WebKit 會忽略此宣告。 */
+.photo-thumbnail { position:relative; content-visibility:auto; }
 .photo-thumbnail.edited::after { content:""; position:absolute; top:8px; left:8px; width:7px; height:7px; border-radius:50%; background:#ed403b; box-shadow:0 0 0 1px #fff, 0 1px 3px #0008; pointer-events:none; }
 
 .white-balance-picker[aria-pressed=true] { color:var(--accent); border-color:var(--accent); background:var(--accent-soft); }

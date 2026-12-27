@@ -7,6 +7,7 @@ import "time"
 type adjustmentPreviewState struct {
 	epoch, activeRevision, submittedEdit uint64
 	pending, settling, settleReady       bool
+	editorVisible                        bool
 }
 
 const adjustmentSettleDelay = 150 * time.Millisecond
@@ -44,6 +45,8 @@ func (a *App) beginAdjustment(message object) {
 	}
 	a.cancelAdjustmentPreview()
 	a.interaction = id
+	// 裁切或筆刷編輯正在顯示未裁切來源時，拖曳期間才需要同步更新該圖。
+	a.adjustmentPreview.editorVisible = message["editorVisible"] == true
 }
 
 func (a *App) endAdjustment(message object) error {

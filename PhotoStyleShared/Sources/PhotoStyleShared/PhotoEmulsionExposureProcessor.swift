@@ -6,7 +6,10 @@ import Foundation
 /// chemistry. Fixed cell seeds define one particle realization for the frame.
 /// Captured + transmitted = incident per pixel before display normalization.
 public enum PhotoEmulsionExposureProcessor {
-    public enum Sampling: Sendable { case reference, preview }
+    /// live 僅供拖曳中的小圖：細顆粒底片原本會以 3000 px 計算再縮成 1024 px，
+    /// 改以固定上限取樣；放開後仍用 preview 的完整取樣。
+    public enum Sampling: Sendable { case reference, preview, live }
+    static let liveFieldLongEdge: Double = 1536
     private static let space = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
     static var kernelsAreAvailable: Bool { field != nil && transmission != nil && composite != nil && returned != nil }
     public static func apply(to image: CIImage, effects: PhotoFilmEffects,
@@ -15,7 +18,7 @@ public enum PhotoEmulsionExposureProcessor {
         let e = effects.clamped()
         guard e.grainMode == .emulsion,
               max(amounts.shadows, max(amounts.midtones, amounts.highlights)) > 0 || e.halationAmount * strength > 0,
-              let field, let transmission, let composite, let returned,
+              let field = (e.grainLayering ?? 0) > 0 ? layeredField : field, let transmission, let composite, let returned,
               let linear = image.matchedFromWorkingSpace(to: space) else { return image }
         let extent = image.extent, longEdge = max(extent.width, extent.height)
         guard longEdge.isFinite, longEdge > 0, extent.width > 0, extent.height > 0 else { return image }
@@ -26,20 +29,29 @@ public enum PhotoEmulsionExposureProcessor {
         let physicalSize = e.grainSize * 36 / e.filmWidthMM
         let spread = e.grainDistribution / 100
         let smallestScale = spread > 0.0001 ? exp(-spread) / sqrt(sinh(2 * spread) / (2 * spread)) : 1
-        let samplingFloor = min(3000, ceil(2000 / (physicalSize * smallestScale)))
-        let fieldLongEdge: CGFloat = sampling == .preview ? min(3000, max(longEdge, samplingFloor)) : 3000
+        // 分層後最細的慢層更小、最粗的快層更大；取樣下限與鄰域都依實際尺寸調整。
+        let layering = (e.grainLayering ?? 0) / 100, layerScale = pow(3, layering / 2)
+        let samplingFloor = min(3000, ceil(2000 / (physicalSize * smallestScale / layerScale)))
+        let previewLongEdge = min(3000, max(longEdge, samplingFloor))
+        let fieldLongEdge: CGFloat = switch sampling {
+        case .reference: 3000
+        case .preview: previewLongEdge
+        case .live: min(previewLongEdge, max(longEdge, liveFieldLongEdge))
+        }
         let samplePitch = 3000 / fieldLongEdge
         let scale = longEdge / fieldLongEdge
         let source = linear.transformed(by: .init(translationX: -extent.minX, y: -extent.minY))
             .transformed(by: .init(scaleX: 1 / scale, y: 1 / scale))
         let canonical = CGRect(x: 0, y: 0, width: extent.width / scale, height: extent.height / scale)
-        let radius = 12 * physicalSize / samplePitch
+        let radius = 12 * physicalSize * layerScale / samplePitch
         // 四個子樣本最多跨一格時，共用鄰格的晶體幾何；更細的晶體仍走
         // 原路徑，避免把四個分離的小鄰域擴成很大的搜尋矩形。
-        let capture = 3.6 * physicalSize >= samplePitch * 0.5 ? (sharedField ?? field) : field
+        let capture = 3.6 * physicalSize / layerScale >= samplePitch * 0.5 ? ((layering > 0 ? layeredSharedField : sharedField) ?? field) : field
+        var arguments: [Any] = [source.clampedToExtent(), physicalSize, e.grainClumping / 100,
+            monochrome ? 0 : e.grainChroma / 100, Double(seed & 0xffff), Double(seed >> 16), e.grainDistribution / 100, samplePitch]
+        if layering > 0 { arguments.append(layering) }
         guard let captureGraph = capture.apply(extent: canonical, roiCallback: { _, r in r.insetBy(dx: -radius, dy: -radius) },
-            arguments: [source.clampedToExtent(), physicalSize, e.grainClumping / 100,
-                        monochrome ? 0 : e.grainChroma / 100, Double(seed & 0xffff), Double(seed >> 16), e.grainDistribution / 100, samplePitch]) else { return image }
+            arguments: arguments) else { return image }
         // 紅暈與成品共用同一個捕獲場，避免分支重算晶體取樣。
         let captured = renderContext.map { context in
             autoreleasepool { PhotoFilmFieldSnapshot.resolve(captureGraph, context: context) }
@@ -73,8 +85,10 @@ public enum PhotoEmulsionExposureProcessor {
         field?.apply(extent: image.extent, roiCallback: { _, r in r.insetBy(dx: -24, dy: -24) },
             arguments: [image.clampedToExtent(), size, 0.0, 1.0, Double(seed & 0xffff), Double(seed >> 16), 0.0, 1.0])
     }
-    private static let kernels: [CIKernel] = {
-        let source = """
+    // 分層另外編譯成獨立變體。把參數設為 0 雖然數學上等價，編譯器仍會重排浮點
+    // 運算而改變既有成品；未分層時因此沿用原本的程式碼，也不增加計算。
+    private static func compile(layered: Bool) -> [CIKernel] {
+        let source = "#define LAYERED \(layered ? 1 : 0)\n" + """
         #include <metal_stdlib>
         #include <CoreImage/CoreImage.h>
         using namespace metal; using namespace coreimage;
@@ -92,19 +106,55 @@ public enum PhotoEmulsionExposureProcessor {
             float4 c=src.sample(src.transform(p));
             return c.a>0.0 ? max(float3(0.0),c.rgb/c.a) : float3(0.0);
         }
+        #if LAYERED
+        #define LAYER_PARAMETER , float layering
+        #define LAYER_ARGUMENT , layering
+        // 真實負片由粗而快的晶體記錄暗部、細而慢的晶體補足亮部。x 為粒徑倍率
+        // （面積比 3:1:1/3），y 為該層在此曝光下的捕光倍率；三層倍率總和固定。
+        float2 sublayer(int layer, float3 incident, float layering) {
+            float stops=log2(max(dot(incident,float3(0.2126f,0.7152f,0.0722f)),1e-6f)/0.18f);
+            float t=clamp((stops+4.0f)/8.0f,0.0f,1.0f);
+            float diameter=layer==0?1.7320508f:(layer==1?1.0f:0.57735027f);
+            float speed=layer==0?1.8f-1.6f*t:(layer==1?1.0f:0.2f+1.6f*t);
+            return float2(pow(diameter,layering),mix(1.0f,speed,layering));
+        }
+        float3 layerDepth(int layer, float chroma) {
+            return mix(float3(0.70f),layer==0?float3(0.25f,0.5f,1.35f):
+                (layer==1?float3(0.5f,1.35f,0.25f):float3(1.35f,0.25f,0.5f)),chroma);
+        }
+        // 平坦場平均吸收率之比（Poisson Laplace 轉換），讓分層不改變平均亮度。
+        float3 sublayerGain(float3 incident, float chroma, float layering) {
+            float mu=1.2f*2.598076211f*(0.25f*0.25f+0.25f*0.35f+0.35f*0.35f)/3.0f;
+            float3 uniform=float3(0.0f),layered=float3(0.0f);
+            for(int layer=0;layer<3;++layer) {
+                float3 tau=layerDepth(layer,chroma);
+                uniform+=mu*(exp(-tau)-1.0f);
+                layered+=mu*(exp(-tau*sublayer(layer,incident,layering).y)-1.0f);
+            }
+            return (1.0f-exp(uniform))/(1.0f-exp(layered));
+        }
+        #else
+        #define LAYER_PARAMETER
+        #define LAYER_ARGUMENT
+        #endif
         float4 emulsionCaptureReference(coreimage::sampler src, float size, float clumping,
-            float chroma, float seedLo, float seedHi, float spread, float samplePitch, destination dest) {
+            float chroma, float seedLo, float seedHi, float spread, float samplePitch LAYER_PARAMETER, destination dest) {
             float2 p=dest.coord()*samplePitch; float4 original=src.sample(src.transform(dest.coord()));
             if (!(original.a>0.0)) return float4(0.0);
             float3 incident=max(original.rgb/original.a,float3(0.0));
             if (!all(isfinite(incident))) return float4(0.0,0.0,0.0,original.a);
             uint seed=uint(seedLo)|(uint(seedHi)<<16);
+            #if !LAYERED
             float spacing=3.6f*size;
+            #endif
             float3 total=float3(0.0); float opacity=0.0f;
             for(int sample=0;sample<4;++sample) {
                 float2 q=p+float2((sample&1)?0.25f:-0.25f,(sample&2)?0.25f:-0.25f)*samplePitch;
                 float3 remaining=incident; float throughput=1.0f;
                 for(int layer=0;layer<3;++layer) {
+                    #if LAYERED
+                    float2 crystal=sublayer(layer,incident,layering); float spacing=3.6f*size*crystal.x;
+                    #endif
                     uint layerSeed=seed ^ (0x243f6a88u+uint(layer)*0x9e3779b9u);
                     int2 cell=int2(floor(q/spacing));
                     float hits=0.0; float3 footprint=float3(0.0);
@@ -131,8 +181,12 @@ public enum PhotoEmulsionExposureProcessor {
                             }
                         }
                     }
+                    #if LAYERED
+                    float3 tau=layerDepth(layer,chroma)*crystal.y;
+                    #else
                     float3 tau=mix(float3(0.70f),layer==0?float3(0.25f,0.5f,1.35f):
                         (layer==1?float3(0.5f,1.35f,0.25f):float3(1.35f,0.25f,0.5f)),chroma);
+                    #endif
                     throughput*=exp(-0.70f*hits);
                     float3 capacity=hits>0.0 ? footprint/hits : float3(0.0);
                     float3 absorbed=min(remaining,capacity)*(1.0f-exp(-tau*hits));
@@ -142,28 +196,42 @@ public enum PhotoEmulsionExposureProcessor {
             }
             // Alpha carries the scalar reverse-pass opacity (a data channel),
             // including unexposed grains. Final output restores source alpha.
+            #if LAYERED
+            total*=sublayerGain(incident,chroma,layering);
+            #endif
             return float4(total*(0.25f*original.a),opacity*(0.25f*original.a));
         }
         [[ stitchable ]] float4 emulsionCapture(coreimage::sampler src, float size, float clumping,
-            float chroma, float seedLo, float seedHi, float spread, float samplePitch, destination dest) {
-            return emulsionCaptureReference(src,size,clumping,chroma,seedLo,seedHi,spread,samplePitch,dest);
+            float chroma, float seedLo, float seedHi, float spread, float samplePitch LAYER_PARAMETER, destination dest) {
+            return emulsionCaptureReference(src,size,clumping,chroma,seedLo,seedHi,spread,samplePitch LAYER_ARGUMENT,dest);
         }
         [[ stitchable ]] float4 emulsionCaptureShared(coreimage::sampler src, float size, float clumping,
-            float chroma, float seedLo, float seedHi, float spread, float samplePitch, destination dest) {
+            float chroma, float seedLo, float seedHi, float spread, float samplePitch LAYER_PARAMETER, destination dest) {
             float2 p=dest.coord()*samplePitch; float4 original=src.sample(src.transform(dest.coord()));
             if (!(original.a>0.0)) return float4(0.0);
             float3 incident=max(original.rgb/original.a,float3(0.0));
             if (!all(isfinite(incident))) return float4(0.0,0.0,0.0,original.a);
-            uint seed=uint(seedLo)|(uint(seedHi)<<16); float spacing=3.6f*size;
+            uint seed=uint(seedLo)|(uint(seedHi)<<16);
+            #if !LAYERED
+            float spacing=3.6f*size;
+            #endif
             // 每個向量分量對應原本的一個子樣本；格子、晶體、圖層及最後
             // 四個樣本的累加順序維持不變，不合併或減少取樣。
             float4 qx=p.x+float4(-0.25f,0.25f,-0.25f,0.25f)*samplePitch;
             float4 qy=p.y+float4(-0.25f,-0.25f,0.25f,0.25f)*samplePitch;
+            #if !LAYERED
             int4 cellsX=int4(floor(qx/spacing)),cellsY=int4(floor(qy/spacing));
             int2 lo=int2(min(cellsX.x,cellsX.y),min(cellsY.x,cellsY.z));
             int2 hi=int2(max(cellsX.x,cellsX.y),max(cellsY.x,cellsY.z));
+            #endif
             float4 remainingR=incident.r,remainingG=incident.g,remainingB=incident.b,throughput=1.0f;
             for(int layer=0;layer<3;++layer) {
+                #if LAYERED
+                float2 crystal=sublayer(layer,incident,layering); float spacing=3.6f*size*crystal.x;
+                int4 cellsX=int4(floor(qx/spacing)),cellsY=int4(floor(qy/spacing));
+                int2 lo=int2(min(cellsX.x,cellsX.y),min(cellsY.x,cellsY.z));
+                int2 hi=int2(max(cellsX.x,cellsX.y),max(cellsY.x,cellsY.z));
+                #endif
                 float4 hits=0.0f,footprintR=0.0f,footprintG=0.0f,footprintB=0.0f;
                 uint layerSeed=seed ^ (0x243f6a88u+uint(layer)*0x9e3779b9u);
                 for(int cy=lo.y-1;cy<=hi.y+1;++cy) for(int cx=lo.x-1;cx<=hi.x+1;++cx) {
@@ -185,7 +253,7 @@ public enum PhotoEmulsionExposureProcessor {
                         // 不擴張晶體、不改命中門檻，也不放寬成品誤差限制。
                         float boundaryTolerance=0x1p-20f*(max(abs(p.x),abs(p.y))+spacing*3.0f+1.0f);
                         if(any(nearby&(abs(edge-0.8660254f*radius)<=boundaryTolerance)))
-                            return emulsionCaptureReference(src,size,clumping,chroma,seedLo,seedHi,spread,samplePitch,dest);
+                            return emulsionCaptureReference(src,size,clumping,chroma,seedLo,seedHi,spread,samplePitch LAYER_ARGUMENT,dest);
                         bool4 covered=nearby&(edge<=0.8660254f*radius);
                         if(any(covered)) {
                             float3 exposure=(radiance(src,center/samplePitch)+radiance(src,(center+float2(radius*0.5f,0))/samplePitch)+
@@ -197,8 +265,12 @@ public enum PhotoEmulsionExposureProcessor {
                         }
                     }
                 }
+                #if LAYERED
+                float3 tau=layerDepth(layer,chroma)*crystal.y;
+                #else
                 float3 tau=mix(float3(0.70f),layer==0?float3(0.25f,0.5f,1.35f):
                     (layer==1?float3(0.5f,1.35f,0.25f):float3(1.35f,0.25f,0.5f)),chroma);
+                #endif
                 throughput*=exp(-0.70f*hits);
                 float4 divisor=max(hits,1.0f);
                 remainingR-=min(remainingR,footprintR/divisor)*(1.0f-exp(-tau.r*hits));
@@ -207,6 +279,9 @@ public enum PhotoEmulsionExposureProcessor {
             }
             float3 total=float3(0.0f); float opacity=0.0f;
             for(int s=0;s<4;++s) { total+=incident-float3(remainingR[s],remainingG[s],remainingB[s]); opacity+=1.0f-throughput[s]; }
+            #if LAYERED
+            total*=sublayerGain(incident,chroma,layering);
+            #endif
             return float4(total*(0.25f*original.a),opacity*(0.25f*original.a));
         }
         [[ stitchable ]] float4 emulsionTransmission(sample_t source,sample_t captured) {
@@ -245,7 +320,12 @@ public enum PhotoEmulsionExposureProcessor {
         """
         do { return try CIKernel.kernels(withMetalString: source) }
         catch { NSLog("Emulsion kernel: %@", String(describing: error)); return [] }
-    }()
+    }
+    private static let kernels = compile(layered: false)
+    // 第一次使用分層時才編譯，不影響一般啟動。
+    private static let layeredKernels = compile(layered: true)
+    private static let layeredField = layeredKernels.first { $0.name == "emulsionCapture" }
+    private static let layeredSharedField = layeredKernels.first { $0.name == "emulsionCaptureShared" }
     private static let field = kernels.first { $0.name == "emulsionCapture" }
     private static let sharedField = kernels.first { $0.name == "emulsionCaptureShared" }
     private static let transmission = kernels.first { $0.name == "emulsionTransmission" } as? CIColorKernel

@@ -153,7 +153,8 @@
   function observe(reply) {
     if(reply.function==='handleUIPreferences')uiPreferences=reply.payload;
     if(reply.function==='handleNativeState') latest=Object.assign({},latest,reply.payload);
-    if(reply.function==='handlePhotoDirectoryState') directory=reply.payload;
+    // 目錄沒有變更時不會隨完整狀態重送；與介面相同，兩個來源都要合併。
+    if(reply.function==='handlePhotoDirectoryState') {directory=reply.payload;latest=Object.assign({},latest,{photoDirectory:directory});}
     if(reply.function==='handleFilmHoverPreview') hover=reply.payload;
     if(reply.function==='handleHostDialog') hostDialog=reply.payload;
     if(reply.function==='handleHostMenu') hostMenu=reply.payload;

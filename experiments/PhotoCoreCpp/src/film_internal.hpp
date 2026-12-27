@@ -112,7 +112,7 @@ Image character(Image source, const Profile &profile);
 Image scanner(Image source, const Effects &e, const Database &data, bool monochrome);
 Image light_scatter(Image source, const Effects &e, double strength);
 Image emulsion(Image source, const Effects &e, const Json &adjustment, double strength,
-               bool monochrome, bool preview);
+               bool monochrome, bool preview, bool live = false);
 Image digital_look(Image source, const DigitalLook &look, const RowBlend &blend = {});
 Image plan_tone(Image source, const Json &adjustment, double strength, bool monochrome, const Database &data);
 Image local_tone(Image source, const Json &adjustment, double strength, bool hdr);

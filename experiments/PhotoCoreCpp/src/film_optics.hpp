@@ -8,16 +8,17 @@ inline double light_threshold(double value) {
     return value <= .04045 ? value / 12.92 : std::pow((value + .055) / 1.055, 2.4);
 }
 struct EmulsionSettings {
-    double size, clumping, chroma, spread, pitch, scale, halo, threshold, base, sigma;
+    double size, clumping, chroma, spread, layering, pitch, scale, halo, threshold, base, sigma;
     std::size_t width, height;
     V amounts;
     bool active;
     EmulsionSettings(std::size_t w, std::size_t h, const Effects &e, const Json &a,
-                     double strength, bool mono, bool preview) {
+                     double strength, bool mono, bool preview, bool live) {
         size = e.get("grain_size", 1, .5, 4) * 36 / e.get("film_width_mm", 36, 8, 120);
         clumping = e.get("grain_clumping") / 100;
         chroma = mono ? 0 : e.get("grain_chroma") / 100;
         spread = e.get("grain_distribution") / 100;
+        layering = e.get("grain_layering") / 100;
         double grain = number(a, "grain", 0, 0, 100) / 100 * strength;
         amounts = V(std::max(grain, number(a, "shadowGrain", 0, 0, 100) / 100 * strength),
                     std::max(grain * .75, number(a, "midtoneGrain", 0, 0, 100) / 100 * strength),
@@ -26,9 +27,11 @@ struct EmulsionSettings {
         active = e.text("grain_mode", "emulsion") == "emulsion" &&
                  (halo > 0 || amounts.x > 0 || amounts.y > 0 || amounts.z > 0);
         const double smallest = spread > .0001 ? std::exp(-spread) / std::sqrt(std::sinh(2 * spread) / (2 * spread)) : 1;
-        const double floor = std::min(3000., std::ceil(2000 / (size * smallest)));
+        const double floor = std::min(3000., std::ceil(2000 / (size * smallest / std::pow(3., layering / 2))));
         const double longEdge = double(std::max(w, h));
-        const double field = preview ? std::min(3000., std::max(longEdge, floor)) : 3000;
+        const double previewField = std::min(3000., std::max(longEdge, floor));
+        // 拖曳小圖的顆粒場以 1536 為上限，與 Swift Sampling.live 相同；放開後恢復完整取樣。
+        const double field = !preview ? 3000 : live ? std::min(previewField, std::max(longEdge, 1536.)) : previewField;
         pitch = 3000 / field;
         scale = longEdge / field;
         width = std::size_t(std::ceil(w / scale));
@@ -36,6 +39,29 @@ struct EmulsionSettings {
         threshold = light_threshold(e.get("halation_threshold", 75));
         base = e.get("halation_base", 50) / 100;
         sigma = field * e.get("halation_radius", .1, .01, .3) / 100 * 36 / e.get("film_width_mm", 36, 8, 120);
+    }
+    // 快、中、慢三層的粒徑倍率（面積比 3:1:1/3）及隨曝光改變的捕光倍率；與 Swift sublayer 相同。
+    double diameter(std::size_t layer) const {
+        return layering > 0 && layer != 1 ? std::pow(3., layer == 0 ? layering / 2 : -layering / 2) : 1;
+    }
+    double capture(std::size_t layer, V incident) const {
+        if (!(layering > 0) || layer == 1) return 1;
+        const double stops = std::log2(std::max(dot(incident, V(.2126, .7152, .0722)), 1e-6) / .18);
+        const double t = std::clamp((stops + 4) / 8, 0., 1.);
+        return 1 + ((layer == 0 ? 1.8 - 1.6 * t : .2 + 1.6 * t) - 1) * layering;
+    }
+    V depth(std::size_t layer) const {
+        return mix(V(.70), layer == 0 ? V(.25,.5,1.35) : layer == 1 ? V(.5,1.35,.25) : V(1.35,.25,.5), chroma);
+    }
+    // 平坦場平均吸收率之比，讓分層不改變平均亮度。
+    V gain(V incident) const {
+        const double mu = 1.2 * 2.598076211 * (.25 * .25 + .25 * .35 + .35 * .35) / 3;
+        V uniform(0), layered(0);
+        for (std::size_t layer = 0; layer < 3; ++layer) {
+            uniform += (exp(-depth(layer)) - 1) * mu;
+            layered += (exp(-depth(layer) * capture(layer, incident)) - 1) * mu;
+        }
+        return (V(1) - exp(uniform)) / (V(1) - exp(layered));
     }
     double absorption() const {
         const double mu = 1.2 * 2.598076211 * (.25 * .25 + .25 * .35 + .35 * .35) / 3;

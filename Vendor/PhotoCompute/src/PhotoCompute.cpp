@@ -54,7 +54,7 @@ class AppBridge {
         if (stage == "rawMapping") return p.raw_mapping(std::move(image));
         if (stage == "monochrome") return p.unary(20, std::move(image), {}, "monochrome");
         if (stage == "lightScatter") return p.light_scatter(std::move(image), e, strength);
-        if (stage == "emulsion") return p.emulsion(std::move(image), e, request.at("adjustment"), strength, mono, request.value("preview", false));
+        if (stage == "emulsion") return p.emulsion(std::move(image), e, request.at("adjustment"), strength, mono, request.value("preview", false), request.value("live", false));
         if (stage == "development") return p.develop(std::move(image), e, strength);
         if (stage == "chemistry") return p.chemistry(std::move(image), e, strength, mono);
         if (stage == "spectral" || stage == "character") {

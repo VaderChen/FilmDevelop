@@ -259,6 +259,25 @@
     localStorage.setItem("photoStyle.thumbnailViewport.v1", JSON.stringify(thumbnailViewport));
   }
 
+  // 縮圖列不隨每次狀態更新重建：內容相同時沿用原節點、事件與可視範圍觀察器。
+  var heldPhotoDirectory = null;
+
+  function photoDirectoryKey() {
+    return [state.photoDirectory, photoDisplayMode, photoIsBusy(state), state.language, normalizedThumbnailSize(state.thumbnailSize)];
+  }
+
+  function markPhotoDirectory() {
+    var section = app.querySelector(".photo-directory");
+    if (section) section._directoryKey = photoDirectoryKey();
+  }
+
+  function reusablePhotoDirectory() {
+    var section = state.page === "home" && app.querySelector(".photo-directory");
+    if (!section || !section._directoryKey) return null;
+    var key = photoDirectoryKey();
+    return section._directoryKey.every(function (value, index) { return value === key[index]; }) ? section : null;
+  }
+
   function disconnectThumbnailObserver() {
     if (thumbnailObserver) thumbnailObserver.disconnect();
     thumbnailObserver = null;
@@ -503,6 +522,7 @@
       couplerRadius: 0.1,
       filmWidthMM: 36,
       grainDistribution: 0,
+      grainLayering: 0,
       emulsionMTF: 0,
       paperScatter: 0,
       paperWhite: 100,
@@ -739,7 +759,8 @@
     hideTooltip();
     helpSequence = 0;
     rememberThumbnailViewport();
-    disconnectThumbnailObserver();
+    heldPhotoDirectory = reusablePhotoDirectory();
+    if (!heldPhotoDirectory) disconnectThumbnailObserver();
     setAppearance(state.appearance);
     var scrollPositions = {};
     app.querySelectorAll("[data-scroll-region]").forEach(function (node) {
@@ -773,6 +794,7 @@
       state.page !== "home" ? "</div>" : "",
       state.promptDialog && state.promptDialog.open ? renderPromptDialog() : ""
     ].join("");
+    if (heldPhotoDirectory) app.querySelector("[data-held-directory]").replaceWith(heldPhotoDirectory);
     var nextPreview = app.querySelector(".preview-image:not(.crop-source-image)");
     if (nextPreview) {
       var requestedSource = nextPreview.getAttribute("src");
@@ -906,7 +928,7 @@
       '<footer class="canvas-footer"><span class="preview-status">' + escapeHtml(previewStatusText()) + '</span>',
       L.html('<div class="preview-feedback" data-preview-feedback role="status" aria-live="polite" hidden><span class="preview-spinner" aria-hidden="true"></span><strong data-preview-feedback-title></strong><button data-action="cancelSubjectMaskDetection" type="button" hidden>取消偵測</button><button data-action="setupRAWDecoder" type="button" hidden>安裝 RAW 解碼器</button><button data-action="retryPreview" type="button" hidden>重新載入預覽</button></div>'),
       state.hasImage ? '<span class="canvas-hint">' + renderHelp(L.text("滾輪可放大縮小，放大後按住滑鼠左鍵拖曳移動；按「符合視窗」還原。按住空白鍵或右下角的比較按鈕可看原圖。"), L.text("原圖比較")) + L.html('</span><div class="canvas-actions"><button class="canvas-export" data-action="saveImage" type="button" title="匯出照片（⌘S）"') + (!state.canSave || photoIsBusy(state) ? ' disabled' : '') + '>' + iconSvg("exportImage") + L.html('匯出</button><div class="zoom-controls"><button data-zoom="zoomOut" aria-label="縮小" title="縮小（⌘−）">−</button><button data-zoom="zoomFit" title="符合視窗（⌘0）">符合視窗</button><button data-zoom="zoomIn" aria-label="放大" title="放大（⌘+）">＋</button></div></div>') : '<span class="canvas-hint">' + renderHelp(L.text("影像處理皆在這部 Mac 上完成。"), L.text("本機處理")) + '</span>',
-      '</footer>', renderPhotoDirectory(), '</div>',
+      '</footer>', heldPhotoDirectory ? '<div data-held-directory></div>' : renderPhotoDirectory(), '</div>',
       L.html('<aside class="adjustment-pane" aria-label="影像調整" data-scroll-region="adjustments"') + (sourceBrushEditing() ? ' inert' : '') + '>',
       L.html('<div class="inspector-heading"><span class="eyebrow">沖洗</span><div class="inspector-heading-row"><h2>影像調整</h2>'),
       L.html('<div class="inspector-actions"><button class="preview-ai-button adjustment-reset-button" data-action="resetAdjustments" type="button" title="回到原片，並將影像、裁切、外框與日期調整恢復預設。"') + (!state.hasImage || photoIsBusy(state) ? ' disabled' : '') + L.html('>恢復預設值</button>'),
@@ -1113,6 +1135,7 @@
       bindPhotoDirectoryEvents();
       fitPreviewImage();
     }
+    markPhotoDirectory();
     updateThumbnailArrows();
   };
 
@@ -1611,6 +1634,7 @@
     sections.push(renderRange(L.text("彩色比例"), "grainChroma", value("grainChroma", 0), 0, 100, 1, "", null, monochrome));
     sections.push(renderRange(L.text("片幅長邊"), "filmWidthMM", value("filmWidthMM", 36), 8, 120, 1, " mm", L.text("以毫米指定曝光片幅長邊；同樣輸出尺寸下，片幅越大，顆粒及光學散射尺度越小。"), false));
     sections.push(renderRange(L.text("粒徑分布"), "grainDistribution", value("grainDistribution", 0), 0, 100, 1, "", L.text("增加大小晶體的分布寬度，並校正平均覆蓋面積；需啟用顆粒。"), false));
+    sections.push(renderRange(L.text("乳劑分層"), "grainLayering", value("grainLayering", 0), 0, 100, 1, "", L.text("讓暗部由粗晶體、亮部由細晶體構成，平均亮度不變；0 為各階調粒徑相同，需啟用顆粒。"), false));
     sections.push(renderRange(L.text("乳劑解析力衰減"), "emulsionMTF", value("emulsionMTF", 0), 0, 100, 1, "", L.text("模擬片種與色層的光學細節衰減；0 保留原始解析力。"), false));
     sections.push('</div><div class="film-section">');
     sections.push(renderRange(L.text("色層感光差異"), "layerResponse", value("layerResponse", 0), 0, 100, 1, "", L.text("各感色層使用獨立暗部、斜率與高光曲線；0 保留原曲線。"), !filmStock || monochrome));
@@ -1775,7 +1799,7 @@
       halationBase: "halationAmount"
     };
     if (parents[key]) return !(adjustment[parents[key]] > 0);
-    if (["grainSize", "grainClumping", "grainChroma", "grainDistribution", "filmWidthMM"].indexOf(key) < 0) return false;
+    if (["grainSize", "grainClumping", "grainChroma", "grainDistribution", "grainLayering", "filmWidthMM"].indexOf(key) < 0) return false;
     // Zone grain can remain active with global grain at zero. Substrate return
     // also samples the emulsion's crystal field, even with all grain amounts off.
     var emulsionActive = ["grain", "highlightGrain", "midtoneGrain", "shadowGrain", "halationAmount"].some(function (field) {
@@ -2355,6 +2379,16 @@
         if (!photoIsBusy(state)) flushPhotoEdits('showRecentPhotoDirectories', {menuAnchor: menuPosition(event)});
       });
     });
+    if (heldPhotoDirectory) {
+      // 節點離開文件時捲動位置會歸零；其餘事件仍在原節點上。
+      var heldList = heldPhotoDirectory.querySelector('.photo-thumbnail-list');
+      if (heldList) heldList.scrollLeft = Math.max(0, Number(thumbnailViewport.left) || 0);
+      heldPhotoDirectory = null;
+      focusPendingDirectoryPhoto();
+      updateThumbnailArrows();
+      return;
+    }
+    markPhotoDirectory();
     var displaySelect = app.querySelector('#photoDisplayMode');
     if (displaySelect) displaySelect.addEventListener('change', function () {
       photoDisplayMode = displaySelect.value;
@@ -4112,7 +4146,9 @@
     adjustmentInteraction = {
       style: state.selectedStyle,
       photoGeneration: state.photoGeneration,
-      interactionID: String(Date.now()) + ":" + (++adjustmentInteractionSequence)
+      interactionID: String(Date.now()) + ":" + (++adjustmentInteractionSequence),
+      // 未裁切來源沒有顯示時，拖曳期間不必另外顯影一次。
+      editorVisible: sourceBrushEditing() || isCropEditorVisible(currentAdjustment())
     };
     post("beginAdjustmentPreview", adjustmentInteraction);
   }

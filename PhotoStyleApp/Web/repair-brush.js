@@ -12,7 +12,8 @@
       return '<button type="button" class="photo-directory-button" data-repair-action="' + action + '"' + (disabled ? ' disabled' : '') + '>' + escape(text(label)) + '</button>';
     }
     this.toolbar = function () {
-      return '<button type="button" class="photo-directory-button repair-toggle" data-repair-toggle title="' + escape(text('修復筆刷：塗抹後移除物件並補齊背景；首次使用需下載本機模型。')) + '" aria-label="' + escape(text('修復筆刷')) + '" aria-pressed="' + active() + '"' + (!state().hasImage || busy() ? ' disabled' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 3 6 6-11 11H4l-2-2 13-15Zm-8 9 6 6M10 20h11"/></svg></button>';
+      // 編輯來源在成品之後備妥；在此之前不開啟空白的編輯畫面。
+      return '<button type="button" class="photo-directory-button repair-toggle" data-repair-toggle title="' + escape(text('修復筆刷：塗抹後移除物件並補齊背景；首次使用需下載本機模型。')) + '" aria-label="' + escape(text('修復筆刷')) + '" aria-pressed="' + active() + '"' + (!state().hasImage || busy() || !active() && !state().repairSourceImage ? ' disabled' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 3 6 6-11 11H4l-2-2 13-15Zm-8 9 6 6M10 20h11"/></svg></button>';
     };
     this.panel = function () {
       if (!active()) return '';

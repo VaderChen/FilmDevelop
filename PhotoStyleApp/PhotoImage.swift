@@ -51,7 +51,7 @@ enum PhotoExportFormat: String, CaseIterable {
 
 /// A photo is measured in pixels, independent of a window's Retina backing scale.
 /// Decode EXIF orientation once so previews, crops and exports share coordinates.
-struct PhotoImage {
+struct PhotoImage: Sendable {
     static let previewMaxPixel: CGFloat = 1024
     let cgImage: CGImage?
     /// Scene-referred RAW needs display mapping once. Storage depth is independent.
@@ -66,11 +66,22 @@ struct PhotoImage {
     var softwareRAWPreview: (linear: CGImage, display: CGImage)?
     /// 預覽可只解碼半尺寸感光資料；編輯座標與輸出規格仍使用完整尺寸。
     var decodedSourceSize: CGSize?
+    /// 互動預覽固定使用的長邊：拖曳中與放開後各一份。
+    static let processingSizes: [CGFloat] = [2048, previewMaxPixel]
+    /// 解碼時已逐份縮好的處理圖；有值時本身不再帶有原尺寸像素。
+    var processingPreviews: [ProcessingPreview] = []
+    struct ProcessingPreview: Sendable {
+        let maxPixel: CGFloat
+        let image: PhotoImage
+    }
 
     func processingPreview(maxPixel: CGFloat) -> PhotoImage {
+        if let prepared = processingPreviews.first(where: { $0.maxPixel == maxPixel }) { return prepared.image }
         guard let preview = softwareRAWPreview else { return resizedForWebPreview(maxPixel: maxPixel) }
         var result = PhotoImage(cgImage: preview.linear)
         result.cameraOriginal = preview.display
+        // 靜止預覽沿用半尺寸解碼；拖曳用的小圖須真正縮小，否則每一格都以半尺寸運算。
+        if maxPixel <= Self.previewMaxPixel { result = result.resizedForWebPreview(maxPixel: maxPixel) }
         result.rawDecoderBackend = .software
         return result
     }
@@ -242,9 +253,9 @@ struct PhotoImage {
         return result
     }
 
-    func resized(to target: CGSize) -> PhotoImage {
+    func resized(to target: CGSize, reading pixels: CIImage? = nil) -> PhotoImage {
         guard let cgImage, size.width > 0, size.height > 0 else { return self }
-        let image = CIImage(cgImage: cgImage).transformed(by: CGAffineTransform(
+        let image = (pixels ?? CIImage(cgImage: cgImage)).transformed(by: CGAffineTransform(
             scaleX: max(1, target.width.rounded()) / size.width,
             y: max(1, target.height.rounded()) / size.height
         ))
@@ -263,6 +274,13 @@ struct PhotoImage {
         guard longest > maxPixel else { return self }
         let factor = maxPixel / longest
         return resized(to: CGSize(width: size.width * factor, height: size.height * factor))
+    }
+
+    /// 結果與 resizedForWebPreview 相同，但由已在 GPU 可讀記憶體中的同一份像素取樣，省去上傳；
+    /// 不需縮小時也回傳獨立副本，因為來源記憶體稍後會被覆寫。
+    func resizedForWebPreview(maxPixel: CGFloat, reading pixels: CIImage) -> PhotoImage {
+        let factor = min(1, maxPixel / max(size.width, size.height))
+        return resized(to: CGSize(width: size.width * factor, height: size.height * factor), reading: pixels)
     }
 
     /// AppKit text and frame drawing use a top-left coordinate system, like the crop UI.

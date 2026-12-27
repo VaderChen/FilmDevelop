@@ -11,6 +11,7 @@
   window.handleBatchExportProgress=function(payload){nativeBatch(payload);batches.push(Object.assign({},payload,{visible:!document.getElementById('busyDialog').hidden,count:document.getElementById('batchExportCount').textContent,value:document.getElementById('batchExportProgress').value}));};
   window.runtime.EventsOn('filmdevelop:reply',reply=>{
     if(reply.function==='handleNativeState') {latest=Object.assign(latest,reply.payload);cancellingSeen=cancellingSeen||!!latest.isCancellingComputation;}
+    if(reply.function==='handlePhotoDirectoryState') latest.photoDirectory=reply.payload;
     if(reply.function==='handleFocusDirectoryPhoto') focuses.push(reply.payload);
     if(reply.function==='handleNativeToast') toasts.push(reply.payload.message);
   });

@@ -7,10 +7,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"time"
 
 	"github.com/VaderChen/FilmDevelop/internal/photos"
 	"github.com/VaderChen/FilmDevelop/internal/storage"
 )
+
+const thumbnailUpdateInterval = 60 * time.Millisecond
 
 type thumbnailWork struct {
 	cancel context.CancelFunc
@@ -85,7 +89,7 @@ func (a *App) openDirectory(path, preferred string) error {
 		a.imageKey = ""
 		a.sourcePreview = ""
 		a.cropPreview = ""
-		a.liquifyPreview = ""
+		a.liquifyPreview, a.liquifyPending = "", false
 		a.outputPreview = ""
 		a.loadingPreview = ""
 		a.sourceWidth = 0
@@ -171,11 +175,48 @@ func (a *App) directoryPayload() object {
 		"isScanning": a.directoryScanning, "isLoadingThumbnails": len(a.thumbnailWork) > 0, "message": a.directoryMessage}
 }
 
-func (a *App) directoryState() {
+func (a *App) directoryState() { a.publishDirectory(true) }
+
+// force 為 false 時，前端已持有相同內容就不重送。
+func (a *App) publishDirectory(force bool) {
+	// 與完整狀態共用發布順序，記錄的內容才等於前端實際持有的目錄。
+	a.stateMu.Lock()
+	defer a.stateMu.Unlock()
 	a.mu.Lock()
-	payload := a.directoryPayload()
+	payload := snapshotJSON(a.directoryPayload()).(object)
+	ready := a.uiReady
 	a.mu.Unlock()
+	if !force && reflect.DeepEqual(payload, a.sentLists["photoDirectory"]) {
+		return
+	}
+	if ready {
+		a.sentLists["photoDirectory"] = payload
+	}
 	a.reply("handlePhotoDirectoryState", payload)
+}
+
+// 暖快取的縮圖會在數毫秒內接連完成；合併成一次更新，避免每張都重送整個目錄。
+func (a *App) queueDirectoryState() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.directoryQueued {
+		return
+	}
+	a.directoryQueued = true
+	a.workers.Add(1)
+	go func() {
+		defer a.workers.Done()
+		select {
+		case <-time.After(thumbnailUpdateInterval):
+		case <-a.ctx.Done():
+		}
+		a.mu.Lock()
+		a.directoryQueued = false
+		a.mu.Unlock()
+		if a.ctx.Err() == nil {
+			a.directoryState()
+		}
+	}()
 }
 
 func (a *App) requestThumbnails(ids []string) error {
@@ -215,7 +256,7 @@ func (a *App) requestThumbnails(ids []string) error {
 		a.startThumbnail(entry)
 	}
 	a.mu.Unlock()
-	a.directoryState()
+	a.publishDirectory(false)
 	return nil
 }
 
@@ -291,7 +332,7 @@ func (a *App) loadThumbnail(ctx context.Context, entry photos.Entry, revision ui
 		a.thumbnailFailed[entry.ID] = true
 	}
 	a.mu.Unlock()
-	a.directoryState()
+	a.queueDirectoryState()
 	if showPreview {
 		a.state()
 	}

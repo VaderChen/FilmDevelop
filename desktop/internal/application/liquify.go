@@ -37,6 +37,9 @@ func (a *App) liquifySource() string {
 	if a.liquifyPreview != "" {
 		return a.liquifyPreview
 	}
+	if a.liquifyPending {
+		return "" // cropPreview 已套用液化，拿來當來源會重複變形。
+	}
 	return a.cropPreview
 }
 

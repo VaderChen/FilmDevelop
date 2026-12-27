@@ -99,13 +99,17 @@ try:
             assert reply['kind']=='result',reply
             result=reply['payload'];break
         timing=result['timing']
-        assert timing['sourceCacheHit']==(name not in ['cold','same-path-changed','lens-setting']), (name,timing)
+        # 備妥各尺寸後就釋放原尺寸來源；全解析預覽因此需要重新解碼。
+        assert timing['sourceCacheHit']==(name not in ['cold','crop-full','same-path-changed','lens-setting']), (name,timing)
         if name.startswith('tone-') or name in ('low-strength-tone','monochrome-tone'): assert timing['stageCacheHits'] > 0, (name,timing)
-        if name in ('cold','prefix-white-balance','prefix-grain','prefix-default','monochrome','exposure','live','crop-policy','crop-backend','crop-full','crop-repair','crop-repair-changed','crop-saved-mask-changed','same-path-changed','lens-setting'):
+        if name in ('cold','prefix-white-balance','prefix-grain','monochrome','exposure','live','crop-policy','crop-backend','crop-full','crop-repair','crop-repair-changed','crop-saved-mask-changed','same-path-changed','lens-setting'):
             assert timing['stageCacheHits'] == 0, (name,timing)
         if name=='low-strength-tone': assert timing['stageCacheHits'] == 2, (name,timing)
+        # 改回預設配方時，底片成像前的快取點仍在，不必重算。
+        if name=='prefix-default': assert timing['stageCacheHits'] == 1, (name,timing)
         if name=='exposure': assert timing['comparisonCacheHit']
-        if name=='live': assert not timing['processingCacheHit']
+        # 拖曳用的小圖在開啟照片時一併備妥。
+        if name=='live': assert timing['processingCacheHit'], (name,timing)
         if name in ('settled-again','live-again'):
             assert timing['processingCacheHit'] and timing['comparisonCacheHit'], (name,timing)
         if name=='crop': assert not timing['comparisonCacheHit']

@@ -74,6 +74,7 @@ type App struct {
 	emit                func(string, any)
 	cropPreview         string
 	liquifyPreview      string
+	liquifyPending      bool // 成品已發布，但這張照片還沒有未液化的編輯圖。
 	sentLiquifyRevision string
 	sentLiquify         bool
 	liquifyRevisionMesh *json.RawMessage
@@ -105,6 +106,8 @@ type App struct {
 	preferencesMu                sync.Mutex
 	stateMu                      sync.Mutex
 	sentPreviewImages            map[string]string
+	sentLists                    object // 由 stateMu 保護：前端目前持有的目錄與底片清單。
+	directoryQueued              bool   // 由 mu 保護：已排定下一次縮圖更新。
 	previewResults               previewResultCache
 	openMu                       sync.Mutex
 	workers                      sync.WaitGroup
@@ -156,7 +159,7 @@ func New(binary string) (*App, error) {
 		return nil, err
 	}
 	app := &App{services: services, commands: make(chan object, 128), ready: make(chan struct{}),
-		recipes: make(map[string]contract.Recipe), defaults: make(map[string]contract.Recipe), catalog: object{"styles": []any{}},
+		sentLists: object{}, recipes: make(map[string]contract.Recipe), defaults: make(map[string]contract.Recipe), catalog: object{"styles": []any{}},
 		ui: make(map[string]object), defaultUI: make(map[string]object), selected: "original", generation: identifier(),
 		exportSettings: defaultExportSettings(), computeBackend: "system", rawDecoder: "system"}
 	app.store, err = storage.New()
@@ -525,7 +528,20 @@ func (a *App) sendState(full bool) {
 	}
 	a.sentLiquify, a.sentLiquifyRevision = true, liquifyRevision
 	payload = snapshotJSON(payload).(object)
+	ready := a.uiReady
 	a.mu.Unlock()
+	// 目錄含可視縮圖，底片清單含全部提示詞；內容沒變就由前端沿用上次收到的值。
+	// 介面就緒前送出的狀態可能沒有人接收，不能當成前端已持有。
+	for _, key := range []string{"photoDirectory", "styles"} {
+		value := payload[key]
+		if !full && reflect.DeepEqual(value, a.sentLists[key]) {
+			delete(payload, key)
+			continue
+		}
+		if ready {
+			a.sentLists[key] = value
+		}
+	}
 	a.reply("handleNativeState", payload)
 	a.requestNativeFile()
 }
@@ -899,7 +915,7 @@ func (a *App) openImage(path string) error {
 	a.generation = identifier()
 	a.sourcePreview = ""
 	a.cropPreview = ""
-	a.liquifyPreview = ""
+	a.liquifyPreview, a.liquifyPending = "", false
 	a.skipSubject = false
 	a.forceSubject = false
 	a.interaction = ""
@@ -1095,6 +1111,9 @@ func (a *App) job(path string, recipe contract.Recipe, preview bool) contract.Re
 			job.Policy.FullResolution = false
 			job.PreviewMaxPixel, job.Output.MaxPixel = 1024, 1024
 		}
+		if !a.adjustmentPreview.editorVisible {
+			job.EditorImage = &editorImageOmit
+		}
 	}
 	return job
 }
@@ -1194,6 +1213,7 @@ func (a *App) startPreviewMode(computeSwitch, live bool, epoch uint64) {
 			a.mu.Unlock()
 			if found && ctx.Err() == nil {
 				a.previewDone(revision, cached.output, cached.result, nil)
+				a.finishEditorImages(ctx, revision, cacheJob, cacheKey, cached.result)
 				return
 			}
 		}
@@ -1235,6 +1255,9 @@ func (a *App) startPreviewMode(computeSwitch, live bool, epoch uint64) {
 			}
 		}
 		a.previewDone(revision, output, result, err)
+		if err == nil && !live {
+			a.finishEditorImages(ctx, revision, cacheJob, cacheKey, result)
+		}
 	}()
 }
 
@@ -1278,15 +1301,7 @@ func (a *App) previewDone(revision uint64, output string, result json.RawMessage
 			a.sourcePreview = source
 		}
 		delete(a.renderInfo, "sourceImage")
-		if crop, ok := a.renderInfo["cropImage"].(string); ok {
-			a.cropPreview = crop
-		}
-		delete(a.renderInfo, "cropImage")
-		a.liquifyPreview = ""
-		if source, ok := a.renderInfo["liquifyImage"].(string); ok {
-			a.liquifyPreview = source
-		}
-		delete(a.renderInfo, "liquifyImage")
+		a.adoptEditorImages(a.renderInfo)
 		var info struct{ SourceWidth, SourceHeight int }
 		_ = json.Unmarshal(result, &info)
 		a.sourceWidth = info.SourceWidth

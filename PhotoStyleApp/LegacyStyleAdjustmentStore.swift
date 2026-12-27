@@ -293,6 +293,7 @@ enum PhotoAdjustmentWebPayload {
             "couplerRadius": adjustment.filmEffects.couplerRadius,
             "filmWidthMM": adjustment.filmEffects.filmWidthMM,
             "grainDistribution": adjustment.filmEffects.grainDistribution,
+            "grainLayering": adjustment.filmEffects.grainLayering ?? 0,
             "emulsionMTF": adjustment.filmEffects.emulsionMTF,
             "paperScatter": adjustment.filmEffects.paperScatter,
             "paperWhite": adjustment.filmEffects.paperWhite,

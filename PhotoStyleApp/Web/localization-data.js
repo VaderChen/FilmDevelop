@@ -289,6 +289,8 @@ window.PhotoLocalizationData = {
   "以毫米指定曝光片幅長邊；同樣輸出尺寸下，片幅越大，顆粒及光學散射尺度越小。": ["Exposed film long edge in millimeters. Larger formats produce smaller grain and optical scattering at the same output size.", "露光面の長辺を mm で指定。同じ出力寸法では、大きいフォーマットほど粒子と光学散乱が小さくなります。", "노출 필름의 긴 변을 mm로 지정합니다. 같은 출력 크기에서 판형이 클수록 입자와 광학 산란이 작아집니다."],
   "粒徑分布": ["Grain size distribution", "粒径分布", "입자 크기 분포"],
   "增加大小晶體的分布寬度，並校正平均覆蓋面積；需啟用顆粒。": ["Widens crystal sizes while normalizing mean covered area. Requires grain.", "平均被覆面積を補正しながら結晶の粒径分布を広げます。粒子の有効化が必要です。", "평균 피복 면적을 보정하면서 결정 크기 분포를 넓힙니다. 입자 효과가 필요합니다."],
+  "乳劑分層": ["Emulsion layering", "乳剤の層構造", "유제 층 구조"],
+  "讓暗部由粗晶體、亮部由細晶體構成，平均亮度不變；0 為各階調粒徑相同，需啟用顆粒。": ["Builds shadows from coarse crystals and highlights from fine ones without changing mean brightness. 0 keeps one crystal size for every tone. Requires grain.", "平均の明るさを変えずに、暗部を粗い結晶、明部を細かい結晶で構成します。0 では全階調が同じ粒径です。粒子の有効化が必要です。", "평균 밝기를 바꾸지 않고 어두운 영역은 굵은 결정, 밝은 영역은 고운 결정으로 구성합니다. 0이면 모든 톤의 결정 크기가 같습니다. 입자 효과가 필요합니다."],
   "乳劑解析力衰減": ["Emulsion resolution loss", "乳剤の解像力低下", "유제 해상력 감소"],
   "模擬片種與色層的光學細節衰減；0 保留原始解析力，數值不是實測 MTF。": ["Approximates detail loss by stock and color layer. Zero preserves resolution. Values are not measured MTF.", "銘柄と色層による細部の減衰を近似。0 は元の解像力を維持。実測 MTF 値ではありません。", "필름과 색층별 세부 감소를 근사합니다. 0은 해상력을 유지하며 실측 MTF 값이 아닙니다."],
   "紙基散射": ["Paper scattering", "印画紙の散乱", "인화지 산란"],
