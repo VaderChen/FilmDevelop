@@ -4,6 +4,16 @@
 
 <!-- 由 scripts/release_notes.py 產生；請修改 history.json。 -->
 
+## 1.26.1227 build 1704
+
+相較版本：**1.26.1004 build 1004**。
+
+- **改善 · macOS**：降低匯出與預覽的記憶體峰值：匯出只解碼該次需要的 RAW 顯影，並提早釋放來源影像。2,400 萬像素 NEF 的匯出峰值約減少 24–47%，輸出維持不變；部分底片匯出時間約增加 1–4%。
+- **改善 · Windows**：加快沒有可用 Vulkan 時的底片與數位風格運算，並減少影像處理的暫存記憶體；配方、操作與輸出維持不變。
+- **改善 · Windows**：降低大尺寸照片匯出的記憶體用量：RAW 已有相機顯影時不再多複製一份影像，並在編碼前先釋放來源。
+
+[原始碼差異](https://github.com/VaderChen/FilmDevelop/compare/v1.26.1004-build-1004...v1.26.1227-build-1704) · [驗證紀錄](https://github.com/VaderChen/FilmDevelop/blob/v1.26.1227-build-1704/desktop/RESTORATION.md)
+
 ## 1.26.1004 build 1004
 
 相較版本：**1.26.1004 build 0036**。

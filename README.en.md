@@ -8,7 +8,7 @@ Give your photos a film look you love. Pick a film, adjust exposure, color and g
 
 ## Get the app
 
-[Download for Mac and Windows](https://github.com/VaderChen/FilmDevelop/releases/latest). Version **1.26.1004 build 1004**; Windows is labeled **Beta**.
+[Download for Mac and Windows](https://github.com/VaderChen/FilmDevelop/releases/latest). Version **1.26.1227 build 1704**; Windows is labeled **Beta**.
 
 Mac requires Apple Silicon and macOS 14+. Open the DMG and drag FilmDevelop into Applications. This release’s DMG and included app are Developer ID signed, Apple notarized and stapled. Windows requires Windows 10/11 x64 and WebView2. Fully extract the x64 portable ZIP and run FilmDevelop.exe. The VC++ x64 Runtime is included; the app is not Authenticode signed.
 
@@ -19,12 +19,11 @@ The old Swift Mac app can upgrade through Check for Updates. The FilmYourPhoto b
 <!-- release-summary:start -->
 ## What changed
 
-Compared with: **1.26.1004 build 0036**。
+Compared with: **1.26.1004 build 1004**。
 
-- **Added**：Add a liquify brush to the left of the repair brush, with local push and restore modes, radius and strength controls. Strokes support undo/redo, persist when reopening photos and apply to full-resolution exports without downloading a model.
-- **Added**：Hold Shift and scroll to resize liquify and repair brushes: up increases and down decreases the size, with synchronized sliders and cursors. Existing limits are preserved, and resizing does not add an edit to history.
-- **Improved**：Unify photo-toolbar dropdown heights, spacing, arrows and focus styling for all four languages. Correct the dark-theme backgrounds of the liquify and repair toolbars.
-- **Improved**：Optimize liquify validation, serialization, history and native sampling at function level. Reuse undeformed source pixels and immutable meshes to reduce repeated decoding, allocations and local-stroke scratch storage while preserving brush behavior and floating-point color precision.
+- **Improved · macOS**：Lower peak memory for exports and previews: exports decode only the RAW rendition they need and release the source image earlier. Peak memory for 24-megapixel NEF exports drops by about 24–47% with unchanged output; some film exports take about 1–4% longer.
+- **Improved · Windows**：Speed up film and digital-look processing when Vulkan is unavailable, and reduce temporary memory used for image processing. Recipes, controls and output are unchanged.
+- **Improved · Windows**：Use less memory when exporting large photos: skip an extra image copy when a RAW file already has its camera rendition, and release the source before encoding.
 
 [Full changelog](CHANGELOG.en.md)
 <!-- release-summary:end -->

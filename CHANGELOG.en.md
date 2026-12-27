@@ -4,6 +4,16 @@
 
 <!-- 由 scripts/release_notes.py 產生；請修改 history.json。 -->
 
+## 1.26.1227 build 1704
+
+Compared with: **1.26.1004 build 1004**。
+
+- **Improved · macOS**：Lower peak memory for exports and previews: exports decode only the RAW rendition they need and release the source image earlier. Peak memory for 24-megapixel NEF exports drops by about 24–47% with unchanged output; some film exports take about 1–4% longer.
+- **Improved · Windows**：Speed up film and digital-look processing when Vulkan is unavailable, and reduce temporary memory used for image processing. Recipes, controls and output are unchanged.
+- **Improved · Windows**：Use less memory when exporting large photos: skip an extra image copy when a RAW file already has its camera rendition, and release the source before encoding.
+
+[Source comparison](https://github.com/VaderChen/FilmDevelop/compare/v1.26.1004-build-1004...v1.26.1227-build-1704) · [Validation record](https://github.com/VaderChen/FilmDevelop/blob/v1.26.1227-build-1704/desktop/RESTORATION.md)
+
 ## 1.26.1004 build 1004
 
 Compared with: **1.26.1004 build 0036**。
