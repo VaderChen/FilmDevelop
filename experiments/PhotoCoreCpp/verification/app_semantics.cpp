@@ -127,7 +127,7 @@ int main(int argc,char **argv){try{
  }
  auto reduced=film_cpu::denoise(source,1);double before=0,after=0;for(size_t y=10;y<85;++y)for(size_t x=10;x<110;++x){size_t i=y*width+x;before+=std::pow(source.pixels[i].r-source.pixels[i-1].r,2);after+=std::pow(reduced.pixels[i].r-reduced.pixels[i-1].r,2);}require(after<before*.5,"降噪未降低高頻噪聲");
  auto noBlur=film_cpu::background_blur(source,subject,depth,0,true);require(noBlur.pixels.size()==source.pixels.size() && std::memcmp(noBlur.pixels.data(),source.pixels.data(),source.pixels.size()*sizeof(Pixel))==0,"零強度仍套用散景");
- bool focus=false;auto mask=filmdevelop::depth_blur_mask(subject,&depth,.8,&focus);require(focus && mask.pixels[height/2*width+width/2].r==0,"景深焦平面未保持清晰");
+ bool focus=false;auto mask=filmdevelop::depth_blur_mask(subject,depth,.8,&focus);require(focus && mask.pixels[height/2*width+width/2].r==0,"景深焦平面未保持清晰");
  auto blurred=film_cpu::background_blur(source,subject,mask,.8,focus);require(std::abs(blurred.pixels[height/2*width+width/2].r-source.pixels[height/2*width+width/2].r)<1e-6,"主體中心被模糊");
  for(const auto &frame:{"whitePaperThin","whitePaperWide","whitePaperPolaroid","blackLine","filmStrip","cleanInset"}){
   auto a=neutral;a["frameEnabled"]=true;a["frameStyle"]=frame;auto framed=filmdevelop::decorate(source,a);filmdevelop::FrameGeometry expected(width,height,a);require(framed.width==expected.width && framed.height==expected.height,"外框尺寸不符");require(framed.width>width && framed.height>height,"外框未增加畫布");}
