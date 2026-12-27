@@ -67,14 +67,14 @@ Apple M4 Pro（12 核心）、Apple clang、`-O3`。基線與新版交錯三輪�
 - `render-equivalence.py`：699 例與 build 1004 逐位元一致，涵蓋 38 種底片、配方組合、極小與狹長尺寸、透明邊界、裁切、液化、修補、外框、日期，以及濾波與膚色函式；其中 4 例為無效參數，錯誤訊息相同。
 - `pixel-transfer.cpp`：33 組一致，含全部 65,536 種 16 bit 數值。
 - AddressSanitizer／UndefinedBehaviorSanitizer：699 例。ThreadSanitizer：約 250 例，涵蓋各個平行路徑。均無回報。
-- CTest 全部通過。MinGW-w64 可編譯 `codec.cpp`、共用核心與驗證程式；`main.cpp` 只做語法檢查。
+- CTest 全部通過。MinGW-w64 已建置完整 Windows 引擎與封裝；同一份 C++ 在 Mac 以 MoltenVK 執行的 19 項測試也通過。
 - macOS：7 種匯出、6 種預覽，以及 5 張照片（NEF、JPG、PNG、HEIC）共 45 個預覽步驟，成品與中繼資料均相同。
 - 既有測試 `preview-cache-smoke.py`（33 項）、`macos-resource-smoke.py`（77 項，含 Vulkan）與 `raw-preview-smoke.py`（軟體 RAW）以原驗收條件通過。
 - `export-windows-*-data.py` 重新匯出後，色彩與框圖數值檔全部不變，只更新 manifest 的來源雜湊。
 
 新建置的 macOS 引擎**第一次**執行時，系統會編譯著色器與模型：少數風格差 1/65535，主體偵測約需 10 秒。build 1004 的程式碼換上新的識別碼也有相同現象，再次執行即一致。
 
-**尚未驗證：** 沒有在實際 Windows 執行，也沒有建置完整 Windows 引擎或 MSVC 版本；C++ 表格是同一份程式在 macOS 的結果，不是 Windows 的速度。發布前應在 Windows 執行 `windows-semantics-smoke.ps1`、`windows-film-smoke.ps1`，並比對 CPU 與 Vulkan 匯出。
+**尚未驗證：** build 1704 發布時仍沒有在實際 Windows 執行，也沒有 MSVC 版本；C++ 表格是同一份程式在 macOS 的結果，不是 Windows 的速度。後續應在 Windows 執行 `windows-semantics-smoke.ps1`、`windows-film-smoke.ps1`，並比對 CPU 與 Vulkan 匯出。
 
 ## 重現方式
 

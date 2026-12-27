@@ -1006,4 +1006,22 @@ Windows 仍為未簽 Authenticode 的 Beta，本輪實機為 Windows 10／GTX 10
 
 C++ 管線 699 例與 build 1004 逐位元一致；macOS 7 種匯出、6 種預覽及 45 個預覽步驟的成品相同。耗時表來自 macOS，不是 Windows 的速度。完整方法、數據與限制見[最佳化紀錄](../engine/verification/cpu-pipeline-optimization.md)。
 
-正式簽章、公證、封裝與實機結果於本輪驗證完成後補入。
+正式成品驗證（**Windows 未在實機執行**）：
+
+| 驗證項目 | 結果 |
+| --- | --- |
+| macOS 正式 DMG | 標準與舊 Swift 升級相容包均通過 Developer ID 簽章、Apple 公證、票證與 Gatekeeper。標準 DMG 掛載後可隔離啟動；原片、液化、Portra 400、Classic Chrome 共 7 份原尺寸匯出（含 2,400 萬像素 NEF）與 build 1004 正式 DMG 逐位元組相同。 |
+| macOS 實際介面 | 真實 Wails 一般操作 56 項、液化兩次啟動 38 項通過，重開前後的 1536×1024 PNG 逐位元組相同。引擎 Smoke 16 項通過；其中契約往返的比對沿用液化加入前的欄位，build 1004 也不相符，本輪略過多出的空白液化欄位後比較。 |
+| Go 與封裝 | 12 個 internal 套件 race 與 vet、發布流程 4 項、Windows 封裝 11 項通過；Mac 標準／相容／Windows 共 110／116／170 個檔案通過私密資料稽核。 |
+| Windows 正式 ZIP | 完整引擎交叉編譯成功，170 個檔案的雜湊、x64 相依與解壓內容核對通過。**沒有在 Windows 啟動，也沒有執行 CPU、Vulkan、RAW、WebView2 或更新測試。** |
+| CPU／Vulkan 替代檢查 | 同一份 C++ 在 Mac（MoltenVK）執行 19 項測試通過，含主體、景深、降噪與光學的 CPU／Vulkan 比對；289 組配方的 Vulkan 結果與 build 1004 相同。這不能取代 Windows 實機。 |
+
+| 正式附件 | 大小 | SHA-256 |
+| --- | ---: | --- |
+| `FilmDevelop-1.26.1227-build1704-macos-arm64.dmg` | 87,422,973 bytes | `76f820a680a44b522219205b39eb4f6edae2291d2a6038a4185b3e3a5d86e439` |
+| `FilmYourPhoto-1.26.1227-build-1704-arm64.dmg` | 92,585,547 bytes | `ffabfe6c047c215100bf3ca51297c32c27006a5b78414bd5df6cfe8f4d728d30` |
+| `FilmDevelop-1.26.1227-build1704-windows-x64-portable.zip` | 315,623,793 bytes | `ff83d33e91124696027c06e849177c1668daa06ed002028ba245f6c43485415e` |
+
+Mac 成品來源為 `788cdd9`，Windows 成品來源為 `a3a0238`；兩者只差一支不隨產品發布的驗證程式，產品程式、版本及說明相同，建置時工作目錄乾淨。封裝後僅更新驗證文件。Release 隨附 `SHA256SUMS.txt` 與 `release-validation.json`，完整證據保留於本機 `build/speed-release-20261227/`。
+
+Windows 仍為未簽 Authenticode 的 Beta。本輪也沒有在 macOS 14–26 實機測試，沒有執行 MLX／GGUF 模型推論。
