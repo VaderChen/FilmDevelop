@@ -36,8 +36,8 @@ template<class Work> void parallel(size_t count,unsigned workers,Work work) {
     for(auto& t:threads)t.join();
 }
 
-// Pinned to LibRaw 0.22.2. Only final packing is parallel: demosaic and the
-// X-Trans single-thread safety policy are unchanged. Gamma setup follows
+// Pinned to LibRaw 0.22.2. This class parallelises final packing only; the
+// demosaic loops are covered by patches/demosaic-parallel.patch. Gamma setup follows
 // LibRaw's copy_mem_image fixed-brightness contract. Other settings fall back
 // to the public API. The source image is immutable while workers run.
 class CpuRaw : public LibRaw {

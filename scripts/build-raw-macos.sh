@@ -20,7 +20,7 @@ with (build / 'build.lock').open('w') as lock:
     digest.update((root / 'scripts/build-raw-dependencies.py').read_bytes())
     for library in dependencies['libraries']:
         digest.update(pathlib.Path(library).read_bytes())
-    inputs = [root / 'scripts/build-raw-macos.sh'] + sorted(p for d in ('src', 'Mapping') for p in (vendor/d).rglob('*') if p.is_file() and not p.name.startswith('.') and not p.name.endswith('.bak'))
+    inputs = [root / 'scripts/build-raw-macos.sh'] + sorted(p for d in ('src', 'Mapping', 'patches') for p in (vendor/d).rglob('*') if p.is_file() and not p.name.startswith('.') and not p.name.endswith('.bak'))
     for p in inputs:
         digest.update(str(p.relative_to(root)).encode()); digest.update(p.read_bytes())
     fingerprint = digest.hexdigest()
@@ -47,6 +47,10 @@ with (build / 'build.lock').open('w') as lock:
                 raise SystemExit('Unexpected LibRaw archive member')
         tar.extractall(build)
     source = build/'LibRaw-0.22.2'
+    # 封存檔每次重新解開，因此修補一定套在核對過雜湊的原始版本上。
+    patches = sorted((vendor/'patches').glob('*.patch'))
+    for patch in patches:
+        subprocess.run(['/usr/bin/patch','-p1','--batch','--forward','-d',str(source),'-i',str(patch)],check=True,stdout=subprocess.DEVNULL)
     manifest = (source/'Makefile.am').read_text().split('lib_libraw_a_SOURCES =',1)[1].split('lib_libraw_r_a_CXXFLAGS',1)[0]
     sources = list(dict.fromkeys(source/p for p in re.findall(r'src/[A-Za-z0-9_/]+\.cpp',manifest)))
     if len(sources)<70: raise SystemExit('Unexpected LibRaw source manifest')
@@ -81,10 +85,12 @@ with (build / 'build.lock').open('w') as lock:
         shutil.copyfile(source/name,output/'RAWLicenses'/name)
     for item in dependencies['licenses']:
         shutil.copyfile(item['source'],output/'RAWLicenses'/item['name'])
+    for patch in patches:
+        shutil.copyfile(patch,output/'RAWLicenses'/patch.name)
     x3f=(source/'src/x3f/x3f_utils_patched.cpp').read_text().split('/*',1)[1].split('*/',1)[0]
     (output/'RAWLicenses/X3F-LICENSE.txt').write_text(x3f.strip()+'\n')
     (output/'RAWLicenses/DEPENDENCIES.json').write_text(json.dumps(dependencies['sources'],indent=2)+'\n')
-    (output/'RAWLicenses/SOURCE.txt').write_text('LibRaw 0.22.2, distributed under CDDL 1.0.\nUnmodified source: https://github.com/LibRaw/LibRaw/tree/0.22.2\nArchive: https://codeload.github.com/LibRaw/LibRaw/tar.gz/refs/tags/0.22.2\nSHA256: '+sha+'\nEnabled: zlib, JPEG DNG, X3F. Built without OpenMP, RawSpeed, DNG SDK, GPR SDK or additional demosaic packs.\n')
+    (output/'RAWLicenses/SOURCE.txt').write_text('LibRaw 0.22.2, distributed under CDDL 1.0.\nOriginal source: https://github.com/LibRaw/LibRaw/tree/0.22.2\nArchive: https://codeload.github.com/LibRaw/LibRaw/tar.gz/refs/tags/0.22.2\nSHA256: '+sha+'\nModified by FilmDevelop: the AHD and X-Trans demosaic loops run in parallel with identical output.\nModifications in source form, under the same license: '+', '.join(p.name for p in patches)+'\nEnabled: zlib, JPEG DNG, X3F. Built without OpenMP, RawSpeed, DNG SDK, GPR SDK or additional demosaic packs.\n')
     stamp.write_text(fingerprint+'\n')
     print('Built '+str(archive),flush=True)
 PY

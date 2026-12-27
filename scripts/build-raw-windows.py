@@ -47,7 +47,7 @@ def main():
     digest.update((ROOT / 'scripts/build-raw-dependencies.py').read_bytes())
     for library in dependencies['libraries']:
         digest.update(Path(library).read_bytes())
-    for path in sorted(p for d in ('src', 'Mapping') for p in (vendor / d).rglob('*') if p.is_file() and not p.name.startswith('.') and not p.name.endswith('.bak')):
+    for path in sorted(p for d in ('src', 'Mapping', 'patches') for p in (vendor / d).rglob('*') if p.is_file() and not p.name.startswith('.') and not p.name.endswith('.bak')):
         digest.update(str(path.relative_to(vendor)).encode()); digest.update(path.read_bytes())
     stamp = output / 'build.sha256'
     if stamp.exists() and stamp.read_text().strip() == digest.hexdigest() and (output / 'libphotoraw.a').is_file():
@@ -58,6 +58,10 @@ def main():
                 raise ValueError('LibRaw 封存檔含無效路徑')
         tar.extractall(cache)
     source = cache / 'LibRaw-0.22.2'
+    # 封存檔每次重新解開，因此修補一定套在核對過雜湊的原始版本上。
+    patches = sorted((vendor / 'patches').glob('*.patch'))
+    for patch in patches:
+        subprocess.run(['patch', '-p1', '--batch', '--forward', '-d', str(source), '-i', str(patch)], check=True, stdout=subprocess.DEVNULL)
     manifest = (source / 'Makefile.am').read_text().split('lib_libraw_a_SOURCES =', 1)[1].split('lib_libraw_r_a_CXXFLAGS', 1)[0]
     sources = list(dict.fromkeys(source / p for p in re.findall(r'src/[A-Za-z0-9_/]+\.cpp', manifest)))
     if len(sources) < 70:
@@ -107,11 +111,13 @@ def main():
         shutil.copyfile(source / name, licenses / name)
     for item in dependencies['licenses']:
         shutil.copyfile(item['source'], licenses / item['name'])
+    for patch in patches:
+        shutil.copyfile(patch, licenses / patch.name)
     # X3F 原始碼內含獨立 BSD 授權，必須隨二進位發行。
     x3f = (source / 'src/x3f/x3f_utils_patched.cpp').read_text().split('/*', 1)[1].split('*/', 1)[0]
     (licenses / 'X3F-LICENSE.txt').write_text(x3f.strip()+'\n')
     (licenses / 'DEPENDENCIES.json').write_text(json.dumps(dependencies['sources'], indent=2)+'\n')
-    (licenses / 'SOURCE.txt').write_text('LibRaw 0.22.2，依 CDDL 1.0 隨附。來源未修改：\n' + URL + '\nSHA256: ' + SHA + '\n啟用 zlib、JPEG DNG 及 X3F。未啟用 OpenMP、RawSpeed、DNG SDK、GPR SDK 或額外去馬賽克套件。\n')
+    (licenses / 'SOURCE.txt').write_text('LibRaw 0.22.2，依 CDDL 1.0 隨附。原始來源：\n' + URL + '\nSHA256: ' + SHA + '\nFilmDevelop 的修改：AHD 與 X-Trans 去馬賽克改為平行運算，輸出不變。\n修改內容以相同授權隨附原始碼：' + '、'.join(p.name for p in patches) + '\n啟用 zlib、JPEG DNG 及 X3F。未啟用 OpenMP、RawSpeed、DNG SDK、GPR SDK 或額外去馬賽克套件。\n')
     stamp.write_text(digest.hexdigest() + '\n')
 
 

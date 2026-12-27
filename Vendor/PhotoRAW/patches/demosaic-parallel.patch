@@ -1,0 +1,333 @@
+--- a/internal/tile_schedule.h
++++ b/internal/tile_schedule.h
+@@ -0,0 +1,86 @@
++/* FilmDevelop modification to LibRaw 0.22.2.
++ * Distributed under the same terms as LibRaw: LGPL 2.1 or CDDL 1.0, as you choose.
++ *
++ * Tile scheduler for the demosaic loops. Results are identical to the original
++ * single-threaded loops:
++ * - independent tiles read native CFA samples only, which no tile writes;
++ * - ordered tiles start after the tile to the left and the tile above-right are
++ *   finished, so every overlapping read and write keeps its sequential order.
++ */
++#ifndef FILMDEVELOP_TILE_SCHEDULE_H
++#define FILMDEVELOP_TILE_SCHEDULE_H
++#include <algorithm>
++#include <condition_variable>
++#include <cstdlib>
++#include <memory>
++#include <mutex>
++#include <new>
++#include <thread>
++#include <vector>
++
++namespace filmdevelop_tiles
++{
++struct Release { void operator()(char *p) const { free(p); } };
++
++// work(row, column, buffer) must not throw. Each worker owns one zeroed buffer.
++template <class Work>
++void run(int rows, int columns, bool ordered, size_t buffer_size, const Work &work)
++{
++  if (rows <= 0 || columns <= 0)
++    return;
++  const int useful = ordered ? std::min(rows, (columns + 1) / 2) : rows * columns;
++  int workers = std::max(1, std::min(std::min(8, useful), int(std::thread::hardware_concurrency())));
++  std::vector<std::unique_ptr<char, Release>> buffers;
++  for (int i = 0; i < workers; i++)
++  {
++    std::unique_ptr<char, Release> buffer((char *)calloc(buffer_size, 1));
++    if (!buffer)
++      break;
++    buffers.push_back(std::move(buffer));
++  }
++  if (buffers.empty())
++    throw std::bad_alloc();
++  std::mutex mutex;
++  std::condition_variable changed;
++  std::vector<int> finished(rows, 0);
++  int next = 0;
++  auto worker = [&](char *buffer) {
++    for (;;)
++    {
++      std::unique_lock<std::mutex> lock(mutex);
++      if (next >= (ordered ? rows : rows * columns))
++        return;
++      const int task = next++;
++      if (!ordered)
++      {
++        lock.unlock();
++        work(task / columns, task % columns, buffer);
++        continue;
++      }
++      // Rows are claimed top to bottom: the topmost unfinished row never waits.
++      for (int column = 0; column < columns; column++)
++      {
++        if (task > 0)
++          changed.wait(lock, [&] { return finished[task - 1] >= std::min(column + 2, columns); });
++        lock.unlock();
++        work(task, column, buffer);
++        lock.lock();
++        finished[task] = column + 1;
++        changed.notify_all();
++      }
++    }
++  };
++  std::vector<std::thread> threads;
++  try
++  {
++    threads.reserve(buffers.size());
++    for (size_t i = 1; i < buffers.size(); i++)
++      threads.emplace_back(worker, buffers[i].get());
++  }
++  catch (...) {} // fewer workers still finish every tile
++  worker(buffers[0].get());
++  for (auto &thread : threads)
++    thread.join();
++}
++} // namespace filmdevelop_tiles
++#endif
+--- a/src/demosaic/ahd_demosaic.cpp
++++ b/src/demosaic/ahd_demosaic.cpp
+@@ -17,6 +17,8 @@
+  */
+ 
+ #include "../../internal/dcraw_defs.h"
++#include "../../internal/tile_schedule.h"
++#include <atomic>
+ 
+ /*
+    Adaptive Homogeneity-Directed interpolation is based on
+@@ -279,41 +281,36 @@
+           }
+         }
+       }
++      // The native sample already equals both candidates. Neighbouring tiles read
++      // it concurrently, so it is left untouched instead of being rewritten.
++      const int native = FC(row, col);
+       if (hm[0] != hm[1])
+       {
+-        memcpy(pix[0], rix[hm[1] > hm[0]][0], 3 * sizeof(ushort));
++        const ushort *best = rix[hm[1] > hm[0]][0];
++        FORC3 if (c != native) pix[0][c] = best[c];
+       }
+       else
+       {
+-        FORC3 { pix[0][c] = (rix[0][0][c] + rix[1][0][c]) >> 1; }
++        FORC3 if (c != native) pix[0][c] = (rix[0][0][c] + rix[1][0][c]) >> 1;
+       }
+     }
+   }
+ }
+ void LibRaw::ahd_interpolate()
+ {
+-    int terminate_flag = 0;
++    std::atomic<int> terminate_flag(0);
+     cielab(0, 0);
+     border_interpolate(5);
+ 
+-#ifdef LIBRAW_USE_OPENMP
+-    int buffer_count = omp_get_max_threads();
+-#else
+-    int buffer_count = 1;
+-#endif
+-
+-    size_t buffer_size = 26 * LIBRAW_AHD_TILE * LIBRAW_AHD_TILE; /* 1664 kB */
+-    char** buffers = malloc_omp_buffers(buffer_count, buffer_size);
+-
+-#ifdef LIBRAW_USE_OPENMP
+-#pragma omp parallel for schedule(dynamic) default(none) shared(terminate_flag) firstprivate(buffers)
+-#endif
+-    for (int top = 2; top < height - 5; top += LIBRAW_AHD_TILE - 6)
++    size_t buffer_size = 26 * LIBRAW_AHD_TILE * LIBRAW_AHD_TILE; /* 6656 kB */
++    // Each tile reads native CFA samples only and writes the other channels only.
++    const int step = LIBRAW_AHD_TILE - 6;
++    const int tile_rows = (height - 5 - 2 + step - 1) / step, tile_columns = (width - 5 - 2 + step - 1) / step;
++    const std::thread::id caller = std::this_thread::get_id();
++    filmdevelop_tiles::run(tile_rows, tile_columns, false, buffer_size, [&](int tile_row, int tile_column, char *buffer)
+     {
+-#ifdef LIBRAW_USE_OPENMP
+-        if (0 == omp_get_thread_num())
+-#endif
+-            if (callbacks.progress_cb)
++        const int top = 2 + tile_row * step, left = 2 + tile_column * step;
++            if (callbacks.progress_cb && std::this_thread::get_id() == caller)
+             {
+                 int rr = (*callbacks.progress_cb)(callbacks.progresscb_data,
+                     LIBRAW_PROGRESS_INTERPOLATE,
+@@ -322,12 +319,6 @@
+                     terminate_flag = 1;
+             }
+ 
+-#if defined(LIBRAW_USE_OPENMP)
+-        char* buffer = buffers[omp_get_thread_num()];
+-#else
+-        char* buffer = buffers[0];
+-#endif
+-
+         ushort(*rgb)[LIBRAW_AHD_TILE][LIBRAW_AHD_TILE][3];
+         short(*lab)[LIBRAW_AHD_TILE][LIBRAW_AHD_TILE][3];
+         char(*homo)[LIBRAW_AHD_TILE][2];
+@@ -338,18 +329,15 @@
+         homo = (char(*)[LIBRAW_AHD_TILE][2])(buffer + 24 * LIBRAW_AHD_TILE *
+             LIBRAW_AHD_TILE);
+ 
+-        for (int left = 2; !terminate_flag && (left < width - 5);
+-            left += LIBRAW_AHD_TILE - 6)
++        if (!terminate_flag)
+         {
+             ahd_interpolate_green_h_and_v(top, left, rgb);
+             ahd_interpolate_r_and_b_and_convert_to_cielab(top, left, rgb, lab);
+             ahd_interpolate_build_homogeneity_map(top, left, lab, homo);
+             ahd_interpolate_combine_homogeneous_pixels(top, left, rgb, homo);
+         }
+-    }
++    });
+ 
+-    free_omp_buffers(buffers, buffer_count);
+-
+     if (terminate_flag)
+         throw LIBRAW_EXCEPTION_CANCELLED_BY_CALLBACK;
+ }
+--- a/src/demosaic/xtrans_demosaic.cpp
++++ b/src/demosaic/xtrans_demosaic.cpp
+@@ -17,6 +17,7 @@
+  */
+ 
+ #include "../../internal/dcraw_defs.h"
++#include "../../internal/tile_schedule.h"
+ 
+ #define fcol(row, col) xtrans[(row + 6) % 6][(col + 6) % 6]
+ /*
+@@ -165,25 +166,13 @@
+ 		  }
+ 	  }
+ 
+-#if defined(LIBRAW_USE_OPENMP)
+-  int buffer_count = omp_get_max_threads();
+-#else
+-  int buffer_count = 1;
+-#endif
+-
+   size_t buffer_size = LIBRAW_AHD_TILE * LIBRAW_AHD_TILE * (ndir * 11 + 6);
+-  char** buffers = malloc_omp_buffers(buffer_count, buffer_size);
+-
+-#if defined(LIBRAW_USE_OPENMP)
+-# pragma omp parallel for schedule(dynamic) default(none) firstprivate(buffers, allhex, passes, sgrow, sgcol, ndir) shared(dir) 
+-#endif
+-    for (int top = 3; top < height - 19; top += LIBRAW_AHD_TILE - 16)
++  // Tiles overlap and read limits written by earlier tiles, so keep their order.
++  const int step = LIBRAW_AHD_TILE - 16;
++  const int tile_rows = (height - 19 - 3 + step - 1) / step, tile_columns = (width - 19 - 3 + step - 1) / step;
++  filmdevelop_tiles::run(tile_rows, tile_columns, true, buffer_size, [&](int tile_row, int tile_column, char *buffer)
+     {
+-#if defined(LIBRAW_USE_OPENMP)
+-        char* buffer = buffers[omp_get_thread_num()];
+-#else
+-        char* buffer = buffers[0];
+-#endif
++        const int top = 3 + tile_row * step, left = 3 + tile_column * step;
+ 
+         ushort(*rgb)[LIBRAW_AHD_TILE][LIBRAW_AHD_TILE][3], (*rix)[3];
+         short(*lab)[LIBRAW_AHD_TILE][3], (*lix)[3];
+@@ -198,7 +187,6 @@
+         homo = (char(*)[LIBRAW_AHD_TILE][LIBRAW_AHD_TILE])(
+             buffer + LIBRAW_AHD_TILE * LIBRAW_AHD_TILE * (ndir * 10 + 6));
+ 
+-        for (int left = 3; left < width - 19; left += LIBRAW_AHD_TILE - 16)
+         {
+             int mrow = MIN(top + LIBRAW_AHD_TILE, height - 3);
+             int mcol = MIN(left + LIBRAW_AHD_TILE, width - 3);
+@@ -370,21 +358,33 @@
+ 
+             /* Build homogeneity maps from the derivatives:			*/
+             memset(homo, 0, ndir * LIBRAW_AHD_TILE * LIBRAW_AHD_TILE);
++            // Same counts as testing the 3x3 neighbourhood per pixel, one row at a time.
+             for (int row = 4; row < mrow - 4; row++)
++            {
++                float tr[LIBRAW_AHD_TILE];
+                 for (int col = 4; col < mcol - 4; col++)
++                    tr[col] = FLT_MAX;
++                for (int d = 0; d < ndir; d++)
+                 {
+-                    int d;
+-                    float tr;
+-                    for (tr = FLT_MAX, d = 0; d < ndir; d++)
+-                        if (tr > drv[d][row][col])
+-                            tr = drv[d][row][col];
+-                    tr *= 8;
+-                    for (int dd = 0; dd < ndir; dd++)
+-                        for (int v = -1; v <= 1; v++)
+-                            for (int h = -1; h <= 1; h++)
+-                                if (drv[dd][row + v][col + h] <= tr)
+-                                    homo[dd][row][col]++;
++                    const float *line = drv[d][row];
++                    for (int col = 4; col < mcol - 4; col++)
++                        tr[col] = tr[col] > line[col] ? line[col] : tr[col];
+                 }
++                for (int col = 4; col < mcol - 4; col++)
++                    tr[col] *= 8;
++                for (int d = 0; d < ndir; d++)
++                {
++                    char count[LIBRAW_AHD_TILE] = {0};
++                    for (int v = -1; v <= 1; v++)
++                    {
++                        const float *line = drv[d][row + v];
++                        for (int col = 4; col < mcol - 4; col++)
++                            count[col] += char(line[col - 1] <= tr[col]) + char(line[col] <= tr[col]) +
++                                char(line[col + 1] <= tr[col]);
++                    }
++                    memcpy(homo[d][row] + 4, count + 4, mcol > 8 ? mcol - 8 : 0);
++                }
++            }
+ 
+             /* Average the most homogeneous pixels for the final result:	*/
+             if (height - top < LIBRAW_AHD_TILE + 4)
+@@ -392,14 +392,24 @@
+             if (width - left < LIBRAW_AHD_TILE + 4)
+                 mcol = width - left + 2;
+             for (int row = MIN(top, 8); row < mrow - 8; row++)
+-                for (int col = MIN(left, 8); col < mcol - 8; col++)
++            {
++                // Separable 5x5 sums: at most 25 * 9, exact in 16 bits.
++                const int first = MIN(left, 8), last = mcol - 8;
++                ushort sums[8][LIBRAW_AHD_TILE];
++                for (int d = 0; d < ndir; d++)
+                 {
+-                    int v;
++                    ushort lines[LIBRAW_AHD_TILE];
++                    for (int col = first - 2; col < last + 2; col++)
++                        lines[col] = homo[d][row - 2][col] + homo[d][row - 1][col] + homo[d][row][col] +
++                            homo[d][row + 1][col] + homo[d][row + 2][col];
++                    for (int col = first; col < last; col++)
++                        sums[d][col] = lines[col - 2] + lines[col - 1] + lines[col] + lines[col + 1] + lines[col + 2];
++                }
++                for (int col = first; col < last; col++)
++                {
+                     int hm[8];
+                     for (int d = 0; d < ndir; d++)
+-                        for (v = -2, hm[d] = 0; v <= 2; v++)
+-                            for (int h = -2; h <= 2; h++)
+-                                hm[d] += homo[d][row + v][col + h];
++                        hm[d] = sums[d][col];
+                     for (int d = 0; d < ndir - 4; d++)
+                         if (hm[d] < hm[d + 4])
+                             hm[d] = 0;
+@@ -422,15 +432,10 @@
+                         }
+                     FORC3 image[(row + top) * width + col + left][c] = avg[c] / avg[3];
+                 }
++            }
+         }
+-    }
+-  
+-#ifdef LIBRAW_USE_OPENMP
+-#pragma omp barrier
+-#endif
++    });
+ 
+-    free_omp_buffers(buffers, buffer_count);
+-
+     border_interpolate(8);
+ }
+ #undef fcol
