@@ -40,6 +40,8 @@ void validate(const Calibration &settings);
 // 一次準備曲線；迭代影像時不重複求解約束。
 Image apply_exposure(const Image &input, const Exposure &settings);
 Image apply_exposure(Image &&input, const Exposure &settings);
+// 供呼叫端分列平行處理；不配置影像，也不在核心建立執行緒。
+void apply_exposure(Pixel *pixels, std::size_t count, const Exposure &settings);
 Image apply_raw_mapping(const Image &input);
 Image apply_calibration(const Image &input, const Calibration &settings);
 // PFM 是測試交換格式：linear sRGB、RGB 浮點、左上原點，檔案依 PFM 底列先存。

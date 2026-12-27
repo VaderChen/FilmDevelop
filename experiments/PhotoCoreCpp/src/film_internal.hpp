@@ -93,15 +93,27 @@ struct Database {
 Image develop(Image source, const Effects &e, double strength,
               const std::function<void(const std::string &, const Image &)> &trace = {});
 Image chemistry(Image source, const Effects &e, double strength, bool monochrome);
-Image spectral(Image source, const Effects &e, double strength, const Profile &profile, const Database &data);
+// 逐像素階段只準備一次設定，之後就地處理任意一列；呼叫端可逐列混合，不必另存整張結果。
+// 傳回的函式參照 profile 與 data，兩者須活得比它久。
+using RowStage = std::function<void(Pixel *row, std::size_t count)>;
+template <class Function> RowStage each_pixel(Function fn) {
+    return [fn = std::move(fn)](Pixel *row, std::size_t count) {
+        for (std::size_t i = 0; i < count; ++i) row[i] = fn(row[i]);
+    };
+}
+RowStage character_stage(const Profile &profile);
+RowStage scanner_stage(const Effects &e, const Database &data, bool monochrome);
+RowStage print_stage(const Effects &effects, const Database &data);
+// 將一列階段結果與該列原像素混合，寫回 result；未提供時直接採用結果。
+using RowBlend = std::function<void(const Pixel *source, Pixel *result, std::size_t count)>;
+Image spectral(Image source, const Effects &e, double strength, const Profile &profile, const Database &data,
+               const RowBlend &blend = {});
 Image character(Image source, const Profile &profile);
 Image scanner(Image source, const Effects &e, const Database &data, bool monochrome);
 Image light_scatter(Image source, const Effects &e, double strength);
 Image emulsion(Image source, const Effects &e, const Json &adjustment, double strength,
                bool monochrome, bool preview);
-Image guided_smooth(Image image, double epsilon);
-Image tone_masks(const Image &image);
-Image digital_look(Image source, const DigitalLook &look);
+Image digital_look(Image source, const DigitalLook &look, const RowBlend &blend = {});
 Image plan_tone(Image source, const Json &adjustment, double strength, bool monochrome, const Database &data);
 Image local_tone(Image source, const Json &adjustment, double strength, bool hdr);
 Image lab_adjustment(Image source, const Json &adjustment);
@@ -109,7 +121,6 @@ Image lens_shading(Image source, const Json &adjustment, double strength, const 
 Image white_balance(Image source, const Json &adjustment, double strength, const Database &data);
 std::pair<double,double> neutral_balance(V sample, double warmth, double tint, double strength, const Database &data);
 Image tone_zones(Image source, const Json &adjustment, double strength, bool monochrome, const std::string &style, const Database &data);
-Image digital_print(Image source, const Effects &effects, const Database &data);
 inline V monochrome_weights(const Effects &e,double strength) {
     V filter=w;auto name=e.text("monochrome_filter","none");
     if(name=="yellow")filter={.34,.63,.03};else if(name=="orange")filter={.58,.40,.02};else if(name=="red")filter={.82,.17,.01};else if(name=="green")filter={.12,.84,.04};

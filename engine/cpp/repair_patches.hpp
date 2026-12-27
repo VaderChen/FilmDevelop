@@ -28,11 +28,11 @@ template<bool Decode> inline double repair_transfer(double value) {
 inline photocore::Image encoded_repair_image(const photocore::Image &linear) {
     using namespace photocore;using namespace film_cpu;
     Image encoded=linear;
-    for(auto &p:encoded.pixels) {
+    update_pixels(encoded,[](Pixel &p,size_t) {
         auto v=straight(p);
         for(int c=0;c<3;++c)v[c]=repair_transfer<false>(v[c]);
         p=pixel(v*p.a,p.a);
-    }
+    });
     return encoded;
 }
 inline photocore::Pixel sample_repair_image(const photocore::Image &encoded,double x,double y) {
@@ -51,7 +51,9 @@ inline photocore::Image apply_repair_patches(photocore::Image source,const std::
         if(width<=0 || height<=0 || patch.gain<=0)throw std::invalid_argument("修復貼片大小或增益不符");
         long x0=long(std::floor(std::clamp(left,0.,double(source.width)))),y0=long(std::floor(std::clamp(top,0.,double(source.height))));
         long x1=long(std::ceil(std::clamp(left+width,0.,double(source.width)))),y1=long(std::ceil(std::clamp(top+height,0.,double(source.height))));
-        for(long y=y0;y<y1;++y)for(long x=x0;x<x1;++x) {
+        if(x1<=x0 || y1<=y0)continue;
+        // 每個輸出只讀取自己的底圖像素與唯讀貼片，各列可獨立處理。
+        parallel_rows(size_t(y1-y0),size_t(x1-x0),[&](size_t row) {const long y=y0+long(row);for(long x=x0;x<x1;++x) {
             double u=(x+.5-left)/width,v=(y+.5-top)/height;
             auto replacement=sample_repair_image(encoded,u*patch.image.width-.5,v*patch.image.height-.5);
             auto mask=sample_transparent(patch.mask,u*patch.mask.width-.5,v*patch.mask.height-.5);
@@ -59,7 +61,7 @@ inline photocore::Image apply_repair_patches(photocore::Image source,const std::
                 std::clamp(std::min(y+1.,top+height)-std::max(double(y),top),0.,1.);
             double weight=std::clamp(double(mask.r)*coverage,0.,1.);auto &p=source.pixels[y*source.width+x];
             p=pixel(mix(rgb(p),rgb(replacement)*(patch.gain*coverage),weight),float(p.a*(1-weight)+replacement.a*coverage*weight));
-        }
+        }});
     }
     return source;
 }

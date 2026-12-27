@@ -7,20 +7,35 @@ double density(double ev, const Curve &c) {
     auto soft = [](double x) { return std::max(x, 0.) + std::log1p(std::exp(-std::abs(x))); };
     return c[3] * (soft(c[2] * (ev - c[0])) - soft(c[2] * (ev - c[1]))) / (c[2] * (c[1] - c[0]));
 }
+using Bands = std::array<double, 13>;
+// 各波段的指數一次算完再累加；累加迴圈不夾帶函式呼叫，暫存器不必反覆存取記憶體。
+Bands transmittance(Bands exponent) {
+    for (double &value : exponent)
+        value = std::exp(value);
+    return exponent;
+}
+std::array<V, 13> sensor_weights(const Database &db, const Bands &light) {
+    std::array<V, 13> sensor;
+    for (std::size_t k = 0; k < 13; ++k)
+        sensor[k] = db.scanner[k] * light[k];
+    return sensor;
+}
 V unmix(V optical, const Profile &p, const Database &db, const std::array<double, 13> &light,
         const CalibrationData &cal) {
+    const auto sensor = sensor_weights(db, light);
     V estimate = clamp(p.middle + multiply(cal.inverse, optical - cal.middle), 0, p.curve[3]),
       best = estimate;
     double bestError = 1e30;
     for (int iteration = 0; iteration <= 4; ++iteration) {
+        Bands exponent;
+        for (std::size_t k = 0; k < 13; ++k)
+            exponent[k] = -2.302585093 * (p.base[k] + dot(p.negative[k], estimate));
+        const Bands transmitted = transmittance(exponent);
         V signal, j0, j1, j2;
+        std::array<V, 13> weight;
         for (std::size_t k = 0; k < 13; ++k) {
-            V dye = p.negative[k];
-            V weight = db.scanner[k] * light[k] * std::exp(-2.302585093 * (p.base[k] + dot(dye, estimate)));
-            signal += weight;
-            j0 += weight * dye.x;
-            j1 += weight * dye.y;
-            j2 += weight * dye.z;
+            weight[k] = sensor[k] * transmitted[k];
+            signal += weight[k];
         }
         signal = max(signal, 1e-12);
         V residual = -log10(signal / cal.base) - optical;
@@ -31,6 +46,13 @@ V unmix(V optical, const Profile &p, const Database &db, const std::array<double
         }
         if (iteration == 4 || error < 1e-12)
             break;
+        // 確定要再修正一次才需要導數。
+        for (std::size_t k = 0; k < 13; ++k) {
+            const V dye = p.negative[k];
+            j0 += weight[k] * dye.x;
+            j1 += weight[k] * dye.y;
+            j2 += weight[k] * dye.z;
+        }
         j0 /= signal;
         j1 /= signal;
         j2 /= signal;
@@ -47,9 +69,16 @@ V unmix(V optical, const Profile &p, const Database &db, const std::array<double
     }
     return best - p.middle;
 }
-V render_intent(V input, const Curve &paper, double chroma, bool mono) {
-    const double black = std::pow(10., -paper[1]);
-    const double anchor = (.18 - black) / (1 - black), bias = std::log(anchor / (1 - anchor));
+// 相紙的黑點與中灰偏移每張影像只算一次。
+struct PaperTone {
+    double black, bias;
+    explicit PaperTone(const Curve &paper) : black(std::pow(10., -paper[1])) {
+        const double anchor = (.18 - black) / (1 - black);
+        bias = std::log(anchor / (1 - anchor));
+    }
+};
+V render_intent(V input, const Curve &paper, const PaperTone &intent, double chroma, bool mono) {
+    const double black = intent.black, bias = intent.bias;
     V x = clamp(input, 1e-12, 1 - 1e-7);
     V z = paper[0] * (log(x / (1 - x)) - std::log(.18 / .82)) + bias;
     V tone = black + (1 - black) / (1 + exp(-clamp(z, -80, 80)));
@@ -76,7 +105,8 @@ V render_intent(V input, const Curve &paper, double chroma, bool mono) {
     return V(y) + delta * std::max(0., scale);
 }
 } // namespace
-Image spectral(Image source, const Effects &incoming, double strength, const Profile &p, const Database &db) {
+Image spectral(Image source, const Effects &incoming, double strength, const Profile &p, const Database &db,
+               const RowBlend &blend) {
     Effects e = incoming;
     // 相片來源先光學印相，再由外層正像掃描器處理；與 deferScannerRendering:true 相同。
     if (e.text("scanner_source", "film") == "paper" && e.text("scanner_profile", "off") != "off" &&
@@ -91,7 +121,6 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                       e.get("print_exposure_midtones", exposure.global_ev, -16, 16),
                       e.get("print_exposure_shadows", exposure.global_ev, -16, 16)};
     exposure.protect_highlights = e.json.value("highlightProtectionEnabled", true);
-    Image input = apply_exposure(std::move(source), exposure);
     const bool scanning = e.text("scanner_profile", "off") != "off";
     const auto &printLight = db.lights.at(e.text("print_illuminant", "reference"));
     const auto &viewLight = db.lights.at(e.text("view_illuminant", "reference"));
@@ -136,22 +165,52 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                             (.12 * std::max(0., std::log2(std::max(1., seconds))) +
                              .05 * std::max(0., std::log2(.001 / std::max(seconds, .0001))));
     V loss = p.mono ? V(baseLoss) : V(1.12, 1, 1.28) * baseLoss;
-    const double radius = std::max(input.width, input.height) * e.get("coupler_radius", .1, 0, 1) / 100;
-    std::optional<Image> guide;
-    if (coupler > 0 && radius > 0)
-        guide = gaussian(input, radius);
+    const double radius = std::max(source.width, source.height) * e.get("coupler_radius", .1, 0, 1) / 100;
+    // 曝光只作用於一列暫存，原像素留到混合完成才覆寫。
+    auto exposed_row = [&](std::size_t y) {
+        const auto row = source.pixels.begin() + std::ptrdiff_t(y * source.width);
+        std::vector<Pixel> line(row, row + std::ptrdiff_t(source.width));
+        apply_exposure(line.data(), line.size(), exposure);
+        return line;
+    };
+    // 耦合抑制只讀取鄰域的 RGB 與覆蓋率；不透明影像的覆蓋率不必逐像素保存。
+    std::vector<std::array<float, 3>> guide;
+    BlurredAlpha guideAlpha;
+    if (coupler > 0 && radius > 0) {
+        guide.resize(source.pixels.size());
+        std::vector<float> scratch;
+        for (std::size_t c = 0; c < 3; ++c)
+            gaussian_channel(scratch, source.width, source.height, radius, [&](std::size_t y, float *out) {
+                const auto line = exposed_row(y);
+                for (std::size_t x = 0; x < source.width; ++x) out[x] = float(rgb(line[x])[int(c)]);
+            }, [&](std::size_t y, const float *blurred) {
+                auto *row = guide.data() + y * source.width;
+                for (std::size_t x = 0; x < source.width; ++x) row[x][c] = blurred[x];
+            });
+        guideAlpha = BlurredAlpha(scratch, source, radius);
+    }
     std::array<V, 13> sensitivity;
     V norm;
     for (std::size_t k = 0; k < 13; ++k) {
         sensitivity[k] = p.sensitivity[k] * (1 + (filter[k] - 1) * filterAmount);
         norm += sensitivity[k];
     }
+    // 感光元件與光源的乘積、白點都與像素無關，只算一次。
+    const auto scanSensor = sensor_weights(db, scanLight), viewSensor = sensor_weights(db, viewLight);
+    std::array<V, 13> printSensor;
+    V white;
+    for (std::size_t k = 0; k < 13; ++k) {
+        printSensor[k] = p.print_sensitivity[k] * printLight[k];
+        white += scanSensor[k];
+    }
     const double baseDensity = density(p.shift, p.curve);
     V layerDensity;
     for (int c = 0; c < 3; ++c)
         layerDensity[c] = density(p.shift, curves[std::size_t(c)]);
     const std::vector<double> neutralGrade{1, 1, 0, 0};
-    Image output = transform_owned(std::move(input), [&](Pixel px, std::size_t x, std::size_t y) {
+    const PaperTone paperTone(paper);
+    const bool purple = p.id == "filmLomoPurple";
+    auto develop_pixel = [&](Pixel px, std::size_t x, std::size_t y) {
         const double alpha = std::isfinite(px.a) ? std::clamp(double(px.a), 0., 1.) : 0;
         if (alpha <= 0)
             return Pixel{0, 0, 0, 0};
@@ -166,7 +225,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
             h += sensitivity[k] * bands[k];
         }
         h /= norm;
-        if (p.id == "filmLomoPurple") {
+        if (purple) {
             const double dominance = (color.x - std::max(color.y, color.z)) / std::max(1e-7, color.x);
             h = mix(V(.45 * h.x + .55 * h.y, h.z, h.y), h, smooth(.15, .65, dominance));
         }
@@ -176,7 +235,11 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                 std::clamp(density(ev[c] + p.shift, curves[std::size_t(c)]) + baseDensity - layerDensity[c],
                            0., p.curve[3]);
         if (coupler > 0) {
-            V neighboring = max(straight(guide ? guide->pixels[y * guide->width + x] : px), 0);
+            if (!guide.empty()) {
+                const auto &blurred = guide[y * source.width + x];
+                px = {blurred[0], blurred[1], blurred[2], guideAlpha[y * source.width + x]};
+            }
+            V neighboring = max(straight(px), 0);
             V activation = d * clamp((neighboring + .02) / (color + .02), .25, 4),
               inhibitor = activation / (1 + activation);
             V crossColor{dot(inhibitor, V(.1, .55, .35)), dot(inhibitor, V(.4, .1, .5)),
@@ -185,15 +248,16 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
         }
         V positive;
         if (scanning) {
-            V measured, white, material = p.reversal ? p.curve[3] - d : d;
-            for (std::size_t k = 0; k < 13; ++k) {
-                const double optical = (p.reversal ? 0 : p.base[k]) +
-                                       (p.mono ? material.x : dot(p.negative[k], material)) +
-                                       silver * dot(material, w);
-                V sensor = db.scanner[k] * scanLight[k];
-                measured += sensor * std::exp(-2.302585092994046 * optical);
-                white += sensor;
-            }
+            const V material = p.reversal ? p.curve[3] - d : d;
+            const double retained = silver * dot(material, w);
+            Bands exponent;
+            for (std::size_t k = 0; k < 13; ++k)
+                exponent[k] = -2.302585092994046 * ((p.reversal ? 0 : p.base[k]) +
+                                                   (p.mono ? material.x : dot(p.negative[k], material)) + retained);
+            const Bands transmitted = transmittance(exponent);
+            V measured;
+            for (std::size_t k = 0; k < 13; ++k)
+                measured += scanSensor[k] * transmitted[k];
             if (p.reversal) {
                 const V t = (measured / white + flare) / (1 + flare);
                 positive = p.mono ? V(t.x) : max(multiply(db.scanner_rows, t), 0);
@@ -206,7 +270,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                     separated = unmix(logD + cal.middle, p, db, scanLight, cal);
                 V stops = mix(logD, separated, correction) / cal.slope;
                 positive = 1 / (1 + exp(-clamp(-1.516347489 + stops * .693147181, -40, 40)));
-                positive = render_intent(positive, paper, p.chroma, p.mono);
+                positive = render_intent(positive, paper, paperTone, p.chroma, p.mono);
             }
             positive = grade(positive, 1, 0, 0, neutralGrade, p.mono);
         } else {
@@ -214,12 +278,14 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                 d = max(p.curve[3] - d, 0);
                 d += silver * dot(d, w);
             } else {
+                const double retained = silver * dot(d, w);
+                Bands exponent;
+                for (std::size_t k = 0; k < 13; ++k)
+                    exponent[k] = -2.302585092994046 * (p.base[k] + (p.mono ? d.x : dot(p.negative[k], d)) + retained);
+                const Bands transmitted = transmittance(exponent);
                 V printH;
-                for (std::size_t k = 0; k < 13; ++k) {
-                    const double optical =
-                        p.base[k] + (p.mono ? d.x : dot(p.negative[k], d)) + silver * dot(d, w);
-                    printH += p.print_sensitivity[k] * printLight[k] * std::exp(-2.302585092994046 * optical);
-                }
+                for (std::size_t k = 0; k < 13; ++k)
+                    printH += printSensor[k] * transmitted[k];
                 V printEV = log2(max(printH / p.reference, 1e-12));
                 d = paper[1] / (1 + exp(-(printEV * paper[0] + paper[2])));
                 d += paper[3] * dot(d, w);
@@ -227,42 +293,70 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
             if (p.mono)
                 positive = V(std::exp(-2.302585092994046 * d.x));
             else {
+                Bands exponent;
+                for (std::size_t k = 0; k < 13; ++k)
+                    exponent[k] = -2.302585092994046 * dot(p.reversal ? p.negative[k] : p.print_dyes[k], d);
+                const Bands transmitted = transmittance(exponent);
                 V signal;
                 for (std::size_t k = 0; k < 13; ++k)
-                    signal +=
-                        db.scanner[k] * viewLight[k] *
-                        std::exp(-2.302585092994046 * dot(p.reversal ? p.negative[k] : p.print_dyes[k], d));
+                    signal += viewSensor[k] * transmitted[k];
                 positive = max(multiply(db.scanner_rows, signal), 0);
             }
         }
-        positive = .18 * pow(max(positive, 0) / .18, contrast);
+        // 一次方仍保留原有的除乘捨入，只略過 pow。
+        positive = max(positive, 0) / .18;
+        positive = .18 * (contrast == 1 ? positive : pow(positive, contrast));
         return pixel(positive * alpha, float(alpha));
-    });
-    guide.reset();
+    };
     // 負片掃描／正片略過光學負片印相，完成後另做光源補償。
-    if ((scanning || p.reversal) && e.text("print_illuminant", "reference") != "reference") {
-        const auto &inverse = db.light_matrices.at(e.text("print_illuminant", "reference")).second;
-        output = transform_owned(std::move(output), [&](Pixel px, std::size_t, std::size_t) {
-            if (px.a <= 0)
-                return Pixel{0, 0, 0, 0};
-            V color = multiply(inverse, straight(px));
-            if (p.mono)
-                color = V(dot(color, w));
-            return pixel(color * px.a, px.a);
+    const bool compensating = (scanning || p.reversal) && e.text("print_illuminant", "reference") != "reference";
+    const auto &inverse = db.light_matrices.at(e.text("print_illuminant", "reference")).second;
+    auto compensate = [&](Pixel px) {
+        if (px.a <= 0)
+            return Pixel{0, 0, 0, 0};
+        V color = multiply(inverse, straight(px));
+        if (p.mono)
+            color = V(dot(color, w));
+        return pixel(color * px.a, px.a);
+    };
+    const bool paperSurface = !scanning && !p.reversal &&
+        (e.get("paper_scatter") > 0 || e.get("paper_white", 100, 80, 100) != 100 || paperProfile == "warmFiber");
+    const V paperWhite = V(1, paperProfile == "warmFiber" ? .975 : 1, paperProfile == "warmFiber" ? .91 : 1) *
+                    e.get("paper_white", 100, 80, 100) / 100;
+    // 顯影後的逐像素處理與混合都以一列完成，再寫回原位置。
+    auto complete = [&](std::size_t y, std::vector<Pixel> &result) {
+        Pixel *row = source.pixels.data() + y * source.width;
+        if (compensating) for (auto &px : result) px = compensate(px);
+        if (paperSurface) for (auto &px : result) px = pixel(rgb(px) * paperWhite, px.a);
+        if (blend) blend(row, result.data(), result.size());
+        std::copy(result.begin(), result.end(), row);
+    };
+    auto developed_row = [&](std::size_t y) {
+        auto line = exposed_row(y);
+        for (std::size_t x = 0; x < line.size(); ++x) line[x] = develop_pixel(line[x], x, y);
+        return line;
+    };
+    const double scatter = paperSurface ? std::max(source.width, source.height) / 3000. * 2.5 * e.get("paper_scatter") / 100 : 0;
+    if (scatter > 0) {
+        // 紙面散射需要鄰近的顯影結果，只有此時才另存一張影像。
+        Image output(source.width, source.height);
+        parallel_rows(source.height, source.width, [&](std::size_t y) {
+            const auto line = developed_row(y);
+            std::copy(line.begin(), line.end(), output.pixels.begin() + std::ptrdiff_t(y * source.width));
         });
-    }
-    if (!scanning && !p.reversal &&
-        (e.get("paper_scatter") > 0 || e.get("paper_white", 100, 80, 100) != 100 ||
-         paperProfile == "warmFiber")) {
-        const double sigma =
-            std::max(output.width, output.height) / 3000. * 2.5 * e.get("paper_scatter") / 100;
-        output = gaussian(std::move(output), sigma);
-        const V white = V(1, paperProfile == "warmFiber" ? .975 : 1, paperProfile == "warmFiber" ? .91 : 1) *
-                        e.get("paper_white", 100, 80, 100) / 100;
-        output = transform_owned(std::move(output), [&](Pixel px, std::size_t, std::size_t) {
-            return pixel(rgb(px) * white, px.a);
+        guide = {};
+        output = gaussian(std::move(output), scatter);
+        parallel_rows(source.height, source.width, [&](std::size_t y) {
+            const auto row = output.pixels.begin() + std::ptrdiff_t(y * source.width);
+            std::vector<Pixel> line(row, row + std::ptrdiff_t(source.width));
+            complete(y, line);
         });
+        return source;
     }
-    return output;
+    parallel_rows(source.height, source.width, [&](std::size_t y) {
+        auto line = developed_row(y);
+        complete(y, line);
+    });
+    return source;
 }
 } // namespace photocore::film_cpu

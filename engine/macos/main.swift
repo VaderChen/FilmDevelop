@@ -300,7 +300,8 @@ struct WorkerFailure: Error {
         return try decodeSource(input, data: Data(contentsOf: url, options: .mappedIfSafe), url: url, purpose: .completeWithPreview)
     }
 
-    static func decodeSource(_ input: ImageInput, data: Data, url: URL, purpose: PhotoRAWDecodePurpose) throws -> PhotoImage {
+    static func decodeSource(_ input: ImageInput, data: Data, url: URL, purpose: PhotoRAWDecodePurpose,
+                             rendition: PhotoRAWRendition = .all) throws -> PhotoImage {
         guard let backend = PhotoRAWBackend(rawValue: input.rawDecoder) else {
             throw WorkerFailure(code: "invalidRequest", message: "RAW 解析設定不符")
         }
@@ -309,13 +310,13 @@ struct WorkerFailure: Error {
             throw WorkerFailure(code: "rawConversionRequired", message: "此 RAW 壓縮方式需要補充解碼器")
         }
         guard let image = PhotoBackendRouter.decode(data: data, url: url, backend: backend,
-                                                   lensCorrection: input.lensCorrection, purpose: purpose) else {
+                                                   lensCorrection: input.lensCorrection, purpose: purpose, rendition: rendition) else {
             if PhotoSoftwareRAWDecoder.probe(data: data)["supported"] as? Bool == false {
                 throw WorkerFailure(code: "rawConversionRequired", message: "此 RAW 壓縮方式需要補充解碼器")
             }
             throw WorkerFailure(code: "decodeFailed", message: "無法解碼來源照片")
         }
-        return image
+        return image.keeping(rendition)
     }
 
     // Go 管理目錄與快取；此入口只解碼小型顯示影像，RAW 優先讀取相機內嵌預覽。
@@ -429,12 +430,16 @@ struct WorkerFailure: Error {
             cache = previewCache
         } else { cache = PreviewCache() }
         if cache.source == nil {
-            let decoded = try decodeSource(job.input, data: bytes, url: inputURL, purpose: decodePurpose)
+            let decoded = try decodeSource(job.input, data: bytes, url: inputURL, purpose: decodePurpose,
+                rendition: job.preview ? .all : PhotoStyleProcessor.requiredRendition(style: style, adjustment: adjustment))
             cache.source = decoded
             cache.sourcePurpose = decodePurpose
         }
-        var image = cache.source!
+        var image: PhotoImage! = cache.source
         let sourceSize = image.decodedSourceSize ?? image.size
+        // 匯出算圖途中會釋放來源；回報用的解碼結果先行取出。
+        let decoder = (backend: image.rawDecoderBackend, softwareFallback: image.softwareRAWFallback,
+                       embeddedPreview: image.usesEmbeddedRAWPreview)
         var processingCacheHit = false
         if job.preview && job.policy?.fullResolution != true {
             if let index = cache.processing.firstIndex(where: { $0.size == job.previewMaxPixel }) {
@@ -479,7 +484,10 @@ struct WorkerFailure: Error {
         let stageCache = useCache && job.preview ? cache.stages : nil
         let previousStageHits = cache.stages.hits
         let completion = Completion()
-        let rendered = try PhotoStyleProcessor.render(style: style, adjustment: adjustment, to: image,
+        // 匯出只渲染一次：此後只由 renderSource 持有來源，第一個階段完成便釋放整張解碼影像。
+        let renderSource = PhotoRenderSource(image, releasesAfterUse: !job.preview)
+        if !job.preview { image = nil; cache.source = nil }
+        let rendered = try PhotoStyleProcessor.render(style: style, adjustment: adjustment, from: renderSource,
             subjectMask: subjectMask, shouldDetectSubjectMask: !job.preview && job.recipe.detectSubject, repairPatches: patches, liquify: liquify, isPreview: job.preview,
             progress: { value in
                 completion.update(value)
@@ -505,7 +513,7 @@ struct WorkerFailure: Error {
         }
         try output.write(to: outputURL, options: .withoutOverwriting)
         var previewFields: [String: Any] = [:]
-        if job.preview {
+        if job.preview, let image {
             let editing = adjustment.forSourceEditingPreview
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
@@ -586,9 +594,9 @@ struct WorkerFailure: Error {
         return try payload(previewFields.merging(["width": Int(resized.size.width), "height": Int(resized.size.height),
                             "sourceWidth": Int(sourceSize.width), "sourceHeight": Int(sourceSize.height),
                             "bytes": output.count, "computeBackend": compute.rawValue,
-                            "rawDecoder": cache.source?.rawDecoderBackend?.rawValue ?? "not-raw",
-                            "softwareRAWFallback": cache.source?.softwareRAWFallback ?? false,
-                            "systemRAWFallback": raw == .system && cache.source?.rawDecoderBackend == .software,
-                            "embeddedRAWPreview": cache.source?.usesEmbeddedRAWPreview ?? false]) { a, _ in a })
+                            "rawDecoder": decoder.backend?.rawValue ?? "not-raw",
+                            "softwareRAWFallback": decoder.softwareFallback,
+                            "systemRAWFallback": raw == .system && decoder.backend == .software,
+                            "embeddedRAWPreview": decoder.embeddedPreview]) { a, _ in a })
     }
 }

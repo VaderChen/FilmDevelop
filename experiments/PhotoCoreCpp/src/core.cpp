@@ -172,10 +172,15 @@ Image apply_exposure(const Image &input, const Exposure &s) {
     return apply_exposure(Image(input), s);
 }
 Image apply_exposure(Image &&input, const Exposure &s) {
-    Prepared prepared(s);
-    for (auto &p : input.pixels)
-        p = prepared.apply(p);
+    apply_exposure(input.pixels.data(), input.pixels.size(), s);
     return std::move(input);
+}
+void apply_exposure(Pixel *pixels, std::size_t count, const Exposure &s) {
+    const Prepared prepared(s);
+    if (!prepared.enabled)
+        return;
+    for (std::size_t i = 0; i < count; ++i)
+        pixels[i] = prepared.apply(pixels[i]);
 }
 Image apply_raw_mapping(const Image &input) {
     Image output = input;

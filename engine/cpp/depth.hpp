@@ -1,8 +1,10 @@
 #pragma once
 #include "skin_math.hpp"
+#include <optional>
 namespace filmdevelop {
 using photocore::Image;
-inline Image depth_blur_mask(const Image &subject,const Image *depth,double amount,bool *focused=nullptr) {
+// 深度圖取用後不再需要，直接改寫成模糊強度。
+inline Image depth_blur_mask(const Image &subject,std::optional<Image> depth,double amount,bool *focused=nullptr) {
     using namespace photocore;using namespace film_cpu;
     if(focused)*focused=false;
     if(depth) {
@@ -22,7 +24,7 @@ inline Image depth_blur_mask(const Image &subject,const Image *depth,double amou
                     focus/=focusWeight;double fallback=std::abs(high-focus)>=std::abs(focus-low)?high:low;
                     double bg=backgroundWeight>.01?background/backgroundWeight:fallback,direction=bg>=focus?1:-1,range=high-low,normalizedFocus=std::clamp((focus-low)/range,0.,1.),dead=std::max(.035,.13-amount*.055),gain=(1.35+amount*1.65)/std::max(.001,1-dead);
                     if(focused)*focused=true;
-                    return transform(*depth,[&](Pixel p,size_t,size_t){double normalized=std::clamp((p.r-low)/range,0.,1.),distance=std::clamp(((normalized-normalizedFocus)*direction-dead)*gain,0.,1.);return pixel(V(std::pow(distance,.72)),1);});
+                    return transform_owned(std::move(*depth),[&](Pixel p,size_t,size_t){double normalized=std::clamp((p.r-low)/range,0.,1.),distance=std::clamp(((normalized-normalizedFocus)*direction-dead)*gain,0.,1.);return pixel(V(std::pow(distance,.72)),1);});
                 }
             }
         }

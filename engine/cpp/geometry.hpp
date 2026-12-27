@@ -51,7 +51,7 @@ struct CropGeometry {
     template<class Sample> photocore::Image apply_sampled(const photocore::Image &source,Sample sample) const {
         using namespace photocore;using namespace film_cpu;
         Image result(columns,rows);double c=std::cos(rotation),s=std::sin(rotation);
-        for(size_t row=0;row<rows;++row)for(size_t column=0;column<columns;++column) {
+        parallel_rows(rows,columns,[&](size_t row) {for(size_t column=0;column<columns;++column) {
             double dx=left+column+.5-source.width*.5,dy=bottom+rows-row-.5-source.height*.5;
             double sx=(c*dx-s*dy)/scale+source.width*.5-.5,sy=source.height*.5-(s*dx+c*dy)/scale-.5;
             result.pixels[row*columns+column]=sample(sx,sy);
@@ -59,7 +59,7 @@ struct CropGeometry {
             double coverageY=std::clamp(std::min(bottom+rows-row+0.,y+height)-std::max(double(bottom+rows-row-1),y),0.,1.);
             auto &p=result.pixels[row*columns+column];double coverage=coverageX*coverageY;
             p=pixel(rgb(p)*coverage,float(p.a*coverage));
-        }
+        }});
         return result;
     }
 };

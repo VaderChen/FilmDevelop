@@ -1,56 +1,110 @@
 #pragma once
 #include "film_internal.hpp"
 #include "digital_math.hpp"
+#include "tone_field.hpp"
 namespace photocore::film_cpu {
 // 離散方框平均：滑動視窗維持 O(像素數)，邊界延伸與 Swift 的 CIBoxBlur 一致。
-inline Image box_mean(const Image &source,int radius) {
-    radius=std::clamp(radius,1,64);Image scratch(source.width,source.height),output(source.width,source.height);
-    for(int axis=0;axis<2;++axis) {
-        const Image &input=axis?scratch:source;Image &out=axis?output:scratch;
-        const size_t length=axis?input.height:input.width,lines=axis?input.width:input.height;
-        for(size_t line=0;line<lines;++line) {
-            auto at=[&](long i)->const Pixel&{size_t k=size_t(std::clamp(i,0L,long(length)-1));return input.pixels[axis?k*input.width+line:line*input.width+k];};
-            V sum;double alpha=0;for(int k=-radius;k<=radius;++k){sum+=rgb(at(k));alpha+=at(k).a;}
-            for(size_t k=0;k<length;++k) {
-                out.pixels[axis?k*out.width+line:line*out.width+k]=pixel(sum/(2*radius+1),float(alpha/(2*radius+1)));
-                sum+=rgb(at(long(k)+radius+1))-rgb(at(long(k)-radius));alpha+=at(long(k)+radius+1).a-at(long(k)-radius).a;
-            }
+// 結果直接寫回來源；尚在視窗內但已被覆寫的取樣另以一列或環形暫存保留。
+inline Image box_mean(Image image,int radius) {
+    radius=std::clamp(radius,1,64);const size_t width=image.width,height=image.height;
+    struct Window {V sum;double alpha=0;};
+    auto add=[](Window &window,const Pixel &p){window.sum+=rgb(p);window.alpha+=p.a;};
+    auto average=[&](const Window &window){return pixel(window.sum/(2*radius+1),float(window.alpha/(2*radius+1)));};
+    auto slide=[](Window &window,const Pixel &entering,const Pixel &leaving){window.sum+=rgb(entering)-rgb(leaving);window.alpha+=entering.a-leaving.a;};
+    parallel_rows(height,width,[&](size_t y) {
+        Pixel *out=image.pixels.data()+y*width;const std::vector<Pixel> line(out,out+width);
+        auto at=[&](long i)->const Pixel&{return line[size_t(std::clamp(i,0L,long(width)-1))];};
+        Window window;for(int k=-radius;k<=radius;++k)add(window,at(k));
+        for(size_t x=0;x<width;++x){out[x]=average(window);slide(window,at(long(x)+radius+1),at(long(x)-radius));}
+    });
+    // 垂直方向將相鄰欄分組並逐列前進；每欄仍依相同順序更新自己的視窗，但不再逐像素跨列存取。
+    constexpr size_t group=64;
+    parallel_rows((width+group-1)/group,height*group,[&](size_t index) {
+        const size_t first=index*group,count=std::min(group,width-first),kept=size_t(radius)+1;
+        auto line=[&](size_t y){return image.pixels.data()+y*width+first;};
+        std::vector<Pixel> ring(kept*count);std::array<Window,group> windows{};
+        for(int k=-radius;k<=radius;++k){const Pixel *p=line(size_t(std::clamp(long(k),0L,long(height)-1)));for(size_t x=0;x<count;++x)add(windows[x],p[x]);}
+        for(size_t y=0;y<height;++y) {
+            Pixel *out=line(y);std::copy_n(out,count,ring.data()+y%kept*count);
+            for(size_t x=0;x<count;++x)out[x]=average(windows[x]);
+            if(y+1==height)break;
+            const Pixel *entering=line(std::min(y+kept,height-1)),*leaving=ring.data()+(y<size_t(radius)?0:y-size_t(radius))%kept*count;
+            for(size_t x=0;x<count;++x)slide(windows[x],entering[x],leaving[x]);
         }
-    }
-    return output;
+    });
+    return image;
+}
+// at(i) 傳回來源第 i 個像素；縮小時只求取需要的取樣點，不必先算出整張來源。
+template<class At> Image sample_pixels(size_t sourceWidth,size_t sourceHeight,size_t width,size_t height,const At &at) {
+    Image out(width,height);
+    const bool direct=width==sourceWidth && height==sourceHeight;
+    const auto columns=axis_taps(sourceWidth,width),rows=axis_taps(sourceHeight,height);
+    parallel_rows(height,width,[&](size_t y) {
+        const auto row=rows[y];const double fy=row.fraction;Pixel *output=out.pixels.data()+y*width;
+        for(size_t x=0;x<width;++x) {
+            if(direct){output[x]=at(y*width+x);continue;}
+            const auto column=columns[x];const double fx=column.fraction;
+            const Pixel a=at(row.first*sourceWidth+column.first),b=at(row.first*sourceWidth+column.second),c=at(row.second*sourceWidth+column.first),d=at(row.second*sourceWidth+column.second);
+            output[x]=pixel(mix(mix(rgb(a),rgb(b),fx),mix(rgb(c),rgb(d),fx),fy),float((a.a*(1-fx)+b.a*fx)*(1-fy)+(c.a*(1-fx)+d.a*fx)*fy));
+        }
+    });
+    return out;
 }
 inline Image sample_coefficients(const Image &source,size_t width,size_t height) {
     if(width==source.width && height==source.height)return source;
-    Image out(width,height);
-    auto at=[&](long x,long y){return source.pixels[size_t(std::clamp(y,0L,long(source.height)-1))*source.width+size_t(std::clamp(x,0L,long(source.width)-1))];};
-    for(size_t y=0;y<height;++y)for(size_t x=0;x<width;++x) {
-        double sx=(x+.5)*source.width/width-.5,sy=(y+.5)*source.height/height-.5;long ix=long(std::floor(sx)),iy=long(std::floor(sy));
-        double fx=std::round((sx-ix)*256)/256,fy=std::round((sy-iy)*256)/256;
-        const auto a=at(ix,iy),b=at(ix+1,iy),c=at(ix,iy+1),d=at(ix+1,iy+1);
-        out.pixels[y*width+x]=pixel(mix(mix(rgb(a),rgb(b),fx),mix(rgb(c),rgb(d),fx),fy),float((a.a*(1-fx)+b.a*fx)*(1-fy)+(c.a*(1-fx)+d.a*fx)*fy));
-    }
-    return out;
+    return sample_pixels(source.width,source.height,width,height,[&](size_t i){return source.pixels[i];});
 }
-inline Image guided_mask(const Image &mask,const Image &image,double radius,double epsilon=.0004) {
-    auto guide=transform(image,[](Pixel p,size_t,size_t){auto v=max(straight(p),V(0));return pixel(v/(V(1)+v),1);});
-    double scale=std::min(1.,1024./std::max(image.width,image.height));
-    size_t width=std::max(1L,std::lround(image.width*scale)),height=std::max(1L,std::lround(image.height*scale));
-    auto sampled=sample_coefficients(guide,width,height),input=sample_coefficients(mask,width,height);
-    int r=int(std::clamp(std::round(radius*scale),1.,64.));
-    auto mean=box_mean(sampled,r),meanP=box_mean(input,r);
-    auto diagonal=box_mean(transform(sampled,[](Pixel p,size_t,size_t){return pixel(rgb(p)*rgb(p),1);}),r);
-    auto crossMean=box_mean(transform(sampled,[](Pixel p,size_t,size_t){return Pixel{p.r*p.g,p.r*p.b,p.g*p.b,1};}),r);
-    auto correlation=box_mean(transform(sampled,[&](Pixel p,size_t x,size_t y){return pixel(rgb(p)*input.pixels[y*width+x].r,1);}),r);
-    Image slope(width,height),intercept(width,height);
-    for(size_t i=0;i<slope.pixels.size();++i) {
-        V m=rgb(mean.pixels[i]),d=max(rgb(diagonal.pixels[i])-m*m,V(0))+epsilon,c=rgb(crossMean.pixels[i])-V(m.x*m.y,m.x*m.z,m.y*m.z),v=rgb(correlation.pixels[i])-m*meanP.pixels[i].r;
-        double l10=c.x/d.x,l20=c.y/d.x,d1=std::max(d.y-l10*c.x,epsilon*.01),l21=(c.z-l20*c.x)/d1,d2=std::max(d.z-l20*c.y-l21*l21*d1,epsilon*.01);
-        double y1=v.y-l10*v.x,y2=v.z-l20*v.x-l21*y1,a2=y2/d2,a1=y1/d1-l21*a2,a0=v.x/d.x-l10*a1-l20*a2;
-        V a{a0,a1,a2};slope.pixels[i]=pixel(a,1);intercept.pixels[i]=pixel(V(meanP.pixels[i].r-dot(a,m)),1);
-    }
-    slope=sample_coefficients(box_mean(slope,r),image.width,image.height);intercept=sample_coefficients(box_mean(intercept,r),image.width,image.height);
-    return transform(image,[&](Pixel p,size_t x,size_t y){size_t i=y*image.width+x;double q=p.a<=.00001?0:std::clamp(dot(rgb(slope.pixels[i]),rgb(guide.pixels[i]))+intercept.pixels[i].r,0.,1.);return pixel(V(q),1);});
+// 單通道遮罩；整段流程需要保留時使用，容量是 RGBA 影像的四分之一。
+struct MaskPlane {std::vector<float> values;};
+inline float mask_value(const Image &mask,size_t i) {return mask.pixels[i].r;}
+inline float mask_value(const MaskPlane &mask,size_t i) {return mask.values[i];}
+inline MaskPlane mask_plane(const Image &mask) {
+    MaskPlane plane{std::vector<float>(mask.pixels.size())};
+    parallel_rows(mask.height,mask.width,[&](size_t y){for(size_t i=y*mask.width,end=i+mask.width;i<end;++i)plane.values[i]=mask.pixels[i].r;});
+    return plane;
 }
+// 以照片引導遮罩邊緣。係數只存在縮小影像上，引導訊號與結果由該位置的像素即時求得。
+class GuidedMask {
+    Image coefficients_{1,1}; // RGB 為斜率，alpha 為截距
+    std::vector<AxisTap> columns_,rows_;
+    bool direct_;
+    static V guide(Pixel p) {auto v=max(straight(p),V(0));return rgb(pixel(v/(V(1)+v)));}
+public:
+    template<class Mask> GuidedMask(const Image &image,const Mask &mask,double radius,double epsilon) {
+        double scale=std::min(1.,1024./std::max(image.width,image.height));
+        size_t width=std::max(1L,std::lround(image.width*scale)),height=std::max(1L,std::lround(image.height*scale));
+        auto sampled=sample_pixels(image.width,image.height,width,height,[&](size_t i){return pixel(guide(image.pixels[i]),1);}),input=sample_pixels(image.width,image.height,width,height,[&](size_t i){return pixel(V(mask_value(mask,i)));});
+        int r=int(std::clamp(std::round(radius*scale),1.,64.));
+        const auto diagonal=box_mean(transform(sampled,[](Pixel p,size_t,size_t){return pixel(rgb(p)*rgb(p),1);}),r);
+        const auto crossMean=box_mean(transform(sampled,[](Pixel p,size_t,size_t){return Pixel{p.r*p.g,p.r*p.b,p.g*p.b,1};}),r);
+        const auto correlation=box_mean(transform(sampled,[&](Pixel p,size_t x,size_t y){return pixel(rgb(p)*input.pixels[y*width+x].r,1);}),r);
+        auto slope=box_mean(std::move(sampled),r),intercept=box_mean(std::move(input),r);
+        update_pixels(slope,[&](Pixel &output,size_t i) {
+            V m=rgb(output),d=max(rgb(diagonal.pixels[i])-m*m,V(0))+epsilon,c=rgb(crossMean.pixels[i])-V(m.x*m.y,m.x*m.z,m.y*m.z),v=rgb(correlation.pixels[i])-m*intercept.pixels[i].r;
+            double l10=c.x/d.x,l20=c.y/d.x,d1=std::max(d.y-l10*c.x,epsilon*.01),l21=(c.z-l20*c.x)/d1,d2=std::max(d.z-l20*c.y-l21*l21*d1,epsilon*.01);
+            double y1=v.y-l10*v.x,y2=v.z-l20*v.x-l21*y1,a2=y2/d2,a1=y1/d1-l21*a2,a0=v.x/d.x-l10*a1-l20*a2;
+            V a{a0,a1,a2};output=pixel(a,1);intercept.pixels[i]=pixel(V(intercept.pixels[i].r-dot(a,m)),1);
+        });
+        coefficients_=box_mean(std::move(slope),r);intercept=box_mean(std::move(intercept),r);
+        update_pixels(coefficients_,[&](Pixel &p,size_t i){p.a=intercept.pixels[i].r;});
+        direct_=width==image.width && height==image.height;
+        columns_=axis_taps(width,image.width);rows_=axis_taps(height,image.height);
+    }
+    // source 必須是建構時該位置的照片像素。
+    float operator()(Pixel source,size_t x,size_t y) const {
+        if(source.a<=.00001)return 0;
+        Pixel k;
+        if(direct_)k=coefficients_.pixels[y*coefficients_.width+x];
+        else {
+            const auto &row=rows_[y],&column=columns_[x];const double fx=column.fraction,fy=row.fraction;
+            const Pixel *upper=coefficients_.pixels.data()+row.first*coefficients_.width,*lower=coefficients_.pixels.data()+row.second*coefficients_.width;
+            const auto &a=upper[column.first],&b=upper[column.second],&c=lower[column.first],&d=lower[column.second];
+            const double top=a.a+(double(b.a)-a.a)*fx,bottom=c.a+(double(d.a)-c.a)*fx;
+            k=pixel(mix(mix(rgb(a),rgb(b),fx),mix(rgb(c),rgb(d),fx),fy),float(top+(bottom-top)*fy));
+        }
+        return float(std::clamp(dot(rgb(k),guide(source))+k.a,0.,1.));
+    }
+};
 inline double skin_coverage(V v) {
     const double sourceLuma=dot(v,w);
     // 僅正規化膚色辨識訊號，照片像素與曝光控制保持原樣。
@@ -68,24 +122,25 @@ inline double skin_coverage(V v) {
     const double redProtection=1-smooth(.35,.55,(r-g)/std::max(r+g+b,.00001));
     return std::clamp(luma*sat*std::max({normal,bright,ycbcr,hsv,warm})*hueWeight*redProtection,0.,1.);
 }
-inline Image skin_mask(const Image &image,const Image *subject=nullptr) {
-    auto raw=transform(image,[&](Pixel p,size_t x,size_t y){double v=p.a>0?skin_coverage(straight(p)):0;if(subject)v*=std::clamp(double(subject->pixels[y*image.width+x].r),0.,1.);return pixel(V(v),1);});
-    auto refined=guided_mask(raw,image,std::max(2.,4*std::max(std::min(image.width,image.height)/1600.,.5)));
-    return transform_owned(std::move(refined),[&](Pixel p,size_t x,size_t y){return pixel(V(std::clamp(double(p.r),0.,1.)*smooth(0,.15,raw.pixels[y*image.width+x].r)),1);});
+template<class Subject=Image> Image skin_mask(const Image &image,const Subject *subject=nullptr) {
+    auto mask=transform(image,[&](Pixel p,size_t x,size_t y){double v=p.a>0?skin_coverage(straight(p)):0;if(subject)v*=std::clamp(double(mask_value(*subject,y*image.width+x)),0.,1.);return pixel(V(v),1);});
+    const GuidedMask refined(image,mask,std::max(2.,4*std::max(std::min(image.width,image.height)/1600.,.5)),.0004);
+    return transform_owned(std::move(mask),[&](Pixel raw,size_t x,size_t y){return pixel(V(std::clamp(double(refined(image.pixels[y*image.width+x],x,y)),0.,1.)*smooth(0,.15,raw.r)),1);});
 }
-inline Image smooth_channels(const Image &image,double radius,double epsilon) {
+inline Image smooth_channels(Image image,double radius,double epsilon) {
     int r=int(std::clamp(std::round(radius),1.,64.));
     // alpha 加權的局部統計；透明像素不充當黑色樣本。
-    auto prepared=transform(image,[](Pixel p,size_t,size_t){return p.a>0?p:Pixel{0,0,0,0};});
-    auto mean=box_mean(prepared,r),square=box_mean(transform(prepared,[](Pixel p,size_t,size_t){return pixel(straight(p)*rgb(p),p.a);}),r);
-    Image a(image.width,image.height),b(image.width,image.height);
-    for(size_t i=0;i<a.pixels.size();++i) {
-        const auto average=mean.pixels[i];const double weight=std::max(double(average.a),1e-20);
-        V m=rgb(average)/weight,variance=max(rgb(square.pixels[i])/weight-m*m,V(0)),slope=variance/(variance+epsilon);
-        a.pixels[i]=pixel(slope*average.a,average.a);b.pixels[i]=pixel(m*(V(1)-slope)*average.a,average.a);
-    }
-    a=box_mean(a,r);b=box_mean(b,r);
-    return transform(image,[&](Pixel p,size_t x,size_t y){size_t i=y*image.width+x;return p.a>0?pixel(rgb(p)*straight(a.pixels[i])+straight(b.pixels[i])*p.a,p.a):Pixel{0,0,0,0};});
+    auto a=box_mean(transform(image,[](Pixel p,size_t,size_t){return p.a>0?p:Pixel{0,0,0,0};}),r);
+    auto b=box_mean(transform(image,[](Pixel p,size_t,size_t){return p.a>0?pixel(straight(p)*rgb(p),p.a):Pixel{0,0,0,0};}),r);
+    // 平均與平方平均算完即改存斜率與截距，不另配置影像。
+    update_pixels(a,[&](Pixel &output,size_t i) {
+        const auto average=output,square=b.pixels[i];const double weight=std::max(double(average.a),1e-20);
+        V m=rgb(average)/weight,variance=max(rgb(square)/weight-m*m,V(0)),slope=variance/(variance+epsilon);
+        output=pixel(slope*average.a,average.a);b.pixels[i]=pixel(m*(V(1)-slope)*average.a,average.a);
+    });
+    a=box_mean(std::move(a),r);b=box_mean(std::move(b),r);
+    update_pixels(image,[&](Pixel &p,size_t i){p=p.a>0?pixel(rgb(p)*straight(a.pixels[i])+straight(b.pixels[i])*p.a,p.a):Pixel{0,0,0,0};});
+    return image;
 }
 // 調整 L，保留來源 Lab a/b；只有超出來源色域時才沿同一色相縮減彩度。
 inline V skin_luminance(V color,double targetY) {
@@ -131,27 +186,29 @@ inline Pixel skin_smoothing_pixel(Pixel source,Pixel fine,Pixel coarse,double ma
     const double targetY=std::max(0.,std::exp2(value+delta)-.00001);
     return pixel(skin_luminance(color,targetY)*source.a,source.a);
 }
-inline Image skin_smooth(const Image &image,const Image &mask,double radius,double amount) {
-    auto scales=[&]{
-        auto statistics=transform(image,[&](Pixel p,size_t x,size_t y){return skin_log_statistics(p,mask.pixels[y*image.width+x].r);});
-        return std::pair{box_mean(statistics,int(std::clamp(std::round(radius*.35),1.,64.))),
-                         box_mean(statistics,int(std::clamp(std::round(radius*3),2.,64.)))};
-    }();
+template<class Mask> Image skin_smooth(Image image,const Mask &mask,double radius,double amount) {
+    auto fine=transform(image,[&](Pixel p,size_t x,size_t y){return skin_log_statistics(p,mask_value(mask,y*image.width+x));}),coarse=fine;
+    fine=box_mean(std::move(fine),int(std::clamp(std::round(radius*.35),1.,64.)));
+    coarse=box_mean(std::move(coarse),int(std::clamp(std::round(radius*3),2.,64.)));
     // 混合強度連續增加到 100%，不提前封頂；保留既有細紋與結構保護。
-    return transform(image,[&](Pixel p,size_t x,size_t y){size_t i=y*image.width+x;return skin_smoothing_pixel(p,scales.first.pixels[i],scales.second.pixels[i],mask.pixels[i].r,amount*.78,.002+amount*.018);});
+    update_pixels(image,[&](Pixel &p,size_t i){p=skin_smoothing_pixel(p,fine.pixels[i],coarse.pixels[i],mask_value(mask,i),amount*.78,.002+amount*.018);});
+    return image;
 }
-inline Image skin_enhance(Image image,const Image &mask,const Json &adjustment,double strength,const Database &database) {
+template<class Mask> Image skin_enhance(Image image,const Mask &mask,const Json &adjustment,double strength,const Database &database) {
     double white=number(adjustment,"skinWhitening",0,0,100)/100*strength,smoothing=number(adjustment,"skinSmoothing",0,0,100)/100*strength,warm=number(adjustment,"skinWarmth",0,-100,100)/100*strength;
-    auto blend=[&](const Image &foreground,double amount){for(size_t i=0;i<image.pixels.size();++i){auto &p=image.pixels[i];auto q=foreground.pixels[i];double m=std::clamp(double(mask.pixels[i].r)*amount,0.,1.);p=pixel(mix(rgb(p),rgb(q),m),p.a);}};
-    if(smoothing>.005)image=skin_smooth(image,mask,std::max(1.,(.9+smoothing*5.4)*std::max(std::min(image.width,image.height)/1600.,.5)),smoothing);
-    if(white>.005)image=transform_owned(std::move(image),[&](Pixel p,size_t x,size_t y){return skin_whiten(p,mask.pixels[y*mask.width+x].r,white);});
-    if(std::abs(warm)>.001)blend(white_balance(image,{{"whiteBalanceWarmth",warm*100}},1,database),1);
+    const double smoothingRadius=std::max(1.,(.9+smoothing*5.4)*std::max(std::min(image.width,image.height)/1600.,.5));
+    if(smoothing>.005)image=skin_smooth(std::move(image),mask,smoothingRadius,smoothing);
+    if(white>.005)update_pixels(image,[&](Pixel &p,size_t i){p=skin_whiten(p,mask_value(mask,i),white);});
+    if(std::abs(warm)>.001) {
+        const auto balance=database.white_balance_matrix(std::clamp(warm*100,-100.,100.),0);
+        update_pixels(image,[&](Pixel &p,size_t i){const double m=std::clamp(double(mask_value(mask,i)),0.,1.);p=pixel(mix(rgb(p),rgb(pixel(multiply(balance,rgb(p)))),m),p.a);});
+    }
     return image;
 }
 }
 namespace photocore::film_cpu {
-inline Image skin_white_balance(Image source,const Image &mask,double strength) {
-    V weighted;double coverage=0;for(size_t i=0;i<source.pixels.size();++i){double m=mask.pixels[i].r;weighted+=rgb(source.pixels[i])*m;coverage+=m;}
+template<class Mask> Image skin_white_balance(Image source,const Mask &mask,double strength) {
+    V weighted;double coverage=0;for(size_t i=0;i<source.pixels.size();++i){double m=mask_value(mask,i);weighted+=rgb(source.pixels[i])*m;coverage+=m;}
     auto encode=[](double v){return v<=.0031308?12.92*v:1.055*std::pow(v,1/2.4)-.055;};
     weighted/=source.pixels.size();coverage=encode(coverage/source.pixels.size());if(coverage<=.02 || coverage>=.55)return source;
     double confidence=std::min(std::clamp((coverage-.02)/.08,0.,1.),std::clamp((.55-coverage)/.15,0.,1.));if(confidence<=.05)return source;
@@ -160,12 +217,13 @@ inline Image skin_white_balance(Image source,const Image &mask,double strength) 
     V gain{std::clamp(1+(1.18/std::max(average.x/green,.001)-1)*correction,.88,1.12),1,std::clamp(1+(.82/std::max(average.z/green,.001)-1)*correction,.88,1.12)};
     gain=clamp(gain*std::clamp(std::max(.001,dot(average,w))/std::max(.001,dot(average*gain,w)),.92,1.08),V(.86),V(1.14));
     if(std::max({std::abs(gain.x-1),std::abs(gain.y-1),std::abs(gain.z-1)})<=.012)return source;
-    return transform_owned(std::move(source),[&](Pixel p,size_t x,size_t y){V color=rgb(p),corrected=color*gain;double m=mask.pixels[y*mask.width+x].r*.58*confidence;V result=mix(mix(color,corrected,.16*confidence),corrected,m);return pixel(color*(1-strength)+result*strength,p.a);});
+    update_pixels(source,[&](Pixel &p,size_t i){V color=rgb(p),corrected=color*gain;double m=mask_value(mask,i)*.58*confidence;V result=mix(mix(color,corrected,.16*confidence),corrected,m);p=pixel(color*(1-strength)+result*strength,p.a);});
+    return source;
 }
 inline Image denoise(Image source,double amount) {
     if(amount<=.005)return source;
     // Swift／C++／Vulkan 共用逐通道自引導降噪，不附加銳化。
-    return smooth_channels(source,2,std::pow(amount*.08,2));
+    return smooth_channels(std::move(source),2,std::pow(amount*.08,2));
 }
 inline std::vector<float> bokeh_samples(double radius) {
     std::vector<float> taps{64};double total=0;
@@ -173,22 +231,61 @@ inline std::vector<float> bokeh_samples(double radius) {
     for(int k=0;k<64;++k)taps[3+k*3]/=float(total);
     return taps;
 }
-inline Image bokeh(const Image &input,double radius) {
-    if(radius<.05)return input;
-    auto taps=bokeh_samples(radius);Image result(input.width,input.height);
-    auto at=[&](long x,long y){return input.pixels[size_t(std::clamp(y,0L,long(input.height)-1))*input.width+size_t(std::clamp(x,0L,long(input.width)-1))];};
-    for(size_t y=0;y<input.height;++y)for(size_t x=0;x<input.width;++x){V sum;double alpha=0;
-        for(int k=0;k<int(taps[0]);++k){double sx=x+taps[1+k*3],sy=y+taps[2+k*3],weight=taps[3+k*3];long ix=long(std::floor(sx)),iy=long(std::floor(sy));double fx=std::round((sx-ix)*256)/256,fy=std::round((sy-iy)*256)/256;auto a=at(ix,iy),b=at(ix+1,iy),c=at(ix,iy+1),d=at(ix+1,iy+1);sum+=mix(mix(rgb(a),rgb(b),fx),mix(rgb(c),rgb(d),fx),fy)*weight;alpha+=((a.a*(1-fx)+b.a*fx)*(1-fy)+(c.a*(1-fx)+d.a*fx)*fy)*weight;}
-        result.pixels[y*input.width+x]=pixel(sum,float(alpha));}
-    return result;
-}
-inline Image background_blur(Image image,const Image &subject,const Image &depth,double amount,bool focus) {
+// 散景的取樣欄位與列無關，只準備一次；逐列輸出讓呼叫端可直接合成，不必保存整張模糊影像。
+class Bokeh {
+    struct Column {uint32_t first,second;double fraction;};
+    const Image &input_;
+    bool active_;
+    std::vector<float> taps_;
+    std::vector<Column> columns_;
+public:
+    Bokeh(const Image &input,double radius) : input_(input),active_(radius>=.05) {
+        if(!active_)return;
+        taps_=bokeh_samples(radius);columns_.resize(size_t(taps_[0])*input.width);
+        parallel_rows(size_t(taps_[0]),input.width,[&](size_t k) {
+            for(size_t x=0;x<input.width;++x) {
+                const double sx=x+taps_[1+k*3];const long ix=long(std::floor(sx));
+                columns_[k*input.width+x]={uint32_t(std::clamp(ix,0L,long(input.width)-1)),uint32_t(std::clamp(ix+1,0L,long(input.width)-1)),std::round((sx-ix)*256)/256};
+            }
+        });
+    }
+    std::vector<Pixel> row(size_t y) const {
+        const size_t width=input_.width;
+        auto line=[&](long row){return input_.pixels.data()+size_t(std::clamp(row,0L,long(input_.height)-1))*width;};
+        if(!active_)return {line(long(y)),line(long(y))+width};
+        struct Total {V sum;double alpha=0;};
+        std::vector<Total> totals(width);
+        // 逐取樣點走完整列，讓來源維持連續讀取。
+        for(size_t k=0;k<size_t(taps_[0]);++k) {
+            const double sy=y+taps_[2+k*3],weight=taps_[3+k*3];const long iy=long(std::floor(sy));const double fy=std::round((sy-iy)*256)/256;
+            const Pixel *upper=line(iy),*lower=line(iy+1);const Column *column=columns_.data()+k*width;
+            for(size_t x=0;x<width;++x) {
+                const auto tap=column[x];const double fx=tap.fraction;const auto a=upper[tap.first],b=upper[tap.second],c=lower[tap.first],d=lower[tap.second];
+                totals[x].sum+=mix(mix(rgb(a),rgb(b),fx),mix(rgb(c),rgb(d),fx),fy)*weight;totals[x].alpha+=((a.a*(1-fx)+b.a*fx)*(1-fy)+(c.a*(1-fx)+d.a*fx)*fy)*weight;
+            }
+        }
+        std::vector<Pixel> result(width);
+        for(size_t x=0;x<width;++x)result[x]=pixel(totals[x].sum,float(totals[x].alpha));
+        return result;
+    }
+};
+template<class Mask> Image background_blur(Image image,const Mask &subject,const Mask &depth,double amount,bool focus) {
     if(amount<=.005)return image;
     double scale=std::max(image.width,image.height)/1024.,radius=std::min(500.,amount*24*scale);
-    auto mask=guided_mask(subject,image,std::max(2.,std::max(4*scale,radius*.35)),.0001);
-    auto isolated=transform(image,[&](Pixel p,size_t x,size_t y){double weight=1-std::clamp(double(mask.pixels[y*image.width+x].r),0.,1.);return pixel(rgb(p)*weight,p.a*weight);});
-    auto normalized=[&](Image blurred){return transform_owned(std::move(blurred),[&](Pixel p,size_t x,size_t y){const auto q=image.pixels[y*image.width+x];V color=max(rgb(p),V(0))/std::max(double(p.a),.05);return pixel(mix(rgb(q),color*q.a,smooth(.05,.20,p.a)),q.a);});};
-    auto nearBlur=normalized(bokeh(isolated,radius*.2)),farBlur=normalized(bokeh(isolated,radius));
-    return transform_owned(std::move(image),[&](Pixel p,size_t x,size_t y){size_t i=y*subject.width+x;double d=depth.pixels[i].r,m=mask.pixels[i].r;V background=mix(rgb(nearBlur.pixels[i]),rgb(farBlur.pixels[i]),d);if(focus)background=mix(rgb(p),background,std::clamp(d*5,0.,1.));return pixel(mix(background,rgb(p),m),p.a);});
+    const GuidedMask mask(image,subject,std::max(2.,std::max(4*scale,radius*.35)),.0001);
+    const auto isolated=transform(image,[&](Pixel p,size_t x,size_t y){double weight=1-std::clamp(double(mask(p,x,y)),0.,1.);return pixel(rgb(p)*weight,p.a*weight);});
+    auto normalized=[](Pixel q,Pixel p){V color=max(rgb(p),V(0))/std::max(double(p.a),.05);return rgb(pixel(mix(rgb(q),color*q.a,smooth(.05,.20,p.a))));};
+    const Bokeh nearBlur(isolated,radius*.2),farBlur(isolated,radius);
+    // 模糊只讀取 isolated，原影像可逐列合成後直接覆寫。
+    parallel_rows(image.height,image.width*8,[&](size_t y) {
+        const auto nearRow=nearBlur.row(y),farRow=farBlur.row(y);
+        for(size_t x=0;x<image.width;++x) {
+            const size_t i=y*image.width+x;auto &p=image.pixels[i];double d=mask_value(depth,i),m=mask(p,x,y);
+            V background=mix(normalized(p,nearRow[x]),normalized(p,farRow[x]),d);
+            if(focus)background=mix(rgb(p),background,std::clamp(d*5,0.,1.));
+            p=pixel(mix(background,rgb(p),m),p.a);
+        }
+    });
+    return image;
 }
 }

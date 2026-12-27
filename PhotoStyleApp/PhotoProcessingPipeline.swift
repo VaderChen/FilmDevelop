@@ -2,6 +2,7 @@ import CoreImage
 import Foundation
 import OSLog
 import CryptoKit
+import Metal
 
 /// Each stage reads a completed bitmap and writes the other buffer. No stage
 /// may retain an input image/graph after its closure returns. This prevents an
@@ -16,7 +17,7 @@ final class PhotoProcessingPipeline {
             let bytes: Int
         }
         private var entries: [Entry] = []
-        private let limit = 128 * 1024 * 1024
+        static let limit = 128 * 1024 * 1024
         private(set) var hits = 0
 
         func key(style: PhotoStyle, adjustment: StyleAdjustment, scope: String) throws -> String {
@@ -41,14 +42,18 @@ final class PhotoProcessingPipeline {
         func put(_ key: String, image: CIImage, mask: CIImage?) {
             let cost = image.extent.integral.width * image.extent.integral.height * 16
                 + (mask.map { $0.extent.integral.width * $0.extent.integral.height * 16 } ?? 0)
-            guard cost.isFinite, cost > 0, cost <= CGFloat(limit) else { return }
+            guard cost.isFinite, cost > 0, cost <= CGFloat(Self.limit) else { return }
             entries.removeAll { $0.key == key }
             entries.append(Entry(key: key, image: image, mask: mask, bytes: Int(cost)))
-            while entries.count > 2 || entries.reduce(0, { $0 + $1.bytes }) > limit { entries.removeFirst() }
+            while entries.count > 2 || entries.reduce(0, { $0 + $1.bytes }) > Self.limit { entries.removeFirst() }
         }
     }
     private let progress: ((String, Double) -> Void)?
-    let context = PhotoImageRenderPrecision.makeContext()
+    private(set) var context = PhotoImageRenderPrecision.makeContext()
+    private static let device = MTLCreateSystemDefaultDevice()
+    private static let scratchLimit = 512 * 1024 * 1024
+    // 換掉 context 後，舊暫存要稍後才歸還；以當時的配置量為基準，避免重複更換。
+    private var scratchBase = device?.currentAllocatedSize ?? 0
     private let colorSpace: CGColorSpace
     private var source: CIImage?
     private var current: Buffer?
@@ -96,8 +101,7 @@ final class PhotoProcessingPipeline {
             // mutate pixels of an image that has already been handed out.
             if !isKnownUniquelyReferenced(&spare) { spare = nil }
             let destination = try spare?.resized(to: bounds) ?? Buffer(bounds: bounds)
-            try destination.render(graph, context: context, colorSpace: colorSpace,
-                progress: { self.progress?(name, $0) })
+            try render(graph, into: destination, progress: { self.progress?(name, $0) })
             return destination
         }
         if let result {
@@ -107,7 +111,7 @@ final class PhotoProcessingPipeline {
         }
         // The graph and all temporary images above have left the pool. Complete
         // CPU readback precedes reuse of either buffer on the following stage.
-        context.clearCaches()
+        releaseScratch()
         Self.logger.debug("Stage \(name, privacy: .public): \(ProcessInfo.processInfo.systemUptime-start) seconds")
         timing(name, start: start, materialized: result != nil)
         memory(name + ".end")
@@ -122,7 +126,7 @@ final class PhotoProcessingPipeline {
         memory(name + ".begin")
         progress?(name, 0)
         let value = try autoreleasepool { try body(inputImage()) }
-        context.clearCaches()
+        releaseScratch()
         timing(name, start: start, materialized: false)
         memory(name + ".end")
         progress?(name, 1)
@@ -147,8 +151,8 @@ final class PhotoProcessingPipeline {
         let rowBytes = Int(bounds.width) * MemoryLayout<Float>.size
         var data = Data(count: rowBytes * Int(bounds.height))
         try data.withUnsafeMutableBytes { bytes in
-            try Self.render(image, context: context, bitmap: bytes.baseAddress!, rowBytes: rowBytes,
-                            bounds: bounds, format: .Rf, bytesPerPixel: 4, colorSpace: nil)
+            try render(image, bitmap: bytes.baseAddress!, rowBytes: rowBytes,
+                       bounds: bounds, format: .Rf, bytesPerPixel: 4, colorSpace: nil)
         }
         return CIImage(bitmapData: data, bytesPerRow: rowBytes, size: bounds.size, format: .Rf, colorSpace: nil)
             .applyingFilter("CIColorMatrix", parameters: [
@@ -161,10 +165,10 @@ final class PhotoProcessingPipeline {
 
     // Tiles bound only the scratch space within one stage. Buffer ownership and
     // stage barriers are the same whether this loop runs once or many times.
-    private static func render(_ image: CIImage, context: CIContext, bitmap: UnsafeMutableRawPointer,
-                               rowBytes: Int, bounds: CGRect, format: CIFormat, bytesPerPixel: Int,
-                               colorSpace: CGColorSpace?,
-                               progress: ((Double) -> Void)? = nil) throws {
+    private func render(_ image: CIImage, bitmap: UnsafeMutableRawPointer,
+                        rowBytes: Int, bounds: CGRect, format: CIFormat, bytesPerPixel: Int,
+                        colorSpace: CGColorSpace?,
+                        progress: ((Double) -> Void)? = nil) throws {
         let width = Int(bounds.width), height = Int(bounds.height)
         let edge = 512
         let columns = (width + edge - 1) / edge
@@ -183,8 +187,31 @@ final class PhotoProcessingPipeline {
         for index in 0..<count {
             try Task.checkCancellation()
             renderTile(index)
+            limitScratch()
             progress?(Double(index + 1) / Double(count))
         }
+    }
+
+    private func render(_ image: CIImage, into buffer: Buffer, progress: ((Double) -> Void)?) throws {
+        try render(image, bitmap: buffer.pixels, rowBytes: buffer.rowBytes, bounds: buffer.bounds,
+                   format: .RGBAf, bytesPerPixel: 16, colorSpace: colorSpace, progress: progress)
+    }
+
+    /// Core Image 為每種圖塊取樣範圍各留一批貼圖，約一秒後才回收；大圖的單一階段可累積逾 1 GiB。
+    /// 超過上限就換新的 context，讓整批暫存立即釋放。運算圖、圖塊與精度設定都不變，像素不受影響。
+    private func limitScratch() {
+        guard let allocated = Self.device?.currentAllocatedSize else { return }
+        scratchBase = min(scratchBase, allocated)
+        guard allocated - scratchBase > Self.scratchLimit else { return }
+        context = PhotoImageRenderPrecision.makeContext()
+        scratchBase = allocated
+    }
+
+    private func releaseScratch() {
+        context.clearCaches()
+        limitScratch()
+        // 大型緩衝區釋放後仍留在 libmalloc 的空區塊快取；預覽尺寸很小，不必每個階段歸還。
+        if let current, current.byteSize > Cache.limit { malloc_zone_pressure_relief(nil, 0) }
     }
 
     // 效能診斷寫入 stderr，避免污染 Go 與原生引擎之間的 JSONL 契約。
@@ -217,10 +244,11 @@ final class PhotoProcessingPipeline {
     private enum Failure: Error { case render, invalidSize }
 
     private final class Buffer {
-        private let pixels: UnsafeMutableRawPointer
+        fileprivate let pixels: UnsafeMutableRawPointer
         private let capacity: Int
         fileprivate var bounds: CGRect
-        private var rowBytes: Int { Int(bounds.width) * 16 }
+        fileprivate var rowBytes: Int { Int(bounds.width) * 16 }
+        fileprivate var byteSize: Int { capacity }
 
         init(bounds: CGRect) throws {
             let size = try Self.byteCount(bounds)
@@ -237,10 +265,6 @@ final class PhotoProcessingPipeline {
         func resized(to bounds: CGRect) throws -> Buffer {
             if try Self.byteCount(bounds) <= capacity { self.bounds = bounds; return self }
             return try Buffer(bounds: bounds)
-        }
-        func render(_ image: CIImage, context: CIContext, colorSpace: CGColorSpace, progress: ((Double) -> Void)?) throws {
-            try PhotoProcessingPipeline.render(image, context: context, bitmap: pixels, rowBytes: rowBytes,
-                bounds: bounds, format: .RGBAf, bytesPerPixel: 16, colorSpace: colorSpace, progress: progress)
         }
         func image(colorSpace: CGColorSpace) -> CGImage? {
             let owner = Unmanaged.passRetained(self).toOpaque()

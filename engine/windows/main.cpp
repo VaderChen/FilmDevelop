@@ -438,17 +438,23 @@ class Worker {
     }();
     emit(id, "progress", .8);
     const auto rendered = Clock::now();
+    const auto sourceWidth = cached->image.width, sourceHeight = cached->image.height;
+    if (!job.preview) {
+      // 匯出行程只處理一件工作；算圖完成後不再讀取來源像素，編碼前先釋放。
+      std::vector<Pixel>().swap(cached->image.pixels);
+      cached->original.reset();
+    }
     std::optional<Image> outputStorage;
     const Image &output = job.output.maxPixel && std::max(image.width, image.height) > std::size_t(job.output.maxPixel)
         ? outputStorage.emplace(resized(image, job.output.maxPixel)) : image;
     auto bytes = codec.encode(output, job.output.format, job.output.bitDepth,
                               job.output.quality, job.output.tiffCompression,job.output.colorSpace,job.output.webPLossless);
-    const filmdevelop::CropGeometry fullGeometry(cached->image.width,cached->image.height,job.recipe.adjustment);
+    const filmdevelop::CropGeometry fullGeometry(sourceWidth,sourceHeight,job.recipe.adjustment);
     const filmdevelop::FrameGeometry fullFrame(fullGeometry.columns,fullGeometry.rows,job.recipe.adjustment);
     Json result{{"width", output.width},
                 {"height", output.height},
-                {"sourceWidth", cached->image.width},
-                {"sourceHeight", cached->image.height},
+                {"sourceWidth", sourceWidth},
+                {"sourceHeight", sourceHeight},
                 {"cropWidth", int(fullGeometry.width)},
                 {"cropHeight", int(fullGeometry.height)},
                 {"outputWidth", fullFrame.width},

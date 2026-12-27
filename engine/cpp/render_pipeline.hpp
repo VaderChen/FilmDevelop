@@ -27,48 +27,47 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       preparedLiquify=&*ownedLiquify;
     }
     const LiquifyMesh &liquify=*preparedLiquify;
-    auto blend = [](Image base, const Image &foreground, double amount) {
-      if (amount <= 0) return base;
-      if (amount >= 1) return foreground;
-      for (size_t i = 0; i < base.pixels.size(); ++i) {
-        auto &p = base.pixels[i]; const auto q = foreground.pixels[i];
-        const double remaining = 1 - amount;
-        p = {float(p.r * remaining + q.r * amount), float(p.g * remaining + q.g * amount),
-             float(p.b * remaining + q.b * amount), float(p.a * remaining + q.a * amount)};
-      }
-      return base;
+    auto blend = [](Pixel p, Pixel q, double amount) {
+      if (amount <= 0) return p;
+      if (amount >= 1) return q;
+      const double remaining = 1 - amount;
+      return Pixel{float(p.r * remaining + q.r * amount), float(p.g * remaining + q.g * amount),
+                   float(p.b * remaining + q.b * amount), float(p.a * remaining + q.a * amount)};
     };
-    auto monochrome = [](Image image) {
-      for (auto &p : image.pixels) {
-        float y = p.r * .2125f + p.g * .7154f + p.b * .0721f; p.r = p.g = p.b = y;
-      }
-      return image;
+    auto gray = [](Pixel p) {
+      float y = p.r * .2125f + p.g * .7154f + p.b * .0721f; p.r = p.g = p.b = y;
+      return p;
     };
-    auto process = [&](Image input, const Json &adjustment, const film_cpu::Profile *profile, const std::string &style, bool useGPU) {
-      const CropGeometry geometry(input.width, input.height, job.recipe.adjustment);
-      std::optional<Image> subject,depth;
+    auto process = [&](const Image &original, const Json &adjustment, const film_cpu::Profile *profile, const std::string &style, bool useGPU) {
+      const CropGeometry geometry(original.width, original.height, job.recipe.adjustment);
       auto auxiliaryGeometry=[&](const Image &image) {
-        auto fitted=film_cpu::sample_coefficients(image,input.width,input.height);
+        auto fitted=film_cpu::sample_coefficients(image,original.width,original.height);
         if(!liquify.identity)fitted=apply_liquify(std::move(fitted),liquify);
         if(geometry.is_identity(fitted))return fitted;
         return geometry.apply(fitted);
       };
-      if(subjectMask)subject=auxiliaryGeometry(*subjectMask);
-      if(depthMap)depth=auxiliaryGeometry(*depthMap);
-      if(!liquify.identity) {
-        input=apply_liquify(apply_repair_patches(std::move(input),patches),liquify);
-        if(!geometry.is_identity(input))input=geometry.apply(input);
-      }
-      else if(!patches.empty() || !geometry.is_identity(input))input = apply_repaired_geometry(input, patches, geometry);
+      // 需要幾何或修復時直接由唯讀來源產生新影像，不先複製整張原片。
+      Image input = [&] {
+        if(!liquify.identity) {
+          auto warped=apply_liquify(apply_repair_patches(original,patches),liquify);
+          if(geometry.is_identity(warped))return warped;
+          return geometry.apply(warped);
+        }
+        if(!patches.empty() || !geometry.is_identity(original))return apply_repaired_geometry(original, patches, geometry);
+        return original;
+      }();
       auto effects = adjustment.at("filmEffects");
       effects["_origin_x"] = geometry.left; effects["_origin_y"] = geometry.bottom;
       const double strength = film_cpu::number(adjustment, "intensity", 50, 0, 100) / 100;
       const bool adjustsSkin = strength > 0 && (film_cpu::number(adjustment,"skinWhitening",0,0,100)*strength>.5 || film_cpu::number(adjustment,"skinSmoothing",0,0,100)*strength>.5 || std::abs(film_cpu::number(adjustment,"skinWarmth",0,-100,100))*strength>.1);
       const bool mono = monochromes.value(style, false);
-      const bool adjustsSkinWB = subject.has_value() && strength > 0 && !mono && style != "original";
+      const bool adjustsSkinWB = subjectMask && strength > 0 && !mono && style != "original";
       const double blurAmount=film_cpu::number(adjustment,"backgroundBlur",0,0,100)/100;
-      std::optional<Image> blurMask;bool focusedDepth=false;
-      if(subject && blurAmount>.005)blurMask=depth_blur_mask(*subject,depth?&*depth:nullptr,blurAmount,&focusedDepth);
+      // 遮罩與深度只在有階段使用時才轉換到成品尺寸。
+      const bool blursBackground = subjectMask && blurAmount>.005;
+      std::optional<Image> subject,blurMask;bool focusedDepth=false;
+      if(subjectMask && (blursBackground || adjustsSkin || adjustsSkinWB))subject=auxiliaryGeometry(*subjectMask);
+      if(blursBackground)blurMask=depth_blur_mask(*subject,depthMap?std::optional<Image>(auxiliaryGeometry(*depthMap)):std::nullopt,blurAmount,&focusedDepth);
       const bool digital = style != "original" && !profile;
       Exposure exposure;
       exposure.global_ev = film_cpu::number(effects, "print_exposure", 0, -16, 16);
@@ -81,7 +80,9 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       auto calibrateInput = [&](Image image, const char *stage) {
         if (calibration.is_null() || calibration.value("stage", std::string("input")) != stage) return image;
         Calibration c; c.rows = calibration.at("rows").get<decltype(c.rows)>();
-        return apply_calibration(image, c);
+        validate(c);
+        film_cpu::update_pixels(image, [&](Pixel &p, size_t) { p = calibrate(p, c); });
+        return image;
       };
       auto printEffects = effects;
       effects["print_exposure"] = 0;
@@ -147,40 +148,66 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
         return gpu(input, {{"schema", 2}, {"nodes", nodes}}, auxiliary);
       }
       film_cpu::Effects e{effects};
+      // 遮罩會保留到流程後段，改以單通道存放並立即釋放原影像。
+      auto compact = [](std::optional<Image> &image) {
+        std::optional<film_cpu::MaskPlane> plane;
+        if(image)plane=film_cpu::mask_plane(*image);
+        image.reset();
+        return plane;
+      };
+      auto subjectPlane = compact(subject); const auto blurPlane = compact(blurMask);
       input = calibrateInput(std::move(input), "input");
-      std::optional<Image> skinMask; if(adjustsSkin || adjustsSkinWB)skinMask=film_cpu::skin_mask(input,subject?&*subject:nullptr);
+      std::optional<film_cpu::MaskPlane> skinMask;
+      if(adjustsSkin || adjustsSkinWB)skinMask=film_cpu::mask_plane(film_cpu::skin_mask(input,subjectPlane?&*subjectPlane:nullptr));
+      if(!blurPlane)subjectPlane.reset();
       if(adjustsSkinWB)input=film_cpu::skin_white_balance(std::move(input),*skinMask,strength);
+      if(!adjustsSkin)skinMask.reset();
       input = film_cpu::white_balance(std::move(input), adjustment, strength, database);
       input = film_cpu::denoise(std::move(input),film_cpu::number(adjustment,"denoise",0,0,100)/100*strength);
       Exposure digitalExposure;
       double ev = slider_to_ev(film_cpu::number(adjustment, "exposure", 0, -100, 100) * strength);
       digitalExposure.zones = {ev, ev, ev};
-      input = apply_exposure(std::move(input), digitalExposure);
+      input = film_cpu::expose_rows(std::move(input), digitalExposure);
       digitalExposure.zones = {slider_to_ev(film_cpu::number(adjustment, "highlightExposure", 0, -100, 100) * strength),
         slider_to_ev(film_cpu::number(adjustment, "midtoneExposure", 0, -100, 100) * strength), slider_to_ev(film_cpu::number(adjustment, "shadowExposure", 0, -100, 100) * strength)};
-      input = apply_exposure(std::move(input), digitalExposure);
-      input = apply_exposure(std::move(input), exposure);
+      input = film_cpu::expose_rows(std::move(input), digitalExposure);
+      input = film_cpu::expose_rows(std::move(input), exposure);
       input = film_cpu::light_scatter(std::move(input), e, strength);
       input = film_cpu::emulsion(std::move(input), e, adjustment, strength, mono, job.preview);
       input = film_cpu::develop(std::move(input), e, strength);
       if (!digital) input = film_cpu::chemistry(std::move(input), e, strength, mono);
+      // 以下階段的結果只與同一像素混合，逐像素完成即可就地寫回，不另存第二張影像。
       if (profile) {
-        auto developed = film_cpu::spectral(input, e, strength, *profile, database);
-        developed = film_cpu::character(std::move(developed), *profile);
-        if (mono) input = monochrome(std::move(input));
-        input = blend(std::move(input), developed, strength);
-        if (mono) input = monochrome(std::move(input));
+        const auto character = film_cpu::character_stage(*profile);
+        input = film_cpu::spectral(std::move(input), e, strength, *profile, database, [&](const Pixel *base, Pixel *developed, size_t count) {
+          character(developed, count);
+          for (size_t i = 0; i < count; ++i) {
+            const auto mixed = blend(mono ? gray(base[i]) : base[i], developed[i], strength);
+            developed[i] = mono ? gray(mixed) : mixed;
+          }
+        });
       }
+      const auto print = film_cpu::print_stage(e, database);
       if (digital && style != "autoDetection") {
         if (mono) input = film_cpu::monochrome_filter(std::move(input), e, strength);
-        auto filtered = film_cpu::digital_look(input, database.digital.at(style));
-        filtered = film_cpu::digital_print(std::move(filtered), e, database);
-        if (mono) input = monochrome(std::move(input));
-        input = blend(std::move(input), filtered, strength);
+        input = film_cpu::digital_look(std::move(input), database.digital.at(style), [&](const Pixel *base, Pixel *filtered, size_t count) {
+          print(filtered, count);
+          for (size_t i = 0; i < count; ++i) filtered[i] = blend(mono ? gray(base[i]) : base[i], filtered[i], strength);
+        });
       }
-      if (!profile && (!digital || style == "autoDetection")) input = blend(input, film_cpu::digital_print(input, e, database), strength);
+      // 逐像素階段的結果與原像素混合；只需一列暫存。
+      auto mixStage = [&](const film_cpu::RowStage &stage, bool monochrome) {
+        film_cpu::parallel_rows(input.height, input.width, [&](size_t y) {
+          Pixel *row = input.pixels.data() + y * input.width;
+          std::vector<Pixel> result(row, row + input.width);
+          stage(result.data(), result.size());
+          for (size_t x = 0; x < input.width; ++x) row[x] = blend(row[x], monochrome ? gray(result[x]) : result[x], strength);
+        });
+      };
+      if (!profile && (!digital || style == "autoDetection")) mixStage(print, false);
       input = calibrateInput(std::move(input), "output");
       if(skinMask)input=film_cpu::skin_enhance(std::move(input),*skinMask,adjustment,strength,database);
+      skinMask.reset();
       input = film_cpu::plan_tone(std::move(input), adjustment, strength, mono, database);
       input = film_cpu::local_tone(std::move(input), adjustment, strength, false);
       input = film_cpu::lab_adjustment(std::move(input), adjustment);
@@ -188,12 +215,11 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       auto hdr = adjustment; hdr["contrast"] = 0; hdr["brightness"] = 50;
       input = film_cpu::local_tone(std::move(input), hdr, strength, !job.policy || job.policy->hdr);
       input = film_cpu::lens_shading(std::move(input), adjustment, strength, database);
-      if(blurMask)input=film_cpu::background_blur(std::move(input),*subject,*blurMask,blurAmount,focusedDepth);
-      if (mono) input = monochrome(std::move(input));
+      if(blurPlane)input=film_cpu::background_blur(std::move(input),*subjectPlane,*blurPlane,blurAmount,focusedDepth);
+      if (mono) film_cpu::update_pixels(input, [&](Pixel &p, size_t) { p = gray(p); });
       if (digital) return input;
-      auto scanned = film_cpu::scanner(input, film_cpu::Effects{scanning}, database, false);
-      if (mono) scanned = monochrome(std::move(scanned));
-      return blend(std::move(input), scanned, strength);
+      mixStage(film_cpu::scanner_stage(film_cpu::Effects{scanning}, database, false), mono);
+      return input;
     };
     const auto profile = database.profiles.find(job.recipe.style);
     const auto *stock = profile == database.profiles.end() ? nullptr : &profile->second;
@@ -205,7 +231,9 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
         auto original = process(source, neutral, nullptr, "original", useGPU);
         if (intensity == 0) return original;
         adjustment["intensity"] = baseline;
-        return blend(std::move(original), process(input, adjustment, stock, job.recipe.style, useGPU), intensity / baseline);
+        const auto styled = process(input, adjustment, stock, job.recipe.style, useGPU);
+        film_cpu::update_pixels(original, [&](Pixel &p, size_t i) { p = blend(p, styled.pixels[i], intensity / baseline); });
+        return original;
       }
       return process(job.recipe.style == "original" ? source : input, adjustment, stock, job.recipe.style, useGPU);
     };

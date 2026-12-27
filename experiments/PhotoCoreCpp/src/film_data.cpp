@@ -231,14 +231,13 @@ std::array<double, 13> Database::spectrum(V rgb) const {
                  v = rgb[(face + 2) % 3] / amplitude * (dimension - 1);
     const int x = std::min(dimension - 2, int(u)), y = std::min(dimension - 2, int(v));
     const double fx = u - x, fy = v - y;
-    for (int k = 0; k < 13; ++k) {
-        auto at = [&](int dx, int dy) {
-            return double(table[std::size_t(
-                ((k / 3 * 3 * dimension + face * dimension + y + dy) * dimension + x + dx) * 4 + k % 3)]);
-        };
-        bands[std::size_t(k)] =
-            ((at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fy) + (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fy) *
-            amplitude;
+    // 每三個波段存成一張 RGBA 查找面；四個取樣點在各面的相對位置相同。
+    const std::size_t line = std::size_t(dimension) * 4, plane = line * std::size_t(dimension) * 3;
+    const float *corner = table.data() + (std::size_t(face * dimension + y) * std::size_t(dimension) + std::size_t(x)) * 4;
+    for (std::size_t k = 0; k < 13; ++k) {
+        const float *upper = corner + k / 3 * plane + k % 3, *lower = upper + line;
+        bands[k] = ((double(upper[0]) * (1 - fx) + double(upper[4]) * fx) * (1 - fy) + (double(lower[0]) * (1 - fx) + double(lower[4]) * fx) * fy) *
+                   amplitude;
     }
     return bands;
 }

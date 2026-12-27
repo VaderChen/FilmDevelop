@@ -13,6 +13,11 @@ enum PhotoRAWBackend: String {
     }
 }
 
+/// 系統 RAW 的兩份顯影各為整張 Float32；匯出只需要一份時不必同時解出、保留另一份。
+enum PhotoRAWRendition {
+    case all, sceneLinear, cameraDisplay
+}
+
 enum PhotoExportColorSpace: String, CaseIterable {
     case sRGB, adobeRGB, displayP3
     var cgColorSpace: CGColorSpace {
@@ -77,6 +82,23 @@ struct PhotoImage {
     var originalRendering: PhotoImage {
         guard let cameraOriginal else { return self }
         return PhotoImage(cgImage: cameraOriginal)
+    }
+    /// 只留下後續會用到的顯影；沒有相機顯影時一律保留線性像素。
+    func keeping(_ rendition: PhotoRAWRendition) -> PhotoImage {
+        var result = self
+        switch rendition {
+        case .all: return self
+        case .sceneLinear: result.cameraOriginal = nil
+        case .cameraDisplay:
+            guard cameraOriginal != nil else { return self }
+            // 線性解碼已完成有效性檢查；原片只使用相機顯影，其後不再持有線性像素。
+            result = originalRendering
+            result.cameraOriginal = result.cgImage
+            result.rawDecoderBackend = rawDecoderBackend
+            result.softwareRAWFallback = softwareRAWFallback
+            result.decodedSourceSize = decodedSourceSize
+        }
+        return result
     }
     var scale: CGFloat { 1 }
     var imageOrientation: CGImagePropertyOrientation { .up }

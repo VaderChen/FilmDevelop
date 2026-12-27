@@ -7,6 +7,27 @@ import AppKit
 import Vision
 #endif
 
+/// 一次完整渲染的來源。匯出只算一次，取用後即交出所有權，第一個階段完成時便能釋放整張解碼影像；
+/// 預覽會重複使用同一張來源，維持共用持有。
+final class PhotoRenderSource {
+    private var image: PhotoImage?
+    private let releasesAfterUse: Bool
+
+    init(_ image: PhotoImage, releasesAfterUse: Bool = false) {
+        self.image = image
+        self.releasesAfterUse = releasesAfterUse
+    }
+
+    /// 原片使用解碼器預設顯影；底片仍取線性 RAW。後續調整與匯出共用此入口。
+    fileprivate func take(for style: PhotoStyle, isLast: Bool) -> PhotoImage {
+        guard let image else { preconditionFailure("來源已交出") }
+        if releasesAfterUse {
+            if isLast { self.image = nil } else { self.image?.cameraOriginal = nil }
+        }
+        return style == .original ? image.originalRendering : image.keeping(.sceneLinear)
+    }
+}
+
 enum PhotoStyleProcessor {
     private static let context = PhotoImageRenderPrecision.makeContext()
 
@@ -51,6 +72,17 @@ enum PhotoStyleProcessor {
             isPreview: isPreview, progress: progress, compute: PhotoNativeComputeProvider())) ?? image
     }
 
+    /// 低於預設強度的底片由原片與底片混合而成，須同時具備兩份顯影。
+    private static func blendsWithOriginal(style: PhotoStyle, adjustment: StyleAdjustment) -> Bool {
+        style.filmStock != nil && adjustment.intensity < StyleAdjustment.default(for: style).intensity
+    }
+
+    /// 單次渲染實際會讀取的 RAW 顯影；條件與 render 的分支一致。
+    static func requiredRendition(style: PhotoStyle, adjustment: StyleAdjustment) -> PhotoRAWRendition {
+        if style == .original { return .cameraDisplay }
+        return blendsWithOriginal(style: style, adjustment: adjustment) ? .all : .sceneLinear
+    }
+
     static func render(
         style: PhotoStyle,
         adjustment: StyleAdjustment,
@@ -65,9 +97,28 @@ enum PhotoStyleProcessor {
         cache: PhotoProcessingPipeline.Cache? = nil,
         cacheScope: String = ""
     ) throws -> PhotoImage {
+        try render(style: style, adjustment: adjustment, from: PhotoRenderSource(image), subjectMask: subjectMask,
+            shouldDetectSubjectMask: shouldDetectSubjectMask, repairPatches: repairPatches, liquify: liquify,
+            isPreview: isPreview, progress: progress, compute: compute, cache: cache, cacheScope: cacheScope)
+    }
+
+    static func render(
+        style: PhotoStyle,
+        adjustment: StyleAdjustment,
+        from source: PhotoRenderSource,
+        subjectMask: CIImage? = nil,
+        shouldDetectSubjectMask: Bool = true,
+        repairPatches: [PhotoRepairPatch] = [],
+        liquify: PhotoLiquifyMesh? = nil,
+        isPreview: Bool = false,
+        progress: (@Sendable (Double) -> Void)? = nil,
+        compute: any PhotoComputeProvider,
+        cache: PhotoProcessingPipeline.Cache? = nil,
+        cacheScope: String = ""
+    ) throws -> PhotoImage {
         let defaultIntensity = StyleAdjustment.default(for: style).intensity
-        guard style.filmStock != nil, adjustment.intensity < defaultIntensity else {
-            return try applyPipeline(style: style, adjustment: adjustment, to: image,
+        guard blendsWithOriginal(style: style, adjustment: adjustment) else {
+            return try applyPipeline(style: style, adjustment: adjustment, from: source, isLastUse: true,
                 subjectMask: subjectMask, shouldDetectSubjectMask: shouldDetectSubjectMask,
                 repairPatches: repairPatches, liquify: liquify, isPreview: isPreview, progress: progress, compute: compute, cache: cache, cacheScope: cacheScope)
         }
@@ -85,7 +136,7 @@ enum PhotoStyleProcessor {
         originalAdjustment.cropVerticalPosition = adjustment.cropVerticalPosition
         originalAdjustment.frameEnabled = false
         originalAdjustment.dateEnabled = false
-        let original = try applyPipeline(style: .original, adjustment: originalAdjustment, to: image,
+        let original = try applyPipeline(style: .original, adjustment: originalAdjustment, from: source, isLastUse: amount <= 0,
             subjectMask: subjectMask, shouldDetectSubjectMask: false,
             repairPatches: repairPatches, liquify: liquify, isPreview: isPreview,
             progress: progress.map { report in
@@ -101,7 +152,7 @@ enum PhotoStyleProcessor {
         filmAdjustment.intensity = defaultIntensity
         filmAdjustment.frameEnabled = false
         filmAdjustment.dateEnabled = false
-        let film = try applyPipeline(style: style, adjustment: filmAdjustment, to: image,
+        let film = try applyPipeline(style: style, adjustment: filmAdjustment, from: source, isLastUse: true,
             subjectMask: subjectMask, shouldDetectSubjectMask: shouldDetectSubjectMask,
             repairPatches: repairPatches, liquify: liquify, isPreview: isPreview,
             progress: progress.map { report in
@@ -120,10 +171,18 @@ enum PhotoStyleProcessor {
         return output
     }
 
+    /// 後段只需要的來源資訊。整張來源交給流程；只有背景模糊須以原始座標推論深度，才保留到最後。
+    private struct PipelineInput {
+        let extent: CGRect
+        let requiresRAWDisplayMapping: Bool
+        let depthSource: (image: CIImage, bitmap: CGImage?)?
+    }
+
     private static func applyPipeline(
         style: PhotoStyle,
         adjustment: StyleAdjustment,
-        to image: PhotoImage,
+        from renderSource: PhotoRenderSource,
+        isLastUse: Bool,
         subjectMask: CIImage? = nil,
         shouldDetectSubjectMask: Bool = true,
         repairPatches: [PhotoRepairPatch] = [],
@@ -134,26 +193,35 @@ enum PhotoStyleProcessor {
         cache: PhotoProcessingPipeline.Cache? = nil,
         cacheScope: String = ""
     ) throws -> PhotoImage {
-        // 原片使用解碼器預設顯影；底片仍取線性 RAW。後續調整與匯出共用此入口。
-        let image = style == .original ? image.originalRendering : image
-        guard let ciImage = CIImage(image: image) else { return image }
-        let source = ciImage.oriented(forExifOrientation: image.cgImageOrientation)
-        let geometry = (adjustment.cropRect(in: source.extent, verticalAxisInverted: true),
-                        PhotoCropCalculator.rotationTransform(in: source.extent, clockwiseDegrees: adjustment.cropRotation))
         let stages = ["physical-input", "input-calibration", "subject-mask", "skin-mask",
                       "skin-white-balance", "white-balance", "sensor-denoise", "digital-exposure", "luminance-exposure", "light-scatter", "emulsion",
                       "development", "developer-chemistry", "raw-display-mapping", "film-look", "skin-enhancement", "tone",
                       "tone-zones", "hdr", "crop-vignette", "depth-blur", "monochrome", "output-tone", "scanner"]
-        let pipeline = PhotoProcessingPipeline(source: source,
-            colorSpace: image.cgImage?.colorSpace ?? CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!,
-            progress: progress.map { report in
-                var reported = -1.0
-                return { name, fraction in
-                    guard let index = stages.firstIndex(of: name) else { return }
-                    let value = (Double(index) + fraction) / Double(stages.count)
-                    if value - reported >= 0.01 { reported = value; report(value) }
-                }
-            })
+        var prepared: (pipeline: PhotoProcessingPipeline, input: PipelineInput)?
+        // Core Image 的 autorelease 物件也會持有整張來源；此範圍結束後只剩流程持有，第一個階段完成即釋放。
+        let unusable: PhotoImage? = autoreleasepool {
+            let image = renderSource.take(for: style, isLast: isLastUse)
+            guard let ciImage = CIImage(image: image) else { return image }
+            let source = ciImage.oriented(forExifOrientation: image.cgImageOrientation)
+            let input = PipelineInput(extent: source.extent,
+                requiresRAWDisplayMapping: image.requiresRAWDisplayMapping,
+                depthSource: adjustment.backgroundBlur > 0 ? (source, image.cgImage) : nil)
+            let pipeline = PhotoProcessingPipeline(source: source,
+                colorSpace: image.cgImage?.colorSpace ?? CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!,
+                progress: progress.map { report in
+                    var reported = -1.0
+                    return { name, fraction in
+                        guard let index = stages.firstIndex(of: name) else { return }
+                        let value = (Double(index) + fraction) / Double(stages.count)
+                        if value - reported >= 0.01 { reported = value; report(value) }
+                    }
+                })
+            prepared = (pipeline, input)
+            return nil
+        }
+        guard let (pipeline, source) = prepared else { return unusable! }
+        let geometry = (adjustment.cropRect(in: source.extent, verticalAxisInverted: true),
+                        PhotoCropCalculator.rotationTransform(in: source.extent, clockwiseDegrees: adjustment.cropRotation))
         let strength = effectiveStyleIntensity(from: adjustment.intensity)
         let effects = adjustment.filmEffects.clamped()
         let amounts = PhotoToneZoneProcessor.resolvedGrainAmounts(
@@ -253,7 +321,7 @@ enum PhotoStyleProcessor {
                                 strength: strength, monochrome: style.isMonochrome, stock: stock, origin: origin)
                             if strength < 1 {
                                 var neutral = base
-                                if image.requiresRAWDisplayMapping { neutral = plan.append(.rawMapping, source: neutral) }
+                                if source.requiresRAWDisplayMapping { neutral = plan.append(.rawMapping, source: neutral) }
                                 if style.isMonochrome { neutral = plan.append(.monochrome, source: neutral) }
                                 plan.append(.blend, source: neutral, secondary: current, strength: strength)
                             }
@@ -277,7 +345,7 @@ enum PhotoStyleProcessor {
                     }
                 }
                 try pipeline.process("raw-display-mapping") {
-                    image.requiresRAWDisplayMapping && style.filmStock == nil && style != .original
+                    source.requiresRAWDisplayMapping && style.filmStock == nil && style != .original
                         ? PhotoRAWDynamicRangeProcessor.prepareForDisplayAdjustments($0) : $0
                 }
                 try pipeline.process("film-look") {
@@ -286,7 +354,7 @@ enum PhotoStyleProcessor {
                         return PhotoColorCalibrationProcessor.apply(to: $0,
                             calibration: adjustment.colorCalibration?.stage == .output ? adjustment.colorCalibration : nil)
                     }
-                    return try applyLook(to: $0, style: style, adjustment: adjustment, strength: strength, isRAW: image.requiresRAWDisplayMapping, compute: compute)
+                    return try applyLook(to: $0, style: style, adjustment: adjustment, strength: strength, isRAW: source.requiresRAWDisplayMapping, compute: compute)
                 }
                 if adjustsSkin, let skinMask {
                     try pipeline.process("skin-enhancement") {
@@ -316,13 +384,13 @@ enum PhotoStyleProcessor {
                 let devignetted = PhotoVignetteProcessor.applyDevignette(to: $0, amount: adjustment.devignette / 100 * strength, profile: .app)
                 return PhotoVignetteProcessor.applyVignette(to: devignetted, amount: adjustment.vignette / 100 * strength, profile: .app)
             }
-            if adjustment.backgroundBlur > 0 {
+            if let depthSource = source.depthSource {
                 try pipeline.process("depth-blur") {
-                    let repaired = PhotoRepairPatch.applying(repairPatches, to: source)
+                    let repaired = PhotoRepairPatch.applying(repairPatches, to: depthSource.image)
                     return try applyDepthLensBlur(to: $0,
-                        sourceForDepth: image.requiresRAWDisplayMapping ? PhotoRAWDynamicRangeProcessor.prepareForDisplayAdjustments(repaired) : repaired,
+                        sourceForDepth: source.requiresRAWDisplayMapping ? PhotoRAWDynamicRangeProcessor.prepareForDisplayAdjustments(repaired) : repaired,
                         subjectMask: resolvedSubjectMask,
-                        amount: adjustment.backgroundBlur / 100, sourceImage: image.cgImage,
+                        amount: adjustment.backgroundBlur / 100, sourceImage: depthSource.bitmap,
                         allowSubjectDetection: shouldDetectSubjectMask, geometryTransform: geometry.1,
                         depthRevision: repairPatches.map { $0.id.uuidString }.joined(), liquify: liquify)
                 }
@@ -334,7 +402,7 @@ enum PhotoStyleProcessor {
                 // Original RAW has no film/camera display curve. Map its retained
                 // headroom once, after every exposure adjustment and before the
                 // SDR scanner grade can collapse colored HDR pixels to gray.
-                image.requiresRAWDisplayMapping && style == .original
+                source.requiresRAWDisplayMapping && style == .original
                     ? PhotoRAWDynamicRangeProcessor.prepareForDisplayAdjustments($0) : $0
             }
             if style.filmStock != nil || style == .original {

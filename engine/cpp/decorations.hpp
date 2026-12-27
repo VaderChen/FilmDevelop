@@ -88,13 +88,14 @@ inline void date(Image &image,const FrameGeometry &frame,size_t sourceWidth,size
     if(width<=0 || rows<=0)return;
     Image core(width,rows),stroke(width,rows);
     auto distance=[](Point p,Point a,Point b){double vx=b.x-a.x,vy=b.y-a.y,t=std::clamp(((p.x-a.x)*vx+(p.y-a.y)*vy)/(vx*vx+vy*vy),0.,1.);return std::hypot(p.x-a.x-vx*t,p.y-a.y-vy*t);};
-    for(int y=0;y<rows;++y)for(int x=0;x<width;++x){double filled=0,outlined=0;
+    // 每點有 16 個子取樣並走訪全部筆畫；以實際工作量決定是否分列平行。
+    parallel_rows(size_t(rows),size_t(width)*16,[&](size_t row){const int y=int(row);for(int x=0;x<width;++x){double filled=0,outlined=0;
         for(int sy=0;sy<4;++sy)for(int sx=0;sx<4;++sx){Point q{left+x+(sx+.5)/4,top+y+(sy+.5)/4};bool inside=false;double edge=1e10;
             for(const auto &path:paths){bool within=false;for(size_t i=0,j=path.size()-1;i<path.size();j=i++){auto a=path[j],b=path[i];if((a.y>q.y)!=(b.y>q.y) && q.x<(b.x-a.x)*(q.y-a.y)/(b.y-a.y)+a.x)within=!within;edge=std::min(edge,distance(q,a,b));}inside=inside||within;}
             if(inside)filled+=1./16;
             if(edge<=height*.009)outlined+=1./16;
         }
-        core.pixels[y*width+x]=pixel(V(filled),1);stroke.pixels[y*width+x]=pixel(V(outlined),1);}
+        core.pixels[y*width+x]=pixel(V(filled),1);stroke.pixels[y*width+x]=pixel(V(outlined),1);}});
     auto halo=gaussian(core,std::max(.1,height*.09),false),glow=gaussian(stroke,std::max(.1,height*.0175),false);
     const V haloInk{1,linear(.16),linear(.015)},ink{1,linear(.43),linear(.09)},glowInk{1,linear(.48),linear(.12)},outlineInk{1,linear(.71),linear(.31)};
     for(int y=0;y<rows;++y)for(int x=0;x<width;++x){int xx=left+x,yy=top+y;if(xx<frame.left || yy<frame.top || xx>=frame.left+sourceWidth || yy>=frame.top+sourceHeight || xx<0 || yy<0 || xx>=int(image.width) || yy>=int(image.height))continue;size_t i=y*width+x;auto &p=image.pixels[yy*image.width+xx];over(p,haloInk,halo.pixels[i].r*.55);over(p,ink,core.pixels[i].r*.94);over(p,glowInk,glow.pixels[i].r*.45);over(p,outlineInk,stroke.pixels[i].r*.38);}
@@ -104,7 +105,8 @@ inline photocore::Image decorate(photocore::Image source,const nlohmann::json &a
     using namespace photocore;using namespace film_cpu;using namespace decorations;
     if(!adjustment.value("frameEnabled",false) && !adjustment.value("dateEnabled",false))return source;
     FrameGeometry frame(source.width,source.height,adjustment);Image canvas(frame.width,frame.height);
-    for(auto &p:canvas.pixels)p=adjustment.value("frameEnabled",false)?pixel(V(linear(frame.gray)),1):Pixel{0,0,0,0};
+    const Pixel backing=adjustment.value("frameEnabled",false)?pixel(V(linear(frame.gray)),1):Pixel{0,0,0,0};
+    std::fill(canvas.pixels.begin(),canvas.pixels.end(),backing);
     if(adjustment.value("frameEnabled",false)) {
         auto style=adjustment.value("frameStyle",std::string("whitePaperThin"));double shortSide=std::min(source.width,source.height),fine=std::max(shortSide*.004,1.5),medium=std::max(shortSide*.01,3.);
         if(style=="filmStrip"){
@@ -130,7 +132,7 @@ inline photocore::Image decorate(photocore::Image source,const nlohmann::json &a
         }
     }
     size_t x0=size_t(std::floor(frame.left)),y0=size_t(std::floor(frame.top)),x1=std::min(canvas.width,size_t(std::ceil(frame.left+source.width))),y1=std::min(canvas.height,size_t(std::ceil(frame.top+source.height)));
-    for(size_t y=y0;y<y1;++y)for(size_t x=x0;x<x1;++x){double coverage=x>x0 && x<x1-1 && y>y0 && y<y1-1?1:rectangle_coverage(long(x),long(y),frame.left,frame.top,source.width,source.height);if(coverage<=0)continue;
+    parallel_rows(y1-y0,x1-x0,[&](size_t row){const size_t y=y0+row;for(size_t x=x0;x<x1;++x){double coverage=x>x0 && x<x1-1 && y>y0 && y<y1-1?1:rectangle_coverage(long(x),long(y),frame.left,frame.top,source.width,source.height);if(coverage<=0)continue;
         V color;double alpha;
         if(!kernels[0].empty() && source.width>=3 && source.height>=3) {
             long ix=long(x)-long(std::floor(frame.left)),iy=long(y)-long(std::floor(frame.top));
@@ -147,7 +149,7 @@ inline photocore::Image decorate(photocore::Image source,const nlohmann::json &a
             auto a=at(ix,iy),b=at(ix+1,iy),c=at(ix,iy+1),d=at(ix+1,iy+1);
             color=mix(mix(rgb(a),rgb(b),fx),mix(rgb(c),rgb(d),fx),fy);alpha=(a.a*(1-fx)+b.a*fx)*(1-fy)+(c.a*(1-fx)+d.a*fx)*fy;
         }
-        auto &p=canvas.pixels[y*canvas.width+x];p=pixel(rgb(p)*(1-alpha*coverage)+color*coverage,float(p.a*(1-alpha*coverage)+alpha*coverage));}
+        auto &p=canvas.pixels[y*canvas.width+x];p=pixel(rgb(p)*(1-alpha*coverage)+color*coverage,float(p.a*(1-alpha*coverage)+alpha*coverage));}});
     if(adjustment.value("dateEnabled",false))date(canvas,frame,source.width,source.height,adjustment.value("dateStyle",std::string("numeric")));
     return canvas;
 }

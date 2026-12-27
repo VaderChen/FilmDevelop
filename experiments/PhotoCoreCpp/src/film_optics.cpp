@@ -1,10 +1,9 @@
 #include "film_optics.hpp"
-#include <atomic>
-#include <thread>
+#include "tone_field.hpp"
+#include <optional>
 
 namespace photocore::film_cpu {
 namespace {
-const V W(.2126, .7152, .0722);
 Pixel at(const Image &s, long x, long y) {
     return s.pixels[std::clamp(y, 0L, long(s.height) - 1) * s.width +
                     std::clamp(x, 0L, long(s.width) - 1)];
@@ -17,28 +16,6 @@ Pixel sample(const Image &s, double x, double y) {
     return pixel(mix(mix(rgb(a), rgb(b), fx), mix(rgb(c), rgb(d), fx), fy),
                  float((a.a + (b.a - a.a) * fx) * (1 - fy) + (c.a + (d.a - c.a) * fx) * fy));
 }
-Image resample(const Image &s, std::size_t w, std::size_t h) {
-    Image out(w, h);
-    for (std::size_t y = 0; y < h; ++y)
-        for (std::size_t x = 0; x < w; ++x)
-            out.pixels[y * w + x] = sample(s, (x + .5) * s.width / w - .5, (y + .5) * s.height / h - .5);
-    return out;
-}
-Image box(Image s, int radius) {
-    Image scratch(s.width, s.height);
-    for (int axis = 0; axis < 2; ++axis) {
-        Image &out = axis == 0 ? scratch : s;
-        const Image &in = axis == 0 ? s : scratch;
-        for (std::size_t y = 0; y < s.height; ++y)
-            for (std::size_t x = 0; x < s.width; ++x) {
-                V sum;
-                for (int i = -radius; i <= radius; ++i)
-                    sum += rgb(at(in, long(x) + (axis == 0 ? i : 0), long(y) + (axis == 1 ? i : 0)));
-                out.pixels[y * s.width + x] = pixel(sum / (2 * radius + 1), 1);
-            }
-    }
-    return s;
-}
 uint32_t hash(uint32_t x) {
     x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; return x ^ (x >> 16);
 }
@@ -49,132 +26,206 @@ int poisson(uint32_t seed, float lambda) {
     for (int i = 1; i < 20 && u > sum; ++i) { p *= lambda / float(i); sum += p; k = i; }
     return k;
 }
-
-}
-Image guided_smooth(Image masks, double epsilon) {
-    const double scale = std::min(.5, 256. / std::min(masks.width, masks.height));
-    auto reduced = resample(masks, std::max(1L, std::lround(masks.width * scale)), std::max(1L, std::lround(masks.height * scale)));
-    int radius = int(std::round(std::clamp(double(std::min(reduced.width, reduced.height)) / 32, 2., 8.)));
-    auto squared = transform(reduced, [](Pixel p, std::size_t, std::size_t) { return pixel(rgb(p) * rgb(p), 1); });
-    auto mean = box(reduced, radius), correlation = box(std::move(squared), radius);
-    Image slopes(mean.width, mean.height), intercepts(mean.width, mean.height);
-    for (std::size_t i = 0; i < mean.pixels.size(); ++i) {
-        V m = rgb(mean.pixels[i]), variance = max(rgb(correlation.pixels[i]) - m * m, 0);
-        V slope = variance / (variance + epsilon);
-        slopes.pixels[i] = pixel(slope, 1);
-        intercepts.pixels[i] = pixel(m * (V(1) - slope), 1);
-    }
-    slopes = resample(box(std::move(slopes), radius), masks.width, masks.height);
-    intercepts = resample(box(std::move(intercepts), radius), masks.width, masks.height);
-    for (std::size_t i = 0; i < masks.pixels.size(); ++i)
-        masks.pixels[i] = pixel(rgb(masks.pixels[i]) * rgb(slopes.pixels[i]) + rgb(intercepts.pixels[i]), 1);
-    return masks;
-}
-Image tone_masks(const Image &s) {
-    auto masks = transform(s, [](Pixel p, std::size_t, std::size_t) {
-        if (!(p.a > 0)) return Pixel{0, 0, 0, 1};
-        double z = std::log2(std::max(dot(straight(p), W), 1e-6) / .18);
-        double n = z / (z < 0 ? .65 : 1.35);
-        V v(1 - smooth(-1.55, 0, z), std::exp2(-.5 * n * n), smooth(.55, 2.55, z));
-        return pixel(v / std::max(v.x + v.y + v.z, .0001), 1);
-    });
-    return guided_smooth(std::move(masks), .0008);
+// 顆粒的位置、方向、大小與受光只由網格座標決定；同一帶影像列共用，不必逐取樣點重算。
+struct Grain { V light; float x, y, cosine, sine, limit, reach; };
+constexpr int maximumHits = 9 * 19; // 鄰近九格，poisson 每格最多十九顆
 }
 Image light_scatter(Image source, const Effects &e, double strength) {
     const double amount = e.get("emulsion_mtf") / 100 * strength;
     if (amount > 0) {
         double scale = double(std::max(source.width, source.height)) / 3000 * 36 / e.get("film_width_mm", 36, 8, 120);
-        auto red = gaussian(source, 1.8 * scale), green = gaussian(source, 1.2 * scale), blue = gaussian(source, .8 * scale);
-        for (std::size_t i = 0; i < source.pixels.size(); ++i)
-            source.pixels[i] = pixel(mix(rgb(source.pixels[i]), V(red.pixels[i].r, green.pixels[i].g, blue.pixels[i].b), amount), source.pixels[i].a);
+        // 三個色層的半徑不同，混合只涉及自己的通道，逐通道濾波後即可寫回。
+        std::vector<float> scratch;
+        for (const auto &[channel, sigma] : {std::pair{&Pixel::r, 1.8 * scale}, std::pair{&Pixel::g, 1.2 * scale}, std::pair{&Pixel::b, .8 * scale}})
+            gaussian_channel(scratch, source.width, source.height, sigma, [&, channel = channel](std::size_t y, float *out) {
+                const Pixel *row = source.pixels.data() + y * source.width;
+                for (std::size_t x = 0; x < source.width; ++x) out[x] = row[x].*channel;
+            }, [&, channel = channel](std::size_t y, const float *blurred) {
+                Pixel *row = source.pixels.data() + y * source.width;
+                for (std::size_t x = 0; x < source.width; ++x) {
+                    const double value = row[x].*channel;
+                    row[x].*channel = float(value + (blurred[x] - value) * amount);
+                }
+            });
     }
     const double bloom = std::sqrt(e.get("bloom_amount") / 100) * strength;
     if (bloom > 0) {
         const double threshold = light_threshold(e.get("bloom_threshold", 75));
-        auto energy = transform(source, [&](Pixel p, std::size_t, std::size_t) {
-            return pixel(V(std::max(dot(max(straight(p), 0), W) - threshold, 0.) * p.a), 1);
-        });
-        auto spread = gaussian(energy, std::max(source.width, source.height) * e.get("bloom_radius", .4, .05, 2) / 100);
-        for (std::size_t i = 0; i < source.pixels.size(); ++i) {
-            auto &p = source.pixels[i];
-            p = pixel(rgb(p) + std::max(double(spread.pixels[i].r - energy.pixels[i].r) - 1e-6, 0.) * bloom * p.a, p.a);
-        }
+        // 光暈能量只有亮度，由尚未改動的像素即時求得；暫存只需單一通道。
+        auto energy = [&](Pixel p) { return float(std::max(dot(max(straight(p), 0), w) - threshold, 0.) * p.a); };
+        std::vector<float> scratch;
+        gaussian_channel(scratch, source.width, source.height, std::max(source.width, source.height) * e.get("bloom_radius", .4, .05, 2) / 100,
+            [&](std::size_t y, float *out) {
+                const Pixel *row = source.pixels.data() + y * source.width;
+                for (std::size_t x = 0; x < source.width; ++x) out[x] = energy(row[x]);
+            }, [&](std::size_t y, const float *spread) {
+                Pixel *row = source.pixels.data() + y * source.width;
+                for (std::size_t x = 0; x < source.width; ++x) {
+                    const Pixel p = row[x];
+                    row[x] = pixel(rgb(p) + std::max(double(spread[x] - energy(p)) - 1e-6, 0.) * bloom * p.a, p.a);
+                }
+            });
     }
     return source;
 }
 Image emulsion(Image source, const Effects &e, const Json &adjustment, double strength, bool mono, bool preview) {
     EmulsionSettings s(source.width, source.height, e, adjustment, strength, mono, preview);
     if (!s.active) return source;
-    Image captured(s.width, s.height), bounced(s.width, s.height);
+    // 沒有背向散射時不配置反射光影像，合成時以零計。
+    const bool reflects = s.halo > 0;
+    Image captured(s.width, s.height), bounced(reflects ? s.width : 1, reflects ? s.height : 1);
     const float pitch = float(s.pitch), scale = float(s.scale), spacing = 3.6f * float(s.size);
     auto sourceAt = [&](float x, float y) { return sample(source, x * scale - .5, source.height - y * scale - .5); };
     auto radiance = [&](float x, float y) { return max(straight(sourceAt(x / pitch, y / pitch)), 0); };
-    parallel_rows(s.height, s.width, [&](std::size_t y) {
-        for (std::size_t x = 0; x < s.width; ++x) {
-            float px = (float(x) + .5f) * pitch, py = (float(s.height - y) - .5f) * pitch;
-            auto original = sourceAt(float(x) + .5f, float(s.height - y) - .5f);
-            if (!(original.a > 0)) { captured.pixels[y * s.width + x] = {0,0,0,0}; continue; }
-            V incident = max(straight(original), 0), total; double opacity = 0;
-            for (int sub = 0; sub < 4; ++sub) {
-                float qx = px + (sub & 1 ? .25f : -.25f) * pitch, qy = py + (sub & 2 ? .25f : -.25f) * pitch;
-                V remaining = incident; double throughput = 1;
-                for (uint32_t layer = 0; layer < 3; ++layer) {
-                    uint32_t seed = 0x243f6a88U + layer * 0x9e3779b9U;
-                    int ix = int(std::floor(qx / spacing)), iy = int(std::floor(qy / spacing));
-                    double hits = 0; V footprint;
-                    for (int cy = -1; cy <= 1; ++cy) for (int cx = -1; cx <= 1; ++cx) {
-                        int gx = ix + cx, gy = iy + cy;
-                        auto key = cell(gx, gy, seed);
-                        float group = uniform(cell(int(std::floor(float(gx) / 5)), int(std::floor(float(gy) / 5)), seed));
-                        int count = poisson(key, 1.2f + (.9f + .6f * group - 1.2f) * float(s.clumping));
-                        for (int j = 0; j < count; ++j) {
-                            auto h = hash(key ^ uint32_t(j + 1) * 0x63d83595U);
-                            float centerX = (gx + uniform(h)) * spacing, centerY = (gy + uniform(h ^ 0xa511e9b3U)) * spacing;
-                            float radius = (.25f + .10f * uniform(h ^ 0x3c6ef372U)) * spacing;
-                            float spread = float(s.spread);
-                            if (spread > .0001f) radius *= std::exp(spread * (2 * uniform(h ^ 0x91e10da5U) - 1)) / std::sqrt(std::sinh(2 * spread) / (2 * spread));
-                            float angle = 6.2831853f * uniform(h ^ 0xbb67ae85U), cs = std::cos(angle), sn = std::sin(angle);
-                            float dx = qx - centerX, dy = qy - centerY, rx = cs * dx + sn * dy, ry = -sn * dx + cs * dy;
-                            float edge = std::max({std::abs(rx), std::abs(.5f * rx + .8660254f * ry), std::abs(-.5f * rx + .8660254f * ry)});
-                            if (edge <= .8660254f * radius) {
-                                footprint += (radiance(centerX, centerY) + radiance(centerX + radius * .5f, centerY) + radiance(centerX - radius * .5f, centerY)) / 3;
-                                hits += 1;
-                            }
+    // 命中數是有限整數；每層的吸收與透射可先算好，數值與逐點呼叫 exp 相同。
+    std::array<std::array<V, maximumHits + 1>, 3> absorbed;
+    std::array<double, maximumHits + 1> transmitted;
+    for (int hits = 0; hits <= maximumHits; ++hits) {
+        for (int layer = 0; layer < 3; ++layer) {
+            V tau = mix(V(.70), layer == 0 ? V(.25,.5,1.35) : layer == 1 ? V(.5,1.35,.25) : V(1.35,.25,.5), s.chroma);
+            absorbed[std::size_t(layer)][std::size_t(hits)] = V(1) - exp(tau * -double(hits));
+        }
+        transmitted[std::size_t(hits)] = std::exp(-.70 * double(hits));
+    }
+    const V reflection = min(V(.65,.16,.035) * exp(V(1,1.8,2.5) * (.5 - s.base)), 1);
+    const float spread = float(s.spread);
+    // 一列網格的顆粒，依格號與格內次序排列。
+    auto grain_row = [&](int gy, uint32_t seed, int firstCell, int lastCell) {
+        std::vector<Grain> grains;
+        for (int gx = firstCell; gx <= lastCell; ++gx) {
+            auto key = cell(gx, gy, seed);
+            float group = uniform(cell(int(std::floor(float(gx) / 5)), int(std::floor(float(gy) / 5)), seed));
+            int count = poisson(key, 1.2f + (.9f + .6f * group - 1.2f) * float(s.clumping));
+            for (int j = 0; j < count; ++j) {
+                auto h = hash(key ^ uint32_t(j + 1) * 0x63d83595U);
+                float centerX = (gx + uniform(h)) * spacing, centerY = (gy + uniform(h ^ 0xa511e9b3U)) * spacing;
+                float radius = (.25f + .10f * uniform(h ^ 0x3c6ef372U)) * spacing;
+                if (spread > .0001f) radius *= std::exp(spread * (2 * uniform(h ^ 0x91e10da5U) - 1)) / std::sqrt(std::sinh(2 * spread) / (2 * spread));
+                float angle = 6.2831853f * uniform(h ^ 0xbb67ae85U);
+                // 六角形的外接圓半徑就是 radius；略放大只為篩選候選取樣點，是否命中仍由原判斷式決定。
+                grains.push_back({(radiance(centerX, centerY) + radiance(centerX + radius * .5f, centerY) + radiance(centerX - radius * .5f, centerY)) / 3,
+                    centerX, centerY, std::cos(angle), std::sin(angle), .8660254f * radius, radius * 1.001f + .001f * pitch});
+            }
+        }
+        return grains;
+    };
+    auto cellOf = [&](float position) { return int(std::floor(position / spacing)); };
+    // 每個像素左右各一個子取樣；水平位置全部影像列共用。
+    std::vector<float> columns(2 * s.width);
+    for (std::size_t x = 0; x < s.width; ++x) {
+        const float px = (float(x) + .5f) * pitch;
+        columns[2 * x] = px + -.25f * pitch;
+        columns[2 * x + 1] = px + .25f * pitch;
+    }
+    // 每帶約六格高：相鄰帶只重算邊界格，各執行緒的暫存也維持固定上限。
+    const auto bandRows = std::size_t(std::clamp(6 * spacing / pitch, 1.f, 64.f));
+    const auto bands = (s.height + bandRows - 1) / bandRows;
+    const int firstCell = cellOf(columns.front()) - 1, lastCell = cellOf(columns.back()) + 1;
+    parallel_rows(bands, s.width * bandRows, [&](std::size_t band) {
+        const std::size_t begin = band * bandRows, end = std::min(s.height, begin + bandRows);
+        const int lowest = cellOf((float(s.height - (end - 1)) - .5f) * pitch - .25f * pitch) - 1,
+                  highest = cellOf((float(s.height - begin) - .5f) * pitch + .25f * pitch) + 1;
+        std::array<std::vector<std::vector<Grain>>, 3> layers;
+        for (uint32_t layer = 0; layer < 3; ++layer) {
+            layers[layer].reserve(std::size_t(highest - lowest) + 1);
+            for (int gy = lowest; gy <= highest; ++gy)
+                layers[layer].push_back(grain_row(gy, 0x243f6a88U + layer * 0x9e3779b9U, firstCell, lastCell));
+        }
+        struct Exposed { Pixel original; V incident, total; double opacity; };
+        struct Ray { V remaining; double throughput; };
+        struct Footprint { V light; std::size_t hits; };
+        std::vector<Exposed> line(s.width);
+        std::vector<Ray> rays(columns.size());
+        std::vector<Footprint> footprints(columns.size());
+        for (std::size_t y = begin; y < end; ++y) {
+            for (std::size_t x = 0; x < s.width; ++x) {
+                const auto original = sourceAt(float(x) + .5f, float(s.height - y) - .5f);
+                line[x] = {original, max(straight(original), 0), V(0), 0};
+            }
+            const float py = (float(s.height - y) - .5f) * pitch;
+            for (const float offset : {-.25f, .25f}) {
+                const float qy = py + offset * pitch;
+                const auto row = std::size_t(cellOf(qy) - 1 - lowest);
+                for (std::size_t x = 0; x < s.width; ++x) rays[2 * x] = rays[2 * x + 1] = {line[x].incident, 1};
+                for (std::size_t layer = 0; layer < 3; ++layer) {
+                    // 由顆粒找出它蓋到的取樣點。顆粒半徑小於一格，只需鄰近三列；依列、格、格內次序走訪，
+                    // 因此每個取樣點累加受光的順序與逐點搜尋鄰近九格相同。
+                    std::fill(footprints.begin(), footprints.end(), Footprint{V(0), 0});
+                    for (std::size_t cy = 0; cy < 3; ++cy) for (const auto &grain : layers[layer][row + cy]) {
+                        const float dy = qy - grain.y;
+                        if (std::abs(dy) > grain.reach) continue;
+                        const double step = .5 * pitch;
+                        const long first = std::max(0L, long(std::floor((double(grain.x) - grain.reach) / step - .5))),
+                                   last = std::min(long(columns.size()) - 1, long(std::ceil((double(grain.x) + grain.reach) / step - .5)));
+                        const float sy = grain.sine * dy, cosineY = grain.cosine * dy;
+                        for (long i = first; i <= last; ++i) {
+                            const float dx = columns[std::size_t(i)] - grain.x, rx = grain.cosine * dx + sy, ry = -grain.sine * dx + cosineY;
+                            const float edge = std::max({std::abs(rx), std::abs(.5f * rx + .8660254f * ry), std::abs(-.5f * rx + .8660254f * ry)});
+                            if (edge <= grain.limit) { auto &footprint = footprints[std::size_t(i)]; footprint.light += grain.light; ++footprint.hits; }
                         }
                     }
-                    V tau = mix(V(.70), layer == 0 ? V(.25,.5,1.35) : layer == 1 ? V(.5,1.35,.25) : V(1.35,.25,.5), s.chroma);
-                    throughput *= std::exp(-.70 * hits);
-                    V capacity = hits > 0 ? footprint / hits : V(0);
-                    remaining -= min(remaining, capacity) * (V(1) - exp(tau * -hits));
+                    // 沒有命中時吸收為零、透射為一，數值不變。
+                    for (std::size_t i = 0; i < rays.size(); ++i) if (const auto hits = footprints[i].hits) {
+                        rays[i].throughput *= transmitted[hits];
+                        rays[i].remaining -= min(rays[i].remaining, footprints[i].light / double(hits)) * absorbed[layer][hits];
+                    }
                 }
-                total += incident - remaining; opacity += 1 - throughput;
+                for (std::size_t i = 0; i < rays.size(); ++i) {
+                    auto &exposed = line[i / 2];
+                    exposed.total += exposed.incident - rays[i].remaining;
+                    exposed.opacity += 1 - rays[i].throughput;
+                }
             }
-            auto c = pixel(total * (.25 * original.a), float(opacity * .25 * original.a));
-            captured.pixels[y * s.width + x] = c;
-            V reflection = min(V(.65,.16,.035) * exp(V(1,1.8,2.5) * (.5 - s.base)), 1);
-            double gate = smooth(s.threshold, s.threshold + .25, dot(incident, W));
-            bounced.pixels[y * s.width + x] = pixel(max(rgb(original) - rgb(c), 0) * reflection * (s.halo * gate), original.a);
+            for (std::size_t x = 0; x < s.width; ++x) {
+                const auto &[original, incident, total, opacity] = line[x];
+                auto &c = captured.pixels[y * s.width + x];
+                if (!(original.a > 0)) { c = {0,0,0,0}; continue; }
+                c = pixel(total * (.25 * original.a), float(opacity * .25 * original.a));
+                if (!reflects) continue;
+                const double gate = smooth(s.threshold, s.threshold + .25, dot(incident, w));
+                bounced.pixels[y * s.width + x] = pixel(max(rgb(original) - rgb(c), 0) * reflection * (s.halo * gate), original.a);
+            }
         }
     });
-    if (s.halo > 0) bounced = gaussian(std::move(bounced), s.sigma);
-    auto full = [&](Image in) {
-        if (s.scale < 1) in = resize_lanczos(in, s.scale, true);
-        else return resample(in, source.width, source.height);
-        // 保持左下物理原點；奇數尺寸的進位只裁掉上緣與右緣。
-        Image out(source.width, source.height);
-        for (std::size_t y = 0; y < out.height; ++y)
-            std::copy_n(in.pixels.begin() + (y + in.height - out.height) * in.width, out.width, out.pixels.begin() + y * out.width);
-        return out;
+    if (reflects) gaussian_mix(bounced, s.sigma, true, [](double, double blurred) { return blurred; });
+    const ToneMasks masks(source);
+    const double absorption = s.absorption();
+    auto composite = [&](Pixel &p, const std::array<float, 3> &mask, Pixel c, Pixel reflected) {
+        const V light = reflects ? rgb(reflected) : V(0), weights = max(V(mask[0], mask[1], mask[2]), 0), color = straight(p);
+        const double amount = dot(weights, s.amounts) / std::max(weights.x + weights.y + weights.z, 1e-6);
+        const double fraction = p.a > 0 ? std::clamp(double(c.a / p.a), 0., 1.) : 0, peak = std::max({color.x, color.y, color.z});
+        p = pixel(mix(rgb(p), rgb(c) / absorption, amount * .35 / std::max(1., peak)) + light * (fraction / absorption), p.a);
     };
-    captured = full(std::move(captured)); bounced = full(std::move(bounced));
-    auto masks = tone_masks(source); double absorption = s.absorption();
-    for (std::size_t i = 0; i < source.pixels.size(); ++i) {
-        auto &p = source.pixels[i]; const auto c = captured.pixels[i];
-        V weights = max(rgb(masks.pixels[i]), 0), rgbSource = rgb(p);
-        double amount = dot(weights, s.amounts) / std::max(weights.x + weights.y + weights.z, 1e-6);
-        double fraction = p.a > 0 ? std::clamp(double(c.a / p.a), 0., 1.) : 0;
-        V color = straight(p); double peak = std::max({color.x, color.y, color.z});
-        p = pixel(mix(rgbSource, rgb(c) / absorption, amount * .35 / std::max(1., peak)) + rgb(bounced.pixels[i]) * (fraction / absorption), p.a);
+    if (s.scale < 1) {
+        const LanczosRows capturedRows(captured, s.scale, true);
+        std::optional<LanczosRows> bouncedRows;
+        if (reflects) bouncedRows.emplace(bounced, s.scale, true);
+        // 保持左下物理原點；奇數尺寸的進位只裁掉上緣與右緣。縮回的影像逐帶取得後直接合成。
+        const std::size_t width = capturedRows.width(), skipped = capturedRows.height() - source.height;
+        constexpr std::size_t height = 32;
+        parallel_rows((source.height + height - 1) / height, source.width * height, [&](std::size_t index) {
+            const std::size_t begin = index * height, end = std::min(source.height, begin + height);
+            std::vector<Pixel> capturedBand((end - begin) * width), bouncedBand(reflects ? (end - begin) * width : 0);
+            capturedRows.read(begin + skipped, end + skipped, capturedBand.data());
+            if (reflects) bouncedRows->read(begin + skipped, end + skipped, bouncedBand.data());
+            ToneMasks::Reader reader(masks);
+            for (std::size_t y = begin; y < end; ++y) {
+                Pixel *row = source.pixels.data() + y * source.width;
+                const auto *mask = reader.read(y, row, source.width);
+                for (std::size_t x = 0, i = (y - begin) * width; x < source.width; ++x, ++i)
+                    composite(row[x], mask[x], capturedBand[i], reflects ? bouncedBand[i] : Pixel{});
+            }
+        });
+    } else {
+        const Resampled capturedAt(captured, source.width, source.height), bouncedAt(bounced, source.width, source.height);
+        parallel_bands(source.height, source.width, [&](std::size_t begin, std::size_t end) {
+            ToneMasks::Reader reader(masks);
+            for (std::size_t y = begin; y < end; ++y) {
+                Pixel *row = source.pixels.data() + y * source.width;
+                const auto *mask = reader.read(y, row, source.width);
+                for (std::size_t x = 0; x < source.width; ++x) composite(row[x], mask[x], capturedAt(x, y), bouncedAt(x, y));
+            }
+        });
     }
     return source;
 }

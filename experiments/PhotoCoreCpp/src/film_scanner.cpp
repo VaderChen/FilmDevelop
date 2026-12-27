@@ -1,6 +1,12 @@
 #include "film_internal.hpp"
 
 namespace photocore::film_cpu {
+namespace {
+Image apply_stage(Image source, const RowStage &stage) {
+    parallel_rows(source.height, source.width, [&](std::size_t y) { stage(source.pixels.data() + y * source.width, source.width); });
+    return source;
+}
+} // namespace
 V grade(V rgb, double saturation, double mid_warmth, double high_warmth, const std::vector<double> &style,
         bool mono) {
     const double sourceY = std::max(0., dot(rgb, w));
@@ -20,19 +26,21 @@ V grade(V rgb, double saturation, double mid_warmth, double high_warmth, const s
     const double mid = smooth(.02, .18, y) * (1 - smooth(.3, .65, y));
     const double high = smooth(.25, .7, y) * (1 - smooth(.85, 1, y));
     const double warmth = mid_warmth * mid + high_warmth * high;
-    rgb *= exp(V(.35, .10, -.4) * warmth * std::log(2.));
+    // 零暖度的倍率恰為 1，不必計算三次 exp。
+    if (warmth != 0)
+        rgb *= exp(V(.35, .10, -.4) * warmth * std::log(2.));
     return fit_chroma(rgb * (y / std::max(1e-12, dot(rgb, w))), y);
 }
-Image scanner(Image source, const Effects &e, const Database &data, bool monochrome) {
+RowStage scanner_stage(const Effects &e, const Database &data, bool monochrome) {
     std::string profile = e.text("scanner_profile", "off");
     if (profile == "off")
-        return source;
+        return [](Pixel *, std::size_t) {};
     const auto &style = data.scanner_styles.at(profile);
     const double saturation = e.get("scan_saturation", 50) / 50;
     const double mid = (e.get("scan_midtone_warmth", 0, -100, 100) + style[4]) / 100;
     const double high = (e.get("scan_highlight_warmth", 0, -100, 100) + style[5]) / 100;
     const double flare = std::pow(e.get("scan_flare") / 100, 2) * .005;
-    return transform_owned(std::move(source), [&](Pixel p, std::size_t, std::size_t) {
+    return each_pixel([=, &style](Pixel p) {
         V rgb = (film_cpu::rgb(p) / std::max(double(p.a), 1e-6) + flare) / (1 + flare);
         rgb = grade(rgb, saturation, mid, high, style, false);
         if (monochrome)
@@ -40,13 +48,15 @@ Image scanner(Image source, const Effects &e, const Database &data, bool monochr
         return pixel(rgb * p.a, p.a);
     });
 }
-Image character(Image source, const Profile &p) {
+Image scanner(Image source, const Effects &e, const Database &data, bool monochrome) {
+    return apply_stage(std::move(source), scanner_stage(e, data, monochrome));
+}
+RowStage character_stage(const Profile &p) {
     if (p.character.empty())
-        return source;
+        return [](Pixel *, std::size_t) {};
     if (p.character.size() != 6)
         throw std::runtime_error("底片風格參數長度不符");
-    const auto &r = p.character;
-    return transform_owned(std::move(source), [&](Pixel px, std::size_t, std::size_t) {
+    return each_pixel([&p, &r = p.character](Pixel px) {
         if (px.a <= 0)
             return Pixel{0, 0, 0, 0};
         V color = max(straight(px), 0);
@@ -68,5 +78,8 @@ Image character(Image source, const Profile &p) {
         color *= y / std::max(1e-12, dot(color, w));
         return pixel(fit_chroma(color, y) * px.a, px.a);
     });
+}
+Image character(Image source, const Profile &p) {
+    return apply_stage(std::move(source), character_stage(p));
 }
 } // namespace photocore::film_cpu

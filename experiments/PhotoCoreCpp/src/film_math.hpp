@@ -121,8 +121,74 @@ template <class Function> Image transform_owned(Image in, const Function &fn) {
     });
     return in;
 }
+// 就地更新各自獨立的像素；函式取得像素與索引，不可讀取同一影像的其他像素。
+template <class Function> void update_pixels(Image &image, const Function &fn) {
+    parallel_rows(image.height, image.width, [&](std::size_t y) {
+        for (std::size_t i = y * image.width, end = i + image.width; i < end; ++i)
+            fn(image.pixels[i], i);
+    });
+}
+// 分帶處理獨立影像列。同一帶由同一執行緒依序完成，可共用列暫存；
+// 各步驟分別走完一列，相鄰像素的運算仍能重疊執行，又不必保存整張中間影像。
+template <class Function> void parallel_bands(std::size_t height, std::size_t width, const Function &fn) {
+    constexpr std::size_t band = 16;
+    parallel_rows((height + band - 1) / band, width * band, [&](std::size_t index) { fn(index * band, std::min(height, (index + 1) * band)); });
+}
+inline Image expose_rows(Image image, const Exposure &settings) {
+    parallel_rows(image.height, image.width, [&](std::size_t y) {
+        apply_exposure(image.pixels.data() + y * image.width, image.width, settings);
+    });
+    return image;
+}
 Image gaussian(Image in, double sigma, bool clamp_edges = true);
+// 單一通道的 Gaussian，數值與 gaussian 的同一通道逐位元一致。read(y, 輸出) 提供一列來源，write(y, 結果) 收下一列結果。
+// 所有列都讀完才開始寫回，來源與結果可以是同一張影像；scratch 只有一個通道平面，可供多個通道重複使用。
+using ReadRow = std::function<void(std::size_t, float *)>;
+using WriteRow = std::function<void(std::size_t, const float *)>;
+void gaussian_channel(std::vector<float> &scratch, std::size_t width, std::size_t height, double sigma,
+                      const ReadRow &read, const WriteRow &write, bool clamp_edges = true, bool alpha = false);
+// 模糊後的 alpha。完全不透明的影像各處相同，只計算並保存一個值。
+class BlurredAlpha {
+    std::vector<float> plane_;
+public:
+    BlurredAlpha() = default;
+    BlurredAlpha(std::vector<float> &scratch, const Image &image, double sigma);
+    float operator[](std::size_t i) const { return plane_.size() == 1 ? plane_[0] : plane_[i]; }
+};
+// RGB 逐通道濾波並就地混合；mix(原值, 模糊值) 傳回該通道的新值。
+template <class Function> void gaussian_mix(Image &image, double sigma, bool clamp_edges, const Function &mix_channel) {
+    std::vector<float> scratch;
+    for (float Pixel::*channel : {&Pixel::r, &Pixel::g, &Pixel::b})
+        gaussian_channel(scratch, image.width, image.height, sigma, [&](std::size_t y, float *out) {
+            const Pixel *row = image.pixels.data() + y * image.width;
+            for (std::size_t x = 0; x < image.width; ++x) out[x] = row[x].*channel;
+        }, [&](std::size_t y, const float *blurred) {
+            Pixel *row = image.pixels.data() + y * image.width;
+            for (std::size_t x = 0; x < image.width; ++x) row[x].*channel = float(mix_channel(double(row[x].*channel), double(blurred[x])));
+        }, clamp_edges);
+}
 Image resize_lanczos(const Image &in, double scale, bool clamp_edges = false);
+// 分段取得 Lanczos 縮圖的影像列，數值與 resize_lanczos 相同；scale 必須小於 1，in 須活得比本物件久。
+class LanczosRows {
+    struct TapSet {
+        long start;
+        std::vector<double> weights;
+        double total = 0;
+    };
+    Image reduced_{1, 1}; // 縮小超過一半時，先逐次減半的結果
+    const Image *source_;
+    bool clamp_edges_;
+    std::size_t width_, height_, skipped_;
+    std::vector<TapSet> columns_, rows_;
+public:
+    LanczosRows(const Image &in, double scale, bool clamp_edges);
+    LanczosRows(const LanczosRows &) = delete;
+    LanczosRows &operator=(const LanczosRows &) = delete;
+    std::size_t width() const { return width_; }
+    std::size_t height() const { return height_; }
+    // 寫出 [begin, end) 列，每列 width() 個像素。
+    void read(std::size_t begin, std::size_t end, Pixel *output) const;
+};
 V bilinear(const Image &in, double x, double y);
 V fit_chroma(V rgb, double y);
 V lab_luminance(V rgb, double y, double scale);

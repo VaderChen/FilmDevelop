@@ -1,6 +1,7 @@
 #include "codec.hpp"
 #include "PhotoRAW.h"
 #include "film_internal.hpp"
+#include "pixel_transfer.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -117,12 +118,6 @@ void dimensions(IWICBitmapSource *source, UINT &w, UINT &h) {
       uint64_t(w) * h * 16 > UINT_MAX)
     throw Failure("invalidImage", "影像尺寸超出可處理範圍");
 }
-double fromSRGB(double v) {
-  return v <= .04045 ? v / 12.92 : std::pow((v + .055) / 1.055, 2.4);
-}
-double toSRGB(double v) {
-  return v <= .0031308 ? v * 12.92 : 1.055 * std::pow(v, 1 / 2.4) - .055;
-}
 Decoded softwareRAW(const std::string &path, unsigned maxPixel, bool thumbnail,
                     bool fallback) {
   std::ifstream stream(std::filesystem::u8path(path),
@@ -163,13 +158,9 @@ Decoded softwareRAW(const std::string &path, unsigned maxPixel, bool thumbnail,
                        pixels.linear_rgba[i * 4 + 2],
                        pixels.linear_rgba[i * 4 + 3]};
   // 底片接收線性解碼；原片／比較另存相機顯示映射，避免在底片前套用顯示曲線。
-  photocore::Image original = image;
-  if (pixels.display_rgb)
-    for (size_t i = 0; i < image.pixels.size(); ++i)
-      original.pixels[i] = {float(fromSRGB(pixels.display_rgb[i * 3] / 255.)),
-                         float(fromSRGB(pixels.display_rgb[i * 3 + 1] / 255.)),
-                         float(fromSRGB(pixels.display_rgb[i * 3 + 2] / 255.)),
-                         1};
+  photocore::Image original = pixels.display_rgb
+      ? filmdevelop::decode_display_rgb8(pixels.display_rgb, image.width, image.height)
+      : image;
   if (maxPixel && std::max(image.width, image.height) > maxPixel)
     image = resized(image, maxPixel);
   if (maxPixel) original = resized(original, maxPixel);
@@ -389,13 +380,7 @@ photocore::Image Codec::decodePixels(Com<IWICBitmapSource> source,unsigned maxPi
                                 static_cast<UINT>(pixels.size() * 2),
                                 reinterpret_cast<BYTE *>(pixels.data())),
           "無法解析照片像素");
-  photocore::Image image(w, h);
-  for (size_t i = 0; i < image.pixels.size(); ++i) {
-    const float a = pixels[i * 4 + 3] / 65535.f;
-    auto component=[&](size_t c){double value=pixels[i*4+c]/65535.;return float((mask?value:fromSRGB(value))*a);};
-    image.pixels[i] = {component(0),component(1),component(2),a};
-  }
-  return image;
+  return filmdevelop::decode_rgba16(pixels.data(), w, h, mask);
 }
 namespace {
 struct WebPFile {
@@ -610,22 +595,10 @@ std::vector<unsigned char> Codec::encode(const photocore::Image &image,
   if (!std::isfinite(quality) || quality < 0 || quality > 1 ||
       (compression != 1 && compression != 5))
     throw Failure("invalidRequest", "輸出參數不符");
-  std::vector<BYTE> bytes(image.pixels.size() * 4 * (bitDepth / 8));
-  for (size_t i = 0; i < image.pixels.size(); ++i) {
-    const auto p=image.pixels[i];
-    // 與 Swift PNG 8 bit 相同：透明邊界合成於預覽的黑底，16 bit 保留 alpha。
-    double a=format=="png" && bitDepth==8?1:std::clamp(double(p.a),0.,1.);
-    auto rgb=photocore::film_cpu::multiply(matrix,a>0?photocore::film_cpu::rgb(p)/a:photocore::film_cpu::V(0));
-    std::array<double,4> rgba{rgb.x,rgb.y,rgb.z,a};
-    for(size_t c=0;c<4;++c) {
-      double value=rgba[c];
-      if(c<3)value=gamma>0?std::pow(std::max(value,0.),1/gamma):toSRGB(value);
-      if(!std::isfinite(value))throw Failure("encodeFailed","成品含非有限色彩數值");
-      value=std::clamp(value,0.,1.);
-      if(bitDepth==16){uint16_t word=uint16_t(std::round(value*65535));memcpy(bytes.data()+(i*4+c)*2,&word,2);}
-      else bytes[i*4+c]=BYTE(std::round(value*255));
-    }
-  }
+  std::vector<BYTE> bytes;
+  // 與 Swift PNG 8 bit 相同：透明邊界合成於預覽的黑底，16 bit 保留 alpha。
+  if(!filmdevelop::encode_rgba(image,matrix,gamma,bitDepth,format=="png" && bitDepth==8,bytes))
+    throw Failure("encodeFailed","成品含非有限色彩數值");
   if(format=="webp") {
     uint8_t *encoded=nullptr;
     size_t size=webPLossless?WebPEncodeLosslessRGBA(bytes.data(),int(image.width),int(image.height),int(image.width*4),&encoded):
