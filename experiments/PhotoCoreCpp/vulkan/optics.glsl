@@ -49,24 +49,28 @@ vec4 capture(vec2 coord) {
     if(!(original.a>0)) return vec4(0);
     vec3 incident=max(straight(original),vec3(0)),total=vec3(0); float opacity=0; bool layered=p[6]>0;
     vec3 spacings=vec3(3.6*p[0]),speeds=vec3(1);
+    // 晶體外接圓半徑的上限（以格距計）。碰不到的格子與晶體只會加零，因此不走訪。
+    float widest=.35*1.0001*(p[3]>.0001?exp(p[3])/sqrt(sinh(2*p[3])/(2*p[3])):1.);
     if(layered) for(uint layer=0;layer<3;++layer) { spacings[layer]*=layerDiameter(layer);speeds[layer]=layerCapture(layer,incident); }
     for(int sub=0;sub<4;++sub) {
         vec2 q=point+vec2((sub&1)!=0?.25:-.25,(sub&2)!=0?.25:-.25)*p[4];
         vec3 remaining=incident; float throughput=1;
         for(uint layer=0;layer<3;++layer) {
             float spacing=spacings[layer]; uint seed=0x243f6a88u+layer*0x9e3779b9u; ivec2 cell=ivec2(floor(q/spacing));
-            float hits=0; vec3 footprint=vec3(0);
-            for(int cy=-1;cy<=1;++cy) for(int cx=-1;cx<=1;++cx) {
-                ivec2 candidate=cell+ivec2(cx,cy); uint key=cellSeed(candidate,seed);
+            float hits=0,reach=widest*spacing+p[4]*.01; vec3 footprint=vec3(0);
+            ivec2 lo=max(cell-1,ivec2(floor((q-reach)/spacing))),hi=min(cell+1,ivec2(floor((q+reach)/spacing)));
+            for(int cy=lo.y;cy<=hi.y;++cy) for(int cx=lo.x;cx<=hi.x;++cx) {
+                ivec2 candidate=ivec2(cx,cy); uint key=cellSeed(candidate,seed);
                 float group=eu(cellSeed(ivec2(floor(vec2(candidate)/5)),seed));
                 int count=countPoisson(key,mix(1.2,.9+.6*group,p[1]));
                 for(int j=0;j<count;++j) {
                     uint h=eh(key^uint(j+1)*0x63d83595u);
                     vec2 center=(vec2(candidate)+vec2(eu(h),eu(h^0xa511e9b3u)))*spacing;
+                    vec2 d=q-center; if(dot(d,d)>reach*reach) continue;
                     float radius=(.25+.10*eu(h^0x3c6ef372u))*spacing;
                     if(p[3]>.0001) radius*=exp(p[3]*(2*eu(h^0x91e10da5u)-1))/sqrt(sinh(2*p[3])/(2*p[3]));
                     float angle=6.2831853*eu(h^0xbb67ae85u),cs=cos(angle),sn=sin(angle);
-                    vec2 d=q-center; d=vec2(cs*d.x+sn*d.y,-sn*d.x+cs*d.y);
+                    d=vec2(cs*d.x+sn*d.y,-sn*d.x+cs*d.y);
                     float edge=max(abs(d.x),max(abs(.5*d.x+.8660254*d.y),abs(-.5*d.x+.8660254*d.y)));
                     if(edge<=.8660254*radius) {
                         footprint+=(crystalRadiance(center)+crystalRadiance(center+vec2(radius*.5,0))+crystalRadiance(center-vec2(radius*.5,0)))/3;

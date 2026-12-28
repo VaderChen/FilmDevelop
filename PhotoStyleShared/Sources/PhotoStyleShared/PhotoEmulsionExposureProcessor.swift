@@ -106,6 +106,13 @@ public enum PhotoEmulsionExposureProcessor {
             float4 c=src.sample(src.transform(p));
             return c.a>0.0 ? max(float3(0.0),c.rgb/c.a) : float3(0.0);
         }
+        // 晶體外接圓半徑的上限。超出此距離的格子與晶體不可能命中，走訪它們只會加零；
+        // 額外留下邊界容差，使需要改用原路徑的像素也維持相同判斷。
+        float crystalReach(float spacing, float spread, float tolerance) {
+            float widest=spread>0.0001f ? exp(spread)/sqrt(sinh(2*spread)/(2*spread)) : 1.0f;
+            return 0.35f*spacing*widest*1.0001f+2.0f*tolerance;
+        }
+        float boundaryUncertainty(float2 p, float spacing) { return 0x1p-20f*(max(abs(p.x),abs(p.y))+spacing*3.0f+1.0f); }
         #if LAYERED
         #define LAYER_PARAMETER , float layering
         #define LAYER_ARGUMENT , layering
@@ -234,7 +241,12 @@ public enum PhotoEmulsionExposureProcessor {
                 #endif
                 float4 hits=0.0f,footprintR=0.0f,footprintG=0.0f,footprintB=0.0f;
                 uint layerSeed=seed ^ (0x243f6a88u+uint(layer)*0x9e3779b9u);
-                for(int cy=lo.y-1;cy<=hi.y+1;++cy) for(int cx=lo.x-1;cx<=hi.x+1;++cx) {
+                // 只走訪碰得到的格子（通常不超過 2×2），並在計算角度前以距離剔除；略過的都不會命中。
+                // 上面的原路徑刻意保留完整 3×3：更動它會使編譯器重排浮點，改變晶體邊緣的命中。
+                float boundaryTolerance=boundaryUncertainty(p,spacing),reach=crystalReach(spacing,spread,boundaryTolerance);
+                int2 first=max(lo-1,int2(floor((p-0.25f*samplePitch-reach)/spacing)));
+                int2 last=min(hi+1,int2(floor((p+0.25f*samplePitch+reach)/spacing)));
+                for(int cy=first.y;cy<=last.y;++cy) for(int cx=first.x;cx<=last.x;++cx) {
                     int2 candidate=int2(cx,cy); uint key=cellSeed(candidate,layerSeed);
                     float group=eu(cellSeed(int2(floor(float2(candidate)/5.0f)),layerSeed));
                     float lambda=mix(1.2f,0.9f+0.6f*group,clumping); int count=countPoisson(key,lambda);
@@ -244,14 +256,14 @@ public enum PhotoEmulsionExposureProcessor {
                         float2 center=(float2(candidate)+float2(eu(h),eu(h^0xa511e9b3u)))*spacing;
                         float radius=(0.25f+0.10f*eu(h^0x3c6ef372u))*spacing;
                         if(spread>0.0001f) radius*=exp(spread*(2*eu(h^0x91e10da5u)-1))/sqrt(sinh(2*spread)/(2*spread));
+                        float4 dx=qx-center.x,dy=qy-center.y; float limit=radius+2.0f*boundaryTolerance;
+                        if(all(dx*dx+dy*dy>limit*limit)) continue;
                         float angle=6.2831853f*eu(h^0xbb67ae85u); float cs=cos(angle),sn=sin(angle);
-                        float4 dx=qx-center.x,dy=qy-center.y;
                         float4 rx=cs*dx+sn*dy,ry=-sn*dx+cs*dy;
                         float4 edge=max(abs(rx),max(abs(0.5f*rx+0.8660254f*ry),abs(-0.5f*rx+0.8660254f*ry)));
                         // SIMD 與純量的乘加收縮可能在晶體邊界相差幾個 ULP。
                         // 以座標尺度保守界定不確定區域，該像素改用原路徑；
                         // 不擴張晶體、不改命中門檻，也不放寬成品誤差限制。
-                        float boundaryTolerance=0x1p-20f*(max(abs(p.x),abs(p.y))+spacing*3.0f+1.0f);
                         if(any(nearby&(abs(edge-0.8660254f*radius)<=boundaryTolerance)))
                             return emulsionCaptureReference(src,size,clumping,chroma,seedLo,seedHi,spread,samplePitch LAYER_ARGUMENT,dest);
                         bool4 covered=nearby&(edge<=0.8660254f*radius);
