@@ -531,6 +531,7 @@
       reciprocityAmount: 0,
       exposureSeconds: 1,
       halationBase: 50,
+      halationRing: 0,
       silverRetention: 0,
       developerTemperature: 20,
       developerActivity: 100,
@@ -1659,6 +1660,7 @@
       renderRange(L.text("亮部門檻"), "halationThreshold", value("halationThreshold", 75))
     ].join('')));
     sections.push(renderRange(L.text("基底抗暈"), "halationBase", value("halationBase", 50), 0, 100, 1, "", L.text("增加吸收並減弱基底返照；50 保留既有返照比例，需啟用紅暈。"), false));
+    sections.push(renderRange(L.text("紅暈光環"), "halationRing", value("halationRing", 0), 0, 100, 1, "", L.text("依片基厚度與全反射計算返照落點，在強光周圍形成光環；0 為一般柔和紅暈，需啟用紅暈。"), false));
     sections.push('</div>');
     var filterHelp = L.text('調整原圖各色轉為灰階的明暗關係，選用黑白風格或黑白底片時生效。先選擇濾鏡色彩，再調整濃度；無濾鏡或濃度 0 時不套用。');
     sections.push('<div class="film-section">');
@@ -1797,7 +1799,7 @@
       developerActivity: "developmentAmount",
       bloomRadius: "bloomAmount", bloomThreshold: "bloomAmount",
       halationRadius: "halationAmount", halationThreshold: "halationAmount",
-      halationBase: "halationAmount"
+      halationBase: "halationAmount", halationRing: "halationAmount"
     };
     if (parents[key]) return !(adjustment[parents[key]] > 0);
     if (key === "couplerRadius") return !(adjustment.couplerAmount > 0 || adjustment.interimageAmount > 0);

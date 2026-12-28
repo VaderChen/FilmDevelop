@@ -182,6 +182,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
     public var reciprocityAmount: Double
     public var exposureSeconds: Double
     public var halationBase: Double
+    /// 片基全反射光環的比例；nil 與 0 為一般柔和紅暈，未使用時不寫入配方。
+    public var halationRing: Double?
     public var silverRetention: Double
     public var developerTemperature: Double
     public var developerActivity: Double
@@ -206,6 +208,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         reciprocityAmount: Double = 0,
         exposureSeconds: Double = 1,
         halationBase: Double = 50,
+        halationRing: Double? = nil,
         silverRetention: Double = 0,
         developerTemperature: Double = 20,
         developerActivity: Double = 100,
@@ -264,6 +267,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         self.reciprocityAmount = reciprocityAmount
         self.exposureSeconds = exposureSeconds
         self.halationBase = halationBase
+        self.halationRing = halationRing
         self.silverRetention = silverRetention
         self.developerTemperature = developerTemperature
         self.developerActivity = developerActivity
@@ -329,6 +333,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             reciprocityAmount: bound(reciprocityAmount, 0...100, 0),
             exposureSeconds: bound(exposureSeconds, 0.0001...3600, 1),
             halationBase: bound(halationBase, 0...100, 50),
+            halationRing: halationRing.map { bound($0, 0...100, 0) },
             silverRetention: bound(silverRetention, -100...100, 0),
             developerTemperature: bound(developerTemperature, 10...40, 20),
             developerActivity: bound(developerActivity, 20...200, 100),
@@ -390,6 +395,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         case reciprocityAmount = "reciprocity_amount"
         case exposureSeconds = "exposure_seconds"
         case halationBase = "halation_base"
+        case halationRing = "halation_ring"
         case silverRetention = "silver_retention"
         case developerTemperature = "developer_temperature"
         case developerActivity = "developer_activity"
@@ -460,6 +466,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             reciprocityAmount: try values.decodeIfPresent(Double.self, forKey: .reciprocityAmount) ?? 0,
             exposureSeconds: try values.decodeIfPresent(Double.self, forKey: .exposureSeconds) ?? 1,
             halationBase: try values.decodeIfPresent(Double.self, forKey: .halationBase) ?? 50,
+            halationRing: try values.decodeIfPresent(Double.self, forKey: .halationRing),
             silverRetention: try values.decodeIfPresent(Double.self, forKey: .silverRetention) ?? 0,
             developerTemperature: try values.decodeIfPresent(Double.self, forKey: .developerTemperature) ?? 20,
             developerActivity: try values.decodeIfPresent(Double.self, forKey: .developerActivity) ?? 100,

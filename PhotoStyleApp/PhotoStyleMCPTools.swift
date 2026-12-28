@@ -41,6 +41,7 @@ enum PhotoStyleMCPTools {
         ranges["reciprocityAmount"] = 0...100
         ranges["exposureSeconds"] = 0.0001...3600
         ranges["halationBase"] = 0...100
+        ranges["halationRing"] = 0...100
         ranges["silverRetention"] = -100...100
         ranges["developerTemperature"] = 10...40
         ranges["developerActivity"] = 20...200
@@ -103,6 +104,7 @@ enum PhotoStyleMCPTools {
             "reciprocityAmount": "依虛擬曝光時間模擬感度與色層響應下降；0 關閉，並非數位照片 EXIF 的自動還原。",
             "exposureSeconds": "底片模擬的曝光時間；只用於互易律失效，不改動原圖 EXIF。",
             "halationBase": "增加吸收並減弱基底返照；50 保留既有返照比例，需啟用紅暈。",
+            "halationRing": "依片基厚度與全反射計算返照落點，在強光周圍形成光環；0 為一般柔和紅暈，需啟用紅暈。",
             "silverRetention": "在已顯影負片加入中性銀密度，影響掃描與印相；0 不額外保留銀。",
             "developerTemperature": "以 20°C 為參考的相對反應速率模型；需啟用顯影效果，不是特定藥水的時間表。",
             "developerContrast": "顯影反差倍率；1 保留原本反差。",

@@ -1,4 +1,5 @@
 #pragma once
+#include "film_halation.hpp"
 #include "film_internal.hpp"
 
 namespace photocore::film_cpu {
@@ -8,7 +9,7 @@ inline double light_threshold(double value) {
     return value <= .04045 ? value / 12.92 : std::pow((value + .055) / 1.055, 2.4);
 }
 struct EmulsionSettings {
-    double size, clumping, chroma, spread, layering, pitch, scale, halo, threshold, base, sigma;
+    double size, clumping, chroma, spread, layering, pitch, scale, halo, threshold, base, sigma, ring, thickness;
     std::size_t width, height;
     V amounts;
     bool active;
@@ -39,6 +40,8 @@ struct EmulsionSettings {
         threshold = light_threshold(e.get("halation_threshold", 75));
         base = e.get("halation_base", 50) / 100;
         sigma = field * e.get("halation_radius", .1, .01, .3) / 100 * 36 / e.get("film_width_mm", 36, 8, 120);
+        ring = e.get("halation_ring") / 100;
+        thickness = halation_base_mm * field / e.get("film_width_mm", 36, 8, 120);
     }
     // 快、中、慢三層的粒徑倍率（面積比 3:1:1/3）及隨曝光改變的捕光倍率；與 Swift sublayer 相同。
     double diameter(std::size_t layer) const {

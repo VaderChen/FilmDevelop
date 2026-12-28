@@ -69,7 +69,19 @@ Surface Pipeline::emulsion(Surface source, const Effects &e, const Json &adjustm
         bounced = context.create(s.width, s.height);
         context.dispatch(31, source, captured, source, bounced, bounced,
             {float(s.scale),float(s.halo),float(s.threshold),float(s.base)}, table, 0, "emulsion-return");
-        bounced = gaussian(std::move(bounced), s.sigma, "emulsion-halo");
+        if (s.ring > 0) {
+            // 前三項相加後可能暫時為負，全部合計才以零為下限。
+            auto weighted = [&](const Surface &x, const Surface &y, const Surface &z, double u, double v, double w, double lowest) {
+                auto out = context.create(s.width, s.height);
+                context.dispatch(90, x, y, z, out, out, {float(u), float(v), float(w), float(lowest)}, table, 0, "emulsion-halo-ring");
+                return out;
+            };
+            auto part = [&](std::size_t i) { return gaussian(bounced, halation_components[i].sigma * s.thickness, "emulsion-halo-part"); };
+            const auto &k = halation_components;
+            auto ring = weighted(part(0), part(1), part(2), k[0].weight, k[1].weight, k[2].weight, -1e30);
+            ring = weighted(ring, part(3), ring, 1, k[3].weight, 0, 0);
+            bounced = s.ring < 1 ? weighted(gaussian(std::move(bounced), s.sigma, "emulsion-halo"), ring, ring, 1 - s.ring, s.ring, 0, 0) : ring;
+        } else bounced = gaussian(std::move(bounced), s.sigma, "emulsion-halo");
     }
     auto full = [&](Surface in) {
         if (s.scale < 1) {
@@ -90,7 +102,9 @@ Surface Pipeline::emulsion(Surface source, const Effects &e, const Json &adjustm
         {float(s.amounts.x),float(s.amounts.y),float(s.amounts.z)}, table, 0, "emulsion-amount");
     masks = {}; bounced = {};
     auto out = context.create(source.width, source.height);
-    context.dispatch(33, source, captured, withAmount, out, out, {float(s.absorption())}, table, 0, "emulsion-composite");
+    if (s.halo > 0 && s.ring > 0)
+        context.dispatch(91, source, captured, withAmount, out, out, {float(s.absorption()), float(s.ring)}, table, 0, "emulsion-composite-ring");
+    else context.dispatch(33, source, captured, withAmount, out, out, {float(s.absorption())}, table, 0, "emulsion-composite");
     return out;
 }
 } // namespace photocore::vk

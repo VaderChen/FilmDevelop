@@ -198,6 +198,10 @@
       "filmEffects",
       "halation_radius"
     ],
+    "halationRing" : [
+      "filmEffects",
+      "halation_ring"
+    ],
     "halationThreshold" : [
       "filmEffects",
       "halation_threshold"
@@ -679,6 +683,12 @@
       "description" : "紅暈範圍，以未裁切原圖長邊百分比表示。",
       "maximum" : 0.29999999999999999,
       "minimum" : 0.01,
+      "type" : "number"
+    },
+    "halationRing" : {
+      "description" : "依片基厚度與全反射計算返照落點，在強光周圍形成光環；0 為一般柔和紅暈，需啟用紅暈。",
+      "maximum" : 100,
+      "minimum" : 0,
       "type" : "number"
     },
     "halationThreshold" : {

@@ -101,6 +101,12 @@ bool optics(uint i,uint x,uint y) {
         dst[i]=vec4(max(source.rgb-b[i].rgb,vec3(0))*reflectance*(p[1]*gate),source.a);return true;
     }
     if(work.op==35) { dst[i]=sampleA(ivec2(x,y+work.ah-work.height));return true; }
+    if(work.op==90) { dst[i]=vec4(max(a[i].rgb*p[0]+b[i].rgb*p[1]+c[i].rgb*p[2],vec3(p[3])),a[i].a);return true; }
+    if(work.op==91) {
+        vec4 px=a[i];float coverage=px.a>0?clamp(b[i].a/px.a,0,1)/p[0]:0;vec3 color=straight(px);
+        float grain=c[i].a*.35/max(1,max(color.r,max(color.g,color.b)));
+        dst[i]=vec4(mix(px.rgb,b[i].rgb/p[0],grain)+c[i].rgb*mix(coverage,mix(1,coverage,grain),p[1]),px.a);return true;
+    }
     if(work.op<21 || work.op>33) return false;
     vec4 px=a[i],result=px;
     if(work.op==21) result=vec4(px.r,b[i].g,c[i].b,1);

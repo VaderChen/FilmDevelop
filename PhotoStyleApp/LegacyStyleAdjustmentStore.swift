@@ -302,6 +302,7 @@ enum PhotoAdjustmentWebPayload {
             "reciprocityAmount": adjustment.filmEffects.reciprocityAmount,
             "exposureSeconds": adjustment.filmEffects.exposureSeconds,
             "halationBase": adjustment.filmEffects.halationBase,
+            "halationRing": adjustment.filmEffects.halationRing ?? 0,
             "silverRetention": adjustment.filmEffects.silverRetention,
             "developerTemperature": adjustment.filmEffects.developerTemperature,
             "developerActivity": adjustment.filmEffects.developerActivity,

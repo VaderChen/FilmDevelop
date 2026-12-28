@@ -18,7 +18,7 @@ func TestOptionalFilmEffects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for key, stored := range map[string]string{"grainLayering": "grain_layering", "interimageAmount": "interimage_amount"} {
+	for key, stored := range map[string]string{"grainLayering": "grain_layering", "interimageAmount": "interimage_amount", "halationRing": "halation_ring"} {
 		change := func(value int) (contract.Recipe, error) {
 			return library.Edit(contract.EditorRequest{Recipe: recipe, Changes: json.RawMessage(fmt.Sprintf(`[{"key":%q,"value":%d}]`, key, value))})
 		}

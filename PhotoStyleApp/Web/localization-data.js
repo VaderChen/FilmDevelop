@@ -307,6 +307,8 @@ window.PhotoLocalizationData = {
   "虛擬曝光秒數": ["Virtual exposure duration", "仮想露光秒数", "가상 노출 시간"],
   "底片模擬的曝光時間；只用於互易律失效，不改動原圖 EXIF。": ["Exposure time used only for simulated reciprocity failure. Does not change source EXIF.", "相反則不軌の模擬だけに使う露光時間。元画像の EXIF は変更しません。", "상반칙 불궤 모사에만 쓰는 노출 시간입니다. 원본 EXIF를 바꾸지 않습니다."],
   "基底抗暈": ["Base antihalation", "支持体のハレーション防止", "베이스 할레이션 억제"],
+  "紅暈光環": ["Halation ring", "ハレーションの光輪", "할레이션 고리"],
+  "依片基厚度與全反射計算返照落點，在強光周圍形成光環；0 為一般柔和紅暈，需啟用紅暈。": ["Places returned light using base thickness and total internal reflection, forming a ring around strong highlights. 0 keeps the usual soft halation; requires halation.", "ベースの厚さと全反射から戻り光の位置を計算し、強い光の周囲に光輪を作ります。0 は通常の柔らかなハレーションです。ハレーションを有効にしてください。", "필름 베이스 두께와 전반사로 되돌아오는 빛의 위치를 계산하여 강한 빛 주위에 고리를 만듭니다. 0은 일반적인 부드러운 할레이션이며 할레이션을 켜야 합니다."],
   "增加吸收並減弱基底返照；50 保留既有返照比例，需啟用紅暈。": ["Increases absorption and reduces base reflection. 50 retains the previous ratio. Requires halation.", "吸収を増やし支持体の反射を減らします。50 は従来の比率。ハレーションの有効化が必要です。", "흡수를 높이고 베이스 반사를 줄입니다. 50은 기존 비율입니다. 할레이션이 필요합니다."],
   "保留銀": ["Retained silver", "残留銀", "잔류 은"],
   "在已顯影負片加入中性銀密度，影響掃描與印相；0 不額外保留銀。": ["Adds neutral silver density to developed film, affecting scanning and printing. Zero adds none.", "現像済みフィルムに中性の銀濃度を加え、スキャンとプリントに反映。0 は追加しません。", "현상된 필름에 중성 은 농도를 더해 스캔과 인화에 반영합니다. 0은 추가하지 않습니다."],

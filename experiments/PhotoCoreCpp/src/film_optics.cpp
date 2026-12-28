@@ -68,6 +68,31 @@ Image light_scatter(Image source, const Effects &e, double strength) {
     }
     return source;
 }
+// 反射光擴散後的分布；光環為 0 時只有一次高斯模糊。
+static void spread_halation(Image &reflected, const EmulsionSettings &s) {
+    if (!(s.ring > 0)) {
+        gaussian_mix(reflected, s.sigma, true, [](double, double blurred) { return blurred; });
+        return;
+    }
+    const std::size_t width = reflected.width;
+    std::vector<float> scratch, plane(reflected.pixels.size()), total(plane.size());
+    for (float Pixel::*channel : {&Pixel::r, &Pixel::g, &Pixel::b}) {
+        for (std::size_t i = 0; i < plane.size(); ++i) plane[i] = reflected.pixels[i].*channel;
+        std::fill(total.begin(), total.end(), 0.f);
+        auto add = [&](double weight, double sigma) {
+            gaussian_channel(scratch, width, reflected.height, sigma, [&](std::size_t y, float *out) {
+                std::copy_n(plane.data() + y * width, width, out);
+            }, [&](std::size_t y, const float *blurred) {
+                float *row = total.data() + y * width;
+                for (std::size_t x = 0; x < width; ++x) row[x] += float(weight * blurred[x]);
+            });
+        };
+        for (const auto &part : halation_components) add(part.weight, part.sigma * s.thickness);
+        for (auto &value : total) value = std::max(value, 0.f) * float(s.ring);
+        if (s.ring < 1) add(1 - s.ring, s.sigma);
+        for (std::size_t i = 0; i < total.size(); ++i) reflected.pixels[i].*channel = total[i];
+    }
+}
 Image emulsion(Image source, const Effects &e, const Json &adjustment, double strength, bool mono, bool preview, bool live) {
     EmulsionSettings s(source.width, source.height, e, adjustment, strength, mono, preview, live);
     if (!s.active) return source;
@@ -193,14 +218,18 @@ Image emulsion(Image source, const Effects &e, const Json &adjustment, double st
             }
         }
     });
-    if (reflects) gaussian_mix(bounced, s.sigma, true, [](double, double blurred) { return blurred; });
+    if (reflects) spread_halation(bounced, s);
     const ToneMasks masks(source);
     const double absorption = s.absorption();
     auto composite = [&](Pixel &p, const std::array<float, 3> &mask, Pixel c, Pixel reflected) {
         const V light = reflects ? rgb(reflected) : V(0), weights = max(V(mask[0], mask[1], mask[2]), 0), color = straight(p);
         const double amount = dot(weights, s.amounts) / std::max(weights.x + weights.y + weights.z, 1e-6);
         const double fraction = p.a > 0 ? std::clamp(double(c.a / p.a), 0., 1.) : 0, peak = std::max({color.x, color.y, color.z});
-        p = pixel(mix(rgb(p), rgb(c) / absorption, amount * .35 / std::max(1., peak)) + light * (fraction / absorption), p.a);
+        const double grain = amount * .35 / std::max(1., peak);
+        double coverage = fraction / absorption;
+        // 光環的顆粒對比跟影像相同，平均亮度不變；依據見 PhotoFilmHalation.swift。
+        if (s.ring > 0) coverage += (1 + (coverage - 1) * grain - coverage) * s.ring;
+        p = pixel(mix(rgb(p), rgb(c) / absorption, grain) + light * coverage, p.a);
     };
     if (s.scale < 1) {
         const LanczosRows capturedRows(captured, s.scale, true);

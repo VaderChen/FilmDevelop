@@ -59,12 +59,13 @@ public enum PhotoEmulsionExposureProcessor {
             autoreleasepool { PhotoFilmFieldSnapshot.resolve(captureGraph, context: context, tileEdge: tileEdge) }
         } ?? captureGraph.insertingIntermediate(cache: true)
         let halo = min(1, max(0, strength.isFinite ? strength : 0)) * PhotoFilmEffects.effectAmount(e.halationAmount)
-        let bounced: CIImage
+        let bounced: CIImage, ring = (e.halationRing ?? 0) / 100
         if halo > 0 {
             guard let remaining = transmission.apply(extent: canonical, arguments: [source, captured]),
                   let reflected = returned.apply(extent: canonical, arguments: [source, remaining, halo, PhotoFilmEffects.linearLightThreshold(e.halationThreshold), e.halationBase / 100]) else { return image }
             let sigma = fieldLongEdge * e.halationRadius / 100 * 36 / e.filmWidthMM
-            bounced = reflected.clampedToExtent().applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: sigma]).cropped(to: canonical)
+            bounced = PhotoFilmHalation.spread(reflected, extent: canonical, sigma: sigma,
+                ring: ring, pixelsPerMM: fieldLongEdge / e.filmWidthMM)
         } else {
             // 關閉紅暈時不建立透射、反射與模糊分支；顆粒捕獲仍照常計算。
             bounced = CIImage(color: .clear).cropped(to: canonical)
@@ -75,10 +76,12 @@ public enum PhotoEmulsionExposureProcessor {
             return scaled.transformed(by: .init(translationX: extent.minX, y: extent.minY)).cropped(to: extent)
         }
         let masks = PhotoToneMasks(input: image, profile: .layered, renderContext: renderContext)
-        guard let result = composite.apply(extent: extent, arguments: [linear, full(captured), full(bounced),
-            masks.shadows, masks.midtones, masks.highlights,
-            CIVector(x: unit(amounts.shadows), y: unit(amounts.midtones), z: unit(amounts.highlights)),
-            monochrome ? 0 : e.grainChroma / 100, e.grainClumping / 100]) else { return image }
+        let chroma = monochrome ? 0 : e.grainChroma / 100, clumping = e.grainClumping / 100
+        let inputs: [Any] = [linear, full(captured), full(bounced), masks.shadows, masks.midtones, masks.highlights,
+            CIVector(x: unit(amounts.shadows), y: unit(amounts.midtones), z: unit(amounts.highlights))]
+        let ringed = halo > 0 && ring > 0 ? PhotoFilmHalation.composite?.apply(extent: extent,
+            arguments: inputs + [PhotoFilmHalation.absorption(chroma: chroma, clumping: clumping), ring]) : nil
+        guard let result = ringed ?? composite.apply(extent: extent, arguments: inputs + [chroma, clumping]) else { return image }
         return result.matchedToWorkingSpace(from: space) ?? image
     }
     private static func unit(_ x: Double) -> Double { x.isFinite ? min(1,max(0,x)) : 0 }

@@ -84,6 +84,40 @@ int main(int argc,char **argv){try{
   }
   require(gray<1e-5,"層間效應改變均勻灰階");require(profile.mono?color==0:color>.01,"層間效應的作用範圍不符");
  }
+ // 紅暈光環：CPU 與 GPU 一致；亮點旁有較暗的間隙，其外才是光環；總能量與單一高斯相同。
+ Image lights(600,400);for(size_t y=0;y<lights.height;++y)for(size_t x=0;x<lights.width;++x)
+  lights.pixels[y*lights.width+x]=film_cpu::pixel(film_cpu::V(std::hypot(double(x)-300,double(y)-200)<=1.5?40:.02),1);
+ {
+  std::vector<Image> cpu(3,Image(1,1)),gpu=cpu;
+  for(size_t i=0;i<3;++i) {
+   Json effects={{"halation_amount",100},{"halation_base",0},{"halation_ring",i*50}};
+   auto request=operation("emulsion",Json::object());request["effects"]=effects;
+   cpu[i]=film_cpu::emulsion(lights,film_cpu::Effects{effects},Json::object(),1,false,false,false);
+   gpu[i]=compute(lights,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   double maximum=0;for(size_t k=0;k<lights.pixels.size();++k)for(int c=0;c<3;++c)
+    maximum=std::max(maximum,std::abs(film_cpu::rgb(cpu[i].pixels[k])[c]-film_cpu::rgb(gpu[i].pixels[k])[c]));
+   std::cout<<"halation ring="<<i*50<<" max="<<maximum<<std::endl;require(maximum<.002,"紅暈光環 CPU／GPU 不一致");
+  }
+  // 顆粒關閉時光環應平滑；單一高斯則沿用晶體遮擋。
+  auto roughness=[&](const Image &image){double sum=0;size_t count=0;for(size_t y=190;y<210;++y)for(size_t x=308;x<316;++x){
+    sum+=std::abs(image.pixels[y*image.width+x].r-image.pixels[y*image.width+x+1].r)/std::max(image.pixels[y*image.width+x].r-.02f,1e-4f);++count;}return sum/count;};
+  require(roughness(cpu[2])<.4,"關閉顆粒後光環仍有斑點");
+  // 片基 0.13 mm、片幅 36 mm：此圖每毫米 16.7 像素，光環內緣約 4 像素。
+  auto mean=[&](const Image &image,double inner,double outer){double sum=0;size_t count=0;
+   for(size_t y=0;y<image.height;++y)for(size_t x=0;x<image.width;++x){const double r=std::hypot(double(x)-300,double(y)-200);
+    if(r>=inner && r<outer){sum+=image.pixels[y*image.width+x].r-.02;++count;}}return sum/count;};
+  require(mean(cpu[2],4,6)>mean(cpu[2],2.2,3)*1.5,"光環與亮點之間沒有間隙");
+  require(mean(cpu[2],8,16)>mean(cpu[0],8,16)*3,"光環沒有長尾");
+  // 大面積亮區內部的返照只剩平均值，兩種分布的總量應相同；亮區外緣的差別只在分布形狀。
+  Image field(600,400);for(size_t y=0;y<field.height;++y)for(size_t x=0;x<field.width;++x)field.pixels[y*field.width+x]=film_cpu::pixel(film_cpu::V(x<300?2:.02),1);
+  double total[2]={};for(int i=0;i<2;++i) {
+   Json effects={{"halation_amount",100},{"halation_base",0},{"halation_ring",i*100}};
+   const auto out=film_cpu::emulsion(field,film_cpu::Effects{effects},Json::object(),1,false,false,false);
+   for(size_t k=0;k<field.pixels.size();++k)total[i]+=out.pixels[k].r-field.pixels[k].r;
+  }
+  std::cout<<"halation total plain="<<total[0]<<" ring="<<total[1]<<std::endl;
+  require(std::abs(total[1]/total[0]-1)<.03,"光環改變返照總量");
+ }
  // 在同一外部遮罩下直接比較新柔膚／美白，避免配方或 SDR 匯出掩蓋差異。
  Image skinSource(256,64),skinMask(256,64);
  for(size_t y=0;y<skinSource.height;++y)for(size_t x=0;x<skinSource.width;++x) {
