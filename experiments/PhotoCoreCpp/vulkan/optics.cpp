@@ -61,11 +61,8 @@ Surface Pipeline::guided(Surface masks, double epsilon) {
 Surface Pipeline::emulsion(Surface source, const Effects &e, const Json &adjustment, double strength, bool mono, bool preview, bool live) {
     EmulsionSettings s(source.width, source.height, e, adjustment, strength, mono, preview, live);
     if (!s.active) return source;
-    // 著色器尚未移植乳劑分層；只有此階段讀回並採用同一份 CPU 實作，其餘階段仍在 GPU。
-    if (s.layering > 0)
-        return context.upload(film_cpu::emulsion(context.download(source), e, adjustment, strength, mono, preview, live));
     auto captured = context.create(s.width, s.height);
-    std::vector<float> params{float(s.size),float(s.clumping),float(s.chroma),float(s.spread),float(s.pitch),float(s.scale)};
+    std::vector<float> params{float(s.size),float(s.clumping),float(s.chroma),float(s.spread),float(s.pitch),float(s.scale),float(s.layering)};
     context.dispatch(30, source, source, source, captured, captured, params, table, 0, "emulsion-capture");
     Surface bounced;
     if (s.halo > 0) {

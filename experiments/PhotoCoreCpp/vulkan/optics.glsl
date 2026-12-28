@@ -24,15 +24,37 @@ vec4 canonicalSource(vec2 point, float scale) {
     return linearA(vec2(point.x*scale-.5,float(work.ah)-point.y*scale-.5));
 }
 vec3 crystalRadiance(vec2 point) { return max(straight(canonicalSource(point/p[4],p[5])),vec3(0)); }
+// 快、中、慢三層的粒徑倍率（面積比 3:1:1/3）及隨曝光改變的捕光倍率；與 Swift sublayer、
+// C++ EmulsionSettings 相同。p[6] 為分層強度，0 時沿用原本單一粒徑的算式。
+float layerDiameter(uint layer) { return layer==1?1.:pow(3.,layer==0?p[6]*.5:-p[6]*.5); }
+float layerCapture(uint layer,vec3 incident) {
+    if(layer==1) return 1.;
+    float t=clamp((log2(max(dot(incident,W),1e-6)/.18)+4)/8,0,1);
+    return mix(1.,layer==0?1.8-1.6*t:.2+1.6*t,p[6]);
+}
+vec3 layerDepth(uint layer) {
+    return mix(vec3(.70),layer==0?vec3(.25,.5,1.35):(layer==1?vec3(.5,1.35,.25):vec3(1.35,.25,.5)),p[2]);
+}
+// 平坦場平均吸收率之比，讓分層不改變平均亮度。
+vec3 layerGain(vec3 incident) {
+    const float mu=1.2*2.598076211*(.25*.25+.25*.35+.35*.35)/3; vec3 uniformField=vec3(0),layered=vec3(0);
+    for(uint layer=0;layer<3;++layer) {
+        vec3 tau=layerDepth(layer);
+        uniformField+=mu*(exp(-tau)-1); layered+=mu*(exp(-tau*layerCapture(layer,incident))-1);
+    }
+    return (1-exp(uniformField))/(1-exp(layered));
+}
 vec4 capture(vec2 coord) {
     vec2 point=coord*p[4]; vec4 original=canonicalSource(coord,p[5]);
     if(!(original.a>0)) return vec4(0);
-    vec3 incident=max(straight(original),vec3(0)),total=vec3(0); float opacity=0,spacing=3.6*p[0];
+    vec3 incident=max(straight(original),vec3(0)),total=vec3(0); float opacity=0; bool layered=p[6]>0;
+    vec3 spacings=vec3(3.6*p[0]),speeds=vec3(1);
+    if(layered) for(uint layer=0;layer<3;++layer) { spacings[layer]*=layerDiameter(layer);speeds[layer]=layerCapture(layer,incident); }
     for(int sub=0;sub<4;++sub) {
         vec2 q=point+vec2((sub&1)!=0?.25:-.25,(sub&2)!=0?.25:-.25)*p[4];
         vec3 remaining=incident; float throughput=1;
         for(uint layer=0;layer<3;++layer) {
-            uint seed=0x243f6a88u+layer*0x9e3779b9u; ivec2 cell=ivec2(floor(q/spacing));
+            float spacing=spacings[layer]; uint seed=0x243f6a88u+layer*0x9e3779b9u; ivec2 cell=ivec2(floor(q/spacing));
             float hits=0; vec3 footprint=vec3(0);
             for(int cy=-1;cy<=1;++cy) for(int cx=-1;cx<=1;++cx) {
                 ivec2 candidate=cell+ivec2(cx,cy); uint key=cellSeed(candidate,seed);
@@ -52,13 +74,14 @@ vec4 capture(vec2 coord) {
                     }
                 }
             }
-            vec3 tau=mix(vec3(.70),layer==0?vec3(.25,.5,1.35):(layer==1?vec3(.5,1.35,.25):vec3(1.35,.25,.5)),p[2]);
+            vec3 tau=layerDepth(layer);
             throughput*=exp(-.70*hits);
             vec3 capacity=hits>0?footprint/hits:vec3(0);
-            remaining-=min(remaining,capacity)*(1-exp(-tau*hits));
+            remaining-=min(remaining,capacity)*(1-exp(-tau*(layered?hits*speeds[layer]:hits)));
         }
         total+=incident-remaining; opacity+=1-throughput;
     }
+    if(layered) total*=layerGain(incident);
     return vec4(total*(.25*original.a),opacity*(.25*original.a));
 }
 bool optics(uint i,uint x,uint y) {
