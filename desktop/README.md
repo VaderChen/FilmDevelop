@@ -1,6 +1,6 @@
 # Go 桌面宿主與跨平台進度
 
-更新日期：2026-12-27，版本 **1.26.1227 build 1704**。`run.command` 建置並開啟 **Go／Wails 主程序＋Swift／C++ 影像引擎**。Go 共用 UI、照片、配方、設定、資料移轉、模型、MCP、更新與匯出流程；macOS 使用 Swift／Apple 框架及 C++，Windows 使用 C++／WIC／Vulkan。
+更新日期：2026-12-28，版本 **1.26.1228 build 2019**。`run.command` 建置並開啟 **Go／Wails 主程序＋Swift／C++ 影像引擎**。Go 共用 UI、照片、配方、設定、資料移轉、模型、MCP、更新與匯出流程；macOS 使用 Swift／Apple 框架及 C++，Windows 使用 C++／WIC／Vulkan。
 
 macOS 支援 Apple Silicon、macOS 14 以上；Windows 支援 10／11 x64，版本文字附 **Beta**。兩平台均已接通底片、編輯、RAW 備援、AI 分析與修復、匯出及資料移轉；平台差異與實測界線列於文末。
 
@@ -12,7 +12,9 @@ build 0036 更新數位修圖核心：自然柔膚、美白與滑桿強度、欠
 
 build 1004 加入液化、Shift＋滾輪筆刷大小調整與共用下拉選單樣式。液化依照片保存，修復後、裁切與色彩處理前執行；原生匯出沿用原尺寸與浮點色彩。逐函式量測見[液化最佳化紀錄](../engine/verification/liquify-optimization.md)，正式成品及 Windows 實機驗證見 [RESTORATION](RESTORATION.md)。
 
-本版降低 macOS 匯出與預覽的記憶體峰值，並加快 Windows 沒有可用 Vulkan 時的 CPU 運算；配方、操作與輸出不變。量測方法、修改與限制見[運算與記憶體最佳化](../engine/verification/cpu-pipeline-optimization.md)。
+build 1704 降低 macOS 匯出與預覽的記憶體峰值，並加快 Windows 沒有可用 Vulkan 時的 CPU 運算；配方、操作與輸出不變。量測方法、修改與限制見[運算與記憶體最佳化](../engine/verification/cpu-pipeline-optimization.md)。
+
+本版大幅縮短 macOS 底片匯出與預覽時間、再降低記憶體峰值，修正主程式的最低系統版本標示，並新增黑白相片調色、乳劑分層、層間效應與紅暈光環（預設皆不啟用）。量測、輸出差異與驗證範圍見 [RESTORATION](RESTORATION.md)。
 
 ## 分工
 

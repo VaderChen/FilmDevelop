@@ -8,7 +8,7 @@ Give your photos a film look you love. Pick a film, adjust exposure, color and g
 
 ## Get the app
 
-[Download for Mac and Windows](https://github.com/VaderChen/FilmDevelop/releases/latest). Version **1.26.1227 build 1704**; Windows is labeled **Beta**.
+[Download for Mac and Windows](https://github.com/VaderChen/FilmDevelop/releases/latest). Version **1.26.1228 build 2019**; Windows is labeled **Beta**.
 
 Mac requires Apple Silicon and macOS 14+. Open the DMG and drag FilmDevelop into Applications. This release’s DMG and included app are Developer ID signed, Apple notarized and stapled. Windows requires Windows 10/11 x64 and WebView2. Fully extract the x64 portable ZIP and run FilmDevelop.exe. The VC++ x64 Runtime is included; the app is not Authenticode signed.
 
@@ -19,11 +19,14 @@ The old Swift Mac app can upgrade through Check for Updates. The FilmYourPhoto b
 <!-- release-summary:start -->
 ## What changed
 
-Compared with: **1.26.1004 build 1004**。
+Compared with: **1.26.1227 build 1704**。
 
-- **Improved · macOS**：Lower peak memory for exports and previews: exports decode only the RAW rendition they need and release the source image earlier. Peak memory for 24-megapixel NEF exports drops by about 24–47% with unchanged output; some film exports take about 1–4% longer.
-- **Improved · Windows**：Speed up film and digital-look processing when Vulkan is unavailable, and reduce temporary memory used for image processing. Recipes, controls and output are unchanged.
-- **Improved · Windows**：Use less memory when exporting large photos: skip an extra image copy when a RAW file already has its camera rendition, and release the source before encoding.
+- **Fixed · macOS**：Fix the main program being marked as requiring macOS 27.0; it now matches the documented macOS 14. Packaging checks this automatically from now on.
+- **Improved · macOS**：Exports are much faster and use less memory. Measured with a 24-megapixel NEF on an M4: film exports drop from about 5.5 to 1.3 seconds and peak memory falls by about 28–41%. Original output is unchanged; film and digital looks differ imperceptibly, by less than 0.02 of 255 levels on average.
+- **Improved · macOS**：Previews respond faster while you adjust sliders. With the same photo and Ektar 100, each update while dragging drops from about 350 to 80 ms, and from about 660 to 170 ms after release.
+- **Added**：Add print toning for black-and-white styles: sulfide turns sepia, selenium leans purple-brown with deeper blacks, gold leans blue-black and iron blue turns blue, with an adjustable amount. It is off by default and affects black-and-white styles only. The hues approximate manufacturers’ descriptions and are not measured values.
+- **Added**：Add three film-texture controls, all 0 by default so existing recipes are unaffected: Emulsion layering gives coarser grain in shadows and finer grain in highlights, Interimage effect increases color separation and edge contrast, and Halation ring forms a ring around strong highlights.
+- **Improved**：The built-in LibRaw decoder now demosaics on multiple threads, so RAW files open and export faster with identical decoded output.
 
 [Full changelog](CHANGELOG.en.md)
 <!-- release-summary:end -->
@@ -40,7 +43,7 @@ Compared with: **1.26.1004 build 1004**。
 | Feature | What you can do |
 | --- | --- |
 | Film collection and custom looks | Pick favorites, reorder them and adjust strength; rename, duplicate, import and export custom films. |
-| Development and texture | Adjust time, temperature, agitation, contrast, grain, glow and halation; explore color layers, emulsion, reciprocity and retained silver. |
+| Development and texture | Adjust time, temperature, agitation, contrast, grain, glow and halation; explore color layers, emulsion, reciprocity, retained silver and black-and-white print toning. |
 | Scanning and printing | Choose scanner simulations, film or paper scanning, glossy, matte or warm fiber paper, and adjust print lighting and warmth. |
 | RAW, exposure and color | Keep Original exposure and white balance, with lens correction for supported RAW files; use the white-balance eyedropper, zone exposure, contrast, vibrance, saturation and HDR. |
 | Portraits and detail | Skin smoothing, whitening and warmth, background and lens blur, noise reduction and vignette compensation. |
