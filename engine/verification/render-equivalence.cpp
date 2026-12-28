@@ -106,7 +106,7 @@ int main(int argc,char **argv) {try {
     struct Extra {bool preview=true;bool subject=false,depth=false;int patches=0;std::optional<Json> liquify;std::optional<filmdevelop::contract::RenderPolicy> policy;};
     auto run=[&](const std::string &name,const Image &input,const std::string &style,const Json &patch,const Extra &extra) {
         if(!filter.empty() && name.find(filter)==std::string::npos)return;
-        filmdevelop::contract::RenderJob job;job.preview=extra.preview;job.recipe.style=style;job.recipe.adjustment=catalog.at(style);
+        filmdevelop::contract::RenderJob job;job.preview=extra.preview;job.previewMaxPixel=2048;job.recipe.style=style;job.recipe.adjustment=catalog.at(style);
         // 空的 {} 會成為 null，而 merge_patch(null) 會清掉整份配方。
         if(!patch.is_null())job.recipe.adjustment.merge_patch(patch);
         job.recipe.liquify=extra.liquify;job.policy=extra.policy;

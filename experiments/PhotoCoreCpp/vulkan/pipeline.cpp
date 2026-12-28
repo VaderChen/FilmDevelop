@@ -1,4 +1,5 @@
 #include "pipeline.hpp"
+#include "film_interimage.hpp"
 #include <filesystem>
 #include <optional>
 namespace photocore::vk {
@@ -263,7 +264,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     Surface guide = source;
     if (coupler > 0 && radius > 0)
         guide = gaussian(unary(15, source, {1, 1, 1}, "coupler-copy"), radius, "coupler-gaussian");
-    std::vector<float> q(324);
+    std::vector<float> q(328);
     q[0] = float(p.mono);
     q[1] = float(p.reversal);
     q[2] = float(scanning);
@@ -313,7 +314,18 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     q[320] = float(e.get("silver_retention", 0, -100, 100) / 100);
     put(q, 321, p.reference);
     auto out = context.create(source.width, source.height);
-    context.dispatch(13, source, guide, source, out, out, q, table, 0, "spectral");
+    const V interimage = interimage_strength(e, p);
+    Surface released = source;
+    if (interimage.x > 0) {
+        q[327] = 1;
+        released = context.create(source.width, source.height);
+        context.dispatch(13, source, source, source, released, released, q, table, 0, "interimage-release");
+        if (radius > 0) released = gaussian(released, radius, "interimage-gaussian");
+        q[327] = 0;
+        put(q, 324, interimage);
+    }
+    context.dispatch(13, source, guide, released, out, out, q, table, 0, "spectral");
+    released = {};
     source = {};
     guide = {};
     if ((scanning || p.reversal) && e.text("print_illuminant", "reference") != "reference") {

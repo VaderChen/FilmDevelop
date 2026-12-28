@@ -17,7 +17,7 @@ int main(int argc,char **argv) {try {
     for(const auto &s:cases.at("styles")) {
         auto path=[&](const std::string &name){return std::string(argv[3])+"/"+name;};
         auto input=read_pfm(path(s.value("input",std::string("input.pfm"))));
-        filmdevelop::contract::RenderJob job;job.preview=true;job.recipe.style=s.at("id");job.recipe.adjustment=s.at("adjustment");
+        filmdevelop::contract::RenderJob job;job.preview=true;job.previewMaxPixel=2048;job.recipe.style=s.at("id");job.recipe.adjustment=s.at("adjustment");
         std::vector<filmdevelop::RepairPatch> patches;
         if(s.contains("repairPatches"))for(size_t i=0;i<s.at("repairPatches").size();++i) {
             auto p=s.at("repairPatches")[i],files=s.at("patchPixels")[i];

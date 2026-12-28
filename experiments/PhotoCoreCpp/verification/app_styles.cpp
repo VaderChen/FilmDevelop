@@ -34,7 +34,7 @@ int main(int argc,char **argv){try{
   std::string id=style.at("id"), name=style.value("case",id);if(!only.empty() && name!=only)continue;
   auto nextInput=style.value("input",std::string("input.pfm"));
   if(nextInput!=inputName){input=read_pfm((folder/nextInput).string());inputName=nextInput;}
-  filmdevelop::contract::RenderJob job;
+  filmdevelop::contract::RenderJob job;job.previewMaxPixel=2048;
   job.recipe.style=id;job.recipe.adjustment=style.at("adjustment");job.preview=true;
   std::vector<filmdevelop::RepairPatch> patches;
   if(style.contains("repairPatches")) {

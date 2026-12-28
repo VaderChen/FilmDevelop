@@ -520,6 +520,7 @@
       layerResponse: 0,
       couplerAmount: 0,
       couplerRadius: 0.1,
+      interimageAmount: 0,
       filmWidthMM: 36,
       grainDistribution: 0,
       grainLayering: 0,
@@ -1639,7 +1640,8 @@
     sections.push('</div><div class="film-section">');
     sections.push(renderRange(L.text("色層感光差異"), "layerResponse", value("layerResponse", 0), 0, 100, 1, "", L.text("各感色層使用獨立暗部、斜率與高光曲線；0 保留原曲線。"), !filmStock || monochrome));
     sections.push(renderRange(L.text("色層抑制"), "couplerAmount", value("couplerAmount", 0), 0, 100, 1, "", L.text("模擬色層間的密度依賴顯影抑制；0 關閉，並非一般彩度。"), !filmStock));
-    sections.push(renderRange(L.text("抑制擴散範圍"), "couplerRadius", value("couplerRadius", 0.1), 0, 1, 0.01, "%", L.text("抑制劑影響鄰近區域的範圍，以畫面長邊百分比表示；需啟用色層抑制。"), !filmStock));
+    sections.push(renderRange(L.text("層間效應"), "interimageAmount", value("interimageAmount", 0), 0, 100, 1, "", L.text("已顯影的色層抑制相鄰色層，提高色彩分離與邊緣反差；均勻灰階維持不變，0 關閉。"), !filmStock || monochrome));
+    sections.push(renderRange(L.text("抑制擴散範圍"), "couplerRadius", value("couplerRadius", 0.1), 0, 1, 0.01, "%", L.text("抑制劑影響鄰近區域的範圍，以畫面長邊百分比表示；需啟用色層抑制或層間效應。"), !filmStock));
     sections.push(renderRange(L.text("互易律失效"), "reciprocityAmount", value("reciprocityAmount", 0), 0, 100, 1, "", L.text("依虛擬曝光時間調整感度與色層響應；0 關閉。"), !filmStock));
     sections.push(renderRange(L.text("虛擬曝光秒數"), "exposureSeconds", value("exposureSeconds", 1), 0.0001, 3600, 0.0001, " s", L.text("需先提高互易律失效。此模型在 0.001～1 秒不增加失效；短於 0.001 秒或長於 1 秒才會改變感度與色層響應，不改動原圖 EXIF。"), !filmStock));
     var bloomHelp = L.text('讓明亮邊緣泛出中性的柔和光暈。強度設為 0 時關閉，提高強度即可啟用。範圍為原圖長邊的百分比，提高範圍會擴大光暈；降低亮部門檻可涵蓋更多亮部，提高門檻則集中於最亮區域。');
@@ -1793,12 +1795,12 @@
       developmentTime: "developmentAmount", developmentDiffusion: "developmentAmount",
       developmentAgitation: "developmentAmount", developerTemperature: "developmentAmount",
       developerActivity: "developmentAmount",
-      couplerRadius: "couplerAmount",
       bloomRadius: "bloomAmount", bloomThreshold: "bloomAmount",
       halationRadius: "halationAmount", halationThreshold: "halationAmount",
       halationBase: "halationAmount"
     };
     if (parents[key]) return !(adjustment[parents[key]] > 0);
+    if (key === "couplerRadius") return !(adjustment.couplerAmount > 0 || adjustment.interimageAmount > 0);
     if (["grainSize", "grainClumping", "grainChroma", "grainDistribution", "grainLayering", "filmWidthMM"].indexOf(key) < 0) return false;
     // Zone grain can remain active with global grain at zero. Substrate return
     // also samples the emulsion's crystal field, even with all grain amounts off.

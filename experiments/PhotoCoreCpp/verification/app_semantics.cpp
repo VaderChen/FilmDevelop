@@ -20,7 +20,7 @@ int main(int argc,char **argv){try{
  filmdevelop::ComputeImage compute=[&](const Image &image,const Json &plan,const std::vector<Image> &inputs){Image result(image.width,image.height);std::vector<PhotoComputeImageView> views;for(const auto &a:inputs)views.push_back({reinterpret_cast<const float *>(a.pixels.data()),uint32_t(a.width),uint32_t(a.height)});auto text=plan.dump();require(photo_compute_process_inputs(engine.get(),text.c_str(),reinterpret_cast<const float *>(image.pixels.data()),reinterpret_cast<float *>(result.pixels.data()),uint32_t(image.width),uint32_t(image.height),views.data(),uint32_t(views.size()),error,sizeof(error))==0,error);return result;};
  Json report=Json::array();
  for(const auto &style:{"original","filmEktachrome100","japaneseBWSoft"})for(const auto &effect:{"skin","denoise","depth","combined"}) {
-  filmdevelop::contract::RenderJob job;job.recipe.style=style;job.recipe.adjustment=catalog.at(style);job.preview=true;
+  filmdevelop::contract::RenderJob job;job.recipe.style=style;job.recipe.adjustment=catalog.at(style);job.preview=true;job.previewMaxPixel=2048;
   auto &a=job.recipe.adjustment;if(std::string(effect)=="skin" || std::string(effect)=="combined"){a["skinWhitening"]=60;a["skinSmoothing"]=80;a["skinWarmth"]=-35;}
   if(std::string(effect)=="denoise" || std::string(effect)=="combined")a["denoise"]=75;
   if(std::string(effect)=="depth" || std::string(effect)=="combined")a["backgroundBlur"]=80;
@@ -34,7 +34,7 @@ int main(int argc,char **argv){try{
  // 分區淡化包含全量及混合區域，必須同時維持 GPU／CPU 一致與灰階次序。
  Image ramp(1025,1);for(size_t i=0;i<ramp.width;++i)ramp.pixels[i]=film_cpu::pixel(film_cpu::V(double(i)/(ramp.width-1)),1);
  for(int intensity:{50,75,100})for(int bits=1;bits<8;++bits) {
-  filmdevelop::contract::RenderJob job;job.recipe.style="original";job.recipe.adjustment=neutral;job.preview=true;
+  filmdevelop::contract::RenderJob job;job.recipe.style="original";job.recipe.adjustment=neutral;job.preview=true;job.previewMaxPixel=2048;
   auto &a=job.recipe.adjustment;a["intensity"]=intensity;a["sourceToneZones"]={{"shadows",{{"fade",(bits&1)?100:0}}},{"midtones",{{"fade",(bits&2)?100:0}}},{"highlights",{{"fade",(bits&4)?100:0}}}};
   auto cpu=filmdevelop::render_style(ramp,ramp,job,neutral,catalog,mono,data);
   auto gpu=filmdevelop::render_style(ramp,ramp,job,neutral,catalog,mono,data,compute);
@@ -51,7 +51,7 @@ int main(int argc,char **argv){try{
  }
  for(double exposure:{.5,.25,.125,.0625}) {
   Image dark(32,32);for(auto &p:dark.pixels)p=film_cpu::pixel(film_cpu::V(.457,.234,.162)*exposure,1);
-  filmdevelop::contract::RenderJob job;job.recipe.style="original";job.recipe.adjustment=neutral;job.recipe.adjustment["skinWhitening"]=100;job.preview=true;
+  filmdevelop::contract::RenderJob job;job.recipe.style="original";job.recipe.adjustment=neutral;job.recipe.adjustment["skinWhitening"]=100;job.preview=true;job.previewMaxPixel=2048;
   auto cpu=filmdevelop::render_style(dark,dark,job,neutral,catalog,mono,data);
   auto gpu=filmdevelop::render_style(dark,dark,job,neutral,catalog,mono,data,compute);
   for(size_t i=0;i<dark.pixels.size();++i) {
@@ -63,6 +63,27 @@ int main(int argc,char **argv){try{
  auto operation=[](const char *stage,const Json &adjustment,double strength=1.) {
   return Json{{"schema",1},{"stage",stage},{"effects",Json::object()},{"adjustment",adjustment},{"strength",strength},{"style","original"},{"monochrome",false},{"hdr",true}};
  };
+ // 層間效應：CPU 與 GPU 一致；均勻灰階不變；彩色與灰階相鄰處須有變化；黑白片種不受影響。
+ Image patches(96,64);for(size_t y=0;y<patches.height;++y)for(size_t x=0;x<patches.width;++x) {
+  const double alpha=x<8?double(x)/8:1.,level=y<32?.18:.45;
+  patches.pixels[y*patches.width+x]=film_cpu::pixel((x<48?film_cpu::V(level):film_cpu::V(level*1.5,level*.7,level*.4))*alpha,alpha);
+ }
+ for(const char *stock:{"filmPortra400","filmVelvia50","filmLomoPurple","filmHP5"})for(double radius:{0.,1.}) {
+  const auto &profile=data.profiles.at(stock);std::vector<Image> cpu(2,Image(1,1)),gpu=cpu;
+  for(size_t i=0;i<2;++i) {
+   Json effects={{"interimage_amount",i?80:0},{"coupler_radius",radius},{"scanner_profile","neutral"}};
+   auto request=operation("spectral",Json::object());request["effects"]=effects;request["stock"]=stock;request["monochrome"]=profile.mono;
+   cpu[i]=film_cpu::spectral(patches,film_cpu::Effects{effects},1,profile,data);
+   gpu[i]=compute(patches,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   for(size_t k=0;k<patches.pixels.size();++k){auto x=film_cpu::rgb(cpu[i].pixels[k]),y=film_cpu::rgb(gpu[i].pixels[k]);for(int c=0;c<3;++c)require(std::abs(x[c]-y[c])<.0001,"層間效應 CPU／GPU 不一致");}
+  }
+  double gray=0,color=0;
+  for(size_t y=0;y<patches.height;++y)for(size_t x=0;x<patches.width;++x) {
+   const size_t k=y*patches.width+x;const bool uniform=x>=12 && x<40 && (y<24 || y>=40),colored=x>=60;
+   for(int c=0;c<3;++c){const double delta=std::abs(film_cpu::rgb(cpu[1].pixels[k])[c]-film_cpu::rgb(cpu[0].pixels[k])[c]);if(uniform)gray=std::max(gray,delta);if(colored)color=std::max(color,delta);}
+  }
+  require(gray<1e-5,"層間效應改變均勻灰階");require(profile.mono?color==0:color>.01,"層間效應的作用範圍不符");
+ }
  // 在同一外部遮罩下直接比較新柔膚／美白，避免配方或 SDR 匯出掩蓋差異。
  Image skinSource(256,64),skinMask(256,64);
  for(size_t y=0;y<skinSource.height;++y)for(size_t x=0;x<skinSource.width;++x) {

@@ -223,6 +223,10 @@
     "intensity" : [
       "intensity"
     ],
+    "interimageAmount" : [
+      "filmEffects",
+      "interimage_amount"
+    ],
     "layerResponse" : [
       "filmEffects",
       "layer_response"
@@ -420,7 +424,7 @@
       "type" : "number"
     },
     "couplerRadius" : {
-      "description" : "抑制劑影響鄰近區域的近似範圍，以畫面長邊百分比表示；需啟用色層抑制。",
+      "description" : "抑制劑影響鄰近區域的近似範圍，以畫面長邊百分比表示；需啟用色層抑制或層間效應。",
       "maximum" : 1,
       "minimum" : 0,
       "type" : "number"
@@ -744,6 +748,12 @@
       "type" : "number"
     },
     "intensity" : {
+      "maximum" : 100,
+      "minimum" : 0,
+      "type" : "number"
+    },
+    "interimageAmount" : {
+      "description" : "已顯影的色層抑制相鄰色層，提高色彩分離與邊緣反差；均勻灰階維持不變，0 關閉。",
       "maximum" : 100,
       "minimum" : 0,
       "type" : "number"

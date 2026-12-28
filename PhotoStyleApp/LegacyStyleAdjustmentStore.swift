@@ -291,6 +291,7 @@ enum PhotoAdjustmentWebPayload {
             "layerResponse": adjustment.filmEffects.layerResponse,
             "couplerAmount": adjustment.filmEffects.couplerAmount,
             "couplerRadius": adjustment.filmEffects.couplerRadius,
+            "interimageAmount": adjustment.filmEffects.interimageAmount ?? 0,
             "filmWidthMM": adjustment.filmEffects.filmWidthMM,
             "grainDistribution": adjustment.filmEffects.grainDistribution,
             "grainLayering": adjustment.filmEffects.grainLayering ?? 0,

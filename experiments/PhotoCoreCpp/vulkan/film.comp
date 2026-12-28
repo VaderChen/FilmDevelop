@@ -10,7 +10,8 @@
 // negative dyes[63:102]、base[102:115]、print sensor[115:154]、print dyes[154:193]、
 // scan sensor[193:232]、view sensor[232:271]、scanner matrix[271:280]、norm[280:283]、
 // layer density[283:286]、layer curves[286:298]、density/coupler/correction/flare/contrast[298:303]、
-// calibration base/middle/inverse/slope[303:319]、LUT dimension[319]、silver[320]、reference[321:324]。
+// calibration base/middle/inverse/slope[303:319]、LUT dimension[319]、silver[320]、reference[321:324]、
+// 層間效應強度[324:327]、只輸出釋放量[327]；此時 C 為擴散後的釋放量。
 layout(local_size_x = 64) in;
 layout(std430, binding = 0) readonly buffer InA { vec4 a[]; };
 layout(std430, binding = 1) readonly buffer InB { vec4 b[]; };
@@ -258,6 +259,18 @@ vec3 intent(vec3 inputColor) {
     }
     return y + d * max(0, scale);
 }
+vec3 developed(vec3 ev) {
+    vec3 d;
+    for (int j = 0; j < 3; ++j)
+        d[j] = clamp(density(ev[j] + p[15], vec4(pv(286 + j * 4), p[289 + j * 4])) + p[298] -
+                         p[283 + j],
+                     0, p[7]);
+    return d;
+}
+// 層間效應的列為受抑制層、欄為釋放層；與 film_interimage.hpp 同步。
+vec3 interimageRow(int j) {
+    return j == 0 ? vec3(.25, .65, .35) : (j == 1 ? vec3(.5, .25, .5) : vec3(.35, .65, .25));
+}
 vec4 spectral(vec4 px, uint i) {
     float alpha = clamp(px.a, 0, 1);
     if (alpha <= 0)
@@ -276,6 +289,14 @@ vec4 spectral(vec4 px, uint i) {
         d[j] = clamp(density(ev[j] + p[15], vec4(pv(286 + j * 4), p[289 + j * 4])) + p[298] -
                          p[283 + j],
                      0, p[7]);
+    if (p[327] != 0)
+        return vec4(d / p[7] * alpha, alpha);
+    if (p[324] > 0) {
+        vec3 stops = log2(max(h, vec3(1e-7)) / .18), arrived = straight(c[i]), shift;
+        for (int j = 0; j < 3; ++j)
+            shift[j] = p[324 + j] * dot(interimageRow(j), developed(vec3(stops[j]) * pv(12) + pv(16) - pv(20)) / p[7] - arrived);
+        d = developed(ev + shift);
+    }
     if (p[299] > 0) {
         vec3 neighboring = max(straight(b[i]), vec3(0));
         vec3 act = d * clamp((neighboring + .02) / (color + .02), vec3(.25), vec3(4)),

@@ -36,7 +36,7 @@ for name, fields in types.items():
         gkey = 'ID' if key == 'id' else key[0].upper() + key[1:]
         go += f' {gkey} {field_type(typ,"go")} `json:"{key}{",omitempty" if typ.endswith("?") else ""}"`\n'
         swift += f' var {key}: {field_type(typ,"swift")}\n'
-        cpp += f' {field_type(typ,"cpp")} {key};\n'
+        cpp += f' {field_type(typ,"cpp")} {key}{"{}" if typ in ("int", "double", "bool") else ""};\n'
     go += '}\n'
     swift += '}\n'
     cpp += '};\n'

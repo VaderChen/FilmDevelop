@@ -1,4 +1,4 @@
-#include "film_internal.hpp"
+#include "film_interimage.hpp"
 #include <optional>
 
 namespace photocore::film_cpu {
@@ -207,18 +207,15 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     V layerDensity;
     for (int c = 0; c < 3; ++c)
         layerDensity[c] = density(p.shift, curves[std::size_t(c)]);
-    const std::vector<double> neutralGrade{1, 1, 0, 0};
-    const PaperTone paperTone(paper);
     const bool purple = p.id == "filmLomoPurple";
-    auto develop_pixel = [&](Pixel px, std::size_t x, std::size_t y) {
-        const double alpha = std::isfinite(px.a) ? std::clamp(double(px.a), 0., 1.) : 0;
-        if (alpha <= 0)
-            return Pixel{0, 0, 0, 0};
+    auto valid_color = [](const Pixel &px, double alpha) {
         V color = rgb(px) / alpha;
         for (int c = 0; c < 3; ++c)
             if (!std::isfinite(color[c]))
                 color[c] = 0;
-        color = clamp(color, 0, 65536);
+        return clamp(color, 0, 65536);
+    };
+    auto layer_exposure = [&](const V &color) {
         const auto bands = db.spectrum(color);
         V h;
         for (std::size_t k = 0; k < 13; ++k) {
@@ -229,11 +226,64 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
             const double dominance = (color.x - std::max(color.y, color.z)) / std::max(1e-7, color.x);
             h = mix(V(.45 * h.x + .55 * h.y, h.z, h.y), h, smooth(.15, .65, dominance));
         }
-        V ev = log2(max(h, 1e-7) / .18) * p.gain + p.ev - loss, d;
+        return h;
+    };
+    auto develop = [&](const V &ev) {
+        V d;
         for (int c = 0; c < 3; ++c)
             d[c] =
                 std::clamp(density(ev[c] + p.shift, curves[std::size_t(c)]) + baseDensity - layerDensity[c],
                            0., p.curve[3]);
+        return d;
+    };
+    auto film_exposure = [&](const V &h) { return log2(max(h, 1e-7) / .18) * p.gain + p.ev - loss; };
+    const V interimage = interimage_strength(e, p);
+    const bool interacting = interimage.x > 0;
+    // 各層的釋放量為密度比例；先求整張，擴散後才套用，與 GPU 的兩段處理相同。
+    std::vector<std::array<float, 3>> released;
+    BlurredAlpha releasedAlpha;
+    if (interacting && radius > 0) {
+        released.resize(source.pixels.size());
+        parallel_rows(source.height, source.width, [&](std::size_t y) {
+            const auto line = exposed_row(y);
+            auto *row = released.data() + y * source.width;
+            for (std::size_t x = 0; x < source.width; ++x) {
+                const double alpha = std::isfinite(line[x].a) ? std::clamp(double(line[x].a), 0., 1.) : 0;
+                const V amount = alpha > 0 ? develop(film_exposure(layer_exposure(valid_color(line[x], alpha)))) / p.curve[3] * alpha : V();
+                for (int c = 0; c < 3; ++c) row[x][std::size_t(c)] = float(amount[c]);
+            }
+        });
+        std::vector<float> scratch;
+        for (std::size_t c = 0; c < 3; ++c)
+            gaussian_channel(scratch, source.width, source.height, radius, [&](std::size_t y, float *out) {
+                const auto *row = released.data() + y * source.width;
+                for (std::size_t x = 0; x < source.width; ++x) out[x] = row[x][c];
+            }, [&](std::size_t y, const float *blurred) {
+                auto *row = released.data() + y * source.width;
+                for (std::size_t x = 0; x < source.width; ++x) row[x][c] = blurred[x];
+            });
+        releasedAlpha = BlurredAlpha(scratch, source, radius);
+    }
+    const std::vector<double> neutralGrade{1, 1, 0, 0};
+    const PaperTone paperTone(paper);
+    auto develop_pixel = [&](Pixel px, std::size_t x, std::size_t y) {
+        const double alpha = std::isfinite(px.a) ? std::clamp(double(px.a), 0., 1.) : 0;
+        if (alpha <= 0)
+            return Pixel{0, 0, 0, 0};
+        const V color = valid_color(px, alpha), h = layer_exposure(color), ev = film_exposure(h);
+        V d = develop(ev);
+        if (interacting) {
+            V arrived = d / p.curve[3];
+            if (!released.empty()) {
+                const auto &blurred = released[y * source.width + x];
+                const double coverage = releasedAlpha[y * source.width + x];
+                arrived = coverage > 0 ? V(blurred[0], blurred[1], blurred[2]) / coverage : V();
+            }
+            V shift;
+            for (int c = 0; c < 3; ++c)
+                shift[c] = interimage[c] * dot(interimage_matrix[std::size_t(c)], develop(film_exposure(V(h[c]))) / p.curve[3] - arrived);
+            d = develop(ev + shift);
+        }
         if (coupler > 0) {
             if (!guide.empty()) {
                 const auto &blurred = guide[y * source.width + x];
@@ -345,6 +395,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
             std::copy(line.begin(), line.end(), output.pixels.begin() + std::ptrdiff_t(y * source.width));
         });
         guide = {};
+        released = {};
         output = gaussian(std::move(output), scatter);
         parallel_rows(source.height, source.width, [&](std::size_t y) {
             const auto row = output.pixels.begin() + std::ptrdiff_t(y * source.width);

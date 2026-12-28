@@ -173,6 +173,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
     public var grainDistribution: Double
     /// 快、中、慢三個感光子層的粒徑與感度差；nil 與 0 為三層相同，未使用時不寫入配方。
     public var grainLayering: Double?
+    /// 色層之間的顯影抑制，灰階不變；nil 與 0 為關閉，未使用時不寫入配方。
+    public var interimageAmount: Double?
     public var emulsionMTF: Double
     public var paperScatter: Double
     public var paperWhite: Double
@@ -196,6 +198,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         filmWidthMM: Double = 36,
         grainDistribution: Double = 0,
         grainLayering: Double? = nil,
+        interimageAmount: Double? = nil,
         emulsionMTF: Double = 0,
         paperScatter: Double = 0,
         paperWhite: Double = 100,
@@ -253,6 +256,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         self.filmWidthMM = filmWidthMM
         self.grainDistribution = grainDistribution
         self.grainLayering = grainLayering
+        self.interimageAmount = interimageAmount
         self.emulsionMTF = emulsionMTF
         self.paperScatter = paperScatter
         self.paperWhite = paperWhite
@@ -317,6 +321,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             filmWidthMM: bound(filmWidthMM, 8...120, 36),
             grainDistribution: bound(grainDistribution, 0...100, 0),
             grainLayering: grainLayering.map { bound($0, 0...100, 0) },
+            interimageAmount: interimageAmount.map { bound($0, 0...100, 0) },
             emulsionMTF: bound(emulsionMTF, 0...100, 0),
             paperScatter: bound(paperScatter, 0...100, 0),
             paperWhite: bound(paperWhite, 80...100, 100),
@@ -377,6 +382,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         case filmWidthMM = "film_width_mm"
         case grainDistribution = "grain_distribution"
         case grainLayering = "grain_layering"
+        case interimageAmount = "interimage_amount"
         case emulsionMTF = "emulsion_mtf"
         case paperScatter = "paper_scatter"
         case paperWhite = "paper_white"
@@ -446,6 +452,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             filmWidthMM: try values.decodeIfPresent(Double.self, forKey: .filmWidthMM) ?? 36,
             grainDistribution: try values.decodeIfPresent(Double.self, forKey: .grainDistribution) ?? 0,
             grainLayering: try values.decodeIfPresent(Double.self, forKey: .grainLayering),
+            interimageAmount: try values.decodeIfPresent(Double.self, forKey: .interimageAmount),
             emulsionMTF: try values.decodeIfPresent(Double.self, forKey: .emulsionMTF) ?? 0,
             paperScatter: try values.decodeIfPresent(Double.self, forKey: .paperScatter) ?? 0,
             paperWhite: try values.decodeIfPresent(Double.self, forKey: .paperWhite) ?? 100,

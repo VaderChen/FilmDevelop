@@ -25,11 +25,11 @@ inline void to_json(nlohmann::json& j, const EngineError& v) {
  j["message"] = v.message;
 }
 struct Recipe {
- int64_t version;
+ int64_t version{};
  std::string style;
  nlohmann::json adjustment;
  nlohmann::json repairPatches;
- bool detectSubject;
+ bool detectSubject{};
  std::optional<nlohmann::json> liquify;
 };
 inline void from_json(const nlohmann::json& j, Recipe& v) {
@@ -55,7 +55,7 @@ inline void to_json(nlohmann::json& j, const Recipe& v) {
 struct ImageInput {
  std::string path;
  std::string rawDecoder;
- bool lensCorrection;
+ bool lensCorrection{};
 };
 inline void from_json(const nlohmann::json& j, ImageInput& v) {
  if (!j.is_object()) throw std::invalid_argument("契約需要物件");
@@ -73,12 +73,12 @@ inline void to_json(nlohmann::json& j, const ImageInput& v) {
 struct ImageOutput {
  std::string path;
  std::string format;
- int64_t bitDepth;
+ int64_t bitDepth{};
  std::string colorSpace;
- double quality;
- int64_t maxPixel;
- bool webPLossless;
- int64_t tiffCompression;
+ double quality{};
+ int64_t maxPixel{};
+ bool webPLossless{};
+ int64_t tiffCompression{};
  std::optional<bool> writeExif;
 };
 inline void from_json(const nlohmann::json& j, ImageOutput& v) {
@@ -110,10 +110,10 @@ inline void to_json(nlohmann::json& j, const ImageOutput& v) {
  if (v.writeExif) j["writeExif"] = *v.writeExif; else j["writeExif"] = nullptr;
 }
 struct RenderPolicy {
- bool highlightProtection;
- bool modernExposure;
- bool hdr;
- bool fullResolution;
+ bool highlightProtection{};
+ bool modernExposure{};
+ bool hdr{};
+ bool fullResolution{};
 };
 inline void from_json(const nlohmann::json& j, RenderPolicy& v) {
  if (!j.is_object()) throw std::invalid_argument("契約需要物件");
@@ -150,8 +150,8 @@ struct RenderJob {
  ImageOutput output;
  Recipe recipe;
  std::string computeBackend;
- bool preview;
- int64_t previewMaxPixel;
+ bool preview{};
+ int64_t previewMaxPixel{};
  std::optional<RenderPolicy> policy;
  std::optional<SubjectMaskInput> subjectMask;
  std::optional<std::string> subjectMaskOutputPath;
@@ -186,7 +186,7 @@ inline void to_json(nlohmann::json& j, const RenderJob& v) {
  if (v.editorImage) j["editorImage"] = *v.editorImage; else j["editorImage"] = nullptr;
 }
 struct Request {
- int64_t version;
+ int64_t version{};
  std::string id;
  std::string method;
  nlohmann::json payload;
@@ -208,7 +208,7 @@ inline void to_json(nlohmann::json& j, const Request& v) {
  j["payload"] = v.payload;
 }
 struct Response {
- int64_t version;
+ int64_t version{};
  std::string id;
  std::string kind;
  nlohmann::json payload;
@@ -249,7 +249,7 @@ inline void to_json(nlohmann::json& j, const EditorRequest& v) {
 }
 struct ThumbnailRequest {
  std::string path;
- int64_t maxPixel;
+ int64_t maxPixel{};
 };
 inline void from_json(const nlohmann::json& j, ThumbnailRequest& v) {
  if (!j.is_object()) throw std::invalid_argument("契約需要物件");
@@ -265,8 +265,8 @@ inline void to_json(nlohmann::json& j, const ThumbnailRequest& v) {
 }
 struct ThumbnailResult {
  std::string imageData;
- int64_t width;
- int64_t height;
+ int64_t width{};
+ int64_t height{};
 };
 inline void from_json(const nlohmann::json& j, ThumbnailResult& v) {
  if (!j.is_object()) throw std::invalid_argument("契約需要物件");
@@ -284,12 +284,12 @@ inline void to_json(nlohmann::json& j, const ThumbnailResult& v) {
  j["height"] = v.height;
 }
 struct WhiteBalanceRequest {
- double red;
- double green;
- double blue;
- double warmth;
- double tint;
- double strength;
+ double red{};
+ double green{};
+ double blue{};
+ double warmth{};
+ double tint{};
+ double strength{};
 };
 inline void from_json(const nlohmann::json& j, WhiteBalanceRequest& v) {
  if (!j.is_object()) throw std::invalid_argument("契約需要物件");
@@ -330,8 +330,8 @@ struct InferenceRequest {
  std::string systemPrompt;
  std::string userPrompt;
  std::string grammar;
- int64_t maxTokens;
- int64_t contextLimit;
+ int64_t maxTokens{};
+ int64_t contextLimit{};
 };
 inline void from_json(const nlohmann::json& j, InferenceRequest& v) {
  if (!j.is_object()) throw std::invalid_argument("契約需要物件");

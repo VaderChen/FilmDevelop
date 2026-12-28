@@ -45,10 +45,8 @@ public enum PhotoFilmSpectralProcessor {
         let scanRows = (0..<3).map { r in vector(.init(calibration.inverse.columns.0[r], calibration.inverse.columns.1[r], calibration.inverse.columns.2[r])) }
         let warmth = deferScannerRendering ? SIMD2<Double>.zero : e.scannerProfile.warmth
         let style = deferScannerRendering ? SIMD4<Double>(1, 1, 0, 0) : e.scannerProfile.rendering
-        guard let result = kernel.apply(extent: image.extent, roiCallback: { input, rect in
-            input == 0 || input == 6 ? rect : PhotoFilmSpectralReconstruction.extent
-        }, arguments: [
-            linear] + PhotoFilmSpectralReconstruction.planes + [guide, Double(index),
+        let interimage = PhotoFilmInterimage.strength(profile, effects: e)
+        let settings: [Any] = [Double(index),
             CIVector(x: Double(PhotoFilmEffects.Illuminant.allCases.firstIndex(of: e.printIlluminant)!),
                      y: Double(PhotoFilmEffects.Illuminant.allCases.firstIndex(of: e.viewIlluminant)!), z: e.highlightProtectionEnabled ? 1 : 0),
             CIVector(x: 0, y: pow(2, (e.printContrast - 50) / 50),
@@ -65,7 +63,25 @@ public enum PhotoFilmSpectralProcessor {
             CIVector(x:curves[2].x,y:curves[2].y,z:curves[2].z,w:curves[2].w),
             CIVector(x:paper.x,y:paper.y,z:paper.z,w:paper.w),
             vector(reciprocity), e.couplerAmount/100, e.silverRetention/100
-        ]) else { return image }
+        ]
+        let sources: [Any] = [linear] + PhotoFilmSpectralReconstruction.planes
+        func render(_ kernel: CIKernel, _ arguments: [Any]) -> CIImage? {
+            kernel.apply(extent: image.extent, roiCallback: { input, rect in
+                input == 0 || input >= 6 ? rect : PhotoFilmSpectralReconstruction.extent
+            }, arguments: arguments)
+        }
+        let result: CIImage
+        if interimage == .zero {
+            guard let output = render(kernel, sources + [guide] + settings) else { return image }
+            result = output
+        } else {
+            // 抑制劑由顯影後的密度釋放，再於乳劑內擴散；先求整張釋放量，模糊後才套用。
+            guard let kernels = interimageKernels, let released = render(kernels.release, sources + [linear] + settings) else { return image }
+            let arrived = radius > 0
+                ? released.clampedToExtent().applyingFilter("CIGaussianBlur",parameters:[kCIInputRadiusKey:radius]).cropped(to:image.extent) : released
+            guard let output = render(kernels.main, sources + [guide] + settings + [arrived, vector(interimage)]) else { return image }
+            result = output
+        }
         var output = (result.matchedToWorkingSpace(from: linearSRGB) ?? image).cropped(to: image.extent)
         // 掃描／正片略過光學負片印相，改在成品套用光源色彩補償。
         // 曝光已在輸入亮度階段完成，此處只處理光源與黑白轉換。
@@ -88,6 +104,25 @@ public enum PhotoFilmSpectralProcessor {
     /// The GPU still integrates spectral transmission at runtime: nonlinear
     /// Beer-Lambert and print curves prevent collapse into a single RGB matrix.
     private static let compiled: (kernel: CIKernel?, error: String?) = {
+        do {
+            let kernel = try CIKernel.kernels(withMetalString: source(.standard))
+                .first(where: { $0.name == "filmSpectral" })
+            return (kernel, kernel == nil ? "filmSpectral kernel missing" : nil)
+        } catch {
+            return (nil, String(describing: error))
+        }
+    }()
+
+    /// 層間效應使用獨立的核心，第一次啟用才編譯；一般算圖的核心與數值不受影響。
+    static let interimageKernels: (release: CIKernel, main: CIKernel)? = {
+        guard let release = try? CIKernel.kernels(withMetalString: source(.release)).first(where: { $0.name == "filmSpectral" }),
+              let main = try? CIKernel.kernels(withMetalString: source(.interimage)).first(where: { $0.name == "filmSpectral" }) else { return nil }
+        return (release, main)
+    }()
+
+    private enum Variant { case standard, release, interimage }
+
+    private static func source(_ variant: Variant) -> String {
         func f(_ value: Double) -> String {
             String(format: "%.10ef", locale: Locale(identifier: "en_US_POSIX"), value)
         }
@@ -124,12 +159,37 @@ public enum PhotoFilmSpectralProcessor {
         tables += array("float", "spLights", PhotoFilmEffects.Illuminant.allCases.flatMap {
             PhotoFilmIllumination.spectrum($0, wavelengths: PhotoFilmSpectralProfile.wavelengths).map(f)
         })
-        let source = """
+        let developed: String
+        switch variant {
+        case .standard: developed = ""
+        case .release: developed = "return float4(density/curve.w*alpha,alpha);"
+        case .interimage: developed = """
+            float3 stops = log2(max(h, float3(1.0e-7)) / 0.18);
+            float4 nearby = release.sample(release.transform(dest.coord()));
+            float3 arrived = nearby.a > 0 ? nearby.rgb / nearby.a : float3(0);
+            float3 shift = float3(0);
+            for (int c = 0; c < 3; ++c) {
+                // 與這一層同曝光的灰階，三層各會釋放多少；相減後均勻灰階的偏移為零。
+                float3 grayEV = stops[c] * spGain[stock] + spEV[stock] - reciprocity;
+                float3 gray = float3(spDensity(grayEV + mode.z,layerR).r,
+                                     spDensity(grayEV + mode.z,layerG).g,
+                                     spDensity(grayEV + mode.z,layerB).b);
+                gray = clamp(gray + spDensity(float3(mode.z),curve) - reference, float3(0),float3(curve.w)) / curve.w;
+                shift[c] = interimage[c] * dot(spInterimage[c], gray - arrived);
+            }
+            ev += shift;
+            density = float3(spDensity(ev + mode.z,layerR).r,
+                             spDensity(ev + mode.z,layerG).g,
+                             spDensity(ev + mode.z,layerB).b);
+            density = clamp(density + spDensity(float3(mode.z),curve) - reference, float3(0),float3(curve.w));
+            """
+        }
+        return """
         #include <metal_stdlib>
         #include <CoreImage/CoreImage.h>
         using namespace metal;
         using namespace coreimage;
-        \(tables)
+        \(tables)\(variant == .interimage ? PhotoFilmInterimage.metal : "")
         \(PhotoFilmScanner.metal)
         \(PhotoFilmScanner.inversionMetal)
         float3 spOutputTone(float3 rgb, float4 controls, float protection) {
@@ -156,7 +216,7 @@ public enum PhotoFilmSpectralProcessor {
             float4 scanSettings, float4 scanTone, float4 scanLook, float4 scanStyle,
             float3 scanBase, float3 scanMiddle, float3 scanRow0, float3 scanRow1, float3 scanRow2,
             float4 layerR, float4 layerG, float4 layerB, float4 paperControl,
-            float3 reciprocity, float coupler, float retainedSilver, destination dest) {
+            float3 reciprocity, float coupler, float retainedSilver, \(variant == .interimage ? "coreimage::sampler release, float3 interimage, " : "")destination dest) {
             float4 image = input.sample(input.transform(dest.coord()));
             float alpha = isfinite(image.a) ? clamp(image.a, 0.0, 1.0) : 0.0;
             if (alpha <= 0.0) { return float4(0.0); }
@@ -206,6 +266,7 @@ public enum PhotoFilmSpectralProcessor {
                                      spDensity(float3(mode.z),layerG).g,
                                      spDensity(float3(mode.z),layerB).b);
             density = clamp(density + spDensity(float3(mode.z),curve) - reference, float3(0),float3(curve.w));
+            \(developed)
             if(coupler>0) {
                 float4 guide=dirGuide.sample(dirGuide.transform(dest.coord()));
                 float3 neighboring=guide.a>0 ? max(guide.rgb/guide.a,float3(0)):float3(0);
@@ -278,12 +339,5 @@ public enum PhotoFilmSpectralProcessor {
             return float4(spOutputTone(result,controls,lights.z) * alpha, alpha);
         }
         """
-        do {
-            let kernel = try CIKernel.kernels(withMetalString: source)
-                .first(where: { $0.name == "filmSpectral" })
-            return (kernel, kernel == nil ? "filmSpectral kernel missing" : nil)
-        } catch {
-            return (nil, String(describing: error))
-        }
-    }()
+    }
 }

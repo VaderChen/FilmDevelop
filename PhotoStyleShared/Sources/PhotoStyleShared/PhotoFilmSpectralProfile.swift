@@ -291,12 +291,12 @@ struct PhotoFilmSpectralProfile: Sendable {
     /// Slow FP64 reference for tests and accuracy/benchmark tools. The renderer
     /// does NOT allocate per-pixel spectra or invoke this CPU path.
     func referenceRGB(_ input: SIMD3<Double>, effects: PhotoFilmEffects = .neutral, strength: Double = 1,
-                      neighboringExposure: SIMD3<Double>? = nil) -> SIMD3<Double> {
+                      neighboringExposure: SIMD3<Double>? = nil, neighboringRelease: SIMD3<Double>? = nil) -> SIMD3<Double> {
         let effects = effects.clamped()
         if effects.scannerSource == .paper && effects.scannerProfile != .off && !reversal {
             var printing = effects
             printing.scannerProfile = .off
-            let paper = referenceRGB(input, effects: printing, strength: strength, neighboringExposure: neighboringExposure)
+            let paper = referenceRGB(input, effects: printing, strength: strength, neighboringExposure: neighboringExposure, neighboringRelease: neighboringRelease)
             let flare = pow(effects.scanFlare / 100, 2) * 0.005
             return PhotoFilmScanner.grade((paper + flare) / (1 + flare), effects: effects, monochrome: false)
         }
@@ -308,7 +308,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         var baseline = effects
         baseline.clearPrintExposure()
         baseline.printContrast = 50
-        let rgb = referenceBaselineRGB(exposed, effects: baseline, strength: strength, neighboringExposure: neighboringExposure)
+        let rgb = referenceBaselineRGB(exposed, effects: baseline, strength: strength, neighboringExposure: neighboringExposure, neighboringRelease: neighboringRelease)
         let contrast = pow(2, (effects.printContrast - 50) / 50)
         let contrasted = SIMD3<Double>((0..<3).map { 0.18 * pow(max(rgb[$0], 0) / 0.18, contrast) })
         // 單像素參考涵蓋紙白；紙基散射與乳劑 PSF 需用影像測試驗證。
@@ -319,7 +319,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         return contrasted
     }
 
-    private func referenceBaselineRGB(_ input: SIMD3<Double>, effects: PhotoFilmEffects, strength: Double, neighboringExposure: SIMD3<Double>?) -> SIMD3<Double> {
+    private func referenceBaselineRGB(_ input: SIMD3<Double>, effects: PhotoFilmEffects, strength: Double, neighboringExposure: SIMD3<Double>?, neighboringRelease: SIMD3<Double>?) -> SIMD3<Double> {
         let effects = effects.clamped()
         let printLight = PhotoFilmIllumination.spectrum(effects.printIlluminant, wavelengths: Self.wavelengths)
         let viewLight = PhotoFilmIllumination.spectrum(effects.viewIlluminant, wavelengths: Self.wavelengths)
@@ -352,10 +352,21 @@ struct PhotoFilmSpectralProfile: Sendable {
             func softplus(_ x: Double) -> Double { max(x, 0) + log1p(exp(-abs(x))) }
             return curve.w * (softplus(curve.z * (ev - curve.x)) - softplus(curve.z * (ev - curve.y))) / (curve.z * (curve.y - curve.x))
         }
-        var d = SIMD3<Double>.zero
-        for c in 0..<3 {
-            let ev = log2(max(h[c], 1e-7) / 0.18) * layerGain[c] + layerEV[c] - loss[c] + reversalShift
-            d[c] = min(maxDensity, max(0, layerDensity(ev, curves[c]) + density(reversalShift) - layerDensity(reversalShift, curves[c])))
+        // stops 為增益前的曝光；shift 只由層間效應使用。
+        func developed(_ stops: SIMD3<Double>, shift: SIMD3<Double> = .zero) -> SIMD3<Double> {
+            SIMD3<Double>((0..<3).map { c in
+                let ev = stops[c] * layerGain[c] + layerEV[c] - loss[c] + reversalShift + shift[c]
+                return min(maxDensity, max(0, layerDensity(ev, curves[c]) + density(reversalShift) - layerDensity(reversalShift, curves[c])))
+            })
+        }
+        let stops = SIMD3<Double>((0..<3).map { log2(max(h[$0], 1e-7) / 0.18) })
+        var d = developed(stops)
+        let interimage = PhotoFilmInterimage.strength(self, effects: effects)
+        if interimage != .zero {
+            // 省略鄰域釋放量時代表均勻色塊。
+            let shift = PhotoFilmInterimage.shift(neutral: (0..<3).map { developed(.init(repeating: stops[$0])) / maxDensity },
+                                                  arrived: neighboringRelease ?? d / maxDensity, strength: interimage)
+            d = developed(stops, shift: shift)
         }
         if effects.couplerAmount > 0 {
             // 傳入已曝光、模糊後的線性鄰域；省略時代表均勻色塊。
