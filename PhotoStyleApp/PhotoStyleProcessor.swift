@@ -368,7 +368,7 @@ enum PhotoStyleProcessor {
                         return PhotoColorCalibrationProcessor.apply(to: $0,
                             calibration: adjustment.colorCalibration?.stage == .output ? adjustment.colorCalibration : nil)
                     }
-                    return try applyLook(to: $0, style: style, adjustment: adjustment, strength: strength, isRAW: source.requiresRAWDisplayMapping, compute: compute)
+                    return try applyLook(to: $0, style: style, adjustment: adjustment, strength: strength, isRAW: source.requiresRAWDisplayMapping, compute: compute, renderContext: pipeline.context)
                 }
                 if adjustsSkin, let skinMask {
                     try pipeline.process("skin-enhancement") {
@@ -381,13 +381,13 @@ enum PhotoStyleProcessor {
                 }
             }
             try pipeline.process("tone") {
-                let planned = applyPlanToneSemantics(to: $0, style: style, toneZones: adjustment.sourceToneZones, strength: strength)
+                let planned = applyPlanToneSemantics(to: $0, style: style, toneZones: adjustment.sourceToneZones, strength: strength, renderContext: pipeline.context)
                 let toned = applyGlobalToneAdjustment(to: planned,
                                                  adjustment: adjustment, strength: strength, renderContext: pipeline.context)
                 return PhotoLabAdjustmentProcessor.apply(to: toned, vibrance: adjustment.vibrance, saturation: adjustment.saturation)
             }
             try pipeline.process("tone-zones") {
-                applyToneZoneAdjustments(to: $0, style: style, adjustment: adjustment, strength: strength)
+                applyToneZoneAdjustments(to: $0, style: style, adjustment: adjustment, strength: strength, renderContext: pipeline.context)
             }
             try pipeline.process("hdr") {
                 PhotoLabAdjustmentProcessor.replacingLightness(of: $0, with:
@@ -446,7 +446,7 @@ enum PhotoStyleProcessor {
 
     private static func applyLook(to correctedBaseImage: CIImage, style: PhotoStyle,
                                   adjustment: StyleAdjustment, strength: Double, isRAW: Bool,
-                                  compute: any PhotoComputeProvider) throws -> CIImage {
+                                  compute: any PhotoComputeProvider, renderContext: CIContext) throws -> CIImage {
         // 曝光已在底片前的亮度階段套用，所有底片／相機／原片分支皆避免重複曝光。
         var adjustment = adjustment
         adjustment.filmEffects.clearPrintExposure()
@@ -468,9 +468,9 @@ enum PhotoStyleProcessor {
         case .autoDetection:
             filtered = correctedBaseImage
         case .japaneseColor1:
-            filtered = applyJapaneseColor1Signature(to: correctedBaseImage)
+            filtered = applyJapaneseColor1Signature(to: correctedBaseImage, renderContext: renderContext)
         case .japaneseColor2:
-            filtered = applyJapaneseColor2Signature(to: correctedBaseImage)
+            filtered = applyJapaneseColor2Signature(to: correctedBaseImage, renderContext: renderContext)
         case .japaneseBWStrong:
             filtered = styleBaseImage
                 .applyingFilter("CIColorControls", parameters: [kCIInputContrastKey: 1.24])
@@ -515,9 +515,9 @@ enum PhotoStyleProcessor {
                 ])
                 .applyingFilter("CISharpenLuminance", parameters: [kCIInputSharpnessKey: 0.24])
         case .fujiClassicChrome:
-            filtered = applyFujiClassicChromeSignature(to: correctedBaseImage)
+            filtered = applyFujiClassicChromeSignature(to: correctedBaseImage, renderContext: renderContext)
         case .fujiClassicNeg:
-            filtered = applyFujiClassicNegSignature(to: correctedBaseImage)
+            filtered = applyFujiClassicNegSignature(to: correctedBaseImage, renderContext: renderContext)
         default:
             if let stock = style.filmStock {
                 // Sensitivity weights must see RGB before any grayscale conversion.
@@ -568,7 +568,8 @@ enum PhotoStyleProcessor {
         )
     }
 
-    private static func applyJapaneseColor1Signature(to image: CIImage) -> CIImage {
+    private static func applyJapaneseColor1Signature(to image: CIImage, renderContext: CIContext) -> CIImage {
+        let masks = PhotoToneMasks(input: image, profile: .layered, renderContext: renderContext)
         var output = applyColorControls(to: image, saturation: 0.90, brightness: 0.006, contrast: 0.95)
             .applyingFilter("CIHighlightShadowAdjust", parameters: [
                 "inputHighlightAmount": 0.94,
@@ -588,7 +589,7 @@ enum PhotoStyleProcessor {
 
         output = applyToneRegionColorCast(
             to: output,
-            sourceForMask: image,
+            masks: masks,
             region: .shadows,
             redBias: -0.010,
             greenBias: 0.006,
@@ -597,7 +598,7 @@ enum PhotoStyleProcessor {
         )
         output = applyToneRegionColorCast(
             to: output,
-            sourceForMask: image,
+            masks: masks,
             region: .midtones,
             redBias: -0.002,
             greenBias: 0.004,
@@ -606,7 +607,7 @@ enum PhotoStyleProcessor {
         )
         output = applyToneRegionColorCast(
             to: output,
-            sourceForMask: image,
+            masks: masks,
             region: .highlights,
             redBias: 0.010,
             greenBias: 0.006,
@@ -616,7 +617,8 @@ enum PhotoStyleProcessor {
         return output
     }
 
-    private static func applyJapaneseColor2Signature(to image: CIImage) -> CIImage {
+    private static func applyJapaneseColor2Signature(to image: CIImage, renderContext: CIContext) -> CIImage {
+        let masks = PhotoToneMasks(input: image, profile: .layered, renderContext: renderContext)
         var output = applyColorControls(to: image, saturation: 0.82, brightness: 0.008, contrast: 0.91)
             .applyingFilter("CIHighlightShadowAdjust", parameters: [
                 "inputHighlightAmount": 0.98,
@@ -641,7 +643,7 @@ enum PhotoStyleProcessor {
 
         output = applyToneRegionColorCast(
             to: output,
-            sourceForMask: image,
+            masks: masks,
             region: .shadows,
             redBias: 0.004,
             greenBias: -0.006,
@@ -650,7 +652,7 @@ enum PhotoStyleProcessor {
         )
         output = applyToneRegionColorCast(
             to: output,
-            sourceForMask: image,
+            masks: masks,
             region: .midtones,
             redBias: 0.008,
             greenBias: -0.004,
@@ -659,7 +661,7 @@ enum PhotoStyleProcessor {
         )
         output = applyToneRegionColorCast(
             to: output,
-            sourceForMask: image,
+            masks: masks,
             region: .highlights,
             redBias: 0.016,
             greenBias: 0.010,
@@ -669,7 +671,8 @@ enum PhotoStyleProcessor {
         return output
     }
 
-    private static func applyFujiClassicChromeSignature(to image: CIImage) -> CIImage {
+    private static func applyFujiClassicChromeSignature(to image: CIImage, renderContext: CIContext) -> CIImage {
+        let masks = PhotoToneMasks(input: image, profile: .layered, renderContext: renderContext)
         var output = applyColorControls(to: image, saturation: 0.72, brightness: 0.000, contrast: 1.03)
             .applyingFilter("CIHighlightShadowAdjust", parameters: [
                 "inputHighlightAmount": 0.84,
@@ -689,7 +692,7 @@ enum PhotoStyleProcessor {
 
         output = applyToneRegionColorCast(
             to: output,
-            sourceForMask: image,
+            masks: masks,
             region: .shadows,
             redBias: -0.020,
             greenBias: 0.004,
@@ -698,7 +701,7 @@ enum PhotoStyleProcessor {
         )
         output = applyToneRegionColorCast(
             to: output,
-            sourceForMask: image,
+            masks: masks,
             region: .highlights,
             redBias: -0.004,
             greenBias: 0.006,
@@ -708,7 +711,8 @@ enum PhotoStyleProcessor {
         return output
     }
 
-    private static func applyFujiClassicNegSignature(to image: CIImage) -> CIImage {
+    private static func applyFujiClassicNegSignature(to image: CIImage, renderContext: CIContext) -> CIImage {
+        let masks = PhotoToneMasks(input: image, profile: .layered, renderContext: renderContext)
         var output = applyColorControls(to: image, saturation: 1.02, brightness: 0.000, contrast: 1.10)
             .applyingFilter("CIHighlightShadowAdjust", parameters: [
                 "inputHighlightAmount": 0.78,
@@ -735,7 +739,7 @@ enum PhotoStyleProcessor {
 
         output = applyToneRegionColorCast(
             to: output,
-            sourceForMask: image,
+            masks: masks,
             region: .shadows,
             redBias: -0.028,
             greenBias: 0.016,
@@ -744,7 +748,7 @@ enum PhotoStyleProcessor {
         )
         output = applyToneRegionColorCast(
             to: output,
-            sourceForMask: image,
+            masks: masks,
             region: .midtones,
             redBias: 0.002,
             greenBias: 0.000,
@@ -753,7 +757,7 @@ enum PhotoStyleProcessor {
         )
         output = applyToneRegionColorCast(
             to: output,
-            sourceForMask: image,
+            masks: masks,
             region: .highlights,
             redBias: 0.018,
             greenBias: -0.012,
@@ -817,7 +821,8 @@ enum PhotoStyleProcessor {
         to image: CIImage,
         style: PhotoStyle,
         toneZones: PhotoStylePlan.ToneZones?,
-        strength: Double
+        strength: Double,
+        renderContext: CIContext
     ) -> CIImage {
         guard let toneZones else { return image }
         let components: PhotoPlanToneComponents
@@ -831,7 +836,7 @@ enum PhotoStyleProcessor {
         return PhotoPlanToneProcessor.apply(
             to: image,
             toneZones: toneZones,
-            masks: PhotoToneMasks(input: image, profile: .layered),
+            masks: PhotoToneMasks(input: image, profile: .layered, renderContext: renderContext),
             strength: strength,
             components: components
         )
@@ -858,7 +863,8 @@ enum PhotoStyleProcessor {
         to image: CIImage,
         style: PhotoStyle,
         adjustment: StyleAdjustment,
-        strength: Double
+        strength: Double,
+        renderContext: CIContext
     ) -> CIImage {
         let warmthScale = style.isMonochrome ? 0 : strength
         let shadowAdjusted = applyToneRegionAdjustment(
@@ -888,7 +894,7 @@ enum PhotoStyleProcessor {
             shadows: shadowAdjusted,
             midtones: midtoneAdjusted,
             highlights: highlightAdjusted,
-            masks: PhotoToneMasks(input: image, profile: .layered)
+            masks: PhotoToneMasks(input: image, profile: .layered, renderContext: renderContext)
         )
     }
 
@@ -1042,7 +1048,7 @@ enum PhotoStyleProcessor {
 
     private static func applyToneRegionColorCast(
         to image: CIImage,
-        sourceForMask: CIImage,
+        masks: PhotoToneMasks,
         region: ToneRegion,
         redBias: Double,
         greenBias: Double,
@@ -1058,14 +1064,10 @@ enum PhotoStyleProcessor {
         ])
 
         let mask = applyMaskOpacity(
-            to: makeToneMask(from: sourceForMask, region: region),
+            to: masks.mask(for: region),
             opacity: opacity
         )
         return PhotoToneZoneProcessor.blend(colorCasted, over: image, mask: mask)
-    }
-
-    private static func makeToneMask(from image: CIImage, region: ToneRegion) -> CIImage {
-        PhotoToneMasks.mask(from: image, region: region, profile: .layered)
     }
 
     private static func applySkinWhiteBalance(

@@ -72,7 +72,7 @@ public enum PhotoEmulsionExposureProcessor {
                 [kCIInputScaleKey: scale, kCIInputAspectRatioKey: 1]) : input.clampedToExtent().transformed(by: .init(scaleX: scale, y: scale))
             return scaled.transformed(by: .init(translationX: extent.minX, y: extent.minY)).cropped(to: extent)
         }
-        let masks = PhotoToneMasks(input: image, profile: .layered)
+        let masks = PhotoToneMasks(input: image, profile: .layered, renderContext: renderContext)
         guard let result = composite.apply(extent: extent, arguments: [linear, full(captured), full(bounced),
             masks.shadows, masks.midtones, masks.highlights,
             CIVector(x: unit(amounts.shadows), y: unit(amounts.midtones), z: unit(amounts.highlights)),

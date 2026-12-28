@@ -44,10 +44,11 @@ extension CIImage {
 }
 enum Reference {
  enum ToneRegion {case shadows,midtones,highlights}
+ static let renderContext=CIContext(options:[.workingColorSpace:CGColorSpace(name:CGColorSpace.extendedLinearSRGB)!,.workingFormat:CIFormat.RGBAf])
  static func applyColorControls(to image:CIImage,saturation:Double,brightness:Double,contrast:Double)->CIImage {
   image.applyingFilter("CIColorControls",parameters:[kCIInputSaturationKey:saturation,kCIInputBrightnessKey:brightness,kCIInputContrastKey:contrast])
  }
- static func applyToneRegionColorCast(to image:CIImage,sourceForMask:CIImage,region:ToneRegion,redBias:Double,greenBias:Double,blueBias:Double,opacity:Double)->CIImage {
+ static func applyToneRegionColorCast(to image:CIImage,masks:PhotoToneMasks,region:ToneRegion,redBias:Double,greenBias:Double,blueBias:Double,opacity:Double)->CIImage {
   casts.append(["region":region == .shadows ? 0 : (region == .midtones ? 1 : 2),"bias":[redBias*opacity,greenBias*opacity,blueBias*opacity]]);return image
  }
  static func look(_ style:String,_ correctedBaseImage:CIImage) throws ->CIImage {

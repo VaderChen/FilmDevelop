@@ -63,27 +63,35 @@ public struct PhotoToneMasks: Sendable {
     public init(
         input: CIImage,
         profile: PhotoToneMaskProfile,
-        middleGray: Double = 0.18
+        middleGray: Double = 0.18,
+        renderContext: CIContext? = nil
     ) {
         self.profile = profile
         self.middleGray = middleGray
-        let packed = Self.packedMasks(
+        var packed = Self.packedMasks(
             from: input,
             profile: profile,
             middleGray: middleGray
         )
-        let rawShadows = Self.channelMask(from: packed, region: .shadows)
-        let rawMidtones = Self.channelMask(from: packed, region: .midtones)
-        let rawHighlights = Self.channelMask(from: packed, region: .highlights)
-
+        // 三張權重放在同一張影像的 RGB 通道一起細化，不重複讀取原尺寸來源三次。
         if profile == .layered {
-            shadows = Self.refined(rawShadows)
-            midtones = Self.refined(rawMidtones)
-            highlights = Self.refined(rawHighlights)
-        } else {
-            shadows = rawShadows
-            midtones = rawMidtones
-            highlights = rawHighlights
+            packed = PhotoFastGuidedFilter.smoothChannels(
+                packed,
+                maximumSampleShortEdge: 256,
+                epsilon: 0.0008,
+                renderContext: renderContext
+            ).cropped(to: packed.extent)
+        }
+        shadows = Self.channelMask(from: packed, region: .shadows)
+        midtones = Self.channelMask(from: packed, region: .midtones)
+        highlights = Self.channelMask(from: packed, region: .highlights)
+    }
+
+    public func mask(for region: PhotoToneRegion) -> CIImage {
+        switch region {
+        case .shadows: shadows
+        case .midtones: midtones
+        case .highlights: highlights
         }
     }
 
@@ -93,13 +101,18 @@ public struct PhotoToneMasks: Sendable {
         profile: PhotoToneMaskProfile,
         middleGray: Double = 0.18
     ) -> CIImage {
-        let packed = packedMasks(
-            from: image,
-            profile: profile,
-            middleGray: middleGray
-        )
-        let rawMask = channelMask(from: packed, region: region)
-        return profile == .layered ? refined(rawMask) : rawMask
+        let mask = rawMask(from: image, region: region, profile: profile, middleGray: middleGray)
+        return profile == .layered ? refined(mask) : mask
+    }
+
+    /// 尚未細化的權重。
+    static func rawMask(
+        from image: CIImage,
+        region: PhotoToneRegion,
+        profile: PhotoToneMaskProfile,
+        middleGray: Double = 0.18
+    ) -> CIImage {
+        channelMask(from: packedMasks(from: image, profile: profile, middleGray: middleGray), region: region)
     }
 
     private static func packedMasks(
