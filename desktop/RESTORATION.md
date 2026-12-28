@@ -1048,4 +1048,23 @@ Windows 仍為未簽 Authenticode 的 Beta。本輪也沒有在 macOS 14–26 �
 - **LibRaw**：去馬賽克改為多執行緒，CR2／CR3 輸出與修改前相同；X-Trans 只以合成資料驗證。
 - 含強光暈的底片，匯出峰值偶爾仍會到約 1,600 MiB。
 
-正式簽章、公證、封裝與驗證結果於本輪完成後補入。
+正式成品驗證（**Windows 未在實機執行**）：
+
+| 驗證項目 | 結果 |
+| --- | --- |
+| macOS 正式 DMG | 標準與舊 Swift 升級相容包均通過 Developer ID 簽章、Apple 公證、票證與 Gatekeeper；所有執行檔的最低系統版本均不高於 macOS 14。標準 DMG 掛載後可隔離啟動；5 組 2,400 萬像素匯出（含相片調色與三項新底片效果）與驗證過的建置相同。 |
+| macOS 實際介面 | 真實 Wails 一般操作 57 項（新增相片調色的選單、程度、還原與復原）、液化與移植 Smoke 通過。使用同一份原始碼與原生引擎，不是直接操作 DMG 內的 App。 |
+| Go 與封裝 | 12 個 internal 套件 race 與 vet、發布流程 4 項、Windows 封裝 11 項通過；Mac 標準／相容／Windows 共 111／117／171 個檔案通過私密資料稽核。 |
+| Windows 正式 ZIP | 完整引擎交叉編譯與連結成功，171 個檔案的雜湊、x64 相依與解壓內容核對通過。**沒有在 Windows 啟動，也沒有執行 CPU、Vulkan、RAW、WebView2 或更新測試。** |
+| CPU／Vulkan 替代檢查 | 同一份 C++ 在 Mac（MoltenVK）執行 21 項測試，20 項通過；`vulkan_resource_lifetime` 因驗證層不認得 MoltenVK 的 portability 擴充而失敗，驗證錯誤為 0，屬既有情況。這不能取代 Windows 實機。 |
+| MLX | 以 Xcode 27.3 重新建置；可啟動，GPU 函式庫的 382 個函式與 build 1704 相同。沒有執行模型推論。 |
+
+| 正式附件 | 大小 | SHA-256 |
+| --- | ---: | --- |
+| `FilmDevelop-1.26.1228-build2019-macos-arm64.dmg` | 87,568,476 bytes | `1323df0c3aaf19de9247410b8efcb6f982ac01281b0efa09692ccf279f984348` |
+| `FilmYourPhoto-1.26.1228-build-2019-arm64.dmg` | 93,342,143 bytes | `cae5c5bd9cdb07af6e42b194e6785affc2edb1a9ff75e19bac4303df48876ae8` |
+| `FilmDevelop-1.26.1228-build2019-windows-x64-portable.zip` | 315,661,169 bytes | `f998a2ea8b99d0a70af019595e1d24963aa75fe95c051e1be2573913ff702597` |
+
+兩個平台的成品來源均為 `5a7c85f`；封裝後僅更新本驗證文件。Release 隨附 `SHA256SUMS.txt` 與 `release-validation.json`。
+
+PhotoStyleShared 的 Swift 測試仍有 3 個測試共 16 項既有失敗，與本輪修改無關。Windows 仍為未簽 Authenticode 的 Beta。本輪沒有在 macOS 14–26 實機測試，也沒有執行 MLX／GGUF 模型推論。
