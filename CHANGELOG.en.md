@@ -9,7 +9,7 @@
 Compared with: **1.26.1227 build 1704**。
 
 - **Fixed · macOS**：Fix the main program being marked as requiring macOS 27.0; it now matches the documented macOS 14. Packaging checks this automatically from now on.
-- **Improved · macOS**：Exports are much faster and use less memory. Measured with a 24-megapixel NEF on an M4: film exports drop from about 5.5 to 1.3 seconds and peak memory falls by about 28–41%. Original output is unchanged; film and digital looks differ imperceptibly, by less than 0.02 of 255 levels on average.
+- **Improved · macOS**：Exports are much faster and use less memory. Measured with a 24-megapixel NEF on an M4: film exports drop from about 5.5 to 1.3 seconds and peak memory falls by about 28–41%. Original differs only by rounding in a few pixel values (at most 1/65535); film and digital looks differ imperceptibly, by less than 0.02 of 255 levels on average.
 - **Improved · macOS**：Previews respond faster while you adjust sliders. With the same photo and Ektar 100, each update while dragging drops from about 350 to 80 ms, and from about 660 to 170 ms after release.
 - **Added**：Add print toning for black-and-white styles: sulfide turns sepia, selenium leans purple-brown with deeper blacks, gold leans blue-black and iron blue turns blue, with an adjustable amount. It is off by default and affects black-and-white styles only. The hues approximate manufacturers’ descriptions and are not measured values.
 - **Added**：Add three film-texture controls, all 0 by default so existing recipes are unaffected: Emulsion layering gives coarser grain in shadows and finer grain in highlights, Interimage effect increases color separation and edge contrast, and Halation ring forms a ring around strong highlights.
