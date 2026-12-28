@@ -52,6 +52,7 @@ func (a *App) retryPreview() {
 	clear(a.thumbnailFailed)
 	// 使用者要求重試也可能是 WebView 解碼失敗，須重建成品並重送相同影像。
 	a.previewResults = previewResultCache{}
+	a.sourcePreviews = nil
 	a.sentPreviewImages = nil
 	a.mu.Unlock()
 	a.directoryState()

@@ -1,6 +1,21 @@
 (function () {
   "use strict";
   var allowed = new Set(["handleUIPreferences", "handleNativeState", "handleNativeToast", "handleDesktopCommand", "handleNativeFileOpen", "handlePhotoDirectoryState", "handleFilmHoverPreview", "handleHostDialog", "handleHostMenu", "handleRepairPreparation", "handleNativeMenu", "handlePreviewMenu", "handlePhotoEXIF", "handleBatchExportProgress", "handleRepairResult", "handleLiquifyResult", "handleUpdateComplete", "handleMCPFlush", "handleMCPPage", "handleHostProgress", "handleHostClose", "handleHostStartup", "handleExportDevelopment", "handleFocusDirectoryPhoto"]);
+  // 宿主對相同的預覽圖只送一次；在任何接收者讀取狀態之前先還原成完整欄位。
+  var outputImage = "", subscribe = window.runtime.EventsOn;
+  function restoreSharedImages(reply) {
+    var payload = reply && reply.function === "handleNativeState" && reply.payload;
+    if (!payload) return;
+    if (typeof payload.outputImage === "string") outputImage = payload.outputImage;
+    Object.keys(payload.sharedPreviewImages || {}).forEach(function (key) { payload[key] = outputImage; });
+    delete payload.sharedPreviewImages;
+  }
+  window.runtime.EventsOn = function (name, callback) {
+    return subscribe.call(window.runtime, name, name !== "filmdevelop:reply" ? callback : function (reply) {
+      restoreSharedImages(reply);
+      return callback.apply(this, arguments);
+    });
+  };
   // Wails 的事件回呼可並行；等宿主確認入列後才送下一筆，保持手勢與換圖順序。
   var pending = [], sequence = 0, hostConnected = false;
   function sendNext() {

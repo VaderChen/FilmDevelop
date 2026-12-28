@@ -156,10 +156,11 @@ struct RenderJob {
  std::optional<SubjectMaskInput> subjectMask;
  std::optional<std::string> subjectMaskOutputPath;
  std::optional<std::string> editorImage;
+ std::optional<nlohmann::json> knownImages;
 };
 inline void from_json(const nlohmann::json& j, RenderJob& v) {
  if (!j.is_object()) throw std::invalid_argument("契約需要物件");
- for (const auto& field : j.items()) if (field.key() != "input" && field.key() != "output" && field.key() != "recipe" && field.key() != "computeBackend" && field.key() != "preview" && field.key() != "previewMaxPixel" && field.key() != "policy" && field.key() != "subjectMask" && field.key() != "subjectMaskOutputPath" && field.key() != "editorImage") throw std::invalid_argument("未知契約欄位：" + field.key());
+ for (const auto& field : j.items()) if (field.key() != "input" && field.key() != "output" && field.key() != "recipe" && field.key() != "computeBackend" && field.key() != "preview" && field.key() != "previewMaxPixel" && field.key() != "policy" && field.key() != "subjectMask" && field.key() != "subjectMaskOutputPath" && field.key() != "editorImage" && field.key() != "knownImages") throw std::invalid_argument("未知契約欄位：" + field.key());
  j.at("input").get_to(v.input);
  j.at("output").get_to(v.output);
  j.at("recipe").get_to(v.recipe);
@@ -171,6 +172,7 @@ inline void from_json(const nlohmann::json& j, RenderJob& v) {
  if (j.contains("subjectMask") && !j.at("subjectMask").is_null()) v.subjectMask = j.at("subjectMask").get<SubjectMaskInput>(); else v.subjectMask.reset();
  if (j.contains("subjectMaskOutputPath") && !j.at("subjectMaskOutputPath").is_null()) v.subjectMaskOutputPath = j.at("subjectMaskOutputPath").get<std::string>(); else v.subjectMaskOutputPath.reset();
  if (j.contains("editorImage") && !j.at("editorImage").is_null()) v.editorImage = j.at("editorImage").get<std::string>(); else v.editorImage.reset();
+ if (j.contains("knownImages") && !j.at("knownImages").is_null()) v.knownImages = j.at("knownImages").get<nlohmann::json>(); else v.knownImages.reset();
 }
 inline void to_json(nlohmann::json& j, const RenderJob& v) {
  j = nlohmann::json::object();
@@ -184,6 +186,7 @@ inline void to_json(nlohmann::json& j, const RenderJob& v) {
  if (v.subjectMask) j["subjectMask"] = *v.subjectMask; else j["subjectMask"] = nullptr;
  if (v.subjectMaskOutputPath) j["subjectMaskOutputPath"] = *v.subjectMaskOutputPath; else j["subjectMaskOutputPath"] = nullptr;
  if (v.editorImage) j["editorImage"] = *v.editorImage; else j["editorImage"] = nullptr;
+ if (v.knownImages) j["knownImages"] = *v.knownImages; else j["knownImages"] = nullptr;
 }
 struct Request {
  int64_t version{};

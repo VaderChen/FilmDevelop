@@ -109,6 +109,7 @@ type App struct {
 	sentLists                    object // 由 stateMu 保護：前端目前持有的目錄與底片清單。
 	directoryQueued              bool   // 由 mu 保護：已排定下一次縮圖更新。
 	previewResults               previewResultCache
+	sourcePreviews               sourcePreviewStore
 	openMu                       sync.Mutex
 	workers                      sync.WaitGroup
 	ctx                          context.Context
@@ -522,6 +523,7 @@ func (a *App) sendState(full bool) {
 		}
 		a.sentPreviewImages[key] = value
 	}
+	sharePreviewImages(payload, a.outputPreview)
 	liquifyRevision := payload["liquifyRevision"].(string)
 	if !full && a.sentLiquify && liquifyRevision == a.sentLiquifyRevision {
 		delete(payload, "liquifyMesh")
@@ -1114,6 +1116,7 @@ func (a *App) job(path string, recipe contract.Recipe, preview bool) contract.Re
 		if !a.adjustmentPreview.editorVisible {
 			job.EditorImage = &editorImageOmit
 		}
+		a.sourcePreviews.attach(&job)
 	}
 	return job
 }
@@ -1210,6 +1213,7 @@ func (a *App) startPreviewMode(computeSwitch, live bool, epoch uint64) {
 		if cacheKey != "" {
 			a.mu.Lock()
 			cached, found := a.previewResults.get(cacheKey)
+			found = found && a.hasSourcePreview(cached.result)
 			a.mu.Unlock()
 			if found && ctx.Err() == nil {
 				a.previewDone(revision, cached.output, cached.result, nil)
@@ -1297,10 +1301,7 @@ func (a *App) previewDone(revision uint64, output string, result json.RawMessage
 		a.forceSubject = false
 		a.outputPreview = output
 		_ = json.Unmarshal(result, &a.renderInfo)
-		if source, ok := a.renderInfo["sourceImage"].(string); ok {
-			a.sourcePreview = source
-		}
-		delete(a.renderInfo, "sourceImage")
+		a.adoptSourcePreview(a.renderInfo)
 		a.adoptEditorImages(a.renderInfo)
 		var info struct{ SourceWidth, SourceHeight int }
 		_ = json.Unmarshal(result, &info)

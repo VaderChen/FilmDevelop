@@ -50,6 +50,7 @@ struct RenderJob: Codable {
  var subjectMask: SubjectMaskInput?
  var subjectMaskOutputPath: String?
  var editorImage: String?
+ var knownImages: JSONValue?
 }
 struct Request: Codable {
  var version: Int

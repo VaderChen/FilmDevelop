@@ -56,11 +56,13 @@ func (c *previewResultCache) put(entry cachedPreview) {
 
 // 來源內容及整份運算契約共同識別成品；時間戳未變但檔案內容改變也會失效。
 func previewResultKey(ctx context.Context, job contract.RenderJob) (string, error) {
-	fingerprint, err := storage.Fingerprint(ctx, job.Input.Path)
+	fingerprint, err := storage.PreviewFingerprint(ctx, job.Input.Path)
 	if err != nil {
 		return "", err
 	}
 	job.Output.Path = ""
+	// 宿主已持有的圖片只影響傳輸，不影響成品。
+	job.KnownImages = nil
 	data, err := json.Marshal(struct {
 		Job         contract.RenderJob
 		Fingerprint string

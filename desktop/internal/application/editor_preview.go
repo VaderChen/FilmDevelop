@@ -16,6 +16,11 @@ var editorImageOmit, editorImageOnly = "omit", "only"
 // 呼叫端持有 App.mu。略過補算時保留上一張編輯圖，不以已液化或裁切的成品代替。
 func (a *App) adoptEditorImages(info object) {
 	skipped := info["editorSkipped"] == true
+	for _, key := range []string{"cropImage", "liquifyImage"} {
+		if info[key] == sameAsOutput {
+			info[key] = a.outputPreview
+		}
+	}
 	if crop, ok := info["cropImage"].(string); ok {
 		a.cropPreview = crop
 	}
@@ -62,6 +67,17 @@ func (a *App) finishEditorImages(ctx context.Context, revision uint64, job contr
 	var images map[string]json.RawMessage
 	if json.Unmarshal(editor, &images) != nil || images["cropImage"] == nil {
 		return
+	}
+	// 補算工作的「成品」就是編輯圖本身，須換成實際內容才能與主要成品一起保存。
+	for _, key := range []string{"cropImage", "liquifyImage"} {
+		if string(images[key]) != `"`+sameAsOutput+`"` {
+			continue
+		}
+		data, err := previewData(job.Output.Path)
+		if err != nil {
+			return
+		}
+		images[key], _ = json.Marshal(data)
 	}
 	fields["cropImage"], fields["liquifyImage"] = images["cropImage"], images["liquifyImage"]
 	delete(fields, "editorSkipped")

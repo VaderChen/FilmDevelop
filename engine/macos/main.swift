@@ -70,7 +70,8 @@ struct WorkerFailure: Error {
         try FileHandle.standardOutput.write(contentsOf: data)
     }
     static func payload(_ value: Any) throws -> JSONValue {
-        try JSONDecoder().decode(JSONValue.self, from: JSONSerialization.data(withJSONObject: value))
+        try JSONValue(foundation: value)
+            ?? JSONDecoder().decode(JSONValue.self, from: JSONSerialization.data(withJSONObject: value))
     }
     static func main() async {
         var id = ""
@@ -403,6 +404,29 @@ struct WorkerFailure: Error {
         return (style, adjustment)
     }
 
+    // 同一份來源快照在連續預覽中不會改變，核心維護的變更時間相同就沿用雜湊，不必每次讀完整個 RAW。
+    // 剛寫入的檔案可能在同一時間刻度內再次變更，靜置兩秒後算出的結果才保留。
+    struct SourceStamp: Equatable { let device, inode, size, modified, modifiedNanoseconds, changed, changedNanoseconds: Int }
+    static var knownSource: (stamp: SourceStamp, hash: String)?
+    static func sourceHash(_ bytes: Data, url: URL) -> String {
+        func stamp() -> SourceStamp? {
+            var info = stat(), volume = statfs()
+            guard stat(url.path, &info) == 0, statfs(url.path, &volume) == 0, volume.f_flags & UInt32(MNT_LOCAL) != 0 else { return nil }
+            let kind = withUnsafeBytes(of: &volume.f_fstypename) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+            guard kind == "apfs" || kind == "hfs" else { return nil }
+            return SourceStamp(device: Int(info.st_dev), inode: Int(truncatingIfNeeded: info.st_ino), size: Int(info.st_size),
+                modified: info.st_mtimespec.tv_sec, modifiedNanoseconds: info.st_mtimespec.tv_nsec,
+                changed: info.st_ctimespec.tv_sec, changedNanoseconds: info.st_ctimespec.tv_nsec)
+        }
+        let started = Date().timeIntervalSince1970, before = stamp()
+        if let knownSource, let before, knownSource.stamp == before { return knownSource.hash }
+        let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        knownSource = nil
+        if let before, started - Double(before.changed) - Double(before.changedNanoseconds) / 1e9 > 2, stamp() == before {
+            knownSource = (before, hash)
+        }
+        return hash
+    }
     static func render(_ job: RenderJob, id: String, useCache: Bool = false) throws -> JSONValue {
         let started = ProcessInfo.processInfo.systemUptime
         let (style, storedAdjustment) = try decodeRecipe(job.recipe)
@@ -448,8 +472,7 @@ struct WorkerFailure: Error {
         let decodePurpose: PhotoRAWDecodePurpose = usesProcessing ? .preview
             : (job.preview && job.recipe.detectSubject && job.subjectMask == nil ? .completeWithPreview : .complete)
         let bytes = try Data(contentsOf: inputURL, options: .mappedIfSafe)
-        let key = useCache ? SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-            + ":" + raw.rawValue + ":" + String(job.input.lensCorrection) + ":" + inputURL.pathExtension.lowercased() : ""
+        let key = useCache ? sourceHash(bytes, url: inputURL) + ":" + raw.rawValue + ":" + String(job.input.lensCorrection) + ":" + inputURL.pathExtension.lowercased() : ""
         let cache: PreviewCache
         if useCache {
             if previewCache.key != key { previewCache = PreviewCache(); previewCache.key = key }
@@ -555,6 +578,8 @@ struct WorkerFailure: Error {
         var previewFields: [String: Any] = [:]
         if job.preview, let image {
             let editing = adjustment.forSourceEditingPreview
+            // 宿主附上已持有的圖片識別時，不重送相同的原圖比較，與成品相同的編輯圖也只回報記號。
+            let known = try !useCache ? nil : job.knownImages.flatMap { $0 == .null ? nil : try $0.decoded([String].self) }
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
             func editorPayload(mesh: PhotoLiquifyMesh?, value: JSONValue?, canReuseRendered: Bool) throws -> (String,Bool)? {
@@ -563,19 +588,21 @@ struct WorkerFailure: Error {
                     detectSubject: job.recipe.detectSubject, computeBackend: job.computeBackend,
                     policy: job.policy, maxPixel: job.previewMaxPixel)
                 let key = SHA256.hash(data: try encoder.encode(settings)).map { String(format: "%02x", $0) }.joined()
+                let reuse = canReuseRendered && editing == adjustment
+                let outputIsEditor = reuse && format == .jpeg && job.output.quality == 0.88
+                    && job.output.maxPixel == job.previewMaxPixel && colorSpace == .sRGB
+                if known != nil && outputIsEditor { return ("output",false) }
                 if let index = cache.editors.firstIndex(where: { $0.key == key }) {
                     let entry = cache.editors.remove(at: index); cache.editors.append(entry)
                     return (entry.image,true)
                 }
-                let reuse = canReuseRendered && editing == adjustment
                 if !reuse && job.editorImage == "omit" { return nil }
                 let editor = reuse ? rendered : try PhotoStyleProcessor.render(style: style,
                     adjustment: editing, to: image, subjectMask: subjectMask, shouldDetectSubjectMask: false,
                     repairPatches: patches, liquify: mesh, isPreview: true, isLive: live, compute: PhotoBackendRouter.compute(compute),
                     cache: stageCache, cacheScope: try scopeKey(value))
                 let data: Data
-                if reuse && format == .jpeg && job.output.quality == 0.88
-                    && job.output.maxPixel == job.previewMaxPixel && colorSpace == .sRGB {
+                if outputIsEditor {
                     data = output
                 } else {
                     guard let encoded = editor.resizedForWebPreview(maxPixel: CGFloat(job.previewMaxPixel)).jpegData(compressionQuality: 0.88) else {
@@ -601,12 +628,19 @@ struct WorkerFailure: Error {
             previewFields["cropImage"] = crop?.0
             previewFields["liquifyImage"] = unwarped?.0
             if crop == nil || unwarped == nil { previewFields["editorSkipped"] = true }
-            let comparisonKey = "\(job.policy?.fullResolution == true):\(job.previewMaxPixel):"
+            let comparisonBase = key + ":\(job.policy?.fullResolution == true):"
                 + "\(adjustment.cropAspectRatio):\(adjustment.cropRotation):\(adjustment.cropScale):"
-                + "\(adjustment.cropWidth):\(adjustment.cropHeight):\(adjustment.cropHorizontalPosition):\(adjustment.cropVerticalPosition)"
-            var comparisonCacheHit = false
-            let comparison: String
-            if let index = cache.comparisons.firstIndex(where: { $0.key == comparisonKey }) {
+                + "\(adjustment.cropWidth):\(adjustment.cropHeight):\(adjustment.cropHorizontalPosition):\(adjustment.cropVerticalPosition):"
+            let comparisonKey = comparisonBase + String(job.previewMaxPixel)
+            // 宿主已有相同或更清晰的同一張原圖就沿用；拖曳與放開之間不必來回更換。
+            let heldSize = (known ?? []).compactMap { $0.hasPrefix(comparisonBase) ? Int($0.dropFirst(comparisonBase.count)) : nil }.max() ?? 0
+            let held = heldSize >= job.previewMaxPixel ? comparisonBase + String(heldSize) : nil
+            var comparisonCacheHit = held != nil
+            var comparison: String?
+            if held != nil {
+                // 宿主自行保存，不再占用引擎的記憶體。
+                cache.comparisons.removeAll { $0.key == held }
+            } else if let index = cache.comparisons.firstIndex(where: { $0.key == comparisonKey }) {
                 let entry = cache.comparisons.remove(at: index)
                 cache.comparisons.append(entry)
                 comparison = entry.image
@@ -618,12 +652,14 @@ struct WorkerFailure: Error {
                 guard let data = cropped.resizedForWebPreview(maxPixel: CGFloat(job.previewMaxPixel)).jpegData(compressionQuality: 0.88) else {
                     throw WorkerFailure(code: "renderFailed", message: "無法產生原圖比較")
                 }
-                comparison = "data:image/jpeg;base64," + data.base64EncodedString()
-                cache.comparisons.append((key: comparisonKey, image: comparison))
+                let encoded = "data:image/jpeg;base64," + data.base64EncodedString()
+                comparison = encoded
+                if known == nil { cache.comparisons.append((key: comparisonKey, image: encoded)) }
                 // 拖曳、靜止及未裁切編輯圖各一份顯示用 JPEG。
                 if cache.comparisons.count > 3 { cache.comparisons.removeFirst() }
             }
             previewFields["sourceImage"] = comparison
+            if known != nil { previewFields["sourceImageKey"] = held ?? comparisonKey }
             previewFields["timing"] = ["decodeMilliseconds": (decodedAt - started) * 1000,
                 "renderMilliseconds": (renderedAt - decodedAt) * 1000,
                 "encodeMilliseconds": (ProcessInfo.processInfo.systemUptime - renderedAt) * 1000,

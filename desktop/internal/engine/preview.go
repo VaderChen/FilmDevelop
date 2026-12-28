@@ -43,14 +43,20 @@ type previewSource struct {
 	key, path, directory string
 }
 
+func previewSourceKey(fingerprint, path string) string {
+	return fingerprint + ":" + strings.ToLower(filepath.Ext(path))
+}
+
 func (c *Client) clearPreviewSource() {
+	c.previewKey.Store("")
 	if c.previewSource != nil {
 		_ = os.RemoveAll(c.previewSource.directory)
 		c.previewSource = nil
 	}
 }
 
-func (c *Client) renderPreview(ctx context.Context, job contract.RenderJob, fingerprint string, progress func(float64)) (json.RawMessage, error) {
+// job.Input.Path 為本次工作的快照位置；沿用現有快照時該檔案不存在，現有快照若已更換才從 original 補做。
+func (c *Client) renderPreview(ctx context.Context, job contract.RenderJob, original, fingerprint string, progress func(float64)) (json.RawMessage, error) {
 	select {
 	case c.gate <- struct{}{}:
 		defer func() { <-c.gate }()
@@ -60,8 +66,14 @@ func (c *Client) renderPreview(ctx context.Context, job contract.RenderJob, fing
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	key := fingerprint + ":" + strings.ToLower(filepath.Ext(job.Input.Path))
+	key := previewSourceKey(fingerprint, job.Input.Path)
 	if c.previewSource == nil || c.previewSource.key != key {
+		if _, err := os.Lstat(job.Input.Path); errors.Is(err, os.ErrNotExist) {
+			if fingerprint, err = snapshotSource(ctx, original, job.Input.Path, true); err != nil {
+				return nil, err
+			}
+			key = previewSourceKey(fingerprint, job.Input.Path)
+		}
 		// 宿主會刪除整個預覽輸出目錄，來源快照必須由 Client 獨立擁有。
 		// gate 保證舊引擎工作已完成，才替換來源。
 		directory, err := os.MkdirTemp("", "filmdevelop-source-")
@@ -71,13 +83,14 @@ func (c *Client) renderPreview(ctx context.Context, job contract.RenderJob, fing
 		path := filepath.Join(directory, filepath.Base(job.Input.Path))
 		if err := os.Rename(job.Input.Path, path); err != nil {
 			// MCP 等入口可以把輸出放到另一顆磁碟；跨磁碟不能 rename。
-			if err := copySnapshot(ctx, job.Input.Path, path, nil); err != nil {
+			if _, err := copySnapshot(ctx, job.Input.Path, path, nil); err != nil {
 				_ = os.RemoveAll(directory)
 				return nil, err
 			}
 		}
 		c.clearPreviewSource()
 		c.previewSource = &previewSource{key: key, path: path, directory: directory}
+		c.previewKey.Store(key)
 	}
 	job.Input.Path = c.previewSource.path
 	result, err := c.callLocked(ctx, "preview", job, progress)

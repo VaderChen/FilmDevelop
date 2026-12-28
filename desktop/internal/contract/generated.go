@@ -55,6 +55,7 @@ type RenderJob struct {
 	SubjectMask           *SubjectMaskInput `json:"subjectMask,omitempty"`
 	SubjectMaskOutputPath *string           `json:"subjectMaskOutputPath,omitempty"`
 	EditorImage           *string           `json:"editorImage,omitempty"`
+	KnownImages           *json.RawMessage  `json:"knownImages,omitempty"`
 }
 type Request struct {
 	Version int             `json:"version"`

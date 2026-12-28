@@ -15,6 +15,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/VaderChen/FilmDevelop/internal/contract"
 )
@@ -174,6 +175,7 @@ func Fingerprint(ctx context.Context, path string) (string, error) {
 	if !before.Mode().IsRegular() {
 		return "", errors.New("來源必須是一般影像檔案")
 	}
+	started := time.Now()
 	hash := sha256.New()
 	buffer := make([]byte, 1024*1024)
 	for {
@@ -198,7 +200,9 @@ func Fingerprint(ctx context.Context, path string) (string, error) {
 	if before.Size() != after.Size() || !before.ModTime().Equal(after.ModTime()) {
 		return "", errors.New("來源照片在讀取時變更，請重試")
 	}
-	return hex.EncodeToString(hash.Sum(nil)), nil
+	result := hex.EncodeToString(hash.Sum(nil))
+	RememberFingerprint(path, before, started, result)
+	return result, nil
 }
 
 func (s *Store) path(key string) (string, error) {

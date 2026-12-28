@@ -56,7 +56,12 @@ public enum PhotoEmulsionExposureProcessor {
         // 匯出逐塊計算，GPU 不必一次放進整張原尺寸影像；預覽的來源小，維持整張計算。
         let tileEdge = sampling == .reference ? 768 : nil
         let captured = renderContext.map { context in
-            autoreleasepool { PhotoFilmFieldSnapshot.resolve(captureGraph, context: context, tileEdge: tileEdge) }
+            autoreleasepool {
+                PhotoEmulsionField.capture(source, extent: canonical, settings: .init(
+                    size: physicalSize, clumping: e.grainClumping / 100, chroma: monochrome ? 0 : e.grainChroma / 100,
+                    spread: spread, layering: layering, pitch: samplePitch, seed: seed), context: context, tileEdge: tileEdge)
+                    ?? PhotoFilmFieldSnapshot.resolve(captureGraph, context: context, tileEdge: tileEdge)
+            }
         } ?? captureGraph.insertingIntermediate(cache: true)
         let halo = min(1, max(0, strength.isFinite ? strength : 0)) * PhotoFilmEffects.effectAmount(e.halationAmount)
         let bounced: CIImage, ring = (e.halationRing ?? 0) / 100
@@ -90,6 +95,41 @@ public enum PhotoEmulsionExposureProcessor {
         field?.apply(extent: image.extent, roiCallback: { _, r in r.insetBy(dx: -24, dy: -24) },
             arguments: [image.clampedToExtent(), size, 0.0, 1.0, Double(seed & 0xffff), Double(seed >> 16), 0.0, 1.0])
     }
+    /// 亂數、晶體數與分層的共用函式，供 PhotoEmulsionField 使用；內容須與 compile 內相同。
+    static let crystalFunctions = """
+        #include <metal_stdlib>
+        using namespace metal;
+        uint eh(uint x) { x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; return x^(x>>16); }
+        float eu(uint x) { return (float(eh(x)>>8)+0.5f)/16777216.0f; }
+        uint cellSeed(int2 p, uint seed) { return eh(uint(p.x)*0x9e3779b9u ^ uint(p.y)*0x85ebca6bu ^ seed); }
+        int countPoisson(uint seed, float lambda) {
+            float p=exp(-lambda), sum=p, u=eu(seed); int k=0;
+            for (int i=1; i<20 && u>sum; ++i) { p*=lambda/float(i); sum+=p; k=i; }
+            return k;
+        }
+        float2 sublayer(int layer, float3 incident, float layering) {
+            float stops=log2(max(dot(incident,float3(0.2126f,0.7152f,0.0722f)),1e-6f)/0.18f);
+            float t=clamp((stops+4.0f)/8.0f,0.0f,1.0f);
+            float diameter=layer==0?1.7320508f:(layer==1?1.0f:0.57735027f);
+            float speed=layer==0?1.8f-1.6f*t:(layer==1?1.0f:0.2f+1.6f*t);
+            return float2(pow(diameter,layering),mix(1.0f,speed,layering));
+        }
+        float3 layerDepth(int layer, float chroma) {
+            return mix(float3(0.70f),layer==0?float3(0.25f,0.5f,1.35f):
+                (layer==1?float3(0.5f,1.35f,0.25f):float3(1.35f,0.25f,0.5f)),chroma);
+        }
+        float3 sublayerGain(float3 incident, float chroma, float layering) {
+            float mu=1.2f*2.598076211f*(0.25f*0.25f+0.25f*0.35f+0.35f*0.35f)/3.0f;
+            float3 uniform=float3(0.0f),layered=float3(0.0f);
+            for(int layer=0;layer<3;++layer) {
+                float3 tau=layerDepth(layer,chroma);
+                uniform+=mu*(exp(-tau)-1.0f);
+                layered+=mu*(exp(-tau*sublayer(layer,incident,layering).y)-1.0f);
+            }
+            return (1.0f-exp(uniform))/(1.0f-exp(layered));
+        }
+
+        """
     // 分層另外編譯成獨立變體。把參數設為 0 雖然數學上等價，編譯器仍會重排浮點
     // 運算而改變既有成品；未分層時因此沿用原本的程式碼，也不增加計算。
     private static func compile(layered: Bool) -> [CIKernel] {

@@ -218,7 +218,7 @@ func (c *Client) convertRAW(ctx context.Context, input contract.ImageInput) (ent
 	entry.extension, entry.backend = strings.ToLower(filepath.Ext(input.Path)), input.RawDecoder
 	snapshot := filepath.Join(entry.directory, "source"+entry.extension)
 	digest := sha256.New()
-	if err = copySnapshot(ctx, input.Path, snapshot, digest); err != nil {
+	if _, err = copySnapshot(ctx, input.Path, snapshot, digest); err != nil {
 		return entry, err
 	}
 	defer os.Remove(snapshot)

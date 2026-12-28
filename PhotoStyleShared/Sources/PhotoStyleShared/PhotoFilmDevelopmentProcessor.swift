@@ -71,8 +71,13 @@ public enum PhotoFilmDevelopmentProcessor {
         } else {
             reduced = local
         }
-        guard let activationGraph = activation.apply(extent: fieldExtent, arguments: [reduced]) else { return image }
-        let active = PhotoFilmFieldSnapshot.resolve(activationGraph, context: renderContext, tileEdge: 128)
+        // 場的寬高可能不是整數；邊緣一列以延伸的像素補滿，不留下部分覆蓋。
+        guard let activationGraph = activation.apply(extent: fieldExtent, arguments: [reduced]),
+              let covered = activation.apply(extent: fieldExtent.integral, arguments: [reduced.clampedToExtent()]) else { return image }
+        // 預覽來源小，直接併入下一次算圖，不必為每個小塊各等待一次 GPU；原尺寸則分塊，避免整張放進 GPU。
+        // 每塊的來源約 2048 px 見方；像素越多的相機，場上的圖塊越小。
+        let tileEdge = longEdge > 2048 ? max(128, Int(2048 * scale) / 64 * 64) : nil
+        let field = tileEdge == nil ? covered : PhotoFilmFieldSnapshot.resolve(covered, context: renderContext, tileEdge: tileEdge)
         let one = CIImage(color: CIColor(red: 1, green: 1, blue: 1)).cropped(to: fieldExtent)
         var salt = one
         var developer = one
@@ -81,6 +86,21 @@ public enum PhotoFilmDevelopmentProcessor {
         let sigma = Double(longEdge * scale) * effects.developmentDiffusion / 100 * sqrt(dt)
         let diffusionRadius = min(24, max(4, ceil(4 * sigma + 4)))
         let weights = diffusionWeights(variance: sigma * sigma, radius: Int(diffusionRadius))
+        func full(_ ratio: CIImage) -> CIImage {
+            // The correction field, never the source photograph, is interpolated.
+            // Clamping before upsampling prevents a dark border at the frame edge.
+            let fullRatio = ratio.clampedToExtent()
+                .transformed(by: CGAffineTransform(scaleX: 1 / scale, y: 1 / scale))
+                .transformed(by: CGAffineTransform(translationX: extent.minX, y: extent.minY))
+                .cropped(to: extent)
+            guard let developed = composite.apply(extent: extent, arguments: [linear, fullRatio]) else { return image }
+            return (developed.matchedToWorkingSpace(from: linearSRGB) ?? image).cropped(to: extent)
+        }
+        if let renderContext, let ratio = autoreleasepool(invoking: {
+            PhotoFilmDevelopmentField.correction(active: field, extent: fieldExtent, reaction: reaction, supplied: replenishment,
+                amount: amount, steps: steps, weights: weights, radius: Int(diffusionRadius), context: renderContext)
+        }) { return full(ratio) }
+        let active = PhotoFilmFieldSnapshot.resolve(activationGraph, context: renderContext, tileEdge: tileEdge)
         let stencilArguments: [Any] = weights + [diffusionRadius]
         for _ in 0..<steps {
             guard let nextSalt = saltStep.apply(extent: fieldExtent, arguments: [active, salt, developer, reaction]),
@@ -101,15 +121,7 @@ public enum PhotoFilmDevelopmentProcessor {
         ]) else { return image }
         // 輸出以圖塊分批算圖；未先固定反應場時，每一塊都會連同鄰域重跑
         // 全部擴散步驟。場的長邊有上限，算一次即可供所有圖塊共用。
-        let ratio = PhotoFilmFieldSnapshot.resolve(growth, context: renderContext)
-        // The correction field, never the source photograph, is interpolated.
-        // Clamping before upsampling prevents a dark border at the frame edge.
-        let fullRatio = ratio.clampedToExtent()
-            .transformed(by: CGAffineTransform(scaleX: 1 / scale, y: 1 / scale))
-            .transformed(by: CGAffineTransform(translationX: extent.minX, y: extent.minY))
-            .cropped(to: extent)
-        guard let developed = composite.apply(extent: extent, arguments: [linear, fullRatio]) else { return image }
-        return (developed.matchedToWorkingSpace(from: linearSRGB) ?? image).cropped(to: extent)
+        return full(PhotoFilmFieldSnapshot.resolve(growth, context: renderContext))
     }
 
     static var kernelsAreAvailable: Bool {
@@ -159,6 +171,25 @@ public enum PhotoFilmDevelopmentProcessor {
         let composite: CIColorKernel?
     }
 
+    // Crystal volume growth for a frozen developer concentration. Limiting
+    // uptake by the remaining shared pool keeps both reagents nonnegative,
+    // even at the longest development time and the coarsest allowed step.
+    static let reactionHelpers = """
+        vec3 growthDemand(vec3 active, vec3 salt, vec3 developer, float rate) {
+            // Infer radius from conserved developed volume N*(r^3-r0^3).
+            // Surface area now affects uptake; this is not first-order decay.
+            vec3 radius = pow(vec3(0.125) + (vec3(1.0)-salt) / max(active, vec3(0.000001)), vec3(1.0/3.0));
+            vec3 dr = 0.28 * rate * salt * developer;
+            vec3 volume = active * dr * (3.0 * radius * radius + 3.0 * radius * dr + dr * dr);
+            return min(salt, max(volume, vec3(0.0)));
+        }
+        vec3 developmentUptake(vec3 active, vec3 salt, float developer, float rate) {
+            vec3 demand = growthDemand(active, salt, vec3(developer), rate);
+            float consumption = 1.6 * dot(demand, vec3(1.0 / 3.0));
+            return demand * min(1.0, developer / max(consumption, 0.0000001));
+        }
+        """
+
     private static let kernels: Kernels = {
         let useMetal = MTLCreateSystemDefaultDevice()?.supportsDynamicLibraries == true
         func make(_ name: String, parameters: String, body: String, helpers: String = "") -> CIColorKernel? {
@@ -180,24 +211,6 @@ public enum PhotoFilmDevelopmentProcessor {
             }
             return CIColorKernel(source: "\(helpers)\nkernel vec4 \(name)(\(parameters)) { \(body) }")
         }
-        // Crystal volume growth for a frozen developer concentration. Limiting
-        // uptake by the remaining shared pool keeps both reagents nonnegative,
-        // even at the longest development time and the coarsest allowed step.
-        let reactionHelpers = """
-            vec3 growthDemand(vec3 active, vec3 salt, vec3 developer, float rate) {
-                // Infer radius from conserved developed volume N*(r^3-r0^3).
-                // Surface area now affects uptake; this is not first-order decay.
-                vec3 radius = pow(vec3(0.125) + (vec3(1.0)-salt) / max(active, vec3(0.000001)), vec3(1.0/3.0));
-                vec3 dr = 0.28 * rate * salt * developer;
-                vec3 volume = active * dr * (3.0 * radius * radius + 3.0 * radius * dr + dr * dr);
-                return min(salt, max(volume, vec3(0.0)));
-            }
-            vec3 developmentUptake(vec3 active, vec3 salt, float developer, float rate) {
-                vec3 demand = growthDemand(active, salt, vec3(developer), rate);
-                float consumption = 1.6 * dot(demand, vec3(1.0 / 3.0));
-                return demand * min(1.0, developer / max(consumption, 0.0000001));
-            }
-            """
         let activation = make("filmDevelopmentActivation", parameters: "__sample image", body: """
             vec3 rgb = max(image.rgb / max(image.a, 0.00000001), vec3(0.0));
             // The bounded activation describes the fraction of latent centres;

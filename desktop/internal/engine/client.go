@@ -16,10 +16,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/VaderChen/FilmDevelop/internal/contract"
 	"github.com/VaderChen/FilmDevelop/internal/exifmeta"
+	"github.com/VaderChen/FilmDevelop/internal/storage"
 )
 
 type Client struct {
@@ -29,6 +31,7 @@ type Client struct {
 	preview        engineSession
 	export         engineSession
 	previewSource  *previewSource
+	previewKey     atomic.Value // previewSource 的內容識別，供排隊前查詢；實際使用仍須持有 gate
 	rawConversions *rawConversionCache
 }
 
@@ -224,13 +227,16 @@ func (c *Client) render(ctx context.Context, job contract.RenderJob, progress fu
 	}
 	defer os.RemoveAll(work)
 	snapshot := filepath.Join(work, "source"+filepath.Ext(input))
-	var fingerprint io.Writer
-	digest := sha256.New()
+	// 連續編輯同一張照片時內容沒有改變，沿用引擎正在使用的快照，不再複製整個原檔。
+	fingerprint, reuse := "", false
 	if job.Preview {
-		fingerprint = digest
+		fingerprint, reuse = storage.KnownFingerprint(input)
+		reuse = reuse && c.previewKey.Load() == previewSourceKey(fingerprint, input)
 	}
-	if err := copySnapshot(ctx, input, snapshot, fingerprint); err != nil {
-		return nil, err
+	if !reuse {
+		if fingerprint, err = snapshotSource(ctx, input, snapshot, job.Preview); err != nil {
+			return nil, err
+		}
 	}
 	job.Input.Path = snapshot
 	job.Output.Path = filepath.Join(work, "result."+job.Output.Format)
@@ -255,7 +261,7 @@ func (c *Client) render(ctx context.Context, job contract.RenderJob, progress fu
 	report("render", 0)
 	var result json.RawMessage
 	if job.Preview {
-		result, err = c.renderPreview(ctx, job, hex.EncodeToString(digest.Sum(nil)), progress)
+		result, err = c.renderPreview(ctx, job, input, fingerprint, progress)
 	} else {
 		result, err = c.Call(ctx, "render", job, progress)
 	}
@@ -325,37 +331,54 @@ func (c *Client) render(ctx context.Context, job contract.RenderJob, progress fu
 	return result, nil
 }
 
-func copySnapshot(ctx context.Context, source, target string, fingerprint io.Writer) error {
+// 複製來源；需要時同時取得內容雜湊，供之後的預覽確認檔案沒有改變。
+func snapshotSource(ctx context.Context, source, target string, hashed bool) (string, error) {
+	if !hashed {
+		_, err := copySnapshot(ctx, source, target, nil)
+		return "", err
+	}
+	digest, started := sha256.New(), time.Now()
+	info, err := copySnapshot(ctx, source, target, digest)
+	if err != nil {
+		return "", err
+	}
+	fingerprint := hex.EncodeToString(digest.Sum(nil))
+	storage.RememberFingerprint(source, info, started, fingerprint)
+	return fingerprint, nil
+}
+
+// 傳回複製前的檔案資訊。
+func copySnapshot(ctx context.Context, source, target string, fingerprint io.Writer) (os.FileInfo, error) {
 	input, err := os.Open(source)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer input.Close()
 	before, err := input.Stat()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !before.Mode().IsRegular() {
-		return errors.New("來源必須為一般影像檔案")
+		return nil, errors.New("來源必須為一般影像檔案")
 	}
 	output, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer output.Close()
 	buffer := make([]byte, 1024*1024)
 	for {
 		if err := ctx.Err(); err != nil {
-			return err
+			return nil, err
 		}
 		n, readErr := input.Read(buffer)
 		if n > 0 {
 			if _, err := output.Write(buffer[:n]); err != nil {
-				return err
+				return nil, err
 			}
 			if fingerprint != nil {
 				if _, err := fingerprint.Write(buffer[:n]); err != nil {
-					return err
+					return nil, err
 				}
 			}
 		}
@@ -363,15 +386,15 @@ func copySnapshot(ctx context.Context, source, target string, fingerprint io.Wri
 			break
 		}
 		if readErr != nil {
-			return readErr
+			return nil, readErr
 		}
 	}
 	after, err := input.Stat()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if before.Size() != after.Size() || !before.ModTime().Equal(after.ModTime()) {
-		return errors.New("來源在讀取時已變更，請重試")
+		return nil, errors.New("來源在讀取時已變更，請重試")
 	}
-	return output.Close()
+	return before, output.Close()
 }

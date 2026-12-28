@@ -24,6 +24,26 @@ enum JSONValue: Codable, Equatable {
         case .null: try value.encodeNil()
         }
     }
+    /// 直接轉換常見的 Foundation 容器；圖片等長字串不必先編碼成 JSON 再解析。其他型別傳回 nil。
+    init?(foundation value: Any) {
+        switch value {
+        case let v as JSONValue: self = v
+        case let v as String: self = .string(v)
+        case let v as NSNumber:
+            guard CFGetTypeID(v) == CFBooleanGetTypeID() || v.doubleValue.isFinite else { return nil }
+            self = CFGetTypeID(v) == CFBooleanGetTypeID() ? .bool(v.boolValue) : .number(v.doubleValue)
+        case is NSNull: self = .null
+        case let v as [String: Any]:
+            var result: [String: JSONValue] = [:]
+            for (key, item) in v { guard let item = JSONValue(foundation: item) else { return nil }; result[key] = item }
+            self = .object(result)
+        case let v as [Any]:
+            var result: [JSONValue] = []
+            for item in v { guard let item = JSONValue(foundation: item) else { return nil }; result.append(item) }
+            self = .array(result)
+        default: return nil
+        }
+    }
     static func from<T: Encodable>(_ value: T) throws -> Self {
         try JSONDecoder().decode(Self.self, from: JSONEncoder().encode(value))
     }

@@ -500,11 +500,13 @@ class Worker {
         if (std::max(value.width, value.height) <= std::size_t(job.previewMaxPixel)) return codec.encode(value, "jpeg", 8, .88);
         return codec.encode(resized(value, job.previewMaxPixel), "jpeg", 8, .88);
       };
-      if(sameAsOutput || !omitEditor) result["cropImage"] =
-          "data:image/jpeg;base64," +
-          base64(sameAsOutput && job.output.format == "jpeg" && job.output.quality == .88 && job.output.maxPixel == job.previewMaxPixel && job.output.colorSpace == "sRGB"
-                     ? bytes
-                     : encodePreview(editor ? *editor : image));
+      // 宿主附上已持有的圖片識別時，不重送相同的原圖比較，與成品相同的編輯圖也只回報記號。
+      std::optional<std::vector<std::string>> known;
+      if (session && job.knownImages) known = job.knownImages->get<std::vector<std::string>>();
+      const bool outputIsEditor = sameAsOutput && job.output.format == "jpeg" && job.output.quality == .88 && job.output.maxPixel == job.previewMaxPixel && job.output.colorSpace == "sRGB";
+      if (known && outputIsEditor) result["cropImage"] = "output";
+      else if(sameAsOutput || !omitEditor) result["cropImage"] =
+          "data:image/jpeg;base64," + base64(outputIsEditor ? bytes : encodePreview(editor ? *editor : image));
       if(!liquify.identity && !omitEditor) {
         editing.recipe.liquify.reset();
         filmdevelop::ComputeImage compute;
@@ -520,9 +522,21 @@ class Worker {
         result["liquifyImage"]="data:image/jpeg;base64,"+base64(encodePreview(canonical));
       } else if(liquify.identity && result.contains("cropImage")) result["liquifyImage"]=result["cropImage"];
       if(!result.contains("cropImage") || !result.contains("liquifyImage")) result["editorSkipped"]=true;
-      const filmdevelop::CropGeometry comparisonGeometry(source->width, source->height, job.recipe.adjustment);
-      result["sourceImage"] = "data:image/jpeg;base64," + base64(comparisonGeometry.is_identity(*source)
-          ? encodePreview(*source) : encodePreview(comparisonGeometry.apply(*source)));
+      auto comparisonBase = key + (job.policy && job.policy->fullResolution ? ":true:" : ":false:");
+      for (const auto *field : {"cropAspectRatio", "cropRotation", "cropScale", "cropWidth", "cropHeight", "cropHorizontalPosition", "cropVerticalPosition"})
+        comparisonBase += (job.recipe.adjustment.contains(field) ? job.recipe.adjustment.at(field).dump() : "") + ":";
+      // 宿主已有相同或更清晰的同一張原圖就沿用；拖曳與放開之間不必來回更換。
+      auto heldSize = std::int64_t(0);
+      if (known) for (const auto &item : *known)
+        if (item.rfind(comparisonBase, 0) == 0) heldSize = std::max<std::int64_t>(heldSize, std::atoll(item.c_str() + comparisonBase.size()));
+      const bool held = heldSize >= job.previewMaxPixel;
+      const auto comparisonKey = comparisonBase + std::to_string(held ? heldSize : job.previewMaxPixel);
+      if (known) result["sourceImageKey"] = comparisonKey;
+      if (!held) {
+        const filmdevelop::CropGeometry comparisonGeometry(source->width, source->height, job.recipe.adjustment);
+        result["sourceImage"] = "data:image/jpeg;base64," + base64(comparisonGeometry.is_identity(*source)
+            ? encodePreview(*source) : encodePreview(comparisonGeometry.apply(*source)));
+      }
       result["computeRoute"]=accelerated?"vulkan":"cpu";result["computeFallback"]=accelerated?"":gpuFailure;
       auto ms = [](auto a, auto b) {
         return std::chrono::duration<double, std::milli>(b - a).count();
