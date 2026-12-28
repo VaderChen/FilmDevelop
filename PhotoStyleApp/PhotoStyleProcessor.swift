@@ -173,11 +173,27 @@ enum PhotoStyleProcessor {
         return output
     }
 
-    /// 後段只需要的來源資訊。整張來源交給流程；只有背景模糊須以原始座標推論深度，才保留到最後。
+    /// 後段只需要的來源資訊。整張來源交給流程，第一個階段完成即可釋放。
     private struct PipelineInput {
         let extent: CGRect
         let requiresRAWDisplayMapping: Bool
-        let depthSource: (image: CIImage, bitmap: CGImage?)?
+        let depth: DepthSource?
+    }
+
+    /// 背景模糊以原始座標的來源推論深度。推論完成便放開來源，不必讓整張原圖留到最後的模糊階段。
+    private final class DepthSource {
+        private var source: (image: CIImage, bitmap: CGImage?)?
+        private var resolved: (depth: CIImage?, mask: CIImage?)?
+        init(image: CIImage, bitmap: CGImage?) { source = (image, bitmap) }
+
+        func resolve(_ body: (CIImage, CGImage?) throws -> (depth: CIImage?, mask: CIImage?)) throws -> (depth: CIImage?, mask: CIImage?) {
+            if let resolved { return resolved }
+            guard let source else { return (nil, nil) }
+            let value = try autoreleasepool { try body(source.image, source.bitmap) }
+            resolved = value
+            self.source = nil
+            return value
+        }
     }
 
     private static func applyPipeline(
@@ -208,7 +224,8 @@ enum PhotoStyleProcessor {
             let source = ciImage.oriented(forExifOrientation: image.cgImageOrientation)
             let input = PipelineInput(extent: source.extent,
                 requiresRAWDisplayMapping: image.requiresRAWDisplayMapping,
-                depthSource: adjustment.backgroundBlur > 0 ? (source, image.cgImage) : nil)
+                // 只有預覽會重複使用同一張來源；匯出不登記深度快取。
+                depth: adjustment.backgroundBlur / 100 > 0.005 ? DepthSource(image: source, bitmap: isPreview ? image.cgImage : nil) : nil)
             let pipeline = PhotoProcessingPipeline(source: source,
                 colorSpace: image.cgImage?.colorSpace ?? CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!,
                 progress: progress.map { report in
@@ -236,6 +253,15 @@ enum PhotoStyleProcessor {
         let adjustsSkin = whitening > 0.005 || smoothing > 0.005 || abs(warmth) > 0.001
         let cacheKeys = try cache?.keys(style: style, adjustment: adjustment, adjustsSkin: adjustsSkin, scope: cacheScope)
         var resolvedSubjectMask: CIImage?
+        func resolveDepth(_ depth: DepthSource) throws -> (depth: CIImage?, mask: CIImage?) {
+            try depth.resolve { image, bitmap in
+                let repaired = PhotoRepairPatch.applying(repairPatches, to: image)
+                return try depthInput(for: source.requiresRAWDisplayMapping
+                        ? PhotoRAWDynamicRangeProcessor.prepareForDisplayAdjustments(repaired) : repaired,
+                    sourceImage: bitmap, subjectMask: resolvedSubjectMask, allowSubjectDetection: shouldDetectSubjectMask,
+                    geometryTransform: geometry.1, depthRevision: repairPatches.map { $0.id.uuidString }.joined(), liquify: liquify)
+            }
+        }
         do {
             if let cacheKeys, let entry = cache?.get(cacheKeys.look) {
                 pipeline.restore(entry.image)
@@ -267,6 +293,7 @@ enum PhotoStyleProcessor {
                         }
                             ?? (shouldDetectSubjectMask ? makeSubjectMask(from: input, extent: input.extent) : nil)
                     }
+                    if let depth = source.depth { _ = try resolveDepth(depth) }
                     let adjustsSkinWB = strength > 0 && !style.isMonochrome && style != .original && resolvedSubjectMask != nil
                     if adjustsSkin || adjustsSkinWB {
                         // Both skin operations use the same pre-WB mask. Store just its
@@ -400,15 +427,11 @@ enum PhotoStyleProcessor {
                 let devignetted = PhotoVignetteProcessor.applyDevignette(to: $0, amount: adjustment.devignette / 100 * strength, profile: .app)
                 return PhotoVignetteProcessor.applyVignette(to: devignetted, amount: adjustment.vignette / 100 * strength, profile: .app)
             }
-            if let depthSource = source.depthSource {
+            if let depth = source.depth {
                 try pipeline.process("depth-blur") {
-                    let repaired = PhotoRepairPatch.applying(repairPatches, to: depthSource.image)
-                    return try applyDepthLensBlur(to: $0,
-                        sourceForDepth: source.requiresRAWDisplayMapping ? PhotoRAWDynamicRangeProcessor.prepareForDisplayAdjustments(repaired) : repaired,
-                        subjectMask: resolvedSubjectMask,
-                        amount: adjustment.backgroundBlur / 100, sourceImage: depthSource.bitmap,
-                        allowSubjectDetection: shouldDetectSubjectMask, geometryTransform: geometry.1,
-                        depthRevision: repairPatches.map { $0.id.uuidString }.joined(), liquify: liquify)
+                    let input = try resolveDepth(depth)
+                    return try applyDepthLensBlur(to: $0, depthMap: input.depth, subjectMask: input.mask,
+                        amount: adjustment.backgroundBlur / 100, geometryTransform: geometry.1, liquify: liquify)
                 }
             }
             if style.isMonochrome {
@@ -1133,12 +1156,9 @@ enum PhotoStyleProcessor {
         extent: CGRect,
         context: CIContext
     ) -> (r: Double, g: Double, b: Double, coverage: Double)? {
-        let weighted = image.applyingFilter("CIMultiplyCompositing", parameters: [
-            kCIInputBackgroundImageKey: mask
-        ])
-
-        guard let weightedAverage = areaAverageRGBA(weighted, extent: extent, context: context),
-              let maskAverage = areaAverageRGBA(mask, extent: extent, context: context),
+        guard let sums = PhotoMaskedAverage.measure(image, mask: mask, extent: extent, context: context),
+              let weightedAverage = deviceRGB(sums.weighted, context: context),
+              let maskAverage = deviceRGB(sums.mask, context: context),
               maskAverage.r > 0.02,
               maskAverage.r < 0.55 else {
             return nil
@@ -1152,60 +1172,16 @@ enum PhotoStyleProcessor {
         )
     }
 
-    private static func areaAverageRGBA(_ image: CIImage, extent: CGRect, context: CIContext) -> (r: Double, g: Double, b: Double, a: Double)? {
-        if extent.width * extent.height > 512 * 512 {
-            var total = SIMD4<Double>(repeating: 0)
-            let area = extent.width * extent.height
-            let edge = 512
-            for y in stride(from: extent.minY, to: extent.maxY, by: CGFloat(edge)) {
-                for x in stride(from: extent.minX, to: extent.maxX, by: CGFloat(edge)) {
-                    if Task.isCancelled { return nil }
-                    let values: [Float]? = autoreleasepool {
-                        let rect = CGRect(x: x, y: y, width: min(CGFloat(edge), extent.maxX-x), height: min(CGFloat(edge), extent.maxY-y))
-                        let filter = CIFilter.areaAverage()
-                        filter.inputImage = image; filter.extent = rect
-                        var values = [Float](repeating: 0, count: 4)
-                        guard let output = filter.outputImage else { return nil }
-                        context.render(output, toBitmap: &values, rowBytes: 16,
-                            bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBAf, colorSpace: nil)
-                        let weight = Double(rect.width * rect.height / area)
-                        for c in 0..<4 { total[c] += Double(values[c]) * weight }
-                        return values
-                    }
-                    guard values != nil else { return nil }
-                }
-            }
-            let floats = (0..<4).map { Float(total[$0]) }
-            let pixel = CIImage(bitmapData: floats.withUnsafeBytes { Data($0) }, bytesPerRow: 16,
-                size: CGSize(width: 1, height: 1), format: .RGBAf,
-                colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!)
-            var converted = [Float](repeating: 0, count: 4)
-            context.render(pixel, toBitmap: &converted, rowBytes: 16, bounds: pixel.extent, format: .RGBAf,
-                colorSpace: CGColorSpaceCreateDeviceRGB())
-            return (Double(converted[0]),Double(converted[1]),Double(converted[2]),Double(converted[3]))
-        }
-        let filter = CIFilter.areaAverage()
-        filter.inputImage = image
-        filter.extent = extent
-        guard let output = filter.outputImage else {
-            return nil
-        }
-
-        var pixel = [Float](repeating: 0, count: 4)
-        context.render(
-            output,
-            toBitmap: &pixel,
-            rowBytes: MemoryLayout<Float>.size * 4,
-            bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
-            format: .RGBAf,
-            colorSpace: CGColorSpaceCreateDeviceRGB()
-        )
-        return (
-            r: Double(pixel[0]),
-            g: Double(pixel[1]),
-            b: Double(pixel[2]),
-            a: Double(pixel[3])
-        )
+    /// 門檻與校正比例都以裝置 RGB 的編碼值訂定，因此平均後仍須轉換。
+    private static func deviceRGB(_ average: SIMD4<Double>, context: CIContext) -> (r: Double, g: Double, b: Double)? {
+        let floats = SIMD4<Float>(average)
+        let pixel = CIImage(bitmapData: withUnsafeBytes(of: floats) { Data($0) }, bytesPerRow: 16,
+            size: CGSize(width: 1, height: 1), format: .RGBAf,
+            colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!)
+        var converted = [Float](repeating: 0, count: 4)
+        context.render(pixel, toBitmap: &converted, rowBytes: 16, bounds: pixel.extent, format: .RGBAf,
+            colorSpace: CGColorSpaceCreateDeviceRGB())
+        return (Double(converted[0]), Double(converted[1]), Double(converted[2]))
     }
 
     private static func makeSkinMask(from image: CIImage, subjectMask: CIImage?, extent: CGRect) -> CIImage {
@@ -1225,35 +1201,35 @@ enum PhotoStyleProcessor {
     }
 
 
+    /// 沒有主體遮罩或深度模型時，改以遮罩決定模糊範圍。
+    private static func depthInput(
+        for source: CIImage,
+        sourceImage: CGImage?,
+        subjectMask: CIImage?,
+        allowSubjectDetection: Bool,
+        geometryTransform: CGAffineTransform,
+        depthRevision: String,
+        liquify: PhotoLiquifyMesh?
+    ) throws -> (depth: CIImage?, mask: CIImage?) {
+        if let subjectMask {
+            return (DepthAnythingV2DepthEstimator.shared.depthMap(for: source, sourceImage: sourceImage, revision: depthRevision), subjectMask)
+        }
+        guard allowSubjectDetection, let mask = PhotoSubjectMaskGenerator.makeMask(from: source) else { return (nil, nil) }
+        return (nil, (try liquify?.applying(to: mask) ?? mask).transformed(by: geometryTransform))
+    }
+
     private static func applyDepthLensBlur(
         to image: CIImage,
-        sourceForDepth: CIImage,
+        depthMap: CIImage?,
         subjectMask: CIImage?,
         amount: Double,
-        sourceImage: CGImage?,
-        allowSubjectDetection: Bool,
         geometryTransform: CGAffineTransform = .identity,
-        depthRevision: String = "",
         liquify: PhotoLiquifyMesh? = nil
     ) throws -> CIImage {
         let amount = amount.clamped(to: 0...1)
-        guard amount > 0.005 else { return image }
-        guard let subjectMask,
-              let depthMap = DepthAnythingV2DepthEstimator.shared.depthMap(
-                for: sourceForDepth,
-                sourceImage: sourceImage, revision: depthRevision
-              ) else {
-            let fallbackMask = try subjectMask ?? (allowSubjectDetection
-                ? try PhotoSubjectMaskGenerator.makeMask(from: sourceForDepth).map { mask in
-                    let warped = try liquify?.applying(to: mask) ?? mask
-                    return warped.transformed(by: geometryTransform)
-                } : nil)
-            guard let fallbackMask else { return image }
-            return PhotoBackgroundBlurProcessor.apply(
-                to: image,
-                personMask: fallbackMask,
-                amount: amount
-            )
+        guard amount > 0.005, let subjectMask else { return image }
+        guard let depthMap else {
+            return PhotoBackgroundBlurProcessor.apply(to: image, personMask: subjectMask, amount: amount)
         }
         let warpedDepth = try liquify?.applying(to: depthMap) ?? depthMap
         let croppedDepthMap = warpedDepth.transformed(by: geometryTransform).cropped(to: image.extent)
@@ -1369,16 +1345,16 @@ enum PhotoStyleProcessor {
         private let lock = NSLock()
         private var model: MLModel?
         private var unavailable = false
-        // Keep the identity object alive; an address alone can be reused for a
-        // newly opened image and accidentally return the previous depth map.
-        private var cachedDepthMaps: [(source: CGImage, extent: CGRect, revision: String, depth: CIImage)] = []
+        /// 弱參考會在來源釋放時清空，不會因位址重用而誤認新照片，也不會讓整張來源留在記憶體。
+        private struct Source { weak var image: CGImage? }
+        private var cachedDepthMaps: [(source: Source, extent: CGRect, revision: String, depth: CIImage)] = []
 
         func depthMap(for image: CIImage, sourceImage: CGImage?, revision: String = "") -> CIImage? {
             lock.lock()
             defer { lock.unlock() }
             guard !unavailable else { return nil }
             if let sourceImage, let cached = cachedDepthMaps.first(where: {
-                $0.source === sourceImage && $0.extent == image.extent && $0.revision == revision
+                $0.source.image === sourceImage && $0.extent == image.extent && $0.revision == revision
             }) {
                 return cached.depth
             }
@@ -1414,7 +1390,7 @@ enum PhotoStyleProcessor {
                 ).cropped(to: fitRect)
                 let fittedDepth = PhotoSubjectMaskGenerator.fitMask(depth, to: image.extent)
                 if let sourceImage {
-                    cachedDepthMaps.insert((sourceImage, image.extent, revision, fittedDepth), at: 0)
+                    cachedDepthMaps.insert((Source(image: sourceImage), image.extent, revision, fittedDepth), at: 0)
                     // 拖曳預覽與處理圖各留一份，避免切換解析度就重新推論。
                     if cachedDepthMaps.count > 2 { cachedDepthMaps.removeLast() }
                 }

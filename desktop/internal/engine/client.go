@@ -26,14 +26,16 @@ type Client struct {
 	Executable     string
 	gate           chan struct{}
 	command        func(context.Context) *exec.Cmd
-	preview        *previewProcess
-	previewIdle    *time.Timer
+	preview        engineSession
+	export         engineSession
 	previewSource  *previewSource
 	rawConversions *rawConversionCache
 }
 
 func New(executable string) *Client {
-	return &Client{Executable: executable, gate: make(chan struct{}, 1)}
+	return &Client{Executable: executable, gate: make(chan struct{}, 1),
+		preview: engineSession{flag: "--preview-session", drain: 30 * time.Second},
+		export:  engineSession{flag: "--export-session"}}
 }
 
 type NativeError struct{ Code, Message string }
@@ -101,14 +103,17 @@ func (c *Client) callNativeLocked(ctx context.Context, method string, value any,
 	if len(request)+1 > contract.MaxMessageBytes {
 		return nil, errors.New("引擎請求超過大小限制")
 	}
-	if method == "preview" {
-		return c.callPreview(ctx, id, append(request, '\n'), progress)
+	switch {
+	case method == "preview":
+		return c.callSession(ctx, &c.preview, id, append(request, '\n'), progress)
+	case method == "render" && exportSessionSupported:
+		return c.callSession(ctx, &c.export, id, append(request, '\n'), progress)
 	}
 	cmd := exec.CommandContext(ctx, c.Executable)
 	if c.command != nil {
 		cmd = c.command(ctx)
 	}
-	configureCommand(cmd)
+	configureEngine(cmd)
 	cmd.WaitDelay = 5 * time.Second
 	cmd.Stdin = bytes.NewReader(append(request, '\n'))
 	var stderr limitedLog

@@ -17,9 +17,17 @@ import (
 	"github.com/VaderChen/FilmDevelop/internal/contract"
 )
 
-// 預覽專用程序序列處理工作，只保留目前照片的原生解碼與遮罩。
-// 取消時丟棄結果並讓 GPU 工作安全收尾；匯出、AI 等工作維持獨立程序。
-type previewProcess struct {
+// 預覽與匯出各用一個可連續處理工作的程序；AI 等其他工作維持獨立程序。
+// 預覽程序只保留目前照片的原生解碼與遮罩；匯出程序不保留照片，只省去重新啟動的準備時間。
+type engineSession struct {
+	flag    string
+	process *sessionProcess
+	idle    *time.Timer
+	// 取消後等待目前工作收尾的時間；零代表立即結束程序。
+	drain time.Duration
+}
+
+type sessionProcess struct {
 	cmd    *exec.Cmd
 	input  io.WriteCloser
 	output io.ReadCloser
@@ -73,18 +81,18 @@ func (c *Client) renderPreview(ctx context.Context, job contract.RenderJob, fing
 	}
 	job.Input.Path = c.previewSource.path
 	result, err := c.callLocked(ctx, "preview", job, progress)
-	if err != nil && c.preview == nil {
+	if err != nil && c.preview.process == nil {
 		c.clearPreviewSource()
 	}
 	return result, err
 }
 
-func (c *Client) startPreview() (*previewProcess, error) {
-	cmd := exec.Command(c.Executable, "--preview-session")
+func (c *Client) startSession(flag string) (*sessionProcess, error) {
+	cmd := exec.Command(c.Executable, flag)
 	if c.command != nil {
 		cmd = c.command(context.Background())
 	}
-	configureCommand(cmd)
+	configureEngine(cmd)
 	cmd.WaitDelay = 5 * time.Second
 	input, err := cmd.StdinPipe()
 	if err != nil {
@@ -100,9 +108,9 @@ func (c *Client) startPreview() (*previewProcess, error) {
 	if err = cmd.Start(); err != nil {
 		input.Close()
 		stdout.Close()
-		return nil, fmt.Errorf("無法啟動預覽引擎：%w", err)
+		return nil, fmt.Errorf("無法啟動原生引擎：%w", err)
 	}
-	p := &previewProcess{cmd: cmd, input: input, output: stdout, lines: make(chan []byte), stop: make(chan struct{}), done: make(chan struct{})}
+	p := &sessionProcess{cmd: cmd, input: input, output: stdout, lines: make(chan []byte), stop: make(chan struct{}), done: make(chan struct{})}
 	go func() {
 		defer close(p.done)
 		defer close(p.lines)
@@ -120,20 +128,20 @@ func (c *Client) startPreview() (*previewProcess, error) {
 			_ = cmd.Process.Kill()
 		}
 		if err := cmd.Wait(); err != nil && p.err == nil {
-			p.err = fmt.Errorf("預覽引擎中止：%w；%s", err, stderr.String())
+			p.err = fmt.Errorf("原生引擎中止：%w；%s", err, stderr.String())
 		}
 	}()
 	return p, nil
 }
 
 // 呼叫方持有 gate。停止後所有讀取、寫入與程序資源皆已收回。
-func (c *Client) closePreview() {
-	if c.previewIdle != nil {
-		c.previewIdle.Stop()
-		c.previewIdle = nil
+func (s *engineSession) close() {
+	if s.idle != nil {
+		s.idle.Stop()
+		s.idle = nil
 	}
-	if p := c.preview; p != nil {
-		c.preview = nil
+	if p := s.process; p != nil {
+		s.process = nil
 		close(p.stop)
 		_ = p.input.Close()
 		select {
@@ -149,7 +157,8 @@ func (c *Client) closePreview() {
 func (c *Client) Close() error {
 	c.gate <- struct{}{}
 	defer func() { <-c.gate }()
-	c.closePreview()
+	c.preview.close()
+	c.export.close()
 	c.clearPreviewSource()
 	if c.rawConversions != nil {
 		c.rawConversions.close()
@@ -158,30 +167,31 @@ func (c *Client) Close() error {
 	return nil
 }
 
-func (c *Client) callPreview(ctx context.Context, id string, request []byte, progress func(float64)) (result json.RawMessage, failure error) {
-	if c.previewIdle != nil {
-		c.previewIdle.Stop()
-		c.previewIdle = nil
+func (c *Client) callSession(ctx context.Context, session *engineSession, id string, request []byte, progress func(float64)) (result json.RawMessage, failure error) {
+	if session.idle != nil {
+		session.idle.Stop()
+		session.idle = nil
 	}
-	if c.preview != nil {
+	if session.process != nil {
 		select {
-		case <-c.preview.done:
-			c.closePreview()
+		case <-session.process.done:
+			session.close()
 		default:
 		}
 	}
-	if c.preview == nil {
+	if session.process == nil {
 		var err error
-		c.preview, err = c.startPreview()
+		session.process, err = c.startSession(session.flag)
 		if err != nil {
 			return nil, err
 		}
 	}
-	p := c.preview
-	// 與原 Swift 排程相同，過期結果不發布，保留完成中的 GPU 工作與解碼快取。
+	p := session.process
+	// 預覽與原 Swift 排程相同，過期結果不發布，保留完成中的 GPU 工作與解碼快取。
 	// 避免在 Metal 更新磁碟快取鎖時強制退出；只對無法收尾的程序限時回收。
 	watchDone, cancelDone := make(chan struct{}), make(chan struct{})
-	completed := false
+	// killed 僅由下方的 goroutine 寫入，並在 cancelDone 關閉後才讀取。
+	completed, killed := false, false
 	go func() {
 		defer close(cancelDone)
 		select {
@@ -189,11 +199,12 @@ func (c *Client) callPreview(ctx context.Context, id string, request []byte, pro
 			return
 		case <-ctx.Done():
 		}
-		timer := time.NewTimer(30 * time.Second)
+		timer := time.NewTimer(session.drain)
 		defer timer.Stop()
 		select {
 		case <-watchDone:
 		case <-timer.C:
+			killed = true
 			_ = p.cmd.Process.Kill()
 			_ = p.output.Close()
 		}
@@ -205,17 +216,20 @@ func (c *Client) callPreview(ctx context.Context, id string, request []byte, pro
 			result = nil
 			failure = ctx.Err()
 		}
-		if failure != nil && !completed {
-			c.closePreview()
+		// 剛完成就取消時程序可能已被結束，不能留給下一個工作使用。
+		if killed || (failure != nil && !completed) {
+			session.close()
 			return
 		}
-		c.previewIdle = time.AfterFunc(45*time.Second, func() {
+		session.idle = time.AfterFunc(45*time.Second, func() {
 			select {
 			case c.gate <- struct{}{}:
 				defer func() { <-c.gate }()
-				if c.preview == p {
-					c.closePreview()
-					c.clearPreviewSource()
+				if session.process == p {
+					session.close()
+					if session == &c.preview {
+						c.clearPreviewSource()
+					}
 				}
 			default:
 			}
@@ -232,36 +246,36 @@ func (c *Client) callPreview(ctx context.Context, id string, request []byte, pro
 				if p.err != nil {
 					return nil, p.err
 				}
-				return nil, errors.New("預覽引擎未回傳完成結果")
+				return nil, errors.New("原生引擎未回傳完成結果")
 			}
 			var response contract.Response
 			decoder := json.NewDecoder(bytes.NewReader(line))
 			decoder.DisallowUnknownFields()
 			if decoder.Decode(&response) != nil || decoder.Decode(new(any)) != io.EOF || response.ID != id || response.Version != contract.Version {
-				return nil, errors.New("預覽引擎回覆格式或工作識別不符")
+				return nil, errors.New("原生引擎回覆格式或工作識別不符")
 			}
 			switch response.Kind {
 			case "progress":
 				var fraction float64
 				if json.Unmarshal(response.Payload, &fraction) != nil || fraction < 0 || fraction > 1 || response.Error != nil || bytes.Equal(response.Payload, []byte("null")) {
-					return nil, errors.New("預覽引擎進度格式錯誤")
+					return nil, errors.New("原生引擎進度格式錯誤")
 				}
 				if progress != nil && ctx.Err() == nil {
 					progress(fraction)
 				}
 			case "result":
 				if response.Error != nil || len(response.Payload) == 0 || bytes.Equal(response.Payload, []byte("null")) {
-					return nil, errors.New("預覽完成回覆不可包含錯誤")
+					return nil, errors.New("完成回覆不可包含錯誤")
 				}
 				completed = true
 				return response.Payload, nil
 			case "error":
 				if response.Error == nil {
-					return nil, errors.New("預覽錯誤回覆缺少原因")
+					return nil, errors.New("原生引擎錯誤回覆缺少原因")
 				}
 				return nil, &NativeError{Code: response.Error.Code, Message: response.Error.Message}
 			default:
-				return nil, errors.New("預覽引擎回覆類型不支援")
+				return nil, errors.New("原生引擎回覆類型不支援")
 			}
 		}
 	}

@@ -99,6 +99,11 @@ public enum PhotoFilmSpectralProcessor {
 
     static var kernelIsAvailable: Bool { compiled.kernel != nil }
     static var kernelCompilationError: String? { compiled.error }
+    /// 先行編譯底片核心。可在解碼照片時於背景呼叫，算圖時便不必等待。
+    public static func prepare() {
+        _ = compiled.error
+        _ = PhotoEmulsionExposureProcessor.kernelsAreAvailable
+    }
 
     /// Bake immutable profile constants once, not once per image or per slider.
     /// The GPU still integrates spectral transmission at runtime: nonlinear

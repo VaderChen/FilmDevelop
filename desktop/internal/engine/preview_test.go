@@ -66,14 +66,14 @@ func TestPreviewReusesProcessAndCloses(t *testing.T) {
 			t.Fatal("預覽程序被重建")
 		}
 	}
-	p := c.preview
+	p := c.preview.process
 	c.Close()
 	select {
 	case <-p.done:
 	default:
 		t.Fatal("關閉後程序尚未收回")
 	}
-	if p.cmd.ProcessState == nil || c.preview != nil {
+	if p.cmd.ProcessState == nil || c.preview.process != nil {
 		t.Fatal("關閉後遺留原生程序")
 	}
 }
@@ -90,7 +90,7 @@ func TestPreviewCancellationDrainsAndProtocolFailureDiscardsSession(t *testing.T
 		if value["wait"] && !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatal(err)
 		}
-		if value["wrongID"] && c.preview != nil {
+		if value["wrongID"] && c.preview.process != nil {
 			t.Fatal("格式錯誤後仍保留程序")
 		}
 		result, err := c.Call(context.Background(), "preview", map[string]bool{}, nil)
@@ -105,6 +105,63 @@ func TestPreviewCancellationDrainsAndProtocolFailureDiscardsSession(t *testing.T
 		}
 		if next["calls"] != expected {
 			t.Fatal("過期工作污染新的程序", string(result))
+		}
+	}
+}
+
+func TestExportReusesProcessAndCancelsAtOnce(t *testing.T) {
+	if !exportSessionSupported {
+		t.Skip("此平台的匯出使用獨立程序")
+	}
+	c := previewHelper(t)
+	call := func(ctx context.Context, value map[string]bool) (map[string]int, error) {
+		result, err := c.Call(ctx, "render", value, nil)
+		var current map[string]int
+		if err == nil {
+			err = json.Unmarshal(result, &current)
+		}
+		return current, err
+	}
+	first, err := call(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := call(context.Background(), nil)
+	if err != nil || second["pid"] != first["pid"] || second["calls"] != 2 {
+		t.Fatal("連續匯出未重用程序", second, err)
+	}
+	p := c.export.process
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if _, err := call(ctx, map[string]bool{"wait": true}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal("取消的匯出未回報取消", err)
+	}
+	if elapsed := time.Since(start); elapsed > 250*time.Millisecond {
+		t.Fatal("取消後仍等待匯出完成", elapsed)
+	}
+	if p.cmd.ProcessState == nil || c.export.process != nil {
+		t.Fatal("取消後遺留匯出程序")
+	}
+	next, err := call(context.Background(), nil)
+	if err != nil || next["calls"] != 1 || next["pid"] == first["pid"] {
+		t.Fatal("取消後無法重新匯出", next, err)
+	}
+}
+
+// 工作完成與取消同時發生時，無論何者先到，下一個工作都必須成功。
+func TestExportSurvivesCancellationRace(t *testing.T) {
+	c := previewHelper(t)
+	for i := 0; i < 40; i++ {
+		ctx, cancel := context.WithCancel(context.Background())
+		go func() {
+			time.Sleep(time.Duration(i*25) * time.Microsecond)
+			cancel()
+		}()
+		_, _ = c.Call(ctx, "render", map[string]bool{}, nil)
+		cancel()
+		if _, err := c.Call(context.Background(), "render", map[string]bool{}, nil); err != nil {
+			t.Fatal("取消後的下一個匯出失敗", i, err)
 		}
 	}
 }

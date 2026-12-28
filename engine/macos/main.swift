@@ -76,7 +76,9 @@ struct WorkerFailure: Error {
         var id = ""
         do {
             var input = Data()
-            let session = CommandLine.arguments.dropFirst() == ["--preview-session"]
+            // 工作階段連續處理同一種工作，不必為每張照片重新載入相機資料庫、GPU 裝置與著色器。
+            let sessionMethod = ["--preview-session": "preview", "--export-session": "render"][CommandLine.arguments.dropFirst().joined(separator: " ")]
+            let session = sessionMethod != nil
             while true {
                 // 工作階段不能等待讀滿 64 KiB 或 EOF，須立即處理目前管線資料。
                 let chunk = session ? FileHandle.standardInput.availableData
@@ -91,8 +93,8 @@ struct WorkerFailure: Error {
                             throw WorkerFailure(code: "requestTooLarge", message: "引擎請求超過大小限制")
                         }
                         let request = try readRequest(line, id: &id)
-                        guard request.method == "preview" else {
-                            throw WorkerFailure(code: "invalidRequest", message: "預覽工作階段僅接受預覽工作")
+                        guard request.method == sessionMethod else {
+                            throw WorkerFailure(code: "invalidRequest", message: "工作階段不接受此種工作")
                         }
                         let result = try await execute(request)
                         try emit(Response(version: EngineProtocol.version, id: id, kind: "result", payload: result, error: nil))
@@ -456,6 +458,7 @@ struct WorkerFailure: Error {
         var sourceCacheHit = true
         func decode() throws -> PhotoImage {
             sourceCacheHit = false
+            if style.filmStock != nil { DispatchQueue.global(qos: .userInitiated).async { PhotoFilmSpectralProcessor.prepare() } }
             let decoded = try decodeSource(job.input, data: bytes, url: inputURL, purpose: decodePurpose,
                 rendition: job.preview ? .all : PhotoStyleProcessor.requiredRendition(style: style, adjustment: adjustment),
                 processingSizes: processingSizes)

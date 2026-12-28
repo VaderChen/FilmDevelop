@@ -53,8 +53,10 @@ public enum PhotoEmulsionExposureProcessor {
         guard let captureGraph = capture.apply(extent: canonical, roiCallback: { _, r in r.insetBy(dx: -radius, dy: -radius) },
             arguments: arguments) else { return image }
         // 紅暈與成品共用同一個捕獲場，避免分支重算晶體取樣。
+        // 匯出逐塊計算，GPU 不必一次放進整張原尺寸影像；預覽的來源小，維持整張計算。
+        let tileEdge = sampling == .reference ? 768 : nil
         let captured = renderContext.map { context in
-            autoreleasepool { PhotoFilmFieldSnapshot.resolve(captureGraph, context: context) }
+            autoreleasepool { PhotoFilmFieldSnapshot.resolve(captureGraph, context: context, tileEdge: tileEdge) }
         } ?? captureGraph.insertingIntermediate(cache: true)
         let halo = min(1, max(0, strength.isFinite ? strength : 0)) * PhotoFilmEffects.effectAmount(e.halationAmount)
         let bounced: CIImage
