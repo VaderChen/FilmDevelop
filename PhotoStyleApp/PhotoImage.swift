@@ -64,6 +64,8 @@ struct PhotoImage: Sendable {
     /// 偏好軟體解析但此檔案須改用系統解析。
     var softwareRAWFallback = false
     var softwareRAWPreview: (linear: CGImage, display: CGImage)?
+    /// cgImage 為共用記憶體的檢視時，供 GPU 直接讀取同一份像素。
+    var sharedPixels: PhotoSharedPixels?
     /// 預覽可只解碼半尺寸感光資料；編輯座標與輸出規格仍使用完整尺寸。
     var decodedSourceSize: CGSize?
     /// 互動預覽固定使用的長邊：拖曳中與放開後各一份。
@@ -92,7 +94,9 @@ struct PhotoImage: Sendable {
 
     var originalRendering: PhotoImage {
         guard let cameraOriginal else { return self }
-        return PhotoImage(cgImage: cameraOriginal)
+        var result = PhotoImage(cgImage: cameraOriginal)
+        if let sharedPixels, sharedPixels.isFor(cameraOriginal) { result.sharedPixels = sharedPixels }
+        return result
     }
     /// 只留下後續會用到的顯影；沒有相機顯影時一律保留線性像素。
     func keeping(_ rendition: PhotoRAWRendition) -> PhotoImage {
@@ -182,7 +186,7 @@ struct PhotoImage: Sendable {
         guard format.supportedBitDepths.contains(bitDepth), quality.isFinite, let cgImage else { return nil }
         // Quantize only at the output boundary; working images remain Float32.
         let bounds = CGRect(origin: .zero, size: size)
-        var image = CIImage(cgImage: cgImage)
+        var image = CIImage(image: self)!
         let opaquePNG = format == .png && bitDepth == 8
         if opaquePNG {
             // Match the black preview background when rotation leaves transparent edges.
@@ -220,7 +224,7 @@ struct PhotoImage: Sendable {
         let target = CGRect(x: 0, y: 0,
             width: max(1, (Double(cgImage.width) * scale).rounded()),
             height: max(1, (Double(cgImage.height) * scale).rounded()))
-        let resized = CIImage(cgImage: cgImage).applyingFilter("CILanczosScaleTransform",
+        let resized = CIImage(image: self)!.applyingFilter("CILanczosScaleTransform",
             parameters: [kCIInputScaleKey: scale, kCIInputAspectRatioKey: 1]).cropped(to: target)
         return PhotoImageRenderPrecision.renderedImage(from: resized, context: Self.context,
             highPrecision: true, colorSpace: cgImage.colorSpace, deferred: false)
@@ -315,23 +319,75 @@ struct PhotoImage: Sendable {
 extension CIImage {
     convenience init?(image: PhotoImage) {
         guard let cgImage = image.cgImage else { return nil }
-        self.init(cgImage: cgImage)
+        if let shared = image.sharedPixels, shared.isFor(cgImage) {
+            self.init(cvPixelBuffer: shared.buffer, options: [.colorSpace: shared.colorSpace])
+        } else {
+            self.init(cgImage: cgImage)
+        }
     }
 }
 
+/// CPU 與 GPU 共用的 FP32 像素。cgImage 只是同一塊記憶體的唯讀檢視，不另外複製；
+/// GPU 讀寫也直接使用這塊記憶體，省去整張影像的上傳與讀回。
+struct PhotoSharedPixels: @unchecked Sendable {
+    /// Metal 單張貼圖的邊長上限；更大的影像由呼叫端改用點陣算圖。
+    static let maximumEdge = 16384
+    let buffer: CVPixelBuffer
+    let colorSpace: CGColorSpace
+    let cgImage: CGImage
+
+    static func attributes(width: Int, height: Int) -> [CFString: Any] {
+        var result: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_128RGBAFloat,
+            kCVPixelBufferWidthKey: width, kCVPixelBufferHeightKey: height]
+        if max(width, height) <= maximumEdge {
+            result[kCVPixelBufferIOSurfacePropertiesKey] = [:] as CFDictionary
+            result[kCVPixelBufferMetalCompatibilityKey] = true
+        }
+        return result
+    }
+
+    /// 檢視存在期間保持唯讀鎖定；最後一位使用者放開後才解除並允許覆寫。
+    init?(buffer: CVPixelBuffer, colorSpace: CGColorSpace, shouldInterpolate: Bool = true) {
+        guard CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return nil }
+        let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer)
+        let rowBytes = CVPixelBufferGetBytesPerRow(buffer)
+        guard let base = CVPixelBufferGetBaseAddress(buffer),
+              let provider = CGDataProvider(dataInfo: Unmanaged.passRetained(buffer).toOpaque(), data: base, size: rowBytes * height,
+                                            releaseData: { info, _, _ in
+                                                let buffer = Unmanaged<CVPixelBuffer>.fromOpaque(info!).takeRetainedValue()
+                                                CVPixelBufferUnlockBaseAddress(buffer, .readOnly)
+                                            }) else {
+            CVPixelBufferUnlockBaseAddress(buffer, .readOnly)
+            return nil
+        }
+        guard let view = CGImage(width: width, height: height, bitsPerComponent: 32, bitsPerPixel: 128, bytesPerRow: rowBytes, space: colorSpace,
+                                 bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue
+                                     | CGBitmapInfo.floatComponents.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
+                                 provider: provider, decode: nil, shouldInterpolate: shouldInterpolate, intent: .defaultIntent) else { return nil }
+        self.buffer = buffer
+        self.colorSpace = colorSpace
+        cgImage = view
+    }
+
+    func isFor(_ image: CGImage) -> Bool { image === cgImage && CVPixelBufferGetIOSurface(buffer) != nil }
+}
+
 enum PhotoImageRenderPrecision {
+    /// Hardware acceleration is restricted to Apple Silicon.
+    static let device: MTLDevice? = {
+        #if arch(arm64)
+        if let device = MTLCreateSystemDefaultDevice(), device.supportsFamily(.apple1) { return device }
+        #endif
+        return nil
+    }()
+
     static func makeContext() -> CIContext {
         let options: [CIContextOption: Any] = [
             .workingFormat: CIFormat.RGBAf,
             .workingColorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!,
             .cacheIntermediates: false
         ]
-        #if arch(arm64)
-        if let device = MTLCreateSystemDefaultDevice(), device.supportsFamily(.apple1) {
-            return CIContext(mtlDevice: device, options: options)
-        }
-        #endif
-        // Hardware acceleration is restricted to Apple Silicon.
+        if let device { return CIContext(mtlDevice: device, options: options) }
         return CIContext(options: options.merging([.useSoftwareRenderer: true]) { _, new in new })
     }
 

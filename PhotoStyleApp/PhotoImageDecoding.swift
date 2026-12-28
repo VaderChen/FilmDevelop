@@ -126,17 +126,33 @@ enum PhotoImageDecoder {
             return decodeRAWPreviews(data: data, url: url, lensCorrection: lensCorrection, sizes: processingSizes)
         }
         // RAW 濾鏡及其 GPU 暫存約為成品的兩倍；每份顯影完成就釋放，不跨到下一份或後續階段。
+        // 畫布讓 GPU 直接寫入成品記憶體，不必另留一份原尺寸貼圖再讀回。
+        let canvas = PhotoRAWCanvas()
         func sceneLinear() -> (image: PhotoImage, extent: CGRect, colorSpaceName: CFString)? {
-            releasingDecodeResources { decodeSceneLinear(data: data, url: url, lensCorrection: lensCorrection, context: $0) }
+            releasingDecodeResources { decodeSceneLinear(data: data, url: url, lensCorrection: lensCorrection, context: $0, canvas: canvas) }
         }
-        guard let (linear, extent, colorSpaceName) = sceneLinear() else { return nil }
-        guard rendition != .sceneLinear else { return linear }
-        var decoded = linear
-        decoded.cameraOriginal = releasingDecodeResources {
-            decodeCameraDisplay(data: data, url: url, lensCorrection: lensCorrection, extent: extent,
-                                colorSpaceName: colorSpaceName, context: $0)
+        func cameraDisplay(_ extent: CGRect, _ colorSpaceName: CFString, canvas: PhotoRAWCanvas) -> PhotoImage? {
+            releasingDecodeResources {
+                decodeCameraDisplay(data: data, url: url, lensCorrection: lensCorrection, extent: extent,
+                                    colorSpaceName: colorSpaceName, context: $0, canvas: canvas)
+            }
         }
-        return decoded.keeping(rendition)
+        switch rendition {
+        case .sceneLinear:
+            return sceneLinear()?.image
+        case .all:
+            guard let (linear, extent, colorSpaceName) = sceneLinear() else { return nil }
+            var decoded = linear
+            decoded.cameraOriginal = cameraDisplay(extent, colorSpaceName, canvas: PhotoRAWCanvas())?.cgImage
+            return decoded
+        case .cameraDisplay:
+            // 線性顯影只用來確認感光資料有效；確認後就放開像素，讓相機顯影寫入同一塊記憶體。
+            guard let (extent, colorSpaceName) = sceneLinear().map({ ($0.extent, $0.colorSpaceName) }) else { return nil }
+            guard var decoded = cameraDisplay(extent, colorSpaceName, canvas: canvas) else { return sceneLinear()?.image }
+            decoded.cameraOriginal = decoded.cgImage
+            decoded.rawDecoderBackend = .system
+            return decoded
+        }
     }
 
     /// 一般編輯只使用縮小後的處理圖。RAW 直接算入一塊共享記憶體，縮圖由 GPU 讀同一塊，
@@ -156,7 +172,7 @@ enum PhotoImageDecoder {
         let originals = releasingDecodeResources {
             decodeCameraDisplay(data: data, url: url, lensCorrection: lensCorrection, extent: scene.extent,
                                 colorSpaceName: scene.colorSpaceName, context: $0, canvas: canvas)
-        }.flatMap { canvas.previews(sizes: sizes, of: PhotoImage(cgImage: $0)) }
+        }.flatMap { canvas.previews(sizes: sizes, of: $0) }
         for index in previews.indices {
             previews[index].cameraOriginal = originals?[index].cgImage
             previews[index].rawDecoderBackend = .system
@@ -220,7 +236,7 @@ enum PhotoImageDecoder {
     /// 另存預設 RAW 顯影，保留每張照片的基準曝光、色調增強與白平衡。
     /// 不使用內嵌 JPEG 代替 RAW，也不把顯示曲線灌入底片的線性輸入。
     private static func decodeCameraDisplay(data: Data, url: URL, lensCorrection: Bool, extent: CGRect,
-                                            colorSpaceName: CFString, context: CIContext, canvas: PhotoRAWCanvas? = nil) -> CGImage? {
+                                            colorSpaceName: CFString, context: CIContext, canvas: PhotoRAWCanvas? = nil) -> PhotoImage? {
         let identifierHint = UTType(filenameExtension: url.pathExtension)?.identifier
         let cameraFilter = CIRAWFilter(imageData: data, identifierHint: identifierHint)
         if let cameraFilter, cameraFilter.isLensCorrectionSupported {
@@ -230,13 +246,15 @@ enum PhotoImageDecoder {
               let cameraOutput = cameraFilter.outputImage,
               cameraOutput.extent == extent else { return nil }
         return renderedRAW(cameraOutput, context: context, highPrecision: false,
-                           colorSpace: CGColorSpace(name: colorSpaceName)!, canvas: canvas)?.cgImage
+                           colorSpace: CGColorSpace(name: colorSpaceName)!, canvas: canvas)
     }
 
     private static func renderedRAW(_ output: CIImage, context: CIContext, highPrecision: Bool,
                                     colorSpace: CGColorSpace, canvas: PhotoRAWCanvas?) -> PhotoImage? {
-        if let bitmap = canvas?.render(output, context: context, colorSpace: colorSpace) {
-            return PhotoImage(cgImage: bitmap, requiresRAWDisplayMapping: highPrecision)
+        if let pixels = canvas?.render(output, colorSpace: colorSpace) {
+            var result = PhotoImage(cgImage: pixels.cgImage, requiresRAWDisplayMapping: highPrecision)
+            result.sharedPixels = pixels
+            return result
         }
         return PhotoImageRenderPrecision.renderedImage(from: output, context: context, highPrecision: highPrecision,
                                                        colorSpace: colorSpace, scale: 1, deferred: false)
@@ -290,62 +308,49 @@ enum PhotoImageDecoder {
 /// 一張 RAW 的原尺寸 FP32 共享記憶體。render 回傳的影像只是同一塊記憶體的唯讀檢視，
 /// 下一次 render 會覆寫內容；要保留的像素須先由 previews 複製出去。
 final class PhotoRAWCanvas {
-    private var buffer: CVPixelBuffer?
-    private var view: CGImage?
+    private var pixels: PhotoSharedPixels?
 
     /// 建立失敗時回傳 nil，由呼叫端改用一般解碼。
-    func render(_ image: CIImage, context: CIContext, colorSpace: CGColorSpace) -> CGImage? {
+    func render(_ image: CIImage, colorSpace: CGColorSpace) -> PhotoSharedPixels? {
         let extent = image.extent
-        guard extent == extent.integral, !extent.isEmpty, !extent.isInfinite else { return nil }
+        guard extent == extent.integral, !extent.isEmpty, !extent.isInfinite,
+              max(extent.width, extent.height) <= CGFloat(PhotoSharedPixels.maximumEdge) else { return nil }
         let width = Int(extent.width), height = Int(extent.height)
-        view = nil
-        if buffer.map({ CVPixelBufferGetWidth($0) != width || CVPixelBufferGetHeight($0) != height }) ?? true {
-            buffer = nil
-            CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_128RGBAFloat, [
-                kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary, kCVPixelBufferMetalCompatibilityKey: true
-            ] as CFDictionary, &buffer)
+        var reusable = pixels?.buffer
+        pixels = nil
+        if reusable.map({ CVPixelBufferGetWidth($0) != width || CVPixelBufferGetHeight($0) != height }) ?? true {
+            reusable = nil
+            CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_128RGBAFloat,
+                                PhotoSharedPixels.attributes(width: width, height: height) as CFDictionary, &reusable)
         }
-        guard let buffer else { return nil }
+        guard let buffer = reusable else { return nil }
         let destination = CIRenderDestination(pixelBuffer: buffer)
         destination.colorSpace = colorSpace
         destination.alphaMode = .premultiplied
         // 分上下兩半，RAW 濾鏡的 GPU 暫存約少兩成。再分細會更省，但系統解碼器會改走
         // 小範圍路徑，少數像素與整張解碼不同（實測 NEF 三帶以上）。
+        // 兩半各用一個 context：第一半的暫存隨 context 歸還，不與第二半疊加。
         let half = (height + 1) / 2
         for y in stride(from: 0, to: height, by: half) {
             let rows = CGRect(x: extent.minX, y: extent.minY + CGFloat(y), width: extent.width, height: CGFloat(min(half, height - y)))
             let finished = autoreleasepool {
-                (try? context.startTask(toRender: image, from: rows, to: destination, at: CGPoint(x: 0, y: y)).waitUntilCompleted()) != nil
+                (try? PhotoImageRenderPrecision.makeContext()
+                    .startTask(toRender: image, from: rows, to: destination, at: CGPoint(x: 0, y: y)).waitUntilCompleted()) != nil
             }
             guard finished else { return nil }
         }
-        // 檢視存在期間保持唯讀鎖定；最後一位使用者放開後才解除並允許覆寫。
-        guard CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return nil }
-        let rowBytes = CVPixelBufferGetBytesPerRow(buffer)
-        guard let base = CVPixelBufferGetBaseAddress(buffer),
-              let provider = CGDataProvider(dataInfo: Unmanaged.passRetained(buffer).toOpaque(), data: base, size: rowBytes * height,
-                                            releaseData: { info, _, _ in
-                                                let buffer = Unmanaged<CVPixelBuffer>.fromOpaque(info!).takeRetainedValue()
-                                                CVPixelBufferUnlockBaseAddress(buffer, .readOnly)
-                                            }) else {
-            CVPixelBufferUnlockBaseAddress(buffer, .readOnly)
-            return nil
-        }
-        view = CGImage(width: width, height: height, bitsPerComponent: 32, bitsPerPixel: 128, bytesPerRow: rowBytes, space: colorSpace,
-                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue
-                           | CGBitmapInfo.floatComponents.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
-                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-        return view
+        pixels = PhotoSharedPixels(buffer: buffer, colorSpace: colorSpace)
+        return pixels
     }
 
     /// 各尺寸的獨立副本；影像不是這塊記憶體的檢視時沿用一般縮圖。
     /// 任一尺寸縮圖失敗就回傳 nil：退回來源等於交出稍後會被覆寫的記憶體。
     func previews(sizes: [CGFloat], of image: PhotoImage) -> [PhotoImage]? {
-        guard let buffer, let view, image.cgImage === view, let colorSpace = view.colorSpace else {
+        guard let pixels, let cgImage = image.cgImage, pixels.isFor(cgImage) else {
             return autoreleasepool { sizes.map { image.resizedForWebPreview(maxPixel: $0) } }
         }
-        let shared = CIImage(cvPixelBuffer: buffer, options: [.colorSpace: colorSpace])
+        let shared = CIImage(cvPixelBuffer: pixels.buffer, options: [.colorSpace: pixels.colorSpace])
         let results = autoreleasepool { sizes.map { image.resizedForWebPreview(maxPixel: $0, reading: shared) } }
-        return results.contains { $0.cgImage === view } ? nil : results
+        return results.contains { $0.cgImage === cgImage } ? nil : results
     }
 }

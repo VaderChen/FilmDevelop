@@ -248,7 +248,7 @@ enum PhotoStyleProcessor {
                     resolvedSubjectMask = entry.mask
                     skinMask = entry.skinMask
                 } else {
-                    try pipeline.process("physical-input") {
+                    try pipeline.process("physical-input", tileEdge: PhotoProcessingPipeline.geometryTileEdge) {
                         // Patches stay in their saved original-image coordinates. Composite
                         // first, then crop/rotate the whole image once; never remap patches.
                         let repaired = PhotoRepairPatch.applying(repairPatches, to: $0)
@@ -345,7 +345,7 @@ enum PhotoStyleProcessor {
                                     renderContext: pipeline.context)
                             }
                         }
-                        try pipeline.process("developer-chemistry") { input in
+                        try pipeline.process("developer-chemistry", local: true) { input in
                             guard style.filmStock != nil || style == .original else { return input }
                             return try compute.apply(.chemistry, to: input, effects: effects, strength: strength,
                                 monochrome: style.isMonochrome, stock: style.filmStock) {
@@ -358,11 +358,11 @@ enum PhotoStyleProcessor {
                         try cache?.putFilm(cacheKeys, from: pipeline, mask: resolvedSubjectMask, skinMask: skinMask)
                     }
                 }
-                try pipeline.process("raw-display-mapping") {
+                try pipeline.process("raw-display-mapping", local: true) {
                     source.requiresRAWDisplayMapping && style.filmStock == nil && style != .original
                         ? PhotoRAWDynamicRangeProcessor.prepareForDisplayAdjustments($0) : $0
                 }
-                try pipeline.process("film-look") {
+                try pipeline.process("film-look", local: style.filmStock != nil || style == .original) {
                     if compute.supportsResidentPlan && style.filmStock != nil {
                         // 底片與強度混合已在 GPU 圖完成；此處只執行尚未移植的輸出校色。
                         return PhotoColorCalibrationProcessor.apply(to: $0,
@@ -380,21 +380,23 @@ enum PhotoStyleProcessor {
                     try cache?.put(cacheKeys.look, from: pipeline, mask: resolvedSubjectMask, keeping: cacheKeys.film)
                 }
             }
-            try pipeline.process("tone") {
+            try pipeline.process("tone", local: adjustment.sourceToneZones == nil
+                && adjustment.contrast == 0 && adjustment.brightness == 50) {
                 let planned = applyPlanToneSemantics(to: $0, style: style, toneZones: adjustment.sourceToneZones, strength: strength, renderContext: pipeline.context)
                 let toned = applyGlobalToneAdjustment(to: planned,
                                                  adjustment: adjustment, strength: strength, renderContext: pipeline.context)
                 return PhotoLabAdjustmentProcessor.apply(to: toned, vibrance: adjustment.vibrance, saturation: adjustment.saturation)
             }
-            try pipeline.process("tone-zones") {
+            try pipeline.process("tone-zones", local: [adjustment.shadowIntensity, adjustment.midtoneIntensity,
+                adjustment.highlightIntensity, adjustment.shadowWarmth, adjustment.midtoneWarmth, adjustment.highlightWarmth].allSatisfy { $0 == 0 }) {
                 applyToneZoneAdjustments(to: $0, style: style, adjustment: adjustment, strength: strength, renderContext: pipeline.context)
             }
-            try pipeline.process("hdr") {
+            try pipeline.process("hdr", local: adjustment.hdrAmount == 0) {
                 PhotoLabAdjustmentProcessor.replacingLightness(of: $0, with:
                     PhotoHDRProcessor.apply(to: $0, curve: adjustment.hdrToneCurve ?? PhotoHDRProcessor.manualCurve,
                                         amount: adjustment.hdrAmount / 100, renderContext: pipeline.context))
             }
-            try pipeline.process("crop-vignette") {
+            try pipeline.process("crop-vignette", local: true) {
                 let devignetted = PhotoVignetteProcessor.applyDevignette(to: $0, amount: adjustment.devignette / 100 * strength, profile: .app)
                 return PhotoVignetteProcessor.applyVignette(to: devignetted, amount: adjustment.vignette / 100 * strength, profile: .app)
             }
@@ -410,9 +412,9 @@ enum PhotoStyleProcessor {
                 }
             }
             if style.isMonochrome {
-                try pipeline.process("monochrome") { PhotoImageEffectsProcessor.monochrome($0, profile: .desaturate) }
+                try pipeline.process("monochrome", local: true) { PhotoImageEffectsProcessor.monochrome($0, profile: .desaturate) }
             }
-            try pipeline.process("output-tone") {
+            try pipeline.process("output-tone", local: true) {
                 // Original RAW has no film/camera display curve. Map its retained
                 // headroom once, after every exposure adjustment and before the
                 // SDR scanner grade can collapse colored HDR pixels to gray.
@@ -420,7 +422,7 @@ enum PhotoStyleProcessor {
                     ? PhotoRAWDynamicRangeProcessor.prepareForDisplayAdjustments($0) : $0
             }
             if style.filmStock != nil || style == .original {
-                try pipeline.process("scanner") { input in
+                try pipeline.process("scanner", local: true) { input in
                     var scanning = effects
                     if scanning.scannerProfile == .off { scanning.scannerProfile = .neutral }
                     // Negative sensor flare is part of dye reconstruction; do not apply it twice.

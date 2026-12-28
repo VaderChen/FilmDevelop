@@ -1,12 +1,17 @@
 import CoreImage
+import CoreVideo
 import Foundation
 import OSLog
 import CryptoKit
+import IOSurface
 import Metal
 
-/// Each stage reads a completed bitmap and writes the other buffer. No stage
-/// may retain an input image/graph after its closure returns. This prevents an
-/// HDR/mask branch from replaying the entire history of preceding filters.
+/// A stage that samples far-away pixels reads a completed bitmap and writes the
+/// other buffer. No stage may retain an input image/graph after its closure
+/// returns. This prevents an HDR/mask branch from replaying the entire history
+/// of preceding filters.
+/// 階段的結果先保留為運算圖；下一階段若只讀附近像素（local）就接在同一次算圖，
+/// 省去整張 FP32 影像的讀回與上傳。其餘情況先落地成點陣，行為與逐階段算圖相同。
 final class PhotoProcessingPipeline {
     /// 工作階段由單一原生工作者依序呼叫；只保留已完成的 FP32 階段。
     final class Cache {
@@ -86,14 +91,22 @@ final class PhotoProcessingPipeline {
     }
     private let progress: ((String, Double) -> Void)?
     private(set) var context = PhotoImageRenderPrecision.makeContext()
-    private static let device = MTLCreateSystemDefaultDevice()
+    private static let device = PhotoImageRenderPrecision.device
+    /// 圖塊越大越快，暫存也越多；同時兩塊讓 CPU 建立下一塊時 GPU 不必等待。
+    /// 6048×4032 匯出實測：512 較慢，1024 的峰值多約 270 MiB 而只快約 2%。
+    static let tileEdge = 768
+    /// 旋轉與液化由 GPU 硬體內插，取樣位置的進位會隨圖塊邊界改變，硬邊旁的暗部因此略有出入。
+    /// 固定大小，讓既有照片的裁切結果不隨 tileEdge 調整而變。
+    static let geometryTileEdge = 512
+    private static let tilesInFlight = 2
     private static let scratchLimit = 512 * 1024 * 1024
     // 換掉 context 後，舊暫存要稍後才歸還；以當時的配置量為基準，避免重複更換。
     private var scratchBase = device?.currentAllocatedSize ?? 0
     private let colorSpace: CGColorSpace
     private var source: CIImage?
     private var current: Buffer?
-    private var spare: Buffer?
+    private var storage: Storage?
+    private var pending: (image: CIImage, name: String, tileEdge: Int)?
     private static let logger = Logger(subsystem: "person.vader.PhotoStyleApp", category: "ImageProcessing")
     private static let profilesMemory = ProcessInfo.processInfo.environment["PHOTO_PROFILE_NATIVE"] == "1"
     private static let profilesTiming = ProcessInfo.processInfo.environment["PHOTO_PROFILE_TIMING"] == "1"
@@ -106,52 +119,66 @@ final class PhotoProcessingPipeline {
     }
 
     private func inputImage() throws -> CIImage {
-        if let current, let bitmap = current.image(colorSpace: colorSpace) {
-            return CIImage(cgImage: bitmap).transformed(by: .init(translationX: current.bounds.minX, y: current.bounds.minY))
+        if let pending { return pending.image }
+        if let current, let image = current.image(colorSpace: colorSpace) {
+            return image.transformed(by: .init(translationX: current.bounds.minX, y: current.bounds.minY))
         }
         guard let source else { throw Failure.render }
         return source
     }
 
-    func checkpoint() throws -> CIImage { try inputImage() }
-    var extent: CGRect { (current?.bounds ?? source?.extent ?? .zero).integral }
+    func checkpoint() throws -> CIImage {
+        try settle()
+        return try inputImage()
+    }
+    var extent: CGRect { (pending?.image.extent ?? current?.bounds ?? source?.extent ?? .zero).integral }
 
     func restore(_ image: CIImage) {
-        // CGImage provider 保有原 Buffer；後續階段的唯一持有檢查會避免覆寫快取。
+        pending = nil
         current = nil
-        spare = nil
         source = image
     }
 
-    func process(_ name: String, _ transform: (CIImage) throws -> CIImage) throws {
+    /// local 表示這個階段的每個輸出像素只讀取附近的輸入。標示錯誤只影響速度，不影響數值。
+    func process(_ name: String, local: Bool = false, tileEdge: Int = PhotoProcessingPipeline.tileEdge, _ transform: (CIImage) throws -> CIImage) throws {
         try Task.checkCancellation()
+        if !local { try settle() }
         memory(name + ".begin")
         progress?(name, 0)
         let start = ProcessInfo.processInfo.systemUptime
-        let result: Buffer? = try autoreleasepool {
+        try autoreleasepool {
             let input = try inputImage()
             let graph = try transform(input)
-            guard graph !== input else { return nil }
+            guard graph !== input else { return }
+            pending = (graph, name, tileEdge)
+        }
+        timing(name, start: start, materialized: false)
+        memory(name + ".end")
+        if pending?.name != name { progress?(name, 1) }
+    }
+
+    /// 將尚未計算的階段算成點陣。
+    private func settle() throws {
+        guard let name = pending?.name else { return }
+        let start = ProcessInfo.processInfo.systemUptime
+        let result: Buffer = try autoreleasepool {
+            let graph = pending!.image
             let bounds = graph.extent.integral
-            // A returned CGImage retains its provider's Buffer. Reuse storage
-            // only when the pipeline is its sole owner, or a later stage could
-            // mutate pixels of an image that has already been handed out.
-            if !isKnownUniquelyReferenced(&spare) { spare = nil }
-            let destination = try spare?.resized(to: bounds) ?? Buffer(bounds: bounds)
-            try render(graph, into: destination, progress: { self.progress?(name, $0) })
+            // 緩衝池只重用已無任何影像或 GPU 工作持有的記憶體；交給快取的
+            // 階段成品仍被持有，因此不會被後續階段覆寫。
+            let destination = try buffer(for: bounds)
+            try render(graph, into: destination, tileEdge: pending!.tileEdge, progress: { self.progress?(name, $0) })
+            pending = nil
             return destination
         }
-        if let result {
-            spare = current
-            current = result
-            source = nil
-        }
+        current = result
+        source = nil
         // The graph and all temporary images above have left the pool. Complete
         // CPU readback precedes reuse of either buffer on the following stage.
         releaseScratch()
         Self.logger.debug("Stage \(name, privacy: .public): \(ProcessInfo.processInfo.systemUptime-start) seconds")
-        timing(name, start: start, materialized: result != nil)
-        memory(name + ".end")
+        timing(name, start: start, materialized: true)
+        memory(name + ".settled")
         progress?(name, 1)
     }
 
@@ -159,6 +186,7 @@ final class PhotoProcessingPipeline {
     /// references a reusable input buffer.
     func inspect<T>(_ name: String, _ body: (CIImage) throws -> T) throws -> T {
         try Task.checkCancellation()
+        try settle()
         let start = ProcessInfo.processInfo.systemUptime
         memory(name + ".begin")
         progress?(name, 0)
@@ -171,9 +199,12 @@ final class PhotoProcessingPipeline {
     }
 
     func finish() throws -> PhotoImage {
-        defer { spare = nil; context.clearCaches() }
-        if let current, let bitmap = current.image(colorSpace: colorSpace) {
-            return PhotoImage(cgImage: bitmap)
+        defer { storage = nil; context.clearCaches() }
+        try settle()
+        if let current, let pixels = PhotoSharedPixels(buffer: current.pixels, colorSpace: colorSpace, shouldInterpolate: false) {
+            var result = PhotoImage(cgImage: pixels.cgImage)
+            result.sharedPixels = pixels
+            return result
         }
         guard let image = source,
               let output = PhotoImageRenderPrecision.renderedImage(from: image, context: context,
@@ -202,36 +233,63 @@ final class PhotoProcessingPipeline {
 
     // Tiles bound only the scratch space within one stage. Buffer ownership and
     // stage barriers are the same whether this loop runs once or many times.
-    private func render(_ image: CIImage, bitmap: UnsafeMutableRawPointer,
-                        rowBytes: Int, bounds: CGRect, format: CIFormat, bytesPerPixel: Int,
-                        colorSpace: CGColorSpace?,
-                        progress: ((Double) -> Void)? = nil) throws {
+    private func forEachTile(in bounds: CGRect, edge: Int, progress: ((Double) -> Void)?,
+                             _ body: (_ tile: CGRect, _ column: Int, _ row: Int) throws -> Void) throws {
         let width = Int(bounds.width), height = Int(bounds.height)
-        let edge = 512
         let columns = (width + edge - 1) / edge
         let count = columns * ((height + edge - 1) / edge)
-        func renderTile(_ index: Int) {
-            let x = (index % columns) * edge, y = (index / columns) * edge
-            let w = min(edge, width-x), h = min(edge, height-y)
-            autoreleasepool {
-                context.render(image, toBitmap: bitmap.advanced(by: y*rowBytes+x*bytesPerPixel), rowBytes: rowBytes,
-                    bounds: CGRect(x: bounds.minX+CGFloat(x), y: bounds.maxY-CGFloat(y+h), width: CGFloat(w), height: CGFloat(h)),
-                    format: format, colorSpace: colorSpace)
-            }
-        }
-        // Metal parallelizes pixels within the stage. Concurrent CPU tile
-        // submissions showed no speedup, so keep scratch usage bounded here.
         for index in 0..<count {
             try Task.checkCancellation()
-            renderTile(index)
+            let x = (index % columns) * edge, y = (index / columns) * edge
+            let w = min(edge, width-x), h = min(edge, height-y)
+            try autoreleasepool {
+                try body(CGRect(x: bounds.minX+CGFloat(x), y: bounds.maxY-CGFloat(y+h), width: CGFloat(w), height: CGFloat(h)), x, y)
+            }
             limitScratch()
             progress?(Double(index + 1) / Double(count))
         }
     }
 
-    private func render(_ image: CIImage, into buffer: Buffer, progress: ((Double) -> Void)?) throws {
-        try render(image, bitmap: buffer.pixels, rowBytes: buffer.rowBytes, bounds: buffer.bounds,
-                   format: .RGBAf, bytesPerPixel: 16, colorSpace: colorSpace, progress: progress)
+    private func render(_ image: CIImage, bitmap: UnsafeMutableRawPointer,
+                        rowBytes: Int, bounds: CGRect, format: CIFormat, bytesPerPixel: Int,
+                        colorSpace: CGColorSpace?, tileEdge: Int = PhotoProcessingPipeline.tileEdge,
+                        progress: ((Double) -> Void)? = nil) throws {
+        try forEachTile(in: bounds, edge: tileEdge, progress: progress) { tile, x, y in
+            context.render(image, toBitmap: bitmap.advanced(by: y*rowBytes+x*bytesPerPixel), rowBytes: rowBytes,
+                bounds: tile, format: format, colorSpace: colorSpace)
+        }
+    }
+
+    private func render(_ image: CIImage, into buffer: Buffer, tileEdge: Int, progress: ((Double) -> Void)?) throws {
+        let pixels = buffer.pixels
+        guard CVPixelBufferLockBaseAddress(pixels, []) == kCVReturnSuccess else { throw Failure.render }
+        defer { CVPixelBufferUnlockBaseAddress(pixels, []) }
+        guard let base = CVPixelBufferGetBaseAddress(pixels) else { throw Failure.render }
+        let rowBytes = CVPixelBufferGetBytesPerRow(pixels)
+        // 每塊各用一張只涵蓋該範圍的貼圖，指向成品記憶體的對應位置。若直接以整張成品為目標，
+        // GPU 每算一塊都要載入並存回整張影像，小圖塊的時間幾乎都花在這裡。
+        // 沒有 Metal 或影像超過貼圖尺寸上限時改用點陣算圖，數值相同。
+        guard let surface = CVPixelBufferGetIOSurface(pixels)?.takeUnretainedValue(), let device = Self.device,
+              let memory = device.makeBuffer(bytesNoCopy: base, length: IOSurfaceGetAllocSize(surface), options: .storageModeShared) else {
+            return try render(image, bitmap: base, rowBytes: rowBytes, bounds: buffer.bounds,
+                              format: .RGBAf, bytesPerPixel: 16, colorSpace: colorSpace, tileEdge: tileEdge, progress: progress)
+        }
+        var tasks: [CIRenderTask] = []
+        defer { for task in tasks { _ = try? task.waitUntilCompleted() } }
+        try forEachTile(in: buffer.bounds, edge: tileEdge, progress: progress) { tile, x, y in
+            if tasks.count >= Self.tilesInFlight { _ = try tasks.removeFirst().waitUntilCompleted() }
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba32Float,
+                width: Int(tile.width), height: Int(tile.height), mipmapped: false)
+            descriptor.storageMode = .shared
+            descriptor.usage = [.renderTarget, .shaderRead, .shaderWrite]
+            guard let texture = memory.makeTexture(descriptor: descriptor, offset: y * rowBytes + x * 16, bytesPerRow: rowBytes) else { throw Failure.render }
+            let destination = CIRenderDestination(mtlTexture: texture, commandBuffer: nil)
+            destination.colorSpace = colorSpace
+            destination.alphaMode = .premultiplied
+            destination.isFlipped = true
+            tasks.append(try context.startTask(toRender: image, from: tile, to: destination, at: .zero))
+        }
+        while !tasks.isEmpty { _ = try tasks.removeFirst().waitUntilCompleted() }
     }
 
     /// Core Image 為每種圖塊取樣範圍各留一批貼圖，約一秒後才回收；大圖的單一階段可累積逾 1 GiB。
@@ -248,7 +306,7 @@ final class PhotoProcessingPipeline {
         context.clearCaches()
         limitScratch()
         // 大型緩衝區釋放後仍留在 libmalloc 的空區塊快取；預覽尺寸很小，不必每個階段歸還。
-        if let current, current.byteSize > Cache.limit { malloc_zone_pressure_relief(nil, 0) }
+        if extent.width * extent.height * 16 > CGFloat(Cache.limit) { malloc_zone_pressure_relief(nil, 0) }
     }
 
     // 效能診斷寫入 stderr，避免污染 Go 與原生引擎之間的 JSONL 契約。
@@ -280,39 +338,39 @@ final class PhotoProcessingPipeline {
 
     private enum Failure: Error { case render, invalidSize }
 
-    private final class Buffer {
-        fileprivate let pixels: UnsafeMutableRawPointer
-        private let capacity: Int
-        fileprivate var bounds: CGRect
-        fileprivate var rowBytes: Int { Int(bounds.width) * 16 }
-        fileprivate var byteSize: Int { capacity }
+    private struct Buffer {
+        let pixels: CVPixelBuffer
+        let bounds: CGRect
+        var isShared: Bool { CVPixelBufferGetIOSurface(pixels) != nil }
 
-        init(bounds: CGRect) throws {
-            let size = try Self.byteCount(bounds)
-            guard let pixels = malloc(size) else { throw Failure.render }
-            self.pixels = pixels; capacity = size; self.bounds = bounds
-        }
-        deinit { free(pixels) }
-        fileprivate static func byteCount(_ bounds: CGRect) throws -> Int {
+        static func byteCount(_ bounds: CGRect) throws -> Int {
             guard !bounds.isEmpty, !bounds.isInfinite,
                   [bounds.minX,bounds.minY,bounds.width,bounds.height].allSatisfy(\.isFinite),
                   bounds.width < CGFloat(Int.max/16), bounds.height < CGFloat(Int.max)/bounds.width/16 else { throw Failure.invalidSize }
             return Int(bounds.width) * Int(bounds.height) * 16
         }
-        func resized(to bounds: CGRect) throws -> Buffer {
-            if try Self.byteCount(bounds) <= capacity { self.bounds = bounds; return self }
-            return try Buffer(bounds: bounds)
+        func image(colorSpace: CGColorSpace) -> CIImage? {
+            if isShared { return CIImage(cvPixelBuffer: pixels, options: [.colorSpace: colorSpace]) }
+            return PhotoSharedPixels(buffer: pixels, colorSpace: colorSpace, shouldInterpolate: false).map { CIImage(cgImage: $0.cgImage) }
         }
-        func image(colorSpace: CGColorSpace) -> CGImage? {
-            let owner = Unmanaged.passRetained(self).toOpaque()
-            guard let provider = CGDataProvider(dataInfo: owner, data: pixels, size: rowBytes * Int(bounds.height),
-                releaseData: { owner, _, _ in
-                    if let owner { Unmanaged<Buffer>.fromOpaque(owner).release() }
-                }) else { Unmanaged<Buffer>.fromOpaque(owner).release(); return nil }
-            return CGImage(width: Int(bounds.width), height: Int(bounds.height), bitsPerComponent: 32,
-                bitsPerPixel: 128, bytesPerRow: rowBytes, space: colorSpace,
-                bitmapInfo: [.floatComponents, .byteOrder32Little, CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)],
-                provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    }
+
+    private struct Storage {
+        let size: CGSize
+        let pool: CVPixelBufferPool
+    }
+
+    private func buffer(for bounds: CGRect) throws -> Buffer {
+        _ = try Buffer.byteCount(bounds)
+        if storage?.size != bounds.size {
+            var pool: CVPixelBufferPool?
+            CVPixelBufferPoolCreate(nil, nil, PhotoSharedPixels.attributes(width: Int(bounds.width), height: Int(bounds.height)) as CFDictionary, &pool)
+            guard let pool else { throw Failure.render }
+            storage = Storage(size: bounds.size, pool: pool)
         }
+        var pixels: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(nil, storage!.pool, &pixels)
+        guard let pixels else { throw Failure.render }
+        return Buffer(pixels: pixels, bounds: bounds)
     }
 }
