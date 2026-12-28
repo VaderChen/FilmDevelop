@@ -560,6 +560,12 @@ void main() {
     } else if (work.op == 20) {
         // CIColorControls saturation=0 的線性工作空間係數。
         result = vec4(vec3(dot(px.rgb, vec3(.2125, .7154, .0721))), px.a);
+    } else if (work.op == 92) {
+        // 黑白相片調色，與 film_toner.hpp 同步。
+        float y = px.a > 0 ? px.r / px.a : 0, d = clamp(-log2(max(y, .0001)) * .30103, 0, 4);
+        float converted = p[3] > 0 ? p[3] * (1 - exp(-d / p[3])) : p[4] * d, t = clamp((d - 1.9) / .22, 0, 1);
+        vec3 shift = converted * vec3(p[0], p[1], p[2]) + p[5] * t * t * (3 - 2 * t);
+        result = vec4(px.rgb * mix(vec3(1), exp2(-3.321928 * shift), p[6]), px.a);
     } else if (work.op == 18) {
         vec3 v = clamp(px.rgb, vec3(0), vec3(1));
         for (int j = 0; j < 3; ++j) {

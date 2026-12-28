@@ -1,6 +1,7 @@
 #pragma once
 #include "Contract.generated.hpp"
 #include "film_internal.hpp"
+#include "film_toner.hpp"
 #include "geometry.hpp"
 #include "repair_patches.hpp"
 #include "liquify.hpp"
@@ -142,11 +143,14 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
         for (auto name : {"planTone", "tone", "labColor", "toneZones", "hdr", "lensShading"}) current = stage(name, effects, current);
         if(blurMask){current=stage("backgroundBlur",effects,current);nodes.back()["secondary"]=subjectIndex;nodes.back()["tertiary"]=depthIndex;nodes.back()["operation"]["focusedDepth"]=focusedDepth;}
         if (mono) current = stage("monochrome", effects, current);
+        const bool toned = mono && film_cpu::print_toner(film_cpu::Effects{effects}, strength).has_value();
+        if (digital && toned) current = stage("printToner", effects, current);
         if (digital) return gpu(input, {{"schema", 2}, {"nodes", nodes}}, auxiliary);
         size_t base = current;
         current = stage("scanner", scanning, current);
         if (mono) current = stage("monochrome", scanning, current);
-        combine(base, current);
+        current = combine(base, current);
+        if (toned) stage("printToner", effects, current);
         return gpu(input, {{"schema", 2}, {"nodes", nodes}}, auxiliary);
       }
       film_cpu::Effects e{effects};
@@ -219,8 +223,9 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       input = film_cpu::lens_shading(std::move(input), adjustment, strength, database);
       if(blurPlane)input=film_cpu::background_blur(std::move(input),*subjectPlane,*blurPlane,blurAmount,focusedDepth);
       if (mono) film_cpu::update_pixels(input, [&](Pixel &p, size_t) { p = gray(p); });
-      if (digital) return input;
-      mixStage(film_cpu::scanner_stage(film_cpu::Effects{scanning}, database, false), mono);
+      if (!digital) mixStage(film_cpu::scanner_stage(film_cpu::Effects{scanning}, database, false), mono);
+      if (const auto toner = mono ? film_cpu::print_toner(e, strength) : std::nullopt)
+        film_cpu::update_pixels(input, [&](Pixel &p, size_t) { p = film_cpu::tone_print(p, *toner); });
       return input;
     };
     const auto profile = database.profiles.find(job.recipe.style);

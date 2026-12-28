@@ -303,6 +303,8 @@ enum PhotoAdjustmentWebPayload {
             "exposureSeconds": adjustment.filmEffects.exposureSeconds,
             "halationBase": adjustment.filmEffects.halationBase,
             "halationRing": adjustment.filmEffects.halationRing ?? 0,
+            "printToner": (adjustment.filmEffects.printToner ?? .none).rawValue,
+            "tonerAmount": adjustment.filmEffects.tonerAmount ?? 100,
             "silverRetention": adjustment.filmEffects.silverRetention,
             "developerTemperature": adjustment.filmEffects.developerTemperature,
             "developerActivity": adjustment.filmEffects.developerActivity,

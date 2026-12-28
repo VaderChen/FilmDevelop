@@ -1,4 +1,5 @@
 #include "PhotoCompute.h"
+#include "film_toner.hpp"
 #include "pipeline.hpp"
 #include <cstring>
 #include <memory>
@@ -53,6 +54,10 @@ class AppBridge {
         }
         if (stage == "rawMapping") return p.raw_mapping(std::move(image));
         if (stage == "monochrome") return p.unary(20, std::move(image), {}, "monochrome");
+        if (stage == "printToner") {
+            const auto v = mono ? print_toner(e, strength) : std::nullopt;
+            return v ? p.unary(92, std::move(image), {v->tint[0], v->tint[1], v->tint[2], v->limit, v->amount, v->gain, v->mix}, "print-toner") : image;
+        }
         if (stage == "lightScatter") return p.light_scatter(std::move(image), e, strength);
         if (stage == "emulsion") return p.emulsion(std::move(image), e, request.at("adjustment"), strength, mono, request.value("preview", false), request.value("live", false));
         if (stage == "development") return p.develop(std::move(image), e, strength);

@@ -93,6 +93,11 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         case none, yellow, orange, red, green
     }
 
+    /// 黑白相片的化學調色：硫化、硒、金、鐵藍。
+    public enum PrintToner: String, Codable, CaseIterable, Sendable {
+        case none, sepia, selenium, gold, blue
+    }
+
     public var grainMode: GrainMode
     public var grainSize: Double
     public var grainClumping: Double
@@ -184,6 +189,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
     public var halationBase: Double
     /// 片基全反射光環的比例；nil 與 0 為一般柔和紅暈，未使用時不寫入配方。
     public var halationRing: Double?
+    public var tonerAmount: Double?
+    public var printToner: PrintToner?
     public var silverRetention: Double
     public var developerTemperature: Double
     public var developerActivity: Double
@@ -209,6 +216,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         exposureSeconds: Double = 1,
         halationBase: Double = 50,
         halationRing: Double? = nil,
+        tonerAmount: Double? = nil,
+        printToner: PrintToner? = nil,
         silverRetention: Double = 0,
         developerTemperature: Double = 20,
         developerActivity: Double = 100,
@@ -268,6 +277,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         self.exposureSeconds = exposureSeconds
         self.halationBase = halationBase
         self.halationRing = halationRing
+        self.tonerAmount = tonerAmount
+        self.printToner = printToner
         self.silverRetention = silverRetention
         self.developerTemperature = developerTemperature
         self.developerActivity = developerActivity
@@ -334,6 +345,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             exposureSeconds: bound(exposureSeconds, 0.0001...3600, 1),
             halationBase: bound(halationBase, 0...100, 50),
             halationRing: halationRing.map { bound($0, 0...100, 0) },
+            tonerAmount: tonerAmount.map { bound($0, 0...100, 100) },
+            printToner: printToner,
             silverRetention: bound(silverRetention, -100...100, 0),
             developerTemperature: bound(developerTemperature, 10...40, 20),
             developerActivity: bound(developerActivity, 20...200, 100),
@@ -396,6 +409,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         case exposureSeconds = "exposure_seconds"
         case halationBase = "halation_base"
         case halationRing = "halation_ring"
+        case tonerAmount = "toner_amount"
+        case printToner = "print_toner"
         case silverRetention = "silver_retention"
         case developerTemperature = "developer_temperature"
         case developerActivity = "developer_activity"
@@ -467,6 +482,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             exposureSeconds: try values.decodeIfPresent(Double.self, forKey: .exposureSeconds) ?? 1,
             halationBase: try values.decodeIfPresent(Double.self, forKey: .halationBase) ?? 50,
             halationRing: try values.decodeIfPresent(Double.self, forKey: .halationRing),
+            tonerAmount: try values.decodeIfPresent(Double.self, forKey: .tonerAmount),
+            printToner: try values.decodeIfPresent(PrintToner.self, forKey: .printToner),
             silverRetention: try values.decodeIfPresent(Double.self, forKey: .silverRetention) ?? 0,
             developerTemperature: try values.decodeIfPresent(Double.self, forKey: .developerTemperature) ?? 20,
             developerActivity: try values.decodeIfPresent(Double.self, forKey: .developerActivity) ?? 100,

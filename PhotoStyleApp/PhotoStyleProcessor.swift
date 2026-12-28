@@ -215,7 +215,7 @@ enum PhotoStyleProcessor {
         let stages = ["physical-input", "input-calibration", "subject-mask", "skin-mask",
                       "skin-white-balance", "white-balance", "sensor-denoise", "digital-exposure", "luminance-exposure", "light-scatter", "emulsion",
                       "development", "developer-chemistry", "raw-display-mapping", "film-look", "skin-enhancement", "tone",
-                      "tone-zones", "hdr", "crop-vignette", "depth-blur", "monochrome", "output-tone", "scanner"]
+                      "tone-zones", "hdr", "crop-vignette", "depth-blur", "monochrome", "output-tone", "scanner", "print-toning"]
         var prepared: (pipeline: PhotoProcessingPipeline, input: PipelineInput)?
         // Core Image 的 autorelease 物件也會持有整張來源；此範圍結束後只剩流程持有，第一個階段完成即釋放。
         let unusable: PhotoImage? = autoreleasepool {
@@ -458,6 +458,11 @@ enum PhotoStyleProcessor {
                     }
                     let toned = style.isMonochrome ? PhotoImageEffectsProcessor.monochrome(scanned, profile: .desaturate) : scanned
                     return blend(toned, with: input, intensity: strength)
+                }
+            }
+            if style.isMonochrome, PhotoPrintTonerProcessor.isActive(effects) {
+                try pipeline.process("print-toning", local: true) {
+                    PhotoPrintTonerProcessor.apply(to: $0, effects: effects, strength: strength)
                 }
             }
             let output = renderDecorations(on: try pipeline.finish(), adjustment: adjustment)

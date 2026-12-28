@@ -353,6 +353,42 @@
     if(document.querySelector('[data-crop-box],.crop-preview-hold')||JSON.stringify(current())!==originalAdjustment)throw new Error('取消裁切未恢復原狀');
     completed.push('重複還原、相同影像快取與取消裁切');
   }
+  // 成品紅、藍色版的平均差；黑白為 0。
+  async function outputWarmth() {
+    const image=new Image();image.src=latest.outputImage;await image.decode();
+    const canvas=document.createElement('canvas');canvas.width=64;canvas.height=64;
+    const context=canvas.getContext('2d');context.drawImage(image,0,0,64,64);
+    const pixels=context.getImageData(0,0,64,64).data;let sum=0;
+    for(let i=0;i<pixels.length;i+=4)sum+=pixels[i]-pixels[i+2];
+    return sum/4096;
+  }
+  async function verifyPrintToning() {
+    const control=id=>document.getElementById(id);
+    const panel=document.querySelector('.adjustment-tab.active').dataset.adjustmentPanel;
+    const open=id=>document.querySelector('[data-adjustment-panel="'+id+'"]').click();
+    open('film');await nextFrame();
+    if(!control('printToner')?.disabled)throw new Error('彩色底片未停用相片調色');
+    command('setStyle',{style:'filmHP5'});await idle(s=>s.selectedStyle==='filmHP5');await nextFrame();
+    const plain=await outputWarmth();
+    if(Math.abs(plain)>1||control('printToner').disabled||!control('adjustment-tonerAmount').disabled)throw new Error('黑白底片的調色初始狀態不符：'+plain);
+    const select=control('printToner');select.value='sepia';select.dispatchEvent(new Event('change',{bubbles:true}));
+    await until(()=>!latest.isRenderingPreview&&latest.adjustments.filmHP5.printToner==='sepia','相片調色');await nextFrame();
+    const toned=await outputWarmth();
+    if(toned<5||control('adjustment-tonerAmount').disabled)throw new Error('相片調色未套用：'+toned);
+    const amount=control('adjustment-tonerAmount');amount.value=30;
+    for(const type of ['input','change'])amount.dispatchEvent(new Event(type,{bubbles:true}));
+    await until(()=>!latest.isRenderingPreview&&latest.adjustments.filmHP5.tonerAmount===30,'調色程度');await nextFrame();
+    const partial=await outputWarmth();
+    if(partial<1||partial>toned-2)throw new Error('調色程度未套用：'+partial+'／'+toned);
+    document.querySelector('[data-reset-adjustment="tonerAmount"]').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
+    await until(()=>!latest.isRenderingPreview&&latest.adjustments.filmHP5.tonerAmount===100,'雙擊恢復調色程度');
+    for(let i=0;i<3;i++){const revision=latest.previewRevision;command('undoEdit');await idle(s=>s.previewRevision!==revision);}
+    if((latest.adjustments.filmHP5.printToner||'none')!=='none')throw new Error('相片調色未復原');await nextFrame();
+    if(Math.abs(await outputWarmth())>1)throw new Error('復原後仍有調色');
+    command('undoEdit');await idle(s=>s.selectedStyle==='filmPortra400');
+    open(panel);await nextFrame();
+    completed.push('黑白相片調色：選單、成品、程度控制、復原與彩色底片停用');
+  }
   async function menu(action,fields,choice) {hostMenu=null;command(action,fields);await until(()=>hostMenu,'操作選單');if(document.querySelector('dialog[open]'))throw new Error('操作選單仍然使用對話框');if(choice)await choose(choice)}
   async function choose(label) {
     const buttons=Array.from(document.querySelectorAll('dialog[open] button, .host-menu-item'));
@@ -466,6 +502,7 @@
       command('undoEdit');await idle(s=>s.adjustments.filmPortra400.cropWidth===100);
       completed.push('裁切座標、底片切換與整次交易復原');
       await verifyCropEditing();
+      await verifyPrintToning();
       const revision=latest.previewRevision;
       hover=null;command('previewFilmHover',{style:'filmEktar100',requestID:'hover-smoke',photoGeneration:latest.photoGeneration,previewRevision:revision});
       await until(()=>hover&&hover.requestID==='hover-smoke','底片懸停預覽');

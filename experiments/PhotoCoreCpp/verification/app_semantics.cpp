@@ -84,6 +84,27 @@ int main(int argc,char **argv){try{
   }
   require(gray<1e-5,"層間效應改變均勻灰階");require(profile.mono?color==0:color>.01,"層間效應的作用範圍不符");
  }
+ // 相片調色：CPU 與 GPU 一致；白色不變；硫化先轉換亮部並降低密度，硒只提高最暗處的密度。
+ Image wedge(97,4);for(size_t y=0;y<wedge.height;++y)for(size_t x=0;x<wedge.width;++x)
+  wedge.pixels[y*wedge.width+x]=film_cpu::pixel(film_cpu::V(std::pow(10,-double(x)/32)),y==3?.5:1);
+ for(const char *toner:{"sepia","selenium","gold","blue"})for(int amount:{25,100}) {
+  Json effects={{"print_toner",toner},{"toner_amount",amount}};
+  auto request=operation("printToner",Json::object());request["effects"]=effects;request["monochrome"]=true;request["strength"]=1;
+  const auto settings=*film_cpu::print_toner(film_cpu::Effects{effects},1);
+  auto cpu=wedge;film_cpu::update_pixels(cpu,[&](Pixel &p,size_t){p=film_cpu::tone_print(p,settings);});
+  const auto gpu=compute(wedge,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+  double maximum=0;for(size_t k=0;k<cpu.pixels.size();++k)for(auto [a,b]:{std::pair{cpu.pixels[k].r,gpu.pixels[k].r},{cpu.pixels[k].g,gpu.pixels[k].g},{cpu.pixels[k].b,gpu.pixels[k].b}})maximum=std::max(maximum,double(std::abs(a-b)));
+  auto density=[&](size_t x){const auto &p=cpu.pixels[x];return -std::log10(.2125*p.r+.7154*p.g+.0721*p.b);};
+  auto warmth=[&](size_t x){return std::log10(cpu.pixels[x].r/cpu.pixels[x].b)/(double(x)/32);};
+  std::cout<<"toner "<<toner<<" "<<amount<<" max="<<maximum<<" D1="<<density(32)<<" D2.5="<<density(80)<<" warmth 0.25/2="<<warmth(8)<<"/"<<warmth(64)<<std::endl;
+  require(maximum<2e-6,"相片調色 CPU／GPU 不一致");
+  require(cpu.pixels[0].r==1 && cpu.pixels[0].b==1,"相片調色改變白色");
+  const std::string name=toner;
+  if(name=="sepia")require(density(32)<1 && warmth(8)>0 && (amount==100 || warmth(8)>2*warmth(64)),"硫化調色方向錯誤");
+  if(name=="blue")require(density(32)>1 && warmth(8)<0,"鐵藍調色方向錯誤");
+  if(name=="selenium" || name=="gold")require(std::abs(density(32)-1)<.003,"中間調密度改變");
+  if(name=="selenium" && amount==100)require(std::abs(density(80)-2.5-.19)<.01,"硒的最大密度增量錯誤");
+ }
  // 紅暈光環：CPU 與 GPU 一致；亮點旁有較暗的間隙，其外才是光環；總能量與單一高斯相同。
  Image lights(600,400);for(size_t y=0;y<lights.height;++y)for(size_t x=0;x<lights.width;++x)
   lights.pixels[y*lights.width+x]=film_cpu::pixel(film_cpu::V(std::hypot(double(x)-300,double(y)-200)<=1.5?40:.02),1);

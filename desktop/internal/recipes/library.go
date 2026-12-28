@@ -243,8 +243,10 @@ func optionalShape(path string) (any, bool) {
 		return object{"version": float64(1), "name": "", "provenance": "", "workingSpace": "", "stage": "", "rows": []any{}}, true
 	case "adjustment.filmEffects.print_exposure_highlights", "adjustment.filmEffects.print_exposure_midtones", "adjustment.filmEffects.print_exposure_shadows",
 		"adjustment.filmEffects.grain_layering", "adjustment.filmEffects.interimage_amount",
-		"adjustment.filmEffects.halation_ring":
+		"adjustment.filmEffects.halation_ring", "adjustment.filmEffects.toner_amount":
 		return float64(0), true
+	case "adjustment.filmEffects.print_toner":
+		return "", true
 	}
 	return nil, false
 }
@@ -364,8 +366,8 @@ func (l *Library) Project(recipe contract.Recipe) (object, error) {
 		if !exists && strings.HasPrefix(key, "printExposure") {
 			value, _ = get(document, l.paths["printExposure"])
 		}
-		if !exists && (key == "grainLayering" || key == "interimageAmount" || key == "halationRing") {
-			continue // 未使用時由介面採用預設 0。
+		if !exists && (key == "grainLayering" || key == "interimageAmount" || key == "halationRing" || key == "printToner" || key == "tonerAmount") {
+			continue // 未使用時由介面採用預設值。
 		}
 		result[key] = value
 	}

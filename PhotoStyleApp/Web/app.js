@@ -532,6 +532,8 @@
       exposureSeconds: 1,
       halationBase: 50,
       halationRing: 0,
+      printToner: "none",
+      tonerAmount: 100,
       silverRetention: 0,
       developerTemperature: 20,
       developerActivity: 100,
@@ -1671,6 +1673,14 @@
     ], !monochrome, filterHelp));
     sections.push(renderRange(L.text("濾鏡濃度"), "monochromeFilterStrength", value("monochromeFilterStrength", 0), 0, 100, 1, "", null, !monochrome || value("monochromeFilter", "none") === "none"));
     sections.push('</div>');
+    sections.push('<div class="film-section">');
+    sections.push(renderSelect(L.text("相片調色"), "printToner", value("printToner", "none"), [
+      { id: "none", title: L.text("無調色") }, { id: "sepia", title: L.text("硫化 · 棕褐") },
+      { id: "selenium", title: L.text("硒 · 紫褐深黑") }, { id: "gold", title: L.text("金 · 藍黑") },
+      { id: "blue", title: L.text("鐵藍 · 藍色") }
+    ], !monochrome, L.text("模擬黑白相片的化學調色，只影響黑白風格：硫化轉為棕褐並變淡，硒偏紫褐並加深最暗處，金偏藍黑，鐵藍轉為藍色並變濃。")));
+    sections.push(renderRange(L.text("調色程度"), "tonerAmount", value("tonerAmount", 100), 0, 100, 1, "", L.text("影像銀轉換的比例。硫化與鐵藍從亮部開始，未達 100 時暗部仍保留黑色；硒與金整體依比例轉換。"), !monochrome || value("printToner", "none") === "none"));
+    sections.push('</div>');
     return renderAdjustmentCard("film", null, sections.join(''));
   }
 
@@ -2765,7 +2775,8 @@
         var input = row.querySelector('[data-adjustment]');
         var defaults = state.adjustmentDefaults || {};
         var key = row.dataset.resetAdjustment;
-        var value = defaults[key];
+        // 選用欄位不寫入配方，宿主的預設值因此沒有它們。
+        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, halationRing: 0, tonerAmount: 100 }[key] : defaults[key];
         if (key === 'vignetteBalance') value = vignetteBalance(defaults);
         var plan = /^(highlight|midtone|shadow)Plan(.+)$/.exec(key);
         if (plan) {
