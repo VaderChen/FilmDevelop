@@ -41,6 +41,10 @@ public enum PhotoFilmCharacterProcessor {
         case .filmReala100: return (.init(1, 0), .init(1.02, 1.03, 0, 0))
         case .filmDoubleX: return (.init(1.08, 0), .init(1, 1, 0, 0))
         case .filmTMax400: return (.init(1.02, 0), .init(1, 1, 0, 0))
+        case .filmVelvia100: return (.init(1.10, 0), .init(1.26, 1.24, 0, 0))
+        case .filmEternaVivid160: return (.init(1.06, 0), .init(1.14, 1.18, -0.04, 0.03))
+        case .filmSuperia1600: return (.init(1.08, 0.02), .init(1.08, 1.02, -0.07, 0.04))
+        case .filmTMax100: return (.init(1.04, 0), .init(1, 1, 0, 0))
         case .filmCrossProcess, .filmGold200, .filmCineStill800T, .filmPolaroidSX70: return nil
         }
     }

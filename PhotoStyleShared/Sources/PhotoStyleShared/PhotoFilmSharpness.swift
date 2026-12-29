@@ -39,11 +39,16 @@ struct PhotoFilmSharpness {
         case .filmPro400H: return .init(0.149, 60.0, (0.635, 2.49, 9.94))
         case .filmSuperia400: return .init(0.257, 60.0, (0.627, 2.59, 9.50))
         case .filmReala100: return .init(0.209, 60.0, (0.622, 2.64, 7.10))
+        case .filmVelvia100: return .init(0.144, 60.0, (0.485, 2.23, 9.37))
+        // 原圖是方波的對比轉移函數，已換算為正弦波。
+        case .filmEternaVivid160: return .init(0.078, 60.0, (0.465, 3.36, 9.43))
+        case .filmSuperia1600: return .init(0.169, 60.0, (0.669, 2.75, 12.75))
         case .filmTriX400: return .init(0.163, 52.5, (0.873, 3.86, 3.86))
         case .filmTMax400: return .init(0.350, 27.7, (0.526, 1.59, 5.92))
         case .filmDoubleX: return .init(0.283, 60.0, (0.429, 2.68, 8.36))
+        case .filmTMax100: return .init(0.161, 41.8, (1.000, 1.74, 3.00))
         // 以下沒有公布 MTF，取同級底片的數值。ACROS 的解像力（60／200 線）與 T-MAX 100（63／200 線）相當。
-        case .filmAcros100: return .init(0.161, 41.8, (1.000, 1.74, 3.00))
+        case .filmAcros100: return measured(.filmTMax100)
         case .filmHP5, .filmSFX200, .filmDelta3200: return measured(.filmTriX400)
         case .filmFP4, .filmOrtho80: return measured(.filmTMax400)
         case .filmGold200, .filmLomoPurple, .filmRedscale: return measured(.filmPortra400)

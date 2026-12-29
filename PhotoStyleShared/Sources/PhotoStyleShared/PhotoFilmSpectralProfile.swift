@@ -151,7 +151,8 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmCollodion: monoWeights = .init(0.005, 0.03, 0.965)
         case .filmRedscale: break
         case .filmPro400H, .filmSuperia400, .filmPhoenix200, .filmTriX400, .filmAcros100,
-             .filmReala100, .filmDoubleX, .filmTMax400:
+             .filmReala100, .filmDoubleX, .filmTMax400, .filmVelvia100, .filmEternaVivid160,
+             .filmSuperia1600, .filmTMax100:
             break
         }
         scannerChroma = 1 / (dyeWidth * dyeWidth)
@@ -267,15 +268,25 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmTMax400:
             toe = -7.3; shoulder = 5.0; bend = 1.05; printSlope = 1.12
             monoWeights = .init(0.02, 0.64, 0.34)
+        case .filmVelvia100:
+            reversal = true; toe = -5.3; shoulder = 2.4; bend = 1.5; maxDensity = 3.6; dyeWidth = 0.88
+        case .filmEternaVivid160:
+            toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 0.88; scannerChroma = 1.16
+        case .filmSuperia1600:
+            toe = -6.6; shoulder = 4.3; bend = 1.2; printSlope = 1.20; scannerChroma = 1.10
+        case .filmTMax100:
+            toe = -7.4; shoulder = 5.2; bend = 1.1; printSlope = 1.16
+            monoWeights = .init(0.04, 0.46, 0.50)
         case .filmAerochrome:
             reversal = true; toe = -4.2; shoulder = 1.5; bend = 1.4; maxDensity = 3.4
         case .filmCrossProcess, .filmGold200, .filmCineStill800T, .filmPolaroidSX70:
             break
         }
         // 原廠圖以中灰對齊後擬合，越亮的部分權重越高；加權誤差為密度 0.02～0.035。
-        // Velvia 50：Fujifilm AF3-0221E2；Provia 100F：Fujifilm AF3-036E；Ektachrome E100：Kodak E-4000。
+        // Velvia 50：Fujifilm AF3-0221E2；Provia 100F：Fujifilm AF3-036E；Ektachrome E100：Kodak E-4000；Velvia 100：Fujifilm AF3-202E。
         switch stock {
         case .filmVelvia50: measuredCurve = .init(-3.84, 0.62, 1.02, 3.77)
+        case .filmVelvia100: measuredCurve = .init(-3.35, 0.39, 1.16, 3.51)
         case .filmProvia100F: measuredCurve = .init(-4.23, 1.48, 1.37, 3.37)
         case .filmEktachrome100: measuredCurve = .init(-3.87, 0.74, 0.98, 3.66)
         // 負片擬合綠記錄，中灰取圖上標示的 Log H Ref 或 14.5／ISO；密度依原本的中灰斜率換算，
@@ -288,6 +299,9 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmGold200: measuredCurve = .init(-4.18, 5.17, 1.58, 2.64)
         case .filmPro400H: measuredCurve = .init(-3.26, 6.90, 1.91, 2.22)
         case .filmSuperia400: measuredCurve = .init(-4.63, 10.81, 1.13, 4.09)
+        case .filmSuperia1600: measuredCurve = .init(-3.32, 12.00, 1.49, 4.22)
+        // Fujifilm KB-0701E；圖上的相機級數 0 即 18% 灰。
+        case .filmEternaVivid160: measuredCurve = .init(-3.91, 6.83, 2.23, 2.91)
         // 中灰取原廠公布的 18% 灰卡紅濾鏡濃度 1.02～1.20 的中點，落在 log H −1.03。
         case .filmReala100: measuredCurve = .init(-4.55, 7.10, 0.82, 3.07)
         // HARMAN 沒有標示中灰位置，以 ISO 感度點推算；寬容度明顯較窄，亮部很快到頂。
@@ -305,7 +319,9 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmTriX400: measuredCurve = .init(-3.83, 6.13, 1.15, 2.64)
         case .filmAcros100: measuredCurve = .init(-4.57, 10.74, 1.16, 3.08)
         case .filmOrtho80: measuredCurve = .init(-3.88, 3.12, 1.34, 1.99)
-        // Double-X 為 D-96 6.5 分鐘（gamma 0.66），T-MAX 為 D-76 8 分鐘；由曲線推得的感度為 ISO 254 與 350。
+        // Double-X 為 D-96 6.5 分鐘（gamma 0.66），T-MAX 400 為 D-76 8 分鐘；由曲線推得的感度為 ISO 254 與 350。
+        // T-MAX 100 為 D-76 6.5 分鐘，由 6 與 7.5 分鐘兩條曲線內插；推得 ISO 91。
+        case .filmTMax100: measuredCurve = .init(-4.43, 5.30, 2.31, 2.31)
         case .filmDoubleX: measuredCurve = .init(-4.41, 6.58, 2.49, 2.70)
         case .filmTMax400: measuredCurve = .init(-3.26, 7.79, 0.88, 2.86)
         // ILFOTEC DD-X 9 分鐘；感度為 ISO 1000，以 EI 3200 曝光等於欠曝 1.68 級。只擬合到中灰以上 5 級。

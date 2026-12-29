@@ -43,6 +43,10 @@ extension PhotoFilmStock {
         case .filmReala100: return .init(contrast: 0.97, speedEV: 0.02, compensation: 30, grain: 3, acutance: 20)
         case .filmDoubleX: return .init(contrast: 1.05, compensation: 26, grain: 14, acutance: 18)
         case .filmTMax400: return .init(contrast: 1.03, compensation: 24, grain: 7, acutance: 26)
+        case .filmVelvia100: return .init(contrast: 1.1, compensation: 16, grain: 2, acutance: 26, red: 1.5, blue: -0.5)
+        case .filmEternaVivid160: return .init(contrast: 1.03, compensation: 26, grain: 5, acutance: 18)
+        case .filmSuperia1600: return .init(contrast: 1.04, speedEV: 0.05, compensation: 20, grain: 15, acutance: 12)
+        case .filmTMax100: return .init(contrast: 1.02, compensation: 22, grain: 4, acutance: 32)
         }
     }
 }
