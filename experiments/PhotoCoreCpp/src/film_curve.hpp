@@ -11,7 +11,7 @@ struct FilmCurve {
     Curve curve;
     V gain;
     double shift;
-    // 掃描負片時扣除片基的比例。
+    // 掃描與印相時扣除片基的比例。
     double subtraction = 0;
 };
 // 感光層校正同時由藝術曲線內插到原廠曲線；0 或沒有原廠資料時與校正前完全相同。
@@ -42,10 +42,14 @@ struct FilmDensities {
     CalibrationData scan;
     double middle;
     V reference;
-    // 未曝光片基換算成的線性曝光（中灰為 1）；0 表示不扣除。
+    // 未曝光片基換算成的線性曝光（中灰為 1），分別供掃描與相紙使用；0 表示不扣除。
     double black = 0;
+    V print_black{};
+    // 每一級場景曝光在相紙上造成的曝光級數。
+    double print_gamma = 1;
 };
-inline FilmDensities film_densities(const FilmCurve &film, const Profile &p, const Database &db, const std::string &illuminant) {
+inline FilmDensities film_densities(const FilmCurve &film, const Profile &p, const Database &db, const std::string &illuminant,
+                                     const std::string &print_illuminant) {
     FilmDensities result{p.calibrations.at(illuminant), p.middle, p.reference};
     if (!(film.subtraction > 0))
         return result;
@@ -77,6 +81,13 @@ inline FilmDensities film_densities(const FilmCurve &film, const Profile &p, con
     result.reference = V();
     for (std::size_t k = 0; k < 13; ++k)
         result.reference += p.print_sensitivity[k] * std::pow(10., -(middle + p.base[k]));
+    V base;
+    const auto &print_light = db.lights.at(print_illuminant);
+    for (std::size_t k = 0; k < 13; ++k)
+        base += p.print_sensitivity[k] * (print_light[k] * std::pow(10., -p.base[k]));
+    result.print_gamma = cal.slope * std::log2(10.);
+    for (int c = 0; c < 3; ++c)
+        result.print_black[c] = film.subtraction * std::min(.9, std::pow(base[c] / result.reference[c], -1 / result.print_gamma));
     return result;
 }
 } // namespace photocore::film_cpu

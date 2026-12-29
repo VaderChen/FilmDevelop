@@ -66,7 +66,8 @@ public enum PhotoFilmSpectralProcessor {
             vector(reciprocity), e.couplerAmount/100, e.silverRetention/100,
             CIVector(x:profile.toe,y:profile.shoulder,z:profile.bend,w:profile.maxDensity),
             CIVector(x:profile.layerGain.x,y:profile.layerGain.y,z:profile.layerGain.z,w:shift),
-            vector(profile.referencePrintExposure), CIVector(x:profile.density(0),y:calibration.black)
+            vector(profile.referencePrintExposure), CIVector(x:profile.density(0),y:calibration.black,z:profile.printGamma),
+            vector(profile.printBlack(light: PhotoFilmIllumination.spectrum(e.printIlluminant, wavelengths: PhotoFilmSpectralProfile.wavelengths)))
         ]
         let sources: [Any] = [linear] + PhotoFilmSpectralReconstruction.planes
         func render(_ kernel: CIKernel, _ arguments: [Any]) -> CIImage? {
@@ -223,7 +224,7 @@ public enum PhotoFilmSpectralProcessor {
             float4 scanSettings, float4 scanTone, float4 scanLook, float4 scanStyle,
             float3 scanBase, float3 scanMiddle, float3 scanRow0, float3 scanRow1, float3 scanRow2,
             float4 layerR, float4 layerG, float4 layerB, float4 paperControl,
-            float3 reciprocity, float coupler, float retainedSilver, float4 filmCurve, float4 filmGain, float3 printReference, float2 scanDensity, \(variant == .interimage ? "coreimage::sampler release, float3 interimage, " : "")destination dest) {
+            float3 reciprocity, float coupler, float retainedSilver, float4 filmCurve, float4 filmGain, float3 printReference, float3 scanDensity, float3 printBlack, \(variant == .interimage ? "coreimage::sampler release, float3 interimage, " : "")destination dest) {
             float4 image = input.sample(input.transform(dest.coord()));
             float alpha = isfinite(image.a) ? clamp(image.a, 0.0, 1.0) : 0.0;
             if (alpha <= 0.0) { return float4(0.0); }
@@ -329,6 +330,8 @@ public enum PhotoFilmSpectralProcessor {
                 }
                 // Develop the print baseline before the shared output controls.
                 float3 printEV = log2(max(printH / printReference, float3(1.0e-12)));
+                if (printBlack.x > 0.0f)
+                    printEV = -scanDensity.z*log2(max((exp2(-printEV/scanDensity.z)-printBlack)/(1.0f-printBlack),float3(1e-4f)));
                 density = paper.y / (1.0 + exp(-(printEV * paper.x + paper.z)));
                 density += paper.w * dot(density, float3(0.2126, 0.7152, 0.0722));
             }

@@ -11,7 +11,8 @@
 // scan sensor[193:232]、view sensor[232:271]、scanner matrix[271:280]、norm[280:283]、
 // layer density[283:286]、layer curves[286:298]、density/coupler/correction/flare/contrast[298:303]、
 // calibration base/middle/inverse/slope[303:319]、LUT dimension[319]、silver[320]、reference[321:324]、
-// 層間效應強度[324:327]、只輸出釋放量[327]（C 為擴散後的釋放量）、掃描扣除的片基[328]。
+// 層間效應強度[324:327]、只輸出釋放量[327]（C 為擴散後的釋放量）、掃描扣除的片基[328]、
+// 印相扣除的片基[329:332]、相紙每級曝光[332]。
 layout(local_size_x = 64) in;
 layout(std430, binding = 0) readonly buffer InA { vec4 a[]; };
 layout(std430, binding = 1) readonly buffer InB { vec4 b[]; };
@@ -356,6 +357,8 @@ vec4 spectral(vec4 px, uint i) {
                 ph += pv(115 + k * 3) * exp(-LN10 * optical);
             }
             vec3 pe = log2(max(ph / pv(321), vec3(1e-12)));
+            if (p[329] > 0)
+                pe = -p[332] * log2(max((exp2(-pe / p[332]) - pv(329)) / (1 - pv(329)), vec3(1e-4)));
             d = p[9] / (1 + exp(-(pe * p[8] + p[10])));
             d += p[11] * dot(d, W);
         }

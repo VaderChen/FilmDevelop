@@ -28,8 +28,8 @@ struct PhotoFilmSpectralProfile: Sendable {
     var layerEV = SIMD3<Double>(repeating: 0)
     /// 由原廠特性曲線圖擬合的 toe、shoulder、bend、maxDensity；layerCalibration 在上方的藝術曲線與它之間內插。
     var measuredCurve: SIMD4<Double>?
-    /// 掃描負片時扣除片基的比例；原廠曲線的趾部較高，不扣除會讓黑色浮起。
-    var scanBaseSubtraction = 0.0
+    /// 掃描與印相時扣除片基的比例；原廠曲線的趾部較高，不扣除會讓黑色浮起。
+    var baseSubtraction = 0.0
     var sensitivity: [SIMD3<Double>] = []
     /// 套用感光層校正後的感度；layerCalibration 在兩者之間內插，未使用時只讀 sensitivity。
     var calibratedSensitivity: [SIMD3<Double>] = []
@@ -278,22 +278,23 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmSuperia400: measuredCurve = .init(-4.63, 10.81, 1.13, 4.09)
         // HARMAN 沒有標示中灰位置，以 ISO 感度點推算；寬容度明顯較窄，亮部很快到頂。
         case .filmPhoenix200: measuredCurve = .init(-2.80, 0.99, 1.28, 1.56)
-        // Kodak VISION3 500T（5219）；同系列的另外三款沒有取得圖表，沿用這條曲線。
-        case .filmVision50D: measuredCurve = .init(-5.10, 7.14, 1.25, 2.66)
-        case .filmVision250D: measuredCurve = .init(-5.10, 7.14, 1.25, 2.75)
-        case .filmVision200T: measuredCurve = .init(-5.10, 7.14, 1.25, 2.74)
+        // Kodak VISION3 5203、5207、5213、5219 的感光特性圖；圖上的相機級數 0 即 18% 灰。
+        case .filmVision50D: measuredCurve = .init(-5.20, 6.82, 1.79, 2.61)
+        case .filmVision250D: measuredCurve = .init(-4.85, 6.88, 1.27, 2.64)
+        case .filmVision200T: measuredCurve = .init(-4.63, 6.84, 1.69, 2.56)
         case .filmVision500T: measuredCurve = .init(-5.10, 7.14, 1.25, 2.61)
         // 500T 以 EI 800 曝光，整條曲線相對中灰平移 0.68 級。
         case .filmCineStill800T: measuredCurve = .init(-4.42, 7.82, 1.25, 2.69)
-        // 黑白片以 ISO 感度點（片基灰霧上 0.1）加 4 級為中灰。HP5／FP4 為 ILFORD 資料，Tri-X 為 Kodak F-4017 的 D-76 8 分鐘。
+        // 黑白片以 ISO 感度點（片基灰霧上 0.1）加 4 級為中灰。HP5、FP4 與 Ortho Plus（ID-11，G 0.62）為 ILFORD 資料，Tri-X 為 Kodak F-4017 的 D-76 8 分鐘。
         case .filmHP5: measuredCurve = .init(-4.03, 7.09, 1.51, 2.69)
         case .filmFP4: measuredCurve = .init(-3.64, 3.86, 1.31, 2.00)
         case .filmTriX400: measuredCurve = .init(-3.83, 6.13, 1.15, 2.64)
         case .filmAcros100: measuredCurve = .init(-4.57, 10.74, 1.16, 3.08)
-        // 沒有公開的特性曲線圖，取 HP5 與 Tri-X 的平均作代表。
-        case .filmOrtho80: measuredCurve = .init(-3.93, 6.61, 1.33, 2.95)
+        case .filmOrtho80: measuredCurve = .init(-3.88, 3.12, 1.34, 1.99)
+        // ILFOTEC DD-X 9 分鐘；感度為 ISO 1000，以 EI 3200 曝光等於欠曝 1.68 級。只擬合到中灰以上 5 級。
+        case .filmDelta3200: measuredCurve = .init(-2.79, 4.19, 2.18, 1.47)
+        // ILFORD 的 SFX 200 資料表沒有特性曲線圖，取 HP5 與 Tri-X 的平均作代表。
         case .filmSFX200: measuredCurve = .init(-3.93, 6.61, 1.33, 2.74)
-        case .filmDelta3200: measuredCurve = .init(-3.93, 6.61, 1.33, 2.22)
         default: break
         }
 
@@ -359,7 +360,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         if reversal {
             result.layerGain = .init(blend(layerGain.x, 1), blend(layerGain.y, 1), blend(layerGain.z, 1))
         } else {
-            result.scanBaseSubtraction = mix
+            result.baseSubtraction = mix
         }
         return result
     }
@@ -389,6 +390,19 @@ struct PhotoFilmSpectralProfile: Sendable {
             h + printSensitivity[i] * pow(10, -(simd_dot(negativeDyes[i], layers) + baseDensity[i]))
         }
         return .init((0..<3).map { neutral[$0] * pow(cast[$0] / neutral[$0], Self.redscaleFiltration) })
+    }
+
+    /// 每一級場景曝光在相紙上造成的曝光級數。
+    var printGamma: Double { max(1e-4, (density(0.001) - density(-0.001)) / 0.002) * log2(10) }
+
+    /// 沖印以片基為黑點：未曝光片基的印相曝光換算成線性曝光（中灰為 1）。0 表示不扣除。
+    func printBlack(light: [Double]) -> SIMD3<Double> {
+        guard baseSubtraction > 0 else { return .zero }
+        let base = Self.wavelengths.indices.reduce(SIMD3<Double>.zero) { h, i in
+            h + printSensitivity[i] * light[i] * pow(10, -baseDensity[i])
+        }
+        let reference = referencePrintExposure, gamma = printGamma
+        return .init((0..<3).map { baseSubtraction * min(0.9, pow(base[$0] / reference[$0], -1 / gamma)) })
     }
 
     /// Redscale 印相濾色的修正比例（設計值）。
@@ -519,10 +533,12 @@ struct PhotoFilmSpectralProfile: Sendable {
                 let optical = baseDensity[i] + (monochrome ? d.x : simd_dot(negativeDyes[i], d)) + extraSilver * simd_dot(d, weights)
                 printH += printSensitivity[i] * printLight[i] * pow(10, -optical)
             }
-            let reference = referencePrintExposure
+            let reference = referencePrintExposure, black = printBlack(light: printLight), gamma = printGamma
             for c in 0..<3 {
+                var ev = log2(max(printH[c] / reference[c], 1e-12))
+                if black[c] > 0 { ev = -gamma * log2(max((pow(2, -ev / gamma) - black[c]) / (1 - black[c]), 1e-4)) }
                 // Output compensation has the opposite sign to physical paper exposure.
-                let ev = log2(max(printH[c] / reference[c], 1e-12)) - effects.printExposure
+                ev -= effects.printExposure
                 d[c] = paper.y / (1 + exp(-(ev * paper.x * contrast + paper.z)))
             }
             let silver = retainedSilver * simd_dot(d, .init(0.2126, 0.7152, 0.0722))

@@ -233,7 +233,8 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
            coupler = e.get("coupler_amount") / 100,
            contrast = std::pow(2, (e.get("print_contrast", 50) - 50) / 50);
     const FilmCurve film = film_curve(e, p);
-    const FilmDensities densities = film_densities(film, p, db, e.text("scanner_illuminant", "reference"));
+    const FilmDensities densities = film_densities(film, p, db, e.text("scanner_illuminant", "reference"),
+                                                   e.text("print_illuminant", "reference"));
     const CalibrationData &cal = densities.scan;
     double signature = p.reversal ? 1.35 : (p.family == "cinema" ? .65 : 1),
            layer = p.mono ? 0 : e.get("layer_response") / 100;
@@ -263,7 +264,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     Surface guide = source;
     if (coupler > 0 && radius > 0)
         guide = gaussian(unary(15, source, {1, 1, 1}, "coupler-copy"), radius, "coupler-gaussian");
-    std::vector<float> q(329);
+    std::vector<float> q(333);
     q[0] = float(p.mono);
     q[1] = float(p.reversal);
     q[2] = float(scanning);
@@ -313,6 +314,8 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     q[320] = float(e.get("silver_retention", 0, -100, 100) / 100);
     put(q, 321, densities.reference);
     q[328] = float(densities.black);
+    put(q, 329, densities.print_black);
+    q[332] = float(densities.print_gamma);
     auto out = context.create(source.width, source.height);
     const V interimage = interimage_strength(e, p, film.curve);
     Surface released = source;

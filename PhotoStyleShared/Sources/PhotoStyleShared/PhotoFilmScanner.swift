@@ -44,7 +44,7 @@ enum PhotoFilmScanner {
         let inverse = abs(simd_determinant(jacobian)) > 1e-8 ? jacobian.inverse : matrix_identity_double3x3
         let slope = max(1e-4, (p.density(0.001) - p.density(-0.001)) / 0.002)
         return Calibration(base:base, middle:middle, inverse:inverse, slope:slope,
-                           black:p.scanBaseSubtraction * pow(2, -d / slope))
+                           black:p.baseSubtraction * pow(2, -d / slope))
     }
 
     /// FP64 reference for the GPU path; inputs are developed dye densities.

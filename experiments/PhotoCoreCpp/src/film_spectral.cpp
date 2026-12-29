@@ -130,7 +130,8 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     const double correction = e.get("scan_density_correction", 100) / 100,
                  flare = std::pow(e.get("scan_flare") / 100, 2) * .005;
     const FilmCurve film = film_curve(e, p);
-    const FilmDensities densities = film_densities(film, p, db, e.text("scanner_illuminant", "reference"));
+    const FilmDensities densities = film_densities(film, p, db, e.text("scanner_illuminant", "reference"),
+                                                   e.text("print_illuminant", "reference"));
     const CalibrationData &cal = densities.scan;
     const double signature = p.reversal ? 1.35 : (p.family == "cinema" ? .65 : 1);
     const double layerAmount = p.mono ? 0 : e.get("layer_response") / 100;
@@ -333,6 +334,12 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                 for (std::size_t k = 0; k < 13; ++k)
                     printH += printSensor[k] * transmitted[k];
                 V printEV = log2(max(printH / densities.reference, 1e-12));
+                // 沖印以片基為黑點，中灰維持不變。
+                if (densities.print_black.x > 0) {
+                    const V exposure = exp(printEV * (-.693147180559945 / densities.print_gamma));
+                    printEV = -densities.print_gamma *
+                              log2(max((exposure - densities.print_black) / (V(1) - densities.print_black), 1e-4));
+                }
                 d = paper[1] / (1 + exp(-(printEV * paper[0] + paper[2])));
                 d += paper[3] * dot(d, w);
             }
