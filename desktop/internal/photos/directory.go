@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -46,13 +47,23 @@ func Canonical(path string) (string, error) {
 	return filepath.EvalSymlinks(absolute)
 }
 
+var rawExtensions = extensionSet("3fr arw cr2 cr3 crw dng erf fff gpr iiq kdc mef mos mrw nef nrw orf pef raf raw rw2 rwl srw sr2 srf x3f")
 var extensions = func() map[string]bool {
+	values := extensionSet("jpg jpeg jpe png tif tiff webp heic heif avif bmp gif jp2 j2k pict pic")
+	maps.Copy(values, rawExtensions)
+	return values
+}()
+
+func extensionSet(names string) map[string]bool {
 	values := map[string]bool{}
-	for _, ext := range strings.Fields("jpg jpeg jpe png tif tiff webp heic heif avif bmp gif jp2 j2k pict pic 3fr arw cr2 cr3 crw dng erf fff gpr iiq kdc mef mos mrw nef nrw orf pef raf raw rw2 rwl srw sr2 srf x3f") {
+	for _, ext := range strings.Fields(names) {
 		values["."+ext] = true
 	}
 	return values
-}()
+}
+
+// IsRAW 只看副檔名，用於決定照片紀錄是否需要保存 RAW 顯影設定。
+func IsRAW(path string) bool { return rawExtensions[strings.ToLower(filepath.Ext(path))] }
 
 // 選檔、拖放與列表共用格式清單，避免不同入口漏掉相同檔案。
 func Supported(path string) bool { return extensions[strings.ToLower(filepath.Ext(path))] }

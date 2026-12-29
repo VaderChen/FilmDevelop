@@ -32,7 +32,7 @@ int main(int argc, char **argv) {
         if (!status) result["metadata"] = {{"make",metadata.make},{"model",metadata.model},
             {"width",metadata.width},{"height",metadata.height},{"orientation",metadata.orientation}};
         PhotoRAWPixels pixels{};
-        status = photo_raw_decode(bytes.data(), bytes.size(), result["halfSize"].get<bool>(), argv[3], &pixels);
+        status = photo_raw_decode(bytes.data(), bytes.size(), result["halfSize"].get<bool>(), PHOTO_RAW_RENDERING_CURRENT, argv[3], &pixels);
         result["status"] = status;
         if (status) result["error"] = photo_raw_error();
         else {

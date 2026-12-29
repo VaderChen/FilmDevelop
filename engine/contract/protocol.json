@@ -17,7 +17,8 @@
     "ImageInput": {
       "path": "string",
       "rawDecoder": "string",
-      "lensCorrection": "bool"
+      "lensCorrection": "bool",
+      "rawRendering": "int?"
     },
     "ImageOutput": {
       "path": "string",

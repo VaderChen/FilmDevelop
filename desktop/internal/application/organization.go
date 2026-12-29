@@ -531,6 +531,10 @@ func (a *App) batchPhotos(paths []string, operation, directory string) error {
 					next.SubjectMask = clone(doc.SubjectMask)
 					if operation == "reset" {
 						next.SubjectMask = nil
+						next.RAWRendering = recordedRAWRendering(path, currentRAWRendering)
+					} else {
+						// 貼上的是外觀，沿用來源照片的顯影版本；沒有 RAW 紀錄的來源不必降回舊版。
+						next.RAWRendering = recordedRAWRendering(path, rawRenderingFor(copied.Source.Path, copied))
 					}
 					err = a.store.Save(key, *next)
 					if err == nil {
@@ -548,6 +552,7 @@ func (a *App) batchPhotos(paths []string, operation, directory string) error {
 							a.subjectMask = clone(next.SubjectMask)
 							a.forceSubject, a.skipSubject = false, false
 							a.sourceIdentity = clone(next.Source)
+							a.rawRendering = rawRenderingFor(path, next)
 							a.selected = next.Selected
 							a.selectedCustom = next.CustomID
 							a.customBase = clone(next.CustomBase)
@@ -588,7 +593,8 @@ func (a *App) batchPhotos(paths []string, operation, directory string) error {
 					recipe, err = a.services.NormalizeRecipe(recipe)
 					if err == nil {
 						job := template
-						job.Input.Path = path
+						rendering := rawRenderingFor(path, doc)
+						job.Input.Path, job.Input.RawRendering = path, &rendering
 						job.Recipe = recipe
 						job.SubjectMask = nil
 						if a.validSubjectMask(doc.SubjectMask, doc.Source, recipe) {

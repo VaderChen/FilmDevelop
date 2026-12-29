@@ -29,7 +29,7 @@ with (build / 'build.lock').open('w') as lock:
     # macOS AppleDouble 附加資訊不是色彩對照表，不參與建置或快取檢查。
     mappings = {name: sha for name, sha in json.loads((vendor/'Mapping/sha256.json').read_text()).items()
                 if not name.startswith('._')}
-    expected = [output/'include/module.modulemap', output/'RAWMapping/index.tsv', output/'RAWLicenses/LICENSE.CDDL']
+    expected = [output/'include/module.modulemap', output/'RAWMapping/index.tsv', output/'RAWMapping/exposure.tsv', output/'RAWLicenses/LICENSE.CDDL']
     expected += [output/'RAWMapping'/name for name in mappings]
     if archive.is_file() and stamp.is_file() and stamp.read_text().strip() == fingerprint and all(p.is_file() for p in expected):
         sys.exit(0)
@@ -81,7 +81,7 @@ with (build / 'build.lock').open('w') as lock:
         data=gzip.decompress((vendor/'Mapping'/(name+'.gz')).read_bytes())
         if hashlib.sha256(data).hexdigest()!=expected_sha: raise SystemExit('Mapping checksum mismatch: '+name)
         (output/'RAWMapping'/name).write_bytes(data)
-    shutil.copyfile(vendor/'Mapping/index.tsv',output/'RAWMapping/index.tsv')
+    for name in ('index.tsv','exposure.tsv'): shutil.copyfile(vendor/'Mapping'/name,output/'RAWMapping'/name)
     (output/'RAWLicenses').mkdir(exist_ok=True)
     for name in ('COPYRIGHT','LICENSE.CDDL','LICENSE.LGPL'):
         shutil.copyfile(source/name,output/'RAWLicenses'/name)

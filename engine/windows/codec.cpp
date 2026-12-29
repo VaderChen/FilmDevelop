@@ -119,7 +119,7 @@ void dimensions(IWICBitmapSource *source, UINT &w, UINT &h) {
     throw Failure("invalidImage", "影像尺寸超出可處理範圍");
 }
 Decoded softwareRAW(const std::string &path, unsigned maxPixel, bool thumbnail,
-                    bool fallback) {
+                    bool fallback, int rendering) {
   std::ifstream stream(std::filesystem::u8path(path),
                        std::ios::binary | std::ios::ate);
   if (!stream || stream.tellg() <= 0 || stream.tellg() > 1024LL * 1024 * 1024)
@@ -138,7 +138,7 @@ Decoded softwareRAW(const std::string &path, unsigned maxPixel, bool thumbnail,
   const auto mapping =
       (std::filesystem::path(module).parent_path() / L"RAWMapping").u8string();
   PhotoRAWPixels pixels{};
-  const int rawStatus = photo_raw_decode(bytes.data(), bytes.size(), thumbnail ? 1 : 0,
+  const int rawStatus = photo_raw_decode(bytes.data(), bytes.size(), thumbnail ? 1 : 0, rendering,
                                          mapping.c_str(), &pixels);
   if (rawStatus == -2)
     throw Failure("rawConversionRequired", "此 RAW 壓縮方式需要補充解碼器");
@@ -219,12 +219,14 @@ Json Codec::capabilities() {
           {"rawDecoderMessage", ""}};
 }
 Decoded Codec::decode(const std::string &path, unsigned maxPixel,
-                      bool thumbnail, const std::string &backend) {
+                      bool thumbnail, const std::string &backend, int rawRendering) {
   if (backend != "system" && backend != "software")
     throw Failure("invalidRequest", "RAW 解析選項不符");
+  if (rawRendering < 0 || rawRendering > 1)
+    throw Failure("invalidRequest", "RAW 顯影版本不符");
   const bool raw = isRawFile(path);
   if (raw && backend == "software")
-    return softwareRAW(path, maxPixel, thumbnail, false);
+    return softwareRAW(path, maxPixel, thumbnail, false, rawRendering);
   try {
     return decodeWIC(path, maxPixel, thumbnail);
   } catch (const Failure &) {
@@ -232,7 +234,7 @@ Decoded Codec::decode(const std::string &path, unsigned maxPixel,
       if(lower(std::filesystem::path(wide(path)).extension().wstring())==L".webp")return decodeWebP(path,maxPixel);
       throw;
     }
-    return softwareRAW(path, maxPixel, thumbnail, true);
+    return softwareRAW(path, maxPixel, thumbnail, true, rawRendering);
   }
 }
 Decoded Codec::decodeWIC(const std::string &path, unsigned maxPixel,

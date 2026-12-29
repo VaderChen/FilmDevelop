@@ -17,6 +17,7 @@ struct ImageInput: Codable {
  var path: String
  var rawDecoder: String
  var lensCorrection: Bool
+ var rawRendering: Int?
 }
 struct ImageOutput: Codable {
  var path: String

@@ -16,7 +16,20 @@ Xcode 的 Build RAW 階段執行 `scripts/build-raw-macos.sh`，第一次下載�
 - `new-cameras.patch`：由 0.23 開發版 202611 移植 23 款新機型的色彩矩陣、識別碼與裁切，以及 Canon EOS R6 Mark III、EOS C50、EOS R50 V、PowerShot V1 改過位置的黑位與白位；缺少後者時畫面會整片偏洋紅。Nikon 高效率壓縮改以檔案內容判斷，不再依機型清單，新機身不會被當成一般 NEF 解成雜訊。
 - `nikon-high-efficiency.patch`：同一版本的 Nikon HE／HE* 解碼器。另補上三處損毀檔案的檢查：檔頭長度、分量數與係數位元數；並修正檔頭錯誤碼被當成成功的問題，否則 Windows 會因除以零當機。
 
-DNG 若標示 `BaselineExposure` 達 1 級以上、且沒有相機 mapping，軟體解碼會補回這個曝光，並平滑收住高光。電影機與空拍機的 DNG 會刻意壓低記錄值，不補就會整片過暗。小於 1 級與負值維持不處理。
+## 顯影版本
+
+`photo_raw_dimensions` 與 `photo_raw_decode` 的 `rendering` 決定亮度、色彩與畫面範圍的處理方式，數值隨照片保存：
+
+- `PHOTO_RAW_RENDERING_LEGACY`（0）：固定顯影，與先前發行版相同。已編輯過的照片維持這個版本，外觀不變。
+- `PHOTO_RAW_RENDERING_CURRENT`（1）：新開啟、尚未編輯或重設後的照片使用。差異如下：
+  - 依機型套用基準曝光。順序為 `Mapping/exposure.tsv` 的機型、DNG 的 `BaselineExposure`、同品牌代表值；都沒有時不調整。
+  - 沒有相機 mapping 的機型，「原片」改用 `Mapping/generic.cube.gz`，由 11 款相機的 mapping 對齊曝光後平均而成。
+  - DNG 標示 `BaselineExposure` 達 1 級以上時補回曝光，並平滑收住高光。電影機與空拍機的 DNG 會刻意壓低記錄值，不補就會整片過暗。
+  - DNG 的 `DefaultCrop` 任一邊縮減 4% 以上時依標示裁切，移除感光元件外圍的黑邊。
+
+`exposure.tsv` 的數值是系統顯影與 LibRaw 固定顯影的差距，多數機型只量測一張照片。系統顯影另會修正鏡頭邊角失光，軟體解碼沒有這項修正，廣角照片的邊角仍會較暗。
+
+單色感光元件（例如 Leica M Monochrom）會展開成三個相同的色版。
 
 ## 資料與限制
 
@@ -26,7 +39,7 @@ DNG 若標示 `BaselineExposure` 達 1 級以上、且沒有相機 mapping，軟
 - macOS 軟體路徑目前仍於載入時準備完整解析度及半尺寸，Windows 編輯路徑使用完整解碼後縮放，因此首次載入仍會等待完整 demosaic；本選項不保證所有相機都更快。X-Trans 完整解析仍比 Bayer 慢；其區塊會讀取前一區塊寫入的上下限，因此平行排程保留左方與右上方區塊先完成的順序，不採用會改變局部像素的 snapshot 作法。
 - 去馬賽克最多使用 8 個 CPU 執行緒，每個執行緒另需暫存：AHD 約 6.5 MB，X-Trans 約 24 MB。全域 mutex 包覆每個 LibRaw 物件完整生命週期，以避免 LIBRAW_NOTHREADS 的共用狀態衝突。最終打包及 LUT 使用最多 4 個 CPU 執行緒。
 - 內嵌相機 JPEG 可用於列表與載入提示，不能當成 RAW 編輯來源。macOS 系統解碼失敗或只產生與內嵌預覽矛盾的近黑像素時，改嘗試 LibRaw；Windows 不接受一般 TIFF／JPEG／PNG 解碼器或缺少 IWICDevelopRaw 顯影介面的 codec 冒充 RAW。兩者皆失敗時回報解碼錯誤。
-- mapping 只用於「原片」顯示；查詢依相機 make/model，未知機型使用 LibRaw 固定顯影。11 機型、每機型 3 張的校色結果見 `Mapping/validation.json`。ΔE76 平坦中間調遮罩中位數 < 2 不代表全圖、所有場景或半尺寸細節一致。Pentax K-3 高 ISO 已知例外仍保留。
+- mapping 只用於「原片」顯示；查詢依相機 make/model，未知機型在目前的顯影版本使用通用 mapping，舊版本使用 LibRaw 固定顯影。11 機型、每機型 3 張的校色結果見 `Mapping/validation.json`。ΔE76 平坦中間調遮罩中位數 < 2 不代表全圖、所有場景或半尺寸細節一致。Pentax K-3 高 ISO 已知例外仍保留。
 
 ## 驗證
 

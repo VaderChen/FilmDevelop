@@ -3,6 +3,10 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+// 已編輯的照片沿用建立時的顯影方式，外觀不隨版本改變；新照片使用 CURRENT。
+// LEGACY：沒有相機 mapping 的機型維持 LibRaw 固定顯影。
+// CURRENT：補上各機型的基準曝光、以通用 mapping 顯示原片，並套用 DNG 標示的有效畫面。
+enum { PHOTO_RAW_RENDERING_LEGACY = 0, PHOTO_RAW_RENDERING_CURRENT = 1 };
 typedef struct PhotoRAWPixels {
     float *linear_rgba;
     unsigned char *display_rgb;
@@ -24,11 +28,12 @@ int photo_raw_probe(const unsigned char *data, size_t length, PhotoRAWInfo *resu
 // 只識別 RAW 與讀取 EXIF，不解馬賽克、不依賴顯影支援。
 int photo_raw_metadata(const unsigned char *data, size_t length, PhotoRAWMetadata *result);
 // 依照完整解碼的方向與像素比例回報輸出尺寸，不解馬賽克。
-int photo_raw_dimensions(const unsigned char *data, size_t length, unsigned *width, unsigned *height);
-// Linear RGB is Float32 storage of LibRaw's clipped RGB16 output, not HDR.
+int photo_raw_dimensions(const unsigned char *data, size_t length, int rendering, unsigned *width, unsigned *height);
+// Linear RGB is Float32 storage of LibRaw's clipped RGB16 output, not HDR;
+// CURRENT multiplies it by the camera's baseline exposure, so values may exceed 1.
 // Calls are serialized inside the library, including all LibRaw destruction.
 // -2 表示已辨認的 RAW 壓縮方式缺少解碼器；其他錯誤回傳 -1。
-int photo_raw_decode(const unsigned char *data, size_t length, int half_size,
+int photo_raw_decode(const unsigned char *data, size_t length, int half_size, int rendering,
                      const char *mapping_directory, PhotoRAWPixels *result);
 void photo_raw_free(PhotoRAWPixels *result);
 const char *photo_raw_error(void);

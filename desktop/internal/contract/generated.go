@@ -22,6 +22,7 @@ type ImageInput struct {
 	Path           string `json:"path"`
 	RawDecoder     string `json:"rawDecoder"`
 	LensCorrection bool   `json:"lensCorrection"`
+	RawRendering   *int   `json:"rawRendering,omitempty"`
 }
 type ImageOutput struct {
 	Path            string  `json:"path"`

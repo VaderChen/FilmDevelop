@@ -1,0 +1,64 @@
+# 各機型的基準曝光（級）：系統顯影相對 LibRaw 固定顯影的差距，取畫面中央中間調的中位數。
+# * 為同品牌未量測機型的代表值；DNG 另以檔頭標示優先於代表值。
+# make	model	ev
+Canon	EOS 5D Mark III	+0.26
+Canon	EOS 5D Mark IV	+0.54
+Canon	EOS C50	+0.49
+Canon	EOS D60	-0.50
+Canon	EOS R	+0.49
+Canon	EOS R5 Mark II	+0.63
+Canon	EOS R50	+0.59
+Canon	EOS R6	+0.48
+Canon	EOS R6 Mark III	+0.59
+Canon	EOS R7	+0.48
+Canon	EOS R8	+0.47
+Fujifilm	GFX100 II	+0.27
+Fujifilm	X-T3	+0.16
+Fujifilm	X-T4	+0.08
+Fujifilm	X-T5	-0.09
+Fujifilm	X-T6	-0.07
+Fujifilm	X100VI	+0.20
+Hasselblad	X1D II 50C	+0.06
+Leica	M11	+0.03
+Leica	Q (Typ 116)	-0.10
+Leica	Q3	-0.15
+Leica	SL3	-0.23
+Nikon	COOLPIX P1000	-0.57
+Nikon	D850	+0.27
+Nikon	Z 6	+0.34
+Nikon	Z 8	+0.34
+Nikon	Z 9	+0.36
+Nikon	Z6_3	+0.23
+OM Digital	OM-1	+0.41
+OM Digital	OM-3	+0.50
+Olympus	E-M1MarkII	+0.45
+Panasonic	DC-G9	+0.40
+Panasonic	DC-S1RM2	+0.04
+Panasonic	DC-S5M2	+0.00
+Pentax	645Z	-0.43
+Pentax	K-1 Mark II	-0.67
+Pentax	K-3	-0.34
+Ricoh	GR III	-0.41
+Sigma	fp L	+0.19
+Sony	DSC-F828	-0.26
+Sony	DSC-R1	-0.03
+Sony	ILCE-1M2	+0.30
+Sony	ILCE-6700	+0.33
+Sony	ILCE-7M3	+0.30
+Sony	ILCE-7M4	+0.25
+Sony	ILCE-7RM5	+0.33
+Sony	ZV-E1	+0.35
+Zeiss	ZX1	-0.10
+Canon	*	+0.49
+Fujifilm	*	+0.12
+Hasselblad	*	+0.06
+Leica	*	-0.12
+Nikon	*	+0.31
+OM Digital	*	+0.45
+Olympus	*	+0.45
+Panasonic	*	+0.04
+Pentax	*	-0.43
+Ricoh	*	-0.41
+Sigma	*	+0.19
+Sony	*	+0.30
+Zeiss	*	-0.10

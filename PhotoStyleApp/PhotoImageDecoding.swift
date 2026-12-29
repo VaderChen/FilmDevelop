@@ -14,6 +14,8 @@ struct PhotoRAWDecodeRequest {
     let url: URL
     let lensCorrection: Bool
     let purpose: PhotoRAWDecodePurpose
+    /// 軟體解碼的顯影方式：0 沿用舊照片的外觀，1 補上機型曝光與通用色彩對照。
+    var softwareRendering = 0
     var rendition = PhotoRAWRendition.all
     /// 僅供 .preview：系統解碼完成後只留下這些長邊的處理圖。
     var processingSizes: [CGFloat] = []
@@ -32,7 +34,7 @@ struct PhotoSystemRAWProvider: PhotoRAWDecodeProvider {
 struct PhotoSoftwareRAWProvider: PhotoRAWDecodeProvider {
     let route = "portable-libraw"
     func decode(_ request: PhotoRAWDecodeRequest) -> PhotoImage? {
-        PhotoImageDecoder.decodeSoftwareRAWImage(data: request.data, purpose: request.purpose)
+        PhotoImageDecoder.decodeSoftwareRAWImage(data: request.data, purpose: request.purpose, rendering: request.softwareRendering)
     }
 }
 extension PhotoBackendRouter {
@@ -42,16 +44,16 @@ extension PhotoBackendRouter {
         case .software: return PhotoSoftwareRAWProvider()
         }
     }
-    static func decodeRAW(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = []) -> PhotoImage? {
-        let request = PhotoRAWDecodeRequest(data: data, url: url, lensCorrection: lensCorrection, purpose: purpose, rendition: rendition, processingSizes: processingSizes)
+    static func decodeRAW(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = [], softwareRendering: Int = 0) -> PhotoImage? {
+        let request = PhotoRAWDecodeRequest(data: data, url: url, lensCorrection: lensCorrection, purpose: purpose, softwareRendering: softwareRendering, rendition: rendition, processingSizes: processingSizes)
         if let result = raw(backend).decode(request) { return result }
         let alternative: PhotoRAWBackend = backend == .system ? .software : .system
         guard var fallback = raw(alternative).decode(request) else { return nil }
         fallback.softwareRAWFallback = backend == .software
         return fallback
     }
-    static func decode(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = []) -> PhotoImage? {
-        PhotoImageDecoder.decode(data: data, url: url, backend: backend, lensCorrection: lensCorrection, purpose: purpose, rendition: rendition, processingSizes: processingSizes)
+    static func decode(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = [], softwareRendering: Int = 0) -> PhotoImage? {
+        PhotoImageDecoder.decode(data: data, url: url, backend: backend, lensCorrection: lensCorrection, purpose: purpose, rendition: rendition, processingSizes: processingSizes, softwareRendering: softwareRendering)
     }
 }
 
@@ -59,7 +61,7 @@ extension PhotoBackendRouter {
 enum PhotoImageDecoder {
     // UTI 登錄受系統版本及其他 App 影響，已知 RAW 副檔名仍須走感光資料解碼。
     private static let rawExtensions = Set("3fr arw cr2 cr3 crw dng erf fff gpr iiq kdc mef mos mrw nef nrw orf pef raf raw rw2 rwl sr2 srf srw x3f".split(separator: " ").map(String.init))
-    static func decode(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = []) -> PhotoImage? {
+    static func decode(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = [], softwareRendering: Int = 0) -> PhotoImage? {
         let correctLens = lensCorrection
         let selectedBackend = backend
         let isRAWFile = rawExtensions.contains(url.pathExtension.lowercased())
@@ -68,14 +70,14 @@ enum PhotoImageDecoder {
             // Nikon NEF can be reported as public.tiff with a tiny embedded JPEG
             // at index zero. Decode camera RAW before accepting that raster image.
             if sourceContainsRAWData(source) || isRAWFile {
-                return PhotoBackendRouter.decodeRAW(data: data, url: url, backend: selectedBackend, lensCorrection: correctLens, purpose: purpose, rendition: rendition, processingSizes: processingSizes)
+                return PhotoBackendRouter.decodeRAW(data: data, url: url, backend: selectedBackend, lensCorrection: correctLens, purpose: purpose, rendition: rendition, processingSizes: processingSizes, softwareRendering: softwareRendering)
             }
             if let image = decodeImageSource(source) {
                 return image
             }
         }
 
-        if let image = PhotoBackendRouter.decodeRAW(data: data, url: url, backend: selectedBackend, lensCorrection: correctLens, purpose: purpose, rendition: rendition, processingSizes: processingSizes) { return image }
+        if let image = PhotoBackendRouter.decodeRAW(data: data, url: url, backend: selectedBackend, lensCorrection: correctLens, purpose: purpose, rendition: rendition, processingSizes: processingSizes, softwareRendering: softwareRendering) { return image }
         if isRAWFile { return nil }
 
         if let image = PhotoImage(data: data) {
@@ -94,18 +96,18 @@ enum PhotoImageDecoder {
         )
     }
 
-    static func decodeSoftwareRAWImage(data: Data, purpose: PhotoRAWDecodePurpose = .completeWithPreview) -> PhotoImage? {
-        if purpose == .preview, let dimensions = PhotoSoftwareRAWDecoder.dimensions(data: data),
-           var half = PhotoSoftwareRAWDecoder.decode(data: data, halfSize: true),
+    static func decodeSoftwareRAWImage(data: Data, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendering: Int = 0) -> PhotoImage? {
+        if purpose == .preview, let dimensions = PhotoSoftwareRAWDecoder.dimensions(data: data, rendering: rendering),
+           var half = PhotoSoftwareRAWDecoder.decode(data: data, halfSize: true, rendering: rendering),
            let linear = half.cgImage, let display = half.cameraOriginal {
             // 與舊版 processingPreview 使用同一份 LibRaw 半尺寸感光解碼。
             half.softwareRAWPreview = (linear, display)
             half.decodedSourceSize = dimensions
             return half
         }
-        guard var full = PhotoSoftwareRAWDecoder.decode(data: data, halfSize: false) else { return nil }
+        guard var full = PhotoSoftwareRAWDecoder.decode(data: data, halfSize: false, rendering: rendering) else { return nil }
         if purpose != .complete {
-            guard let half = PhotoSoftwareRAWDecoder.decode(data: data, halfSize: true),
+            guard let half = PhotoSoftwareRAWDecoder.decode(data: data, halfSize: true, rendering: rendering),
                   let linear = half.cgImage, let display = half.cameraOriginal else { return nil }
             full.softwareRAWPreview = (linear, display)
         }

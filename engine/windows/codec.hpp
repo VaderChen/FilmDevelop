@@ -45,7 +45,7 @@ public:
   Codec();
   Json capabilities();
   Decoded decode(const std::string &path, unsigned maxPixel = 0,
-                 bool thumbnail = false, const std::string &backend = "system");
+                 bool thumbnail = false, const std::string &backend = "system", int rawRendering = 1);
   Json metadata(const std::string &path);
   Json rawProbe(const std::string &path);
   photocore::Image decodeData(const std::vector<unsigned char> &bytes, bool mask = false);

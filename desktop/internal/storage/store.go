@@ -21,17 +21,19 @@ import (
 )
 
 type Document struct {
-	Fresh               bool                       `json:"-"`
-	Source              *PhotoSource               `json:"source,omitempty"`
-	SubjectMask         *SubjectMask               `json:"subjectMask,omitempty"`
-	Manual              *ManualAdjustments         `json:"manualAdjustments,omitempty"`
-	SharedRepairPatches json.RawMessage            `json:"sharedRepairPatches,omitempty"`
-	SharedLiquify       *json.RawMessage           `json:"sharedLiquify,omitempty"`
-	CustomID            string                     `json:"customFilmID,omitempty"`
-	CustomBase          *contract.Recipe           `json:"customBase,omitempty"`
-	Version             int                        `json:"version"`
-	Selected            string                     `json:"selected"`
-	Recipes             map[string]contract.Recipe `json:"recipes"`
+	Fresh               bool               `json:"-"`
+	Source              *PhotoSource       `json:"source,omitempty"`
+	SubjectMask         *SubjectMask       `json:"subjectMask,omitempty"`
+	Manual              *ManualAdjustments `json:"manualAdjustments,omitempty"`
+	SharedRepairPatches json.RawMessage    `json:"sharedRepairPatches,omitempty"`
+	SharedLiquify       *json.RawMessage   `json:"sharedLiquify,omitempty"`
+	CustomID            string             `json:"customFilmID,omitempty"`
+	CustomBase          *contract.Recipe   `json:"customBase,omitempty"`
+	// RAWRendering 記錄軟體解碼的顯影版本；沒有這個欄位的既有編輯維持當時的外觀。
+	RAWRendering int                        `json:"rawRendering,omitempty"`
+	Version      int                        `json:"version"`
+	Selected     string                     `json:"selected"`
+	Recipes      map[string]contract.Recipe `json:"recipes"`
 }
 type ManualAdjustments struct {
 	PrintControls      []string `json:"printControls"`

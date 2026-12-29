@@ -377,11 +377,11 @@ class Worker {
     }
     using Clock = std::chrono::steady_clock;
     const auto started = Clock::now();
-    const auto key = sourceKey(job.input.path) + ":" + job.input.rawDecoder;
+    const auto key = sourceKey(job.input.path) + ":" + job.input.rawDecoder + ":" + std::to_string(job.input.rawRendering.value_or(0));
     const bool cacheHit = session && cached && key == cachedKey;
     if (!cacheHit) {
       cached = std::make_unique<Decoded>(
-          codec.decode(job.input.path, 0, false, job.input.rawDecoder));
+          codec.decode(job.input.path, 0, false, job.input.rawDecoder, job.input.rawRendering.value_or(0)));
       cachedKey = key;
       processing.clear();
     }
@@ -586,7 +586,7 @@ public:
     }
     if(request.method=="analysis") {
       auto value=request.payload.get<filmdevelop::contract::AnalysisRequest>();
-      auto decoded=codec.decode(value.input.path,0,false,value.input.rawDecoder);
+      auto decoded=codec.decode(value.input.path,0,false,value.input.rawDecoder,value.input.rawRendering.value_or(0));
       auto prepared=filmdevelop::apply_repair_patches(std::move(decoded.image),patchesFor(value.recipe.repairPatches));
       return analyze_photo(prepared,codec,visionEngine().faces(resized(prepared,800)));
     }
@@ -598,7 +598,7 @@ public:
     if(request.method=="repair") {
       auto value=request.payload.get<filmdevelop::contract::RepairRequest>();
       if(value.recipe.repairPatches.size()>=32)throw Failure("tooManyRepairs","這張照片的修復次數已達上限，請先匯出成品再繼續。");
-      auto decoded=codec.decode(value.input.path,0,false,value.input.rawDecoder);
+      auto decoded=codec.decode(value.input.path,0,false,value.input.rawDecoder,value.input.rawRendering.value_or(0));
       auto source=filmdevelop::apply_repair_patches(std::move(decoded.image),patchesFor(value.recipe.repairPatches));
       return repair_photo(source,value.strokes,fs::u8path(value.modelDirectory),inferenceRuntime(),codec);
     }

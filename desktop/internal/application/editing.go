@@ -16,22 +16,24 @@ import (
 )
 
 type editSnapshot struct {
-	SubjectMask *storage.SubjectMask
-	Manual      storage.ManualAdjustments
-	Selected    string
-	Recipes     map[string]contract.Recipe
-	CustomID    string
-	CustomBase  *contract.Recipe
+	SubjectMask  *storage.SubjectMask
+	Manual       storage.ManualAdjustments
+	Selected     string
+	Recipes      map[string]contract.Recipe
+	CustomID     string
+	CustomBase   *contract.Recipe
+	RAWRendering int
 }
 
 // 每次復原還原整個編輯交易，包含底片選取、共用幾何與修復資料。
 func (a *App) snapshot() editSnapshot {
-	return editSnapshot{SubjectMask: clone(a.subjectMask), Manual: clone(a.manual), Selected: a.selected, Recipes: copyRecipes(a.recipes), CustomID: a.selectedCustom, CustomBase: clone(a.customBase)}
+	return editSnapshot{SubjectMask: clone(a.subjectMask), Manual: clone(a.manual), Selected: a.selected, Recipes: copyRecipes(a.recipes), CustomID: a.selectedCustom, CustomBase: clone(a.customBase), RAWRendering: a.rawRendering}
 }
 func (a *App) restore(s editSnapshot) error {
 	a.subjectMask = clone(s.SubjectMask)
 	a.manual = clone(s.Manual)
 	a.selected = s.Selected
+	a.rawRendering = s.RAWRendering
 	a.recipes = copyRecipes(s.Recipes)
 	a.selectedCustom = s.CustomID
 	a.customBase = clone(s.CustomBase)

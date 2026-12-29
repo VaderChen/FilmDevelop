@@ -140,6 +140,7 @@ type App struct {
 	historyGroup                 string
 	exportSettings               ExportSettings
 	computeBackend, rawDecoder   string
+	rawRendering                 int
 	directory                    photos.Directory
 	directoryRevision            uint64
 	directoryScanning            bool
@@ -769,6 +770,7 @@ func (a *App) handle(message object) error {
 		a.mu.Lock()
 		a.clearHistory()
 		a.manual = storage.ManualAdjustments{PrintControls: []string{}, HasCompleteHistory: true}
+		a.rawRendering = currentRAWRendering
 		a.recipes = clone(a.defaults)
 		a.selected = "original"
 		a.selectedCustom = ""
@@ -932,6 +934,7 @@ func (a *App) openImage(path string) error {
 	}
 	a.subjectMask = nil
 	a.sourceIdentity = clone(saved.Source)
+	a.rawRendering = rawRenderingFor(path, saved)
 	a.selected = "original"
 	a.manual = storage.ManualAdjustments{PrintControls: []string{}, HasCompleteHistory: true}
 	a.selectedCustom = ""
@@ -969,7 +972,7 @@ func (a *App) openImage(path string) error {
 func (a *App) persist() error {
 	a.mu.Lock()
 	key := a.imageKey
-	document := storage.Document{Source: clone(a.sourceIdentity), SubjectMask: clone(a.subjectMask), Version: 1, CustomID: a.selectedCustom, CustomBase: clone(a.customBase), Selected: a.selected, Recipes: make(map[string]contract.Recipe)}
+	document := storage.Document{Source: clone(a.sourceIdentity), SubjectMask: clone(a.subjectMask), RAWRendering: recordedRAWRendering(a.source, a.rawRendering), Version: 1, CustomID: a.selectedCustom, CustomBase: clone(a.customBase), Selected: a.selected, Recipes: make(map[string]contract.Recipe)}
 	manual := clone(a.manual)
 	document.Manual = &manual
 	for id, recipe := range a.recipes {
@@ -1099,7 +1102,8 @@ func (a *App) refreshUI() error {
 func (a *App) job(path string, recipe contract.Recipe, preview bool) contract.RenderJob {
 	recipe.DetectSubject = !a.skipSubject && (requiresSubject(recipe) || a.forceSubject || a.subjectMask != nil)
 
-	job := contract.RenderJob{Input: contract.ImageInput{Path: a.source, RawDecoder: a.rawDecoder, LensCorrection: a.preferences.LensCorrection},
+	rendering := a.rawRendering
+	job := contract.RenderJob{Input: contract.ImageInput{Path: a.source, RawDecoder: a.rawDecoder, LensCorrection: a.preferences.LensCorrection, RawRendering: &rendering},
 		Output: contract.ImageOutput{Path: path, Format: "png", BitDepth: 16, ColorSpace: "sRGB", Quality: .95, TiffCompression: 1, MaxPixel: 2048},
 		Policy: a.renderPolicy(), Recipe: recipe, ComputeBackend: a.computeBackend, Preview: preview, PreviewMaxPixel: 2048}
 	if a.validSubjectMask(a.subjectMask, a.sourceIdentity, recipe) {

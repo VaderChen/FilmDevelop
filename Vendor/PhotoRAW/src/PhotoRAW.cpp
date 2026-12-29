@@ -7,6 +7,8 @@
 #include <cmath>
 #include <cstring>
 #include <ctime>
+#include <fstream>
+#include <sstream>
 
 namespace {
 std::mutex decoderMutex;
@@ -20,17 +22,70 @@ std::map<std::filesystem::path, std::unique_ptr<Mapping>> mappings;
 void checked(int error) { if(error) throw std::runtime_error(libraw_strerror(error)); }
 // 電影機與空拍機的 DNG 會刻意壓低記錄值，並以 BaselineExposure 註明該補回幾級；
 // 不補就會整片過暗。小於一級屬於廠商微調，維持既有亮度，負值也不處理，以免高光變灰。
-double developed_gain(const LibRaw& raw, bool mapped) {
+double developed_gain(const LibRaw& raw, int rendering, bool mapped) {
+    if (rendering == PHOTO_RAW_RENDERING_LEGACY) return 1;
     const double ev = raw.imgdata.idata.dng_version && !mapped
         ? raw.imgdata.color.dng_levels.baseline_exposure : 0;
     return std::isfinite(ev) && ev >= 1 && ev <= 6 ? std::exp2(ev) : 1;
 }
+// 各廠把感光元件的飽和點放在不同亮度；系統顯影會補回這個固定差距，LibRaw 不會。
+// 依序採用：量測過的機型、DNG 標示的 BaselineExposure、同品牌的代表值、零。
+double camera_exposure(const LibRaw& raw, const std::filesystem::path& directory) {
+    std::ifstream table(directory / "exposure.tsv");
+    if (!table) throw std::runtime_error("Cannot read camera exposure table");
+    const std::string make = raw.imgdata.idata.make, model = raw.imgdata.idata.model;
+    double brand = 0;
+    std::string line;
+    while (std::getline(table, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        std::istringstream fields(line);
+        std::string a, b; double ev = 0;
+        if (!std::getline(fields, a, '\t') || !std::getline(fields, b, '\t') || !(fields >> ev) || !std::isfinite(ev) || std::abs(ev) > 2)
+            throw std::runtime_error("Invalid camera exposure row");
+        if (a != make) continue;
+        if (b == model) return ev;
+        if (b == "*") brand = ev;
+    }
+    const double tag = raw.imgdata.idata.dng_version ? raw.imgdata.color.dng_levels.baseline_exposure : -999;
+    if (std::isfinite(tag) && std::abs(tag) <= 6) return tag;
+    // 12 位元時代的 Canon 與 Nikon 沒有這段高光餘裕，不能套用現代機身的代表值。
+    if ((make == "Canon" || make == "Nikon") && raw.imgdata.color.maximum <= 4095) return 0;
+    return brand;
+}
+// DNG 的 DefaultCrop 若切掉明顯的邊（例如電影機的遮光區），照標示裁切；
+// 只差幾個像素時保留完整畫面。結果以輸出方向表示。
+// LibRaw 顯影半尺寸時會改寫寬高，因此由呼叫端傳入解碼前的感光範圍。
+struct Area { int width, height; bool half; };
+photoraw::Crop marked_crop(const LibRaw& raw, const Area& area) {
+    const auto& s = raw.imgdata.sizes;
+    const auto& c = s.raw_inset_crops[0];
+    if (!raw.imgdata.idata.dng_version || !c.cwidth || !c.cheight || c.cleft == 0xffff || c.ctop == 0xffff) return {};
+    const int x = int(c.cleft) - s.left_margin, y = int(c.ctop) - s.top_margin;
+    const int width = c.cwidth, height = c.cheight;
+    if (x < 0 || y < 0 || x + width > area.width || y + height > area.height) return {};
+    if (width * 25 > area.width * 24 && height * 25 > area.height * 24) return {};
+    const int scale = area.half ? 2 : 1, w = (area.width + scale - 1) / scale, h = (area.height + scale - 1) / scale;
+    photoraw::Crop result{x / scale, y / scale, width / scale, height / scale};
+    if (result.width < 16 || result.height < 16) return {};
+    if (s.flip & 1) result.x = w - result.x - result.width;
+    if (s.flip & 2) result.y = h - result.y - result.height;
+    if (s.flip & 4) { std::swap(result.x, result.y); std::swap(result.width, result.height); }
+    return result;
+}
+void multiply(photoraw::Raster& linear, double ev) {
+    if (ev == 0) return;
+    const float gain = float(std::exp2(ev));
+    auto* values = reinterpret_cast<float*>(linear.data());
+    photoraw::parallel(size_t(linear.width) * linear.height, 4, [&](size_t begin, size_t end) {
+        for (size_t i = begin; i < end; ++i) for (int c = 0; c < 3; ++c) values[i * 4 + c] *= gain;
+    });
+}
 // 中間調照倍率加亮，超過轉折點後平滑收到 1；三個通道用同一比例，色相不變。
-void apply_gain(photoraw::Raster& linear, photoraw::Raster& display, double gain) {
+void apply_gain(photoraw::Raster& linear, double gain) {
     constexpr float knee = .5f;
     const float g = float(gain), peak = (g - knee) / (1 - knee), inverse = 1 / (peak * peak);
     auto* source = reinterpret_cast<float*>(linear.data());
-    auto* target = display.data();
     photoraw::parallel(size_t(linear.width) * linear.height, 4, [&](size_t begin, size_t end) {
         for (size_t i = begin; i < end; ++i) {
             float* pixel = source + i * 4;
@@ -40,12 +95,7 @@ void apply_gain(photoraw::Raster& linear, photoraw::Raster& display, double gain
                 const float t = (top - knee) / (1 - knee);
                 scale = g * (knee + (1 - knee) * t * (1 + t * inverse) / (1 + t)) / top;
             }
-            for (int c = 0; c < 3; ++c) {
-                const float value = std::clamp(pixel[c] * scale, 0.f, 1.f);
-                pixel[c] = value;
-                const float encoded = value <= .0031308f ? value * 12.92f : 1.055f * std::pow(value, 1 / 2.4f) - .055f;
-                target[i * 3 + c] = static_cast<unsigned char>(encoded * 255 + .5f);
-            }
+            for (int c = 0; c < 3; ++c) pixel[c] = std::clamp(pixel[c] * scale, 0.f, 1.f);
         }
     });
 }
@@ -72,7 +122,7 @@ extern "C" int photo_raw_probe(const unsigned char* bytes, size_t length, PhotoR
     } catch (const std::exception& e) { lastError = e.what(); *out = {}; return -1; }
     catch (...) { lastError = "Unknown RAW probe error"; *out = {}; return -1; }
 }
-extern "C" int photo_raw_dimensions(const unsigned char* bytes, size_t length, unsigned* width, unsigned* height) {
+extern "C" int photo_raw_dimensions(const unsigned char* bytes, size_t length, int rendering, unsigned* width, unsigned* height) {
     if (!width || !height) return -1;
     *width = *height = 0;
     try {
@@ -82,9 +132,12 @@ extern "C" int photo_raw_dimensions(const unsigned char* bytes, size_t length, u
         raw->imgdata.params.half_size = 0;
         raw->imgdata.params.user_flip = -1;
         checked(raw->open_buffer(const_cast<unsigned char*>(bytes), length));
+        const Area area{raw->imgdata.sizes.width, raw->imgdata.sizes.height, false};
         checked(raw->adjust_sizes_info_only());
         *width = raw->imgdata.sizes.iwidth;
         *height = raw->imgdata.sizes.iheight;
+        if (rendering != PHOTO_RAW_RENDERING_LEGACY)
+            if (const auto crop = marked_crop(*raw, area); crop.width) { *width = crop.width; *height = crop.height; }
         if (!*width || !*height) throw std::runtime_error("Invalid RAW dimensions");
         lastError.clear(); return 0;
     } catch (const std::exception& e) { lastError = e.what(); *width = *height = 0; return -1; }
@@ -125,12 +178,13 @@ extern "C" void photo_raw_free(PhotoRAWPixels* out) {
     if(!out) return;
     std::free(out->linear_rgba); std::free(out->display_rgb); *out = {};
 }
-extern "C" int photo_raw_decode(const unsigned char* bytes, size_t length, int half,
+extern "C" int photo_raw_decode(const unsigned char* bytes, size_t length, int half, int rendering,
                                 const char* directory, PhotoRAWPixels* out) {
     if(!out) return -1;
     *out = {};
     try {
-        if(!bytes || !length || !directory || (half != 0 && half != 1))
+        if(!bytes || !length || !directory || (half != 0 && half != 1) ||
+           (rendering != PHOTO_RAW_RENDERING_LEGACY && rendering != PHOTO_RAW_RENDERING_CURRENT))
             throw std::runtime_error("Invalid RAW input");
         // The pinned LIBRAW_NOTHREADS build contains shared demosaic state.
         // Serialize every instance rather than relying on Swift caller queues.
@@ -154,26 +208,48 @@ extern "C" int photo_raw_decode(const unsigned char* bytes, size_t length, int h
             lastError = "RAW compression requires an additional decoder";
             return -2;
         }
-        checked(raw.unpack()); checked(raw.dcraw_process());
+        checked(raw.unpack());
+        // 沒有馬賽克的影像不會縮成半尺寸。
+        const Area area{raw.imgdata.sizes.width, raw.imgdata.sizes.height, half && raw.imgdata.idata.filters};
+        checked(raw.dcraw_process());
+        const bool current = rendering != PHOTO_RAW_RENDERING_LEGACY, mono = raw.imgdata.idata.colors == 1;
+        if (current) raw.crop = marked_crop(raw, area);
         auto linear = raw.render(true);
-        // Gamma affects final materialization only. Reuse the developed raster
-        // for the separately calibrated Original view; never feed its LUT into
-        // the linear film input and never decode through an 8-bit PNG.
-        p.output_bps=8; p.gamm[0]=1./2.4; p.gamm[1]=12.92;
-        auto display = raw.render();
-        const auto path = ColorMapping::find(std::filesystem::u8path(directory),
-                                             raw.imgdata.idata.make, raw.imgdata.idata.model);
+        const auto folder = std::filesystem::u8path(directory);
+        auto path = ColorMapping::find(folder, raw.imgdata.idata.make, raw.imgdata.idata.model);
+        const bool mapped = !path.empty();
+        const double gain = developed_gain(raw, rendering, mapped);
+        const double exposure = current && gain <= 1 ? camera_exposure(raw, folder) : 0;
+        const bool generic = current && !mapped;
+        if (gain > 1) apply_gain(linear, gain);
+        if (generic) path = folder / "generic.cube";
+        Mapping* mapping = nullptr;
         if(!path.empty()) {
-            auto& mapping = mappings[path];
-            if(!mapping) mapping = std::make_unique<Mapping>(path);
-            const double ev = mapping->reference.useDngBaseline
-                ? raw.imgdata.color.dng_levels.baseline_exposure : 0;
-            mapping->optimized.apply(display.data(),display.data_size,ev,4);
+            auto& slot = mappings[path];
+            if(!slot) slot = std::make_unique<Mapping>(path);
+            mapping = slot.get();
+        }
+        // 通用 mapping 以 +0.40 級的機身為基準，其他機型先補上差距再查表。
+        // 已補回大幅曝光的影片 DNG，系統顯影約暗 0.4 級，反差才會與一般相機一致。
+        constexpr double genericExposure = .4, footageExposure = -.4;
+        photoraw::Raster display;
+        if (generic) {
+            display = photoraw::Raster(linear.width, linear.height, 3, 8);
+            mapping->optimized.applyLinear(reinterpret_cast<const float*>(linear.data()), display.data(),
+                                           size_t(linear.width) * linear.height, (gain > 1 ? footageExposure : exposure) - genericExposure, mono);
+        } else {
+            // Gamma affects final materialization only. Reuse the developed raster
+            // for the separately calibrated Original view; never feed its LUT into
+            // the linear film input and never decode through an 8-bit PNG.
+            p.output_bps=8; p.gamm[0]=1./2.4; p.gamm[1]=12.92;
+            display = raw.render();
+            if (mapping) mapping->optimized.apply(display.data(), display.data_size,
+                mapping->reference.useDngBaseline ? raw.imgdata.color.dng_levels.baseline_exposure : 0, 4);
         }
         if(linear.width != display.width || linear.height != display.height)
             throw std::runtime_error("RAW output dimensions differ");
-        if (const double gain = developed_gain(raw, !path.empty()); gain > 1) apply_gain(linear, display, gain);
-        out->width=linear.width; out->height=linear.height; out->mapping_applied=!path.empty();
+        multiply(linear, exposure);
+        out->width=linear.width; out->height=linear.height; out->mapping_applied=mapping!=nullptr;
         out->linear_rgba=reinterpret_cast<float*>(linear.storage.release());
         out->display_rgb=display.storage.release();
         lastError.clear(); return 0;

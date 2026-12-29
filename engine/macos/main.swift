@@ -322,13 +322,15 @@ struct WorkerFailure: Error {
         guard let backend = PhotoRAWBackend(rawValue: input.rawDecoder) else {
             throw WorkerFailure(code: "invalidRequest", message: "RAW 解析設定不符")
         }
+        let rendering = input.rawRendering ?? 0
+        guard (0...1).contains(rendering) else { throw WorkerFailure(code: "invalidRequest", message: "RAW 顯影版本不符") }
         // 明確選擇 LibRaw 時，由 Go 補足缺少的感光解碼器，避免悄悄改用另一套色彩處理。
         if backend == .software, PhotoSoftwareRAWDecoder.probe(data: data)["supported"] as? Bool == false {
             throw WorkerFailure(code: "rawConversionRequired", message: "此 RAW 壓縮方式需要補充解碼器")
         }
         guard let image = PhotoBackendRouter.decode(data: data, url: url, backend: backend,
                                                    lensCorrection: input.lensCorrection, purpose: purpose, rendition: rendition,
-                                                   processingSizes: processingSizes) else {
+                                                   processingSizes: processingSizes, softwareRendering: rendering) else {
             if PhotoSoftwareRAWDecoder.probe(data: data)["supported"] as? Bool == false {
                 throw WorkerFailure(code: "rawConversionRequired", message: "此 RAW 壓縮方式需要補充解碼器")
             }
@@ -474,7 +476,7 @@ struct WorkerFailure: Error {
         let decodePurpose: PhotoRAWDecodePurpose = usesProcessing ? .preview
             : (job.preview && job.recipe.detectSubject && job.subjectMask == nil ? .completeWithPreview : .complete)
         let bytes = try Data(contentsOf: inputURL, options: .mappedIfSafe)
-        let key = useCache ? sourceHash(bytes, url: inputURL) + ":" + raw.rawValue + ":" + String(job.input.lensCorrection) + ":" + inputURL.pathExtension.lowercased() : ""
+        let key = useCache ? sourceHash(bytes, url: inputURL) + ":" + raw.rawValue + ":" + String(job.input.lensCorrection) + ":" + String(job.input.rawRendering ?? 0) + ":" + inputURL.pathExtension.lowercased() : ""
         let cache: PreviewCache
         if useCache {
             if previewCache.key != key { previewCache = PreviewCache(); previewCache.key = key }

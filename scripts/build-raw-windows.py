@@ -107,7 +107,8 @@ def main():
         if hashlib.sha256(data).hexdigest() != expected:
             raise ValueError('RAW 色彩映射雜湊不符：' + name)
         (mapping / name).write_bytes(data)
-    shutil.copyfile(vendor / 'Mapping/index.tsv', mapping / 'index.tsv')
+    for name in ('index.tsv', 'exposure.tsv'):
+        shutil.copyfile(vendor / 'Mapping' / name, mapping / name)
     licenses = output / 'RAWLicenses'; licenses.mkdir(exist_ok=True)
     for name in ('COPYRIGHT', 'LICENSE.CDDL', 'LICENSE.LGPL'):
         shutil.copyfile(source / name, licenses / name)

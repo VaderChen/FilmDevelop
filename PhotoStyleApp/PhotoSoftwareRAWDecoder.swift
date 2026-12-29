@@ -15,10 +15,10 @@ enum PhotoSoftwareRAWDecoder {
                 "dng": info.dng != 0, "mosaic": info.mosaic != 0,
                 "width": info.width, "height": info.height]
     }
-    static func dimensions(data: Data) -> CGSize? {
+    static func dimensions(data: Data, rendering: Int = 0) -> CGSize? {
         var width: UInt32 = 0, height: UInt32 = 0
         let status = data.withUnsafeBytes { bytes in
-            photo_raw_dimensions(bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count, &width, &height)
+            photo_raw_dimensions(bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count, Int32(rendering), &width, &height)
         }
         guard status == 0, width > 0, height > 0 else { return nil }
         return CGSize(width: Int(width), height: Int(height))
@@ -49,12 +49,12 @@ enum PhotoSoftwareRAWDecoder {
         return result
     }
 
-    static func decode(data: Data, halfSize: Bool, mappingDirectory: URL? = nil) -> PhotoImage? {
+    static func decode(data: Data, halfSize: Bool, rendering: Int = 0, mappingDirectory: URL? = nil) -> PhotoImage? {
         guard let directory = mappingDirectory ?? Bundle.main.url(forResource: "RAWMapping", withExtension: nil) else { return nil }
         var pixels = PhotoRAWPixels()
         let status = data.withUnsafeBytes { bytes in
             photo_raw_decode(bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count,
-                             halfSize ? 1 : 0, directory.path, &pixels)
+                             halfSize ? 1 : 0, Int32(rendering), directory.path, &pixels)
         }
         guard status == 0 else {
             // 立即讀取同一執行緒的錯誤，不把低階錯誤吞掉。

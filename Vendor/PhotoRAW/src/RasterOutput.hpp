@@ -40,18 +40,31 @@ template<class Work> void parallel(size_t count,unsigned workers,Work work) {
 // demosaic loops are covered by patches/demosaic-parallel.patch. Gamma setup follows
 // LibRaw's copy_mem_image fixed-brightness contract. Other settings fall back
 // to the public API. The source image is immutable while workers run.
+struct Crop {int x=0,y=0,width=0,height=0;};
 class CpuRaw : public LibRaw {
 public:
+    // 以輸出方向的像素表示；寬度為零代表不裁切。
+    Crop crop;
     Raster render(bool clippedFloat=false,bool fast=true) {
         int w,h,c,b;get_mem_image_format(&w,&h,&c,&b);
+        // 單色感光元件只有一個分量，展開成三個相同的分量。
+        const bool mono=c==1;
+        if(mono)c=3;
         if(c!=3||(b!=8&&b!=16)||(clippedFloat&&b!=16))
             throw std::runtime_error("Expected RGB8 or RGB16 bitmap");
         if(!imgdata.image || (imgdata.progress_flags & LIBRAW_PROGRESS_THUMB_MASK)<LIBRAW_PROGRESS_PRE_INTERPOLATE)
             throw std::runtime_error("RAW image not developed");
-        Raster out(w,h,clippedFloat?4:c,clippedFloat?32:b);
         auto& s=imgdata.sizes;auto& p=imgdata.params;
+        const int left=crop.width?crop.x:0,top=crop.width?crop.y:0;
         const bool normalSize=w==((s.flip&4)?s.height:s.width)&&h==((s.flip&4)?s.width:s.height);
+        if(crop.width) {
+            if(!normalSize||left<0||top<0||crop.width<1||crop.height<1||left>w-crop.width||top>h-crop.height)
+                throw std::runtime_error("Invalid RAW crop");
+            w=crop.width;h=crop.height;
+        }
+        Raster out(w,h,clippedFloat?4:c,clippedFloat?32:b);
         if(!fast||!p.no_auto_bright||p.highlight!=0||p.bright!=1||!normalSize) {
+            if(mono||crop.width)throw std::runtime_error("Unsupported RAW layout");
             if(!clippedFloat) {
                 const int error=copy_mem_image(out.data(),w*c*(b/8),0);
                 if(error)throw std::runtime_error(libraw_strerror(error));
@@ -77,19 +90,19 @@ public:
             for(size_t t=begin;t<end;++t) {
                 const int x0=int(t%nx)*tile,y0=int(t/nx)*tile;
                 for(int y=y0;y<std::min(y0+tile,h);++y)for(int x=x0;x<std::min(x0+tile,w);++x) {
-                    int sx=(flip&4)?y:x,sy=(flip&4)?x:y;
+                    int sx=(flip&4)?y+top:x+left,sy=(flip&4)?x+left:y+top;
                     if(flip&1)sx=sw-1-sx;if(flip&2)sy=sh-1-sy;
                     const auto& pixel=source[size_t(sy)*sw+sx];const size_t index=size_t(y)*w+x;
                     if(clippedFloat) {
                         auto* dst=reinterpret_cast<float*>(out.data())+index*4;
-                        for(int channel=0;channel<3;++channel)dst[channel]=curve[pixel[channel]]/65535.f;
+                        for(int channel=0;channel<3;++channel)dst[channel]=curve[pixel[mono?0:channel]]/65535.f;
                         dst[3]=1;
                     } else if(b==8) {
                         auto* dst=out.data()+index*3;
-                        for(int channel=0;channel<3;++channel)dst[channel]=curve[pixel[channel]]>>8;
+                        for(int channel=0;channel<3;++channel)dst[channel]=curve[pixel[mono?0:channel]]>>8;
                     } else {
                         auto* dst=reinterpret_cast<unsigned short*>(out.data())+index*3;
-                        for(int channel=0;channel<3;++channel)dst[channel]=curve[pixel[channel]];
+                        for(int channel=0;channel<3;++channel)dst[channel]=curve[pixel[mono?0:channel]];
                     }
                 }
             }
