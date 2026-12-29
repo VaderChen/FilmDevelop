@@ -295,6 +295,7 @@ enum PhotoAdjustmentWebPayload {
             "layerCalibration": adjustment.filmEffects.layerCalibration ?? 0,
             "filmSharpness": adjustment.filmEffects.filmSharpness ?? 0,
             "filmGrain": adjustment.filmEffects.filmGrain ?? 0,
+            "pushProcessing": adjustment.filmEffects.pushProcessing ?? 0,
             "filmWidthMM": adjustment.filmEffects.filmWidthMM,
             "grainDistribution": adjustment.filmEffects.grainDistribution,
             "grainLayering": adjustment.filmEffects.grainLayering ?? 0,

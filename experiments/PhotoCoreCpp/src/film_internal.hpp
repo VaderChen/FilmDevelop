@@ -73,6 +73,8 @@ struct Profile {
     std::optional<Sharpness> sharpness;
     // 紅、綠、藍感光層的顆粒，以綠感層為 1；黑白底片沒有。見 PhotoFilmGrain.swift。
     std::optional<V> layer_grain;
+    // 增感／減感 −1、+1、+2、+3 級的曲線變化；不適用的底片為空。見 PhotoFilmPush.swift。
+    std::vector<Curve> push;
     std::vector<double> character;
     std::map<std::string, CalibrationData> calibrations;
     Json defaults;

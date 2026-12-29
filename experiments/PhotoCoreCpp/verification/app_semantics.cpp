@@ -159,6 +159,23 @@ int main(int argc,char **argv){try{
   std::cout<<"sharpness "<<stock<<" max="<<maximum<<" change="<<change<<std::endl;
   require(maximum<.001,"清晰度 CPU／GPU 不一致");require((change>.1)==(profile!=data.profiles.end() && profile->second.sharpness.has_value()),"清晰度的作用範圍不符");
  }
+ // 增感／減感：CPU 與 GPU 一致；中灰不變、反差逐級增加；0 級與沒有欄位相同，不適用的底片不受影響。
+ Image grays(15,2);for(size_t y=0;y<grays.height;++y)for(size_t x=0;x<grays.width;++x)grays.pixels[y*grays.width+x]=film_cpu::pixel(film_cpu::V(.18*std::pow(2.,(double(x)-9)*.5)),1);
+ for(const char *stock:{"filmPortra800","filmTriX400","filmVelvia50","filmScala200","filmRedscale"})for(const char *scanner:{"off","neutral"})for(int calibration:{0,100}) {
+  const auto &profile=data.profiles.at(stock);double previous=0;Image normal(1,1);
+  const auto light=[](const Image &image,size_t i){return film_cpu::dot(film_cpu::rgb(image.pixels[i]),film_cpu::V(.2126,.7152,.0722));};
+  Json effects=profile.defaults;effects["scanner_profile"]=scanner;effects["layer_calibration"]=calibration;
+  normal=film_cpu::spectral(grays,film_cpu::Effects{effects},1,profile,data);
+  for(double stops:{-1.,0.,1.,2.}) {
+   effects["push_processing"]=stops;auto request=operation("spectral",Json::object());request["effects"]=effects;request["stock"]=stock;request["monochrome"]=profile.mono;
+   const auto cpu=film_cpu::spectral(grays,film_cpu::Effects{effects},1,profile,data),gpu=compute(grays,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   double difference=0;
+   for(size_t k=0;k<grays.pixels.size();++k)for(int c=0;c<3;++c){difference=std::max(difference,std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(normal.pixels[k])[c]));require(std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(gpu.pixels[k])[c])<2e-4,"增感 CPU／GPU 不一致");}
+   if(stops==0||profile.push.empty()){require(difference==0,"正常沖洗或不適用的底片被改變");continue;}
+   const double contrast=std::log2(light(cpu,11)/light(cpu,7)),middle=light(cpu,9)/light(normal,9);
+   require(contrast>previous,"增感沒有增加反差");require(std::abs(middle-1)<.12,"增感改變中灰亮度");previous=contrast;
+  }
+ }
  // 底片顆粒特性：CPU 與 GPU 一致；彩色片三層獨立但亮度顆粒與平均不變，黑白片的顆粒移向亮部，數位風格不變。
  for(const char *stock:{"filmVision500T","filmEktachrome100","filmTriX400","original"}) {
   const auto found=data.profiles.find(stock);const film_cpu::Profile *profile=found==data.profiles.end()?nullptr:&found->second;const bool mono=profile && profile->mono;

@@ -30,6 +30,8 @@ struct PhotoFilmSpectralProfile: Sendable {
     var measuredCurve: SIMD4<Double>?
     /// 掃描與印相時扣除片基的比例；原廠曲線的趾部較高，不扣除會讓黑色浮起。
     var baseSubtraction = 0.0
+    /// 增感／減感時，掃描器與相紙仍依正常沖洗的斜率設定；nil 為正常沖洗。
+    var normalSlope: Double?
     var sensitivity: [SIMD3<Double>] = []
     /// 套用感光層校正後的感度；layerCalibration 在兩者之間內插，未使用時只讀 sensitivity。
     var calibratedSensitivity: [SIMD3<Double>] = []
@@ -415,6 +417,19 @@ struct PhotoFilmSpectralProfile: Sendable {
         return result
     }
 
+    /// 增感或減感沖洗後的曲線，見 PhotoFilmPush。
+    func pushed(_ stops: Double) -> Self {
+        guard let change = PhotoFilmPush.change(stock, stops: stops) else { return self }
+        var result = self
+        result.toe += change.x; result.shoulder += change.y; result.bend *= change.z
+        result.maxDensity *= change.w * (result.shoulder - result.toe) / (shoulder - toe)
+        result.normalSlope = slope
+        return result
+    }
+
+    /// 掃描器與相紙依據的中灰斜率（每級密度）。
+    var slope: Double { normalSlope ?? max(1e-4, (density(0.001) - density(-0.001)) / 0.002) }
+
     /// 換成原廠相紙的感光層、染料與曲線；黑白片印在黑白相紙上，只有曲線不同。
     func printed(on effects: PhotoFilmEffects) -> Self {
         guard effects.scannerProfile == .off, !reversal else { return self }
@@ -460,7 +475,7 @@ struct PhotoFilmSpectralProfile: Sendable {
     }
 
     /// 每一級場景曝光在相紙上造成的曝光級數。
-    var printGamma: Double { max(1e-4, (density(0.001) - density(-0.001)) / 0.002) * log2(10) }
+    var printGamma: Double { slope * log2(10) }
 
     /// 沖印以片基為黑點：未曝光片基的印相曝光換算成線性曝光（中灰為 1）。0 表示不扣除。
     func printBlack(light: [Double]) -> SIMD3<Double> {
@@ -523,7 +538,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         var baseline = effects
         baseline.clearPrintExposure()
         baseline.printContrast = 50
-        let rgb = calibrated(effects.layerCalibration ?? 0).printed(on: effects).referenceBaselineRGB(exposed, effects: baseline, strength: strength, neighboringExposure: neighboringExposure, neighboringRelease: neighboringRelease)
+        let rgb = calibrated(effects.layerCalibration ?? 0).pushed(effects.pushProcessing ?? 0).printed(on: effects).referenceBaselineRGB(exposed, effects: baseline, strength: strength, neighboringExposure: neighboringExposure, neighboringRelease: neighboringRelease)
         let contrast = pow(2, (effects.printContrast - 50) / 50)
         let contrasted = SIMD3<Double>((0..<3).map { 0.18 * pow(max(rgb[$0], 0) / 0.18, contrast) })
         // 單像素參考涵蓋紙白；紙基散射與乳劑 PSF 需用影像測試驗證。

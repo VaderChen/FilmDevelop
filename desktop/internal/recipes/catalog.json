@@ -1386,7 +1386,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "filmFamily": "negative",
-      "subtitle": "柔和膚色・細緻日光負片"
+      "subtitle": "柔和膚色・細緻日光負片",
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "",
@@ -1506,7 +1507,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "subtitle": "自然人像・均衡階調",
-      "filmFamily": "negative"
+      "filmFamily": "negative",
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "filmPortra400",
@@ -1626,7 +1628,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "filmFamily": "negative",
-      "subtitle": "低光氛圍・柔暖顆粒"
+      "subtitle": "低光氛圍・柔暖顆粒",
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "",
@@ -1746,7 +1749,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "subtitle": "鮮明色彩・細緻風景",
-      "filmFamily": "negative"
+      "filmFamily": "negative",
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "",
@@ -1866,7 +1870,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "filmFamily": "cinema",
-      "subtitle": "日光電影・細膩高光"
+      "subtitle": "日光電影・細膩高光",
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "filmVision50D",
@@ -1986,7 +1991,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "filmFamily": "cinema",
-      "subtitle": "日光電影・寬容層次"
+      "subtitle": "日光電影・寬容層次",
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "filmVision500T",
@@ -2106,7 +2112,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "filmFamily": "cinema",
-      "subtitle": "鎢光電影・冷暖分離"
+      "subtitle": "鎢光電影・冷暖分離",
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "",
@@ -2226,7 +2233,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "filmFamily": "cinema",
-      "subtitle": "鎢光夜景・豐富暗部"
+      "subtitle": "鎢光夜景・豐富暗部",
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "",
@@ -2347,7 +2355,8 @@
       "supportsScanner": true,
       "filmFamily": "reversal",
       "subtitle": "中性反轉・清透層次",
-      "isReversal": true
+      "isReversal": true,
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "",
@@ -2468,7 +2477,8 @@
       "supportsScanner": true,
       "filmFamily": "reversal",
       "subtitle": "濃郁反轉・深邃風景",
-      "isReversal": true
+      "isReversal": true,
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "",
@@ -2589,7 +2599,8 @@
       "supportsScanner": true,
       "filmFamily": "reversal",
       "subtitle": "自然反轉・平衡色階",
-      "isReversal": true
+      "isReversal": true,
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "",
@@ -2709,7 +2720,8 @@
       "isOriginal": false,
       "filmFamily": "monochrome",
       "subtitle": "全色黑白・紀實顆粒",
-      "supportsScanner": true
+      "supportsScanner": true,
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "filmHP5",
@@ -2829,7 +2841,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "filmFamily": "monochrome",
-      "subtitle": "全色黑白・精細層次"
+      "subtitle": "全色黑白・精細層次",
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "",
@@ -2949,7 +2962,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "filmFamily": "monochrome",
-      "subtitle": "正色黑白・紅色深沉"
+      "subtitle": "正色黑白・紅色深沉",
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "",
@@ -3069,7 +3083,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "filmFamily": "monochrome",
-      "subtitle": "延伸紅感・明亮紅色"
+      "subtitle": "延伸紅感・明亮紅色",
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "",
@@ -3187,7 +3202,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "filmFamily": "monochrome",
-      "subtitle": "紅外線意象・亮葉深空"
+      "subtitle": "紅外線意象・亮葉深空",
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "",
@@ -3307,7 +3323,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "filmFamily": "creative",
-      "subtitle": "保留銀・深黑強反差"
+      "subtitle": "保留銀・深黑強反差",
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "",
@@ -3427,7 +3444,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "filmFamily": "creative",
-      "subtitle": "交叉沖洗・色彩交錯"
+      "subtitle": "交叉沖洗・色彩交錯",
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "",
@@ -3547,7 +3565,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "filmFamily": "negative",
-      "subtitle": "暖金日常・鮮明懷舊"
+      "subtitle": "暖金日常・鮮明懷舊",
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "",
@@ -3667,7 +3686,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "filmFamily": "cinema",
-      "subtitle": "鎢光夜景・亮部紅暈"
+      "subtitle": "鎢光夜景・亮部紅暈",
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "",
@@ -3906,7 +3926,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "filmFamily": "monochrome",
-      "subtitle": "高感黑白・粗顆粒柔階"
+      "subtitle": "高感黑白・粗顆粒柔階",
+      "supportsPushProcessing": true
     },
     {
       "mergedInto": "",
@@ -4612,7 +4633,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "filmFamily": "creative",
-      "subtitle": "綠轉紫・超現實變色"
+      "subtitle": "綠轉紫・超現實變色",
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -4734,7 +4756,8 @@
       "subtitle": "飽滿紅黃・沉穩綠色",
       "supportsScanner": true,
       "title": "Kodachrome 64",
-      "isReversal": true
+      "isReversal": true,
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -4855,7 +4878,8 @@
       "mergedInto": "",
       "subtitle": "清透粉彩・柔和膚色",
       "supportsScanner": true,
-      "title": "PRO 400H"
+      "title": "PRO 400H",
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -4976,7 +5000,8 @@
       "mergedInto": "",
       "subtitle": "鮮明日常・偏綠暗部",
       "supportsScanner": true,
-      "title": "Superia X-TRA 400"
+      "title": "Superia X-TRA 400",
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -5096,7 +5121,8 @@
       "mergedInto": "",
       "subtitle": "經典紀實・粗顆粒",
       "supportsScanner": true,
-      "title": "Tri-X 400"
+      "title": "Tri-X 400",
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -5216,7 +5242,8 @@
       "mergedInto": "",
       "subtitle": "極細黑白・紅色沉穩",
       "supportsScanner": true,
-      "title": "Neopan ACROS 100"
+      "title": "Neopan ACROS 100",
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -5338,7 +5365,8 @@
       "mergedInto": "",
       "subtitle": "高反差・亮部紅暈",
       "supportsScanner": true,
-      "title": "HARMAN Phoenix 200"
+      "title": "HARMAN Phoenix 200",
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -5459,7 +5487,8 @@
       "subtitle": "紅外假色・洋紅綠葉",
       "supportsScanner": true,
       "title": "Aerochrome",
-      "isReversal": true
+      "isReversal": true,
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -5580,7 +5609,8 @@
       "subtitle": "柔調反轉・自然膚色",
       "supportsScanner": true,
       "title": "Astia 100F",
-      "isReversal": true
+      "isReversal": true,
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -6181,7 +6211,8 @@
       "mergedInto": "",
       "subtitle": "忠實自然・細緻負片",
       "supportsScanner": true,
-      "title": "Reala 100"
+      "title": "Reala 100",
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -6301,7 +6332,8 @@
       "mergedInto": "",
       "subtitle": "黑白電影・扎實對比",
       "supportsScanner": true,
-      "title": "Double-X 5222"
+      "title": "Double-X 5222",
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -6421,7 +6453,8 @@
       "mergedInto": "",
       "subtitle": "平板顆粒・自然層次",
       "supportsScanner": true,
-      "title": "T-MAX 400"
+      "title": "T-MAX 400",
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -6543,7 +6576,8 @@
       "subtitle": "極濃反轉・豔紅深影",
       "supportsScanner": true,
       "title": "Velvia 100",
-      "isReversal": true
+      "isReversal": true,
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -6664,7 +6698,8 @@
       "mergedInto": "",
       "subtitle": "鎢光電影・濃郁通透",
       "supportsScanner": true,
-      "title": "ETERNA Vivid 160"
+      "title": "ETERNA Vivid 160",
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -6785,7 +6820,8 @@
       "mergedInto": "",
       "subtitle": "高感日常・粗顆粒",
       "supportsScanner": true,
-      "title": "Superia 1600"
+      "title": "Superia 1600",
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -6905,7 +6941,8 @@
       "mergedInto": "",
       "subtitle": "極細平板・銳利線條",
       "supportsScanner": true,
-      "title": "T-MAX 100"
+      "title": "T-MAX 100",
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -7026,7 +7063,8 @@
       "mergedInto": "",
       "subtitle": "日光電影・扎實暖膚",
       "supportsScanner": true,
-      "title": "VERITA 200D"
+      "title": "VERITA 200D",
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -7147,7 +7185,8 @@
       "subtitle": "電視新聞・樸素舊色",
       "supportsScanner": true,
       "title": "Ektachrome VNF 7239",
-      "isReversal": true
+      "isReversal": true,
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -7268,7 +7307,8 @@
       "mergedInto": "",
       "subtitle": "極豔負片・飽滿紅綠",
       "supportsScanner": true,
-      "title": "Agfa Ultra 100"
+      "title": "Agfa Ultra 100",
+      "supportsPushProcessing": true
     },
     {
       "adjustment": {
@@ -7389,7 +7429,8 @@
       "subtitle": "黑白幻燈・深黑強反差",
       "supportsScanner": true,
       "title": "Agfa Scala 200x",
-      "isReversal": true
+      "isReversal": true,
+      "supportsPushProcessing": true
     }
   ],
   "adjustmentVersion": 12,

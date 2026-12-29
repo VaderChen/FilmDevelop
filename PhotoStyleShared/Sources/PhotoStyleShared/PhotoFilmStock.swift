@@ -49,6 +49,13 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     var isMonochromeReversal: Bool { self == .filmScala200 }
     /// 成品就是正片：不經印相，也沒有負片片基可反解。
     public var isReversal: Bool { family == "reversal" || isMonochromeReversal }
+    /// 能否以增感或減感沖洗。即影即有、濕版、特藝彩色與反裝底片沒有對應的沖洗方式。
+    public var supportsPushProcessing: Bool {
+        switch self {
+        case .filmPolaroidSX70, .filmCollodion, .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale: return false
+        default: return true
+        }
+    }
     public var palette: [String] { descriptor.palette.map { "#" + $0 } }
     public var defaultGrain: Double { descriptor.grain }
     /// 假色、歷史製程與原片各半會兩者皆非，因此以完整底片為起點；其餘沿用 50（底片與原片各半）。

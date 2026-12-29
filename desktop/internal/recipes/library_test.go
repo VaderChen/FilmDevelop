@@ -129,6 +129,11 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 			t.Errorf("%s 的正片標記為 %v", id, reversal)
 		}
 		delete(style, "isReversal")
+		unsupported := map[string]bool{"filmPolaroidSX70": true, "filmCollodion": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmRedscale": true}
+		if push := style["supportsPushProcessing"] == true; push != (family != "" && family != "camera" && !unsupported[id]) {
+			t.Errorf("%s 的增感標記為 %v", id, push)
+		}
+		delete(style, "supportsPushProcessing")
 		var expected any
 		if family != "" && family != "camera" && id != "filmInfrared400" {
 			expected = float64(100)

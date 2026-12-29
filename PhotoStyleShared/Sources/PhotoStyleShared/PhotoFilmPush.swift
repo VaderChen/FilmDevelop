@@ -1,0 +1,41 @@
+import Foundation
+import simd
+
+/// 增感／減感沖洗：以較高或較低的感光度拍攝，再延長或縮短顯影。
+///
+/// 增感 n 級代表底片少曝光 n 級。延長顯影只能追回一部分感度，因此中灰落在曲線較低的位置、暗部細節變少；
+/// 直線段的斜率增加，反差與顆粒隨之變大。沖印會把中灰調回原位，掃描器與相紙則維持原本的設定，
+/// 所以反差的變化會留在成品上。原廠的分層顆粒曲線在中灰下 3 級內幾乎不變，不另外增加顆粒。
+///
+/// 各列依序為 −1、+1、+2、+3 級；欄為趾部與肩部的位移（EV，正值表示往亮部移動）、彎曲程度的倍率、直線段斜率的倍率。
+/// 0 級沒有變化，其間線性內插。
+enum PhotoFilmPush {
+    static let range = -1.0...3.0
+
+    static func table(_ stock: PhotoFilmStock) -> [SIMD4<Double>]? {
+        guard stock.supportsPushProcessing else { return nil }
+        // Agfa F-PF-D4 的 Pull 1、Push 1～3 四條曲線，以正片密度 0.745 為中灰，加權誤差為密度 0.007～0.056。
+        if stock.isMonochromeReversal {
+            return [.init(-0.63, -0.44, 0.54, 0.97), .init(0.57, 0.06, 1.32, 1.08), .init(0.51, 0.41, 2.20, 0.84), .init(0.84, 0.44, 2.20, 0.82)]
+        }
+        // 彩色反轉片只有文字說明（反差略增、最大密度下降），沒有公布曲線，以下為設計值。
+        if stock.isReversal {
+            return [.init(-0.20, 0, 0.92, 0.99), .init(0.20, 0, 1.08, 1.01), .init(0.40, 0.05, 1.18, 1.00), .init(0.60, 0.10, 1.30, 0.98)]
+        }
+        // Tri-X 400（F-4017）與 T-MAX 400（F-4043）各顯影時間的曲線，依原廠增感時間表換成級數後平均。
+        // Kodak 建議 +1 級不延長顯影；這裡取 0 與 +2 級的中間，與延長顯影的一般做法一致。
+        if stock.isMonochrome {
+            return [.init(-0.43, -0.25, 0.88, 0.87), .init(0.76, 0.50, 1.12, 1.08), .init(1.51, 1.00, 1.25, 1.15), .init(2.27, 1.50, 1.42, 1.25)]
+        }
+        // Portra 800（E-4040）的 EI 800、1600、3200 三組曲線，取三層平均；−1 級沿用黑白底片，+3 級為外推。
+        return [.init(-0.43, -0.25, 0.95, 0.87), .init(0.61, 0.24, 0.95, 1.20), .init(1.55, 0.80, 0.88, 1.29), .init(2.50, 1.50, 0.85, 1.36)]
+    }
+
+    static func change(_ stock: PhotoFilmStock, stops: Double) -> SIMD4<Double>? {
+        let stops = min(range.upperBound, max(range.lowerBound, stops))
+        guard stops != 0, let rows = table(stock) else { return nil }
+        let normal = SIMD4<Double>(0, 0, 1, 1), nodes = [rows[0], normal] + rows[1...]
+        let position = stops + 1, index = min(nodes.count - 2, Int(position))
+        return nodes[index] + (nodes[index + 1] - nodes[index]) * (position - Double(index))
+    }
+}

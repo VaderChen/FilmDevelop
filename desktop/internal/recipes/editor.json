@@ -251,6 +251,10 @@
       "filmEffects",
       "film_grain"
     ],
+    "pushProcessing" : [
+      "filmEffects",
+      "push_processing"
+    ],
     "layerResponse" : [
       "filmEffects",
       "layer_response"
@@ -815,6 +819,12 @@
       "description" : "依 24 色卡的實測反射率修正各感光層的曝光，讓紅色不偏橘、膚色更準；有原廠特性曲線的底片，亮部與暗部的層次也依曲線呈現。中灰不變，0 為校正前的樣貌。",
       "maximum" : 100,
       "minimum" : 0,
+      "type" : "number"
+    },
+    "pushProcessing" : {
+      "description" : "以較高（正）或較低（負）的感光度拍攝，再延長或縮短顯影。增感使反差與顆粒增加、暗部細節減少，減感相反；中灰亮度不變。負片依 Kodak Portra 800、Tri-X 400 與 T-MAX 400 的原廠曲線，黑白幻燈片依 Agfa Scala；彩色反轉片沒有公布曲線，為估計值。即影即有、濕版、特藝彩色與反裝底片不適用。",
+      "maximum" : 3,
+      "minimum" : -1,
       "type" : "number"
     },
     "filmGrain" : {

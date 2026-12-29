@@ -187,6 +187,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
     public var filmSharpness: Double?
     /// 彩色底片三層獨立、黑白底片隨銀密度增加的顆粒，見 PhotoFilmGrain；nil 與 0 為原本的顆粒，未使用時不寫入配方。
     public var filmGrain: Double?
+    /// 增感（正）或減感（負）沖洗的級數，見 PhotoFilmPush；nil 與 0 為正常沖洗，未使用時不寫入配方。
+    public var pushProcessing: Double?
     public var emulsionMTF: Double
     public var paperScatter: Double
     public var paperWhite: Double
@@ -212,6 +214,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         layerCalibration = other.layerCalibration
         filmSharpness = other.filmSharpness
         filmGrain = other.filmGrain
+        pushProcessing = other.pushProcessing
         halationRing = other.halationRing
         tonerAmount = other.tonerAmount
         printToner = other.printToner
@@ -236,6 +239,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         layerCalibration: Double? = nil,
         filmSharpness: Double? = nil,
         filmGrain: Double? = nil,
+        pushProcessing: Double? = nil,
         emulsionMTF: Double = 0,
         paperScatter: Double = 0,
         paperWhite: Double = 100,
@@ -300,6 +304,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         self.layerCalibration = layerCalibration
         self.filmSharpness = filmSharpness
         self.filmGrain = filmGrain
+        self.pushProcessing = pushProcessing
         self.emulsionMTF = emulsionMTF
         self.paperScatter = paperScatter
         self.paperWhite = paperWhite
@@ -371,6 +376,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             layerCalibration: layerCalibration.map { bound($0, 0...100, 0) },
             filmSharpness: filmSharpness.map { bound($0, 0...100, 0) },
             filmGrain: filmGrain.map { bound($0, 0...100, 0) },
+            pushProcessing: pushProcessing.map { bound($0, PhotoFilmPush.range, 0) },
             emulsionMTF: bound(emulsionMTF, 0...100, 0),
             paperScatter: bound(paperScatter, 0...100, 0),
             paperWhite: bound(paperWhite, 80...100, 100),
@@ -438,6 +444,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         case layerCalibration = "layer_calibration"
         case filmSharpness = "film_sharpness"
         case filmGrain = "film_grain"
+        case pushProcessing = "push_processing"
         case emulsionMTF = "emulsion_mtf"
         case paperScatter = "paper_scatter"
         case paperWhite = "paper_white"
@@ -514,6 +521,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             layerCalibration: try values.decodeIfPresent(Double.self, forKey: .layerCalibration),
             filmSharpness: try values.decodeIfPresent(Double.self, forKey: .filmSharpness),
             filmGrain: try values.decodeIfPresent(Double.self, forKey: .filmGrain),
+            pushProcessing: try values.decodeIfPresent(Double.self, forKey: .pushProcessing),
             emulsionMTF: try values.decodeIfPresent(Double.self, forKey: .emulsionMTF) ?? 0,
             paperScatter: try values.decodeIfPresent(Double.self, forKey: .paperScatter) ?? 0,
             paperWhite: try values.decodeIfPresent(Double.self, forKey: .paperWhite) ?? 100,

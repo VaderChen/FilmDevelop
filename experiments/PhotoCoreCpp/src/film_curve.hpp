@@ -1,6 +1,6 @@
 #pragma once
 #include "film_internal.hpp"
-// 顯影曲線與掃描校準；與 PhotoFilmSpectralProfile.swift 的 density、calibrated、reversalShift、
+// 顯影曲線與掃描校準；與 PhotoFilmSpectralProfile.swift 的 density、calibrated、pushed、reversalShift、
 // referencePrintExposure 以及 PhotoFilmScanner.swift 的 calibration 同步。
 namespace photocore::film_cpu {
 inline double density(double ev, const Curve &c) {
@@ -13,19 +13,42 @@ struct FilmCurve {
     double shift;
     // 掃描與印相時扣除片基的比例。
     double subtraction = 0;
+    // 增感／減感時掃描器與相紙仍依據的正常斜率；0 表示正常沖洗。
+    double normal_slope = 0;
 };
+inline double middle_slope(const Curve &c) { return std::max(1e-4, (density(.001, c) - density(-.001, c)) / .002); }
 // 感光層校正同時由藝術曲線內插到原廠曲線；0 或沒有原廠資料時與校正前完全相同。
 inline FilmCurve film_curve(const Effects &e, const Profile &p) {
     const double amount = std::min(1., e.get("layer_calibration") / 100);
     FilmCurve result{p.curve, p.gain, p.shift};
-    if (!(amount > 0) || !(p.measured[3] > 0))
+    const double stops = p.push.empty() ? 0 : e.get("push_processing", 0, -1, 3);
+    const bool calibrating = amount > 0 && p.measured[3] > 0;
+    if (!calibrating && stops == 0)
         return result;
-    for (std::size_t k = 0; k < 4; ++k)
-        result.curve[k] += (p.measured[k] - p.curve[k]) * amount;
-    if (!p.reversal) {
-        result.subtraction = amount;
-    } else {
-        result.gain = p.gain + (V(1) - p.gain) * amount;
+    if (calibrating) {
+        for (std::size_t k = 0; k < 4; ++k)
+            result.curve[k] += (p.measured[k] - p.curve[k]) * amount;
+        if (p.reversal)
+            result.gain = p.gain + (V(1) - p.gain) * amount;
+        else
+            result.subtraction = amount;
+    }
+    if (stops != 0) {
+        const Curve normal{0, 0, 1, 1};
+        const std::array<Curve, 5> nodes{p.push[0], normal, p.push[1], p.push[2], p.push[3]};
+        const double position = stops + 1;
+        const std::size_t index = std::min<std::size_t>(3, std::size_t(position));
+        Curve change;
+        for (std::size_t k = 0; k < 4; ++k)
+            change[k] = nodes[index][k] + (nodes[index + 1][k] - nodes[index][k]) * (position - double(index));
+        const double span = result.curve[1] - result.curve[0];
+        result.normal_slope = middle_slope(result.curve);
+        result.curve[0] += change[0];
+        result.curve[1] += change[1];
+        result.curve[2] *= change[2];
+        result.curve[3] *= change[3] * (result.curve[1] - result.curve[0]) / span;
+    }
+    if (p.reversal) {
         // 中灰的穿透率固定為 18%。
         const double target = result.curve[3] + std::log10(.18);
         double low = -30, high = 30;
@@ -78,7 +101,7 @@ inline FilmDensities film_densities(const FilmCurve &film, const Profile &p, con
                 result.reference += print_sensitivity[k] * std::pow(10., -(p.middle + p.base[k]));
         }
     }
-    if (!(film.subtraction > 0))
+    if (!(film.subtraction > 0) && (p.reversal || !(film.normal_slope > 0)))
         return result;
     const auto &light = db.lights.at(illuminant);
     CalibrationData &cal = result.scan;
@@ -103,7 +126,7 @@ inline FilmDensities film_densities(const FilmCurve &film, const Profile &p, con
         if (std::abs(determinant) > 1e-8)
             cal.inverse = {co0 / determinant, cross(column[2], column[0]) / determinant, cross(column[0], column[1]) / determinant};
     }
-    cal.slope = std::max(1e-4, (density(.001, film.curve) - density(-.001, film.curve)) / .002);
+    cal.slope = film.normal_slope > 0 ? film.normal_slope : middle_slope(film.curve);
     result.black = film.subtraction * std::pow(2., -middle / cal.slope);
     result.reference = V();
     for (std::size_t k = 0; k < 13; ++k)

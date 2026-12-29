@@ -144,3 +144,32 @@ func TestMeasuredPrintMaterials(t *testing.T) {
 		}
 	}
 }
+
+// 增感／減感：既有配方不加欄位，可設定的範圍為 -1 至 3 級，恢復預設後回到正常沖洗。
+func TestPushProcessing(t *testing.T) {
+	library, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	recipe, err := library.Default("filmTriX400")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(recipe.Adjustment), "push_processing") {
+		t.Fatal("正常沖洗不應寫入配方")
+	}
+	change := func(value string) (contract.Recipe, error) {
+		return library.Edit(contract.EditorRequest{Recipe: recipe, Changes: json.RawMessage(`[{"key":"pushProcessing","value":` + value + `}]`)})
+	}
+	for _, value := range []string{"-1", "1.5", "3"} {
+		edited, err := change(value)
+		if err != nil || !strings.Contains(string(edited.Adjustment), `"push_processing":`+value) {
+			t.Fatal("增感未寫入配方", value, err)
+		}
+	}
+	for _, value := range []string{"-2", "4", `"2"`} {
+		if _, err := change(value); err == nil {
+			t.Fatal("超出範圍的增感被接受", value)
+		}
+	}
+}

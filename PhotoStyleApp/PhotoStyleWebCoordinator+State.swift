@@ -150,6 +150,7 @@ extension PhotoStyleWebCoordinator {
             "isFilmStock": style.isLibraryLook,
             "filmFamily": style.libraryFamily,
             "isReversal": style.filmStock?.isReversal ?? false,
+            "supportsPushProcessing": style.filmStock?.supportsPushProcessing ?? false,
             "filmFamilyTitle": style == .original ? "原始影像" : (style.libraryFamilyTitle),
             "filmAlgorithm": style.libraryAlgorithm,
             "prompt": stylePromptStore.prompt(for: style, language: promptLanguage),
