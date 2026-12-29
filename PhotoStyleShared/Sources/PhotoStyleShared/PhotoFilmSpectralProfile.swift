@@ -36,6 +36,8 @@ struct PhotoFilmSpectralProfile: Sendable {
     var negativeDyes: [SIMD3<Double>] = []
     var printSensitivity: [SIMD3<Double>] = []
     var printDyes: [SIMD3<Double>] = []
+    /// 原廠相紙的特性曲線；nil 為藝術相紙。
+    var printCurve: PhotoFilmPrintMaterial.Curve?
     var baseDensity: [Double] = []
 
     /// A partition of unity supplies a nonnegative radiance shape. Its amplitude
@@ -365,6 +367,23 @@ struct PhotoFilmSpectralProfile: Sendable {
         return result
     }
 
+    /// 換成原廠相紙的感光層、染料與曲線；黑白片印在黑白相紙上，只有曲線不同。
+    func printed(on effects: PhotoFilmEffects) -> Self {
+        guard effects.scannerProfile == .off, !reversal else { return self }
+        var result = self
+        switch effects.paperProfile {
+        case .reference, .glossy, .matte, .warmFiber: return self
+        case .professional where monochrome:
+            result.printCurve = PhotoFilmPrintMaterial.multigradeCurve
+        case .professional, .cinema:
+            let material = effects.paperProfile == .cinema ? PhotoFilmPrintMaterial.print2383 : .endura
+            result.printSensitivity = material.sensitivity
+            result.printDyes = material.dyes
+            result.printCurve = material.curve
+        }
+        return result
+    }
+
     var reversalShift: Double {
         guard reversal else { return 0 }
         let target = maxDensity + log10(0.18)
@@ -456,7 +475,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         var baseline = effects
         baseline.clearPrintExposure()
         baseline.printContrast = 50
-        let rgb = calibrated(effects.layerCalibration ?? 0).referenceBaselineRGB(exposed, effects: baseline, strength: strength, neighboringExposure: neighboringExposure, neighboringRelease: neighboringRelease)
+        let rgb = calibrated(effects.layerCalibration ?? 0).printed(on: effects).referenceBaselineRGB(exposed, effects: baseline, strength: strength, neighboringExposure: neighboringExposure, neighboringRelease: neighboringRelease)
         let contrast = pow(2, (effects.printContrast - 50) / 50)
         let contrasted = SIMD3<Double>((0..<3).map { 0.18 * pow(max(rgb[$0], 0) / 0.18, contrast) })
         // 單像素參考涵蓋紙白；紙基散射與乳劑 PSF 需用影像測試驗證。
@@ -486,7 +505,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         h = PhotoFilmLayerMapping(stock).apply(h, rgb: rgb)
         let curves = PhotoFilmMaterialProcessor.layerCurves(self, amount: effects.layerResponse)
         let loss = PhotoFilmMaterialProcessor.reciprocityLoss(self, effects: effects)
-        let paper = PhotoFilmMaterialProcessor.paper(self, effects: effects)
+        let paper = PhotoFilmMaterialProcessor.paper(self, effects: effects), tail = PhotoFilmMaterialProcessor.paperTail(self, effects: effects)
         let weights = SIMD3<Double>(0.2126, 0.7152, 0.0722)
         let extraSilver = effects.silverRetention / 100
         func layerDensity(_ ev: Double, _ curve: SIMD4<Double>) -> Double {
@@ -540,6 +559,7 @@ struct PhotoFilmSpectralProfile: Sendable {
                 // Output compensation has the opposite sign to physical paper exposure.
                 ev -= effects.printExposure
                 d[c] = paper.y / (1 + exp(-(ev * paper.x * contrast + paper.z)))
+                if tail.z > 0 { d[c] += tail.z * (paper.y / (1 + exp(-(ev * tail.x * contrast + tail.y))) - d[c]) }
             }
             let silver = retainedSilver * simd_dot(d, .init(0.2126, 0.7152, 0.0722))
             d += silver

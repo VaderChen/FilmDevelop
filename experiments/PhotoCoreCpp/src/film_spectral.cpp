@@ -130,8 +130,9 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     const double correction = e.get("scan_density_correction", 100) / 100,
                  flare = std::pow(e.get("scan_flare") / 100, 2) * .005;
     const FilmCurve film = film_curve(e, p);
+    const PrintPaper printing = print_paper(e, p, db);
     const FilmDensities densities = film_densities(film, p, db, e.text("scanner_illuminant", "reference"),
-                                                   e.text("print_illuminant", "reference"));
+                                                   e.text("print_illuminant", "reference"), printing);
     const CalibrationData &cal = densities.scan;
     const double signature = p.reversal ? 1.35 : (p.family == "cinema" ? .65 : 1);
     const double layerAmount = p.mono ? 0 : e.get("layer_response") / 100;
@@ -142,24 +143,9 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                      film.curve[1] + shoulder[c] * signature * layerAmount,
                      film.curve[2] * (1 + bend[c] * signature * layerAmount), film.curve[3]};
     }
-    Curve paper = p.paper;
+    const PaperCurve papers = paper_curve(e, p, db, printing, densities.print_gamma);
+    const Curve &paper = papers.first;
     const std::string paperProfile = e.text("paper_profile", "reference");
-    if (!scanning && !p.reversal) {
-        if (paperProfile == "glossy") {
-            paper[0] = 1.12;
-            paper[1] = 2.8;
-        } else if (paperProfile == "matte") {
-            paper[0] = .88;
-            paper[1] = 2.05;
-        } else if (paperProfile == "warmFiber") {
-            paper[0] = .96;
-            paper[1] = 2.3;
-        } else if (paperProfile != "reference")
-            throw std::invalid_argument("未知紙材");
-        paper[1] = std::clamp(paper[1] + e.get("paper_density_offset", 0, -1, 1), 1., 4.);
-    }
-    const double ratio = -std::log10(.18) / paper[1];
-    paper[2] = std::log(ratio / (1 - ratio));
     const double seconds = e.get("exposure_seconds", 1, .0001, 3600);
     const double baseLoss = e.get("reciprocity_amount") / 100 *
                             (.12 * std::max(0., std::log2(std::max(1., seconds))) +
@@ -200,7 +186,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     std::array<V, 13> printSensor;
     V white;
     for (std::size_t k = 0; k < 13; ++k) {
-        printSensor[k] = p.print_sensitivity[k] * printLight[k];
+        printSensor[k] = printing.sensitivity(p)[k] * printLight[k];
         white += scanSensor[k];
     }
     const double baseDensity = density(film.shift, film.curve);
@@ -341,6 +327,9 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                               log2(max((exposure - densities.print_black) / (V(1) - densities.print_black), 1e-4));
                 }
                 d = paper[1] / (1 + exp(-(printEV * paper[0] + paper[2])));
+                // 原廠相紙由快、慢兩種乳劑相加而成。
+                if (papers.tail.z > 0)
+                    d += papers.tail.z * (paper[1] / (1 + exp(-(printEV * papers.tail.x + papers.tail.y))) - d);
                 d += paper[3] * dot(d, w);
             }
             if (p.mono)
@@ -348,7 +337,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
             else {
                 Bands exponent;
                 for (std::size_t k = 0; k < 13; ++k)
-                    exponent[k] = -2.302585092994046 * dot(p.reversal ? p.negative[k] : p.print_dyes[k], d);
+                    exponent[k] = -2.302585092994046 * dot(p.reversal ? p.negative[k] : printing.dyes(p)[k], d);
                 const Bands transmitted = transmittance(exponent);
                 V signal;
                 for (std::size_t k = 0; k < 13; ++k)

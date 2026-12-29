@@ -25,8 +25,15 @@ import simd
                 "shift":p.reversalShift,"middleDensity":p.density(0),"scannerChroma":p.scannerChroma,
                 "gain":v(p.layerGain),"ev":v(p.layerEV),"sensitivity":p.sensitivity.map(v),"calibratedSensitivity":p.calibratedSensitivity.map(v),"layerMapping":PhotoFilmLayerMapping(p.stock).rawValue,"negativeDyes":p.negativeDyes.map(v),
                 "printSensitivity":p.printSensitivity.map(v),"printDyes":p.printDyes.map(v),"baseDensity":p.baseDensity,
-                "referencePrintExposure":v(p.referencePrintExposure),"defaults":try object(p.stock.defaultEffects)]
+                "referencePrintExposure":v(p.referencePrintExposure),"negativeGamma":PhotoFilmPrintMaterial.negativeGamma(p.stock),"defaults":try object(p.stock.defaultEffects)]
             if let c=p.measuredCurve { item["measuredCurve"]=[c.x,c.y,c.z,c.w] }
+            if !p.reversal && !p.monochrome {
+                // 未使用原廠曲線時的印相基準；校正後由執行期重算。
+                item["materialReferences"]=Dictionary(uniqueKeysWithValues:[PhotoFilmEffects.PaperProfile.professional,.cinema].map { paper in
+                    var e=PhotoFilmEffects.neutral; e.scannerProfile = .off; e.paperProfile=paper
+                    return (paper.rawValue,v(p.printed(on:e).referencePrintExposure))
+                })
+            }
             var calibrations:[String:Any] = [:]
             for light in lights {
                 let cal=PhotoFilmScanner.calibration(p,light:PhotoFilmIllumination.spectrum(light,wavelengths:PhotoFilmSpectralProfile.wavelengths))
@@ -50,6 +57,9 @@ import simd
             let matrix=light == .reference ? matrix_identity_double3x3 : PhotoFilmSpectralProfile.scannerToRGB*response
             matrices[light.rawValue]=["forward":rows(matrix),"inverse":rows(matrix.inverse)]
         }
+        func curve(_ c: PhotoFilmPrintMaterial.Curve) -> [Double] { [c.maximum,c.share,c.first.x,c.first.y,c.second.x,c.second.y] }
+        func material(_ m: PhotoFilmPrintMaterial) -> [String:Any] { ["sensitivity":m.sensitivity.map(v),"dyes":m.dyes.map(v),"curve":curve(m.curve)] }
+        let materials:[String:Any]=["professional":material(.endura),"cinema":material(.print2383),"monochromeCurve":curve(PhotoFilmPrintMaterial.multigradeCurve),"renderedContrast":PhotoFilmPrintMaterial.renderedContrast]
         var filters:[String:Any]=[:], scanners:[String:Any]=[:]
         for filter in PhotoFilmEffects.MonochromeFilter.allCases { filters[filter.rawValue]=PhotoFilmSpectralProfile.wavelengths.map { PhotoFilmSpectralProfile.filterTransmission(filter,wavelength:$0) } }
         for profile in PhotoFilmEffects.ScannerProfile.allCases {
@@ -57,7 +67,7 @@ import simd
             scanners[profile.rawValue]=["rendering":[s.x,s.y,s.z,s.w],"warmth":[w.x,w.y]]
         }
         try save(["schema":1,"dimension":PhotoFilmSpectralTable.dimension,"profiles":profiles,"lights":spectra,"lightMatrices":matrices,
-            "filters":filters,"scanners":scanners,"scanner":PhotoFilmSpectralProfile.scanner.map(v),"scannerToRGB":rows(PhotoFilmSpectralProfile.scannerToRGB),
+            "filters":filters,"scanners":scanners,"printMaterials":materials,"scanner":PhotoFilmSpectralProfile.scanner.map(v),"scannerToRGB":rows(PhotoFilmSpectralProfile.scannerToRGB),
             "table_sha256":hash(PhotoFilmSpectralTable.data),"provenance":PhotoFilmSpectralProfile.provenance],root.appendingPathComponent("film-profiles.json"))
         try PhotoFilmSpectralTable.data.write(to:root.appendingPathComponent("spectral-table.f32"))
         print("已匯出 \(profiles.count) 種底片常數、光源、掃描器校準與 FP32 光譜表")

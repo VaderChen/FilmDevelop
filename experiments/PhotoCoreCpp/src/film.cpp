@@ -70,7 +70,8 @@ Image FilmProcessor::process(Image source, const std::string &path,
     const auto origin = e.text("scanner_source", "film"), paper = e.text("paper_profile", "reference");
     if (origin != "film" && origin != "paper")
         throw std::invalid_argument("未知掃描來源");
-    if (paper != "reference" && paper != "glossy" && paper != "matte" && paper != "warmFiber")
+    if (paper != "reference" && paper != "glossy" && paper != "matte" && paper != "warmFiber" &&
+        paper != "professional" && paper != "cinema")
         throw std::invalid_argument("未知紙材");
     const double strength = number(recipe, "strength", 1, 0, 1);
     auto image = develop(std::move(source), e, strength, stage);

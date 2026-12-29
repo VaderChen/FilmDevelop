@@ -44,6 +44,11 @@ struct CalibrationData {
     Matrix inverse;
     double slope;
 };
+// 原廠相紙：慢、快兩種乳劑相加的曲線（上限、比例、兩組斜率與中心）、感光層與染料。
+struct PrintMaterial {
+    std::array<double, 6> curve{};
+    std::array<V, 13> sensitivity{}, dyes{};
+};
 struct Profile {
     bool mono = false, reversal = false;
     std::string id, family;
@@ -56,6 +61,9 @@ struct Profile {
     int mapping = 0;
     std::array<V, 13> sensitivity{}, calibrated{}, negative{}, print_sensitivity{}, print_dyes{};
     std::array<double, 13> base{};
+    // 負片在中灰的真實反差，以及印到各原廠相紙時的中灰基準。
+    double negative_gamma = .55;
+    std::map<std::string, V> material_references;
     std::vector<double> character;
     std::map<std::string, CalibrationData> calibrations;
     Json defaults;
@@ -87,6 +95,9 @@ struct Database {
     std::map<std::string, std::array<double, 13>> lights, filters;
     std::map<std::string, std::pair<Matrix, Matrix>> light_matrices;
     std::map<std::string, std::vector<double>> scanner_styles;
+    std::map<std::string, PrintMaterial> print_materials;
+    std::array<double, 6> monochrome_paper{};
+    double rendered_contrast = 1;
     std::array<V, 13> scanner{};
     Matrix scanner_rows;
     int dimension = 0;

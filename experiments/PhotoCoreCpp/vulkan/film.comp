@@ -12,7 +12,8 @@
 // layer density[283:286]、layer curves[286:298]、density/coupler/correction/flare/contrast[298:303]、
 // calibration base/middle/inverse/slope[303:319]、LUT dimension[319]、silver[320]、reference[321:324]、
 // 層間效應強度[324:327]、只輸出釋放量[327]（C 為擴散後的釋放量）、掃描扣除的片基[328]、
-// 印相扣除的片基[329:332]、相紙每級曝光[332]。
+// 印相扣除的片基[329:332]、相紙每級曝光[332]、
+// 原廠相紙的第二種乳劑（斜率、偏移、比例）[333:336]。
 layout(local_size_x = 64) in;
 layout(std430, binding = 0) readonly buffer InA { vec4 a[]; };
 layout(std430, binding = 1) readonly buffer InB { vec4 b[]; };
@@ -360,6 +361,8 @@ vec4 spectral(vec4 px, uint i) {
             if (p[329] > 0)
                 pe = -p[332] * log2(max((exp2(-pe / p[332]) - pv(329)) / (1 - pv(329)), vec3(1e-4)));
             d = p[9] / (1 + exp(-(pe * p[8] + p[10])));
+            if (p[335] > 0)
+                d += p[335] * (p[9] / (1 + exp(-(pe * p[333] + p[334]))) - d);
             d += p[11] * dot(d, W);
         }
         if (p[0] != 0)

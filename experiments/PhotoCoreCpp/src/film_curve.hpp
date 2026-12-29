@@ -37,6 +37,21 @@ inline FilmCurve film_curve(const Effects &e, const Profile &p) {
     }
     return result;
 }
+// 原廠相紙的設定；沒有使用時 active 為 false，彩色材料才有感光層與染料。
+struct PrintPaper {
+    bool active = false;
+    const PrintMaterial *material = nullptr;
+    std::string id;
+    const std::array<V, 13> &sensitivity(const Profile &p) const { return material ? material->sensitivity : p.print_sensitivity; }
+    const std::array<V, 13> &dyes(const Profile &p) const { return material ? material->dyes : p.print_dyes; }
+};
+inline PrintPaper print_paper(const Effects &e, const Profile &p, const Database &db) {
+    const std::string id = e.text("paper_profile", "reference");
+    if (p.reversal || e.text("scanner_profile", "off") != "off" || (id != "professional" && id != "cinema"))
+        return {};
+    // 黑白片的專業沖印使用黑白相紙，只有曲線不同。
+    return {true, p.mono && id == "professional" ? nullptr : &db.print_materials.at(id), id};
+}
 // 隨曲線改變的掃描與印相基準；未校正時直接採用匯出的數值。
 struct FilmDensities {
     CalibrationData scan;
@@ -49,8 +64,20 @@ struct FilmDensities {
     double print_gamma = 1;
 };
 inline FilmDensities film_densities(const FilmCurve &film, const Profile &p, const Database &db, const std::string &illuminant,
-                                     const std::string &print_illuminant) {
+                                     const std::string &print_illuminant, const PrintPaper &printing) {
     FilmDensities result{p.calibrations.at(illuminant), p.middle, p.reference};
+    result.print_gamma = std::max(1e-4, result.scan.slope) * std::log2(10.);
+    const auto &print_sensitivity = printing.sensitivity(p);
+    if (printing.material) {
+        const auto found = p.material_references.find(printing.id);
+        if (found != p.material_references.end()) {
+            result.reference = found->second;
+        } else {
+            result.reference = V();
+            for (std::size_t k = 0; k < 13; ++k)
+                result.reference += print_sensitivity[k] * std::pow(10., -(p.middle + p.base[k]));
+        }
+    }
     if (!(film.subtraction > 0))
         return result;
     const auto &light = db.lights.at(illuminant);
@@ -80,14 +107,58 @@ inline FilmDensities film_densities(const FilmCurve &film, const Profile &p, con
     result.black = film.subtraction * std::pow(2., -middle / cal.slope);
     result.reference = V();
     for (std::size_t k = 0; k < 13; ++k)
-        result.reference += p.print_sensitivity[k] * std::pow(10., -(middle + p.base[k]));
+        result.reference += print_sensitivity[k] * std::pow(10., -(middle + p.base[k]));
     V base;
     const auto &print_light = db.lights.at(print_illuminant);
     for (std::size_t k = 0; k < 13; ++k)
-        base += p.print_sensitivity[k] * (print_light[k] * std::pow(10., -p.base[k]));
+        base += print_sensitivity[k] * (print_light[k] * std::pow(10., -p.base[k]));
     result.print_gamma = cal.slope * std::log2(10.);
     for (int c = 0; c < 3; ++c)
         result.print_black[c] = film.subtraction * std::min(.9, std::pow(base[c] / result.reference[c], -1 / result.print_gamma));
+    return result;
+}
+// 相紙曲線：第一段沿用斜率、上限、偏移、銀密度；第二段為原廠相紙的另一種乳劑（斜率、偏移、比例）。
+struct PaperCurve {
+    Curve first;
+    V tail{};
+};
+inline PaperCurve paper_curve(const Effects &e, const Profile &p, const Database &db, const PrintPaper &printing, double print_gamma) {
+    PaperCurve result{p.paper};
+    Curve &paper = result.first;
+    const double offset = e.get("paper_density_offset", 0, -1, 1);
+    if (printing.active) {
+        const auto &c = printing.material ? printing.material->curve : db.monochrome_paper;
+        const double maximum = std::clamp(c[0] + offset, 1., 4.5), target = -std::log10(.18) * c[0] / maximum;
+        const auto value = [&](double ev) {
+            return c[0] * (c[1] / (1 + std::exp(-c[2] * (ev - c[3]))) + (1 - c[1]) / (1 + std::exp(-c[4] * (ev - c[5]))));
+        };
+        double low = -20, high = 20;
+        for (int i = 0; i < 64; ++i) {
+            const double middle = (low + high) / 2;
+            (value(middle) < target ? low : high) = middle;
+        }
+        const double shift = (low + high) / 2, ratio = p.negative_gamma / (print_gamma * db.rendered_contrast);
+        paper = {c[2] * ratio, maximum, c[2] * (shift - c[3]), p.paper[3]};
+        result.tail = V(c[4] * ratio, c[4] * (shift - c[5]), 1 - c[1]);
+        return result;
+    }
+    if (e.text("scanner_profile", "off") == "off" && !p.reversal) {
+        const std::string profile = e.text("paper_profile", "reference");
+        if (profile == "glossy") {
+            paper[0] = 1.12;
+            paper[1] = 2.8;
+        } else if (profile == "matte") {
+            paper[0] = .88;
+            paper[1] = 2.05;
+        } else if (profile == "warmFiber") {
+            paper[0] = .96;
+            paper[1] = 2.3;
+        } else if (profile != "reference")
+            throw std::invalid_argument("未知紙材");
+        paper[1] = std::clamp(paper[1] + offset, 1., 4.);
+    }
+    const double ratio = -std::log10(.18) / paper[1];
+    paper[2] = std::log(ratio / (1 - ratio));
     return result;
 }
 } // namespace photocore::film_cpu

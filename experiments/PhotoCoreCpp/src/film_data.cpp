@@ -166,6 +166,19 @@ Database::Database(const std::string &folder) {
         filters[item.key()] = scalar13(item.value());
     for (const auto &item : json.at("lightMatrices").items())
         light_matrices[item.key()] = {matrix(item.value().at("forward")), matrix(item.value().at("inverse"))};
+    const auto paper_curve = [](const Json &j) {
+        const auto c = j.get<std::array<double, 6>>();
+        if (!(c[0] > 1) || !(c[1] > 0) || !(c[1] < 1) || !(c[2] > 0) || !(c[4] > 0))
+            throw std::runtime_error("原廠相紙曲線不合法");
+        return c;
+    };
+    const auto &materials = json.at("printMaterials");
+    for (const char *id : {"professional", "cinema"}) {
+        const auto &m = materials.at(id);
+        print_materials[id] = {paper_curve(m.at("curve")), v13(m.at("sensitivity")), v13(m.at("dyes"))};
+    }
+    monochrome_paper = paper_curve(materials.at("monochromeCurve"));
+    rendered_contrast = materials.at("renderedContrast");
     for (const auto &item : json.at("scanners").items()) {
         auto values = item.value().at("rendering").get<std::vector<double>>();
         auto warmth = item.value().at("warmth").get<std::vector<double>>();
@@ -203,6 +216,10 @@ Database::Database(const std::string &folder) {
         p.print_sensitivity = v13(j.at("printSensitivity"));
         p.print_dyes = v13(j.at("printDyes"));
         p.base = scalar13(j.at("baseDensity"));
+        p.negative_gamma = j.at("negativeGamma");
+        if (j.contains("materialReferences"))
+            for (const auto &reference : j.at("materialReferences").items())
+                p.material_references[reference.key()] = vec(reference.value());
         p.character = j.value("character", std::vector<double>{});
         p.defaults = j.at("defaults");
         for (const auto &cal : j.at("calibrations").items()) {

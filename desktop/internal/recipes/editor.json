@@ -888,11 +888,14 @@
       "type" : "number"
     },
     "paperProfile" : {
+      "description" : "相片材料：reference 底片預設、glossy 亮面、matte 霧面、warmFiber 暖調纖維為藝術設定；professional 模擬 Kodak Endura 彩色相紙（黑白片為 ILFORD Multigrade 纖維紙 2 號），cinema 模擬 Kodak 2383 電影拷貝片，兩者依原廠曲線、感光層與染料，黑白點與反差隨材料改變。反轉片不套用。",
       "enum" : [
         "reference",
         "glossy",
         "matte",
-        "warmFiber"
+        "warmFiber",
+        "professional",
+        "cinema"
       ],
       "type" : "string"
     },

@@ -60,11 +60,33 @@ public enum PhotoFilmMaterialProcessor {
             case .glossy: slope=1.12; maximum=2.8
             case .matte: slope=0.88; maximum=2.05
             case .warmFiber: slope=0.96; maximum=2.3
+            case .professional, .cinema: return measuredPaper(p,effects:e).0
             }
             maximum=min(4,max(1,maximum+e.paperDensityOffset))
         }
         let ratio = -log10(0.18)/maximum
         return .init(slope,maximum,log(ratio/(1-ratio)),p.retainedSilver)
+    }
+
+    /// 原廠相紙的第二種乳劑：斜率、偏移與比例；比例 0 表示只有單一 S 形曲線。
+    static func paperTail(_ p: PhotoFilmSpectralProfile, effects e: PhotoFilmEffects) -> SIMD3<Double> {
+        guard e.scannerProfile == .off, !p.reversal, p.printCurve != nil else { return .zero }
+        return measuredPaper(p,effects:e).1
+    }
+
+    /// 相紙曲線換成以模型的印相級數為單位；紙黑偏移只改上限，中灰密度固定。
+    private static func measuredPaper(_ p: PhotoFilmSpectralProfile, effects e: PhotoFilmEffects) -> (SIMD4<Double>, SIMD3<Double>) {
+        let curve=p.printCurve ?? PhotoFilmPrintMaterial.endura.curve
+        let maximum=min(4.5,max(1,curve.maximum+e.paperDensityOffset)), target = -log10(0.18)*curve.maximum/maximum
+        var low = -20.0, high = 20.0
+        for _ in 0..<64 {
+            let middle=(low+high)/2
+            if curve.density(middle)<target { low=middle } else { high=middle }
+        }
+        let shift=(low+high)/2
+        let ratio=PhotoFilmPrintMaterial.negativeGamma(p.stock)/(p.printGamma*PhotoFilmPrintMaterial.renderedContrast)
+        return (.init(curve.first.x*ratio,maximum,curve.first.x*(shift-curve.first.y),p.retainedSilver),
+                .init(curve.second.x*ratio,curve.second.x*(shift-curve.second.y),1-curve.share))
     }
 
     static func reciprocityLoss(_ p: PhotoFilmSpectralProfile, effects e: PhotoFilmEffects) -> SIMD3<Double> {

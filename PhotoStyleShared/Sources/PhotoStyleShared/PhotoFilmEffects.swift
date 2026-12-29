@@ -169,7 +169,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
     public var scanMidtoneWarmth: Double
     public var scanHighlightWarmth: Double
 
-    public enum PaperProfile: String, Codable, CaseIterable, Sendable { case reference, glossy, matte, warmFiber }
+    /// professional 與 cinema 依原廠資料表的曲線、感光層與染料印相，見 PhotoFilmPrintMaterial；其餘為藝術設定。
+    public enum PaperProfile: String, Codable, CaseIterable, Sendable { case reference, glossy, matte, warmFiber, professional, cinema }
     public var paperProfile: PaperProfile
     public var layerResponse: Double
     public var couplerAmount: Double

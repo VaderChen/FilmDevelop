@@ -226,7 +226,6 @@ window.PhotoLocalizationData = {
   "各感色層使用獨立暗部、斜率與高光曲線；0 保留原曲線。": ["Each color layer has independent shadow, slope and highlight curves; 0 preserves the original curves.", "各感色層の暗部・勾配・ハイライト曲線を個別に調整。0は元の曲線を維持します。", "각 감색층의 암부, 기울기, 명부 곡선을 개별 조정합니다. 0은 원래 곡선을 유지합니다."],
   "抑制劑影響鄰近區域的範圍，以畫面長邊百分比表示；需啟用色層抑制或層間效應。": ["Inhibitor spread as a percentage of the long image edge; requires layer inhibition or interimage effect.", "抑制剤が周囲に及ぶ範囲を画像長辺の割合で指定。色層抑制またはインターイメージ効果が必要です。", "억제제가 주변에 미치는 범위를 이미지 긴 변의 백분율로 지정합니다. 색층 억제 또는 층간 효과가 필요합니다."],
   "依虛擬曝光時間調整感度與色層響應；0 關閉。": ["Adjusts sensitivity and color-layer response using virtual exposure time; 0 disables it.", "仮想露光時間に応じて感度と色層応答を調整。0でオフ。", "가상 노출 시간에 따라 감도와 색층 반응을 조정합니다. 0은 끄기입니다."],
-  "紙材可用於光學印相及相片掃描；直接掃描底片與正片不套用。": ["Paper applies to optical printing and photo scanning, not direct film scanning.", "印画紙は光学プリントと写真スキャンに適用。フィルムの直接スキャンには適用しません。", "인화지는 광학 인화와 사진 스캔에 적용됩니다. 필름 직접 스캔에는 적용되지 않습니다."],
   "即影即有的暖色、較低印相密度與柔光。": ["Warm instant-film colors, lower print density and soft glow.", "インスタントフィルムの暖色、低めのプリント濃度と柔らかな光。", "즉석 필름의 따뜻한 색감, 낮은 인화 농도와 부드러운 빛."],
   "加重紅色感光的黑白雙曲線，讓紅色物體呈現較亮階調。": ["Red-sensitive black-and-white curves render red subjects lighter.", "赤への感度を高めた白黒曲線で、赤い被写体を明るく描写します。", "적색 감도를 높인 흑백 곡선으로 붉은 피사체를 밝게 표현합니다."],
   "提亮綠葉、壓暗藍天，強調明暗分離。": ["Lightens foliage and darkens blue skies for stronger tonal separation.", "緑の葉を明るく、青空を暗くして明暗を分離します。", "나뭇잎을 밝게, 푸른 하늘을 어둡게 하여 명암을 분리합니다."],
@@ -236,6 +235,10 @@ window.PhotoLocalizationData = {
 
   "Frontier SP500 模擬": ["Frontier SP500 simulation", "Frontier SP500 シミュレーション", "Frontier SP500 시뮬레이션"],
   "Noritsu HS-1800 模擬": ["Noritsu HS-1800 simulation", "Noritsu HS-1800 シミュレーション", "Noritsu HS-1800 시뮬레이션"],
+  "Kodak Endura 相紙模擬": ["Kodak Endura paper simulation", "Kodak Endura ペーパー シミュレーション", "Kodak Endura 인화지 시뮬레이션"],
+  "ILFORD Multigrade 纖維紙模擬": ["ILFORD Multigrade fiber paper simulation", "ILFORD Multigrade バライタ紙 シミュレーション", "ILFORD Multigrade 섬유 인화지 시뮬레이션"],
+  "Kodak 2383 電影拷貝模擬": ["Kodak 2383 print film simulation", "Kodak 2383 上映用プリント シミュレーション", "Kodak 2383 영화 프린트 필름 시뮬레이션"],
+  "紙材可用於光學印相及相片掃描；直接掃描底片與正片不套用。標示廠牌的材料依原廠曲線、感光層與染料模擬。": ["Paper applies to optical printing and photo scanning, not direct film scanning. Materials with a brand name are simulated from the manufacturer's curves, sensitivities and dyes.", "印画紙は光学プリントと写真スキャンに適用。フィルムの直接スキャンには適用しません。メーカー名付きの素材は、公表された特性曲線・感色層・色素に基づくシミュレーションです。", "인화지는 광학 인화와 사진 스캔에 적용됩니다. 필름 직접 스캔에는 적용되지 않습니다. 제조사 이름이 붙은 재료는 공개된 특성 곡선, 감색층, 염료를 바탕으로 시뮬레이션합니다."],
   "Flextight X5 模擬": ["Flextight X5 simulation", "Flextight X5 シミュレーション", "Flextight X5 시뮬레이션"],
   "Coolscan 9000 ED 模擬": ["Coolscan 9000 ED simulation", "Coolscan 9000 ED シミュレーション", "Coolscan 9000 ED 시뮬레이션"],
   "Epson V850 Pro 模擬": ["Epson V850 Pro simulation", "Epson V850 Pro シミュレーション", "Epson V850 Pro 시뮬레이션"],

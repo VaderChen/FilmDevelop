@@ -1703,7 +1703,7 @@
     var printRecipeControls = [];
     printRecipeControls.push(renderSelect(L.text("相片配方"), "printRecipe", matchedRecipe ? matchedRecipe.id : "", recipeOptions,
       disabled, L.text("配方只套用散射、紙白與紙黑密度，保留目前相片材料，可自由搭配。掃描來源設為相片，保留底掃開關與風格；反轉片不適用。")));
-    printRecipeControls.push(renderSelect(L.text("相片材料"), "paperProfile", value("paperProfile", "reference"), [{id:"reference",title:L.text("底片預設")},{id:"glossy",title:L.text("亮面印相")},{id:"matte",title:L.text("霧面印相")},{id:"warmFiber",title:L.text("暖調纖維紙") }], disabled, L.text("紙材可用於光學印相及相片掃描；直接掃描底片與正片不套用。")));
+    printRecipeControls.push(renderSelect(L.text("相片材料"), "paperProfile", value("paperProfile", "reference"), [{id:"reference",title:L.text("底片預設")},{id:"glossy",title:L.text("亮面印相")},{id:"matte",title:L.text("霧面印相")},{id:"warmFiber",title:L.text("暖調纖維紙")},{id:"professional",title:L.text(selected && selected.isMonochrome ? "ILFORD Multigrade 纖維紙模擬" : "Kodak Endura 相紙模擬")},{id:"cinema",title:L.text("Kodak 2383 電影拷貝模擬")}], disabled, L.text("紙材可用於光學印相及相片掃描；直接掃描底片與正片不套用。標示廠牌的材料依原廠曲線、感光層與染料模擬。")));
     printRecipeControls.push(renderRange(L.text("紙基散射"), "paperScatter", value("paperScatter", 0), 0, 100, 1, "", L.text("印相後的紙基散射會保留於相片掃描；直接掃描底片與正片不套用。"), disabled));
     printRecipeControls.push(renderRange(L.text("紙白反射率"), "paperWhite", value("paperWhite", 100), 80, 100, 1, "", L.text("光學印相紙白的相對反射率；100 不額外降低紙白。"), disabled));
     printRecipeControls.push(renderRange(L.text("紙黑密度偏移"), "paperDensityOffset", value("paperDensityOffset", 0), -1, 1, 0.01, "", L.text("調整相片材料最大密度；正值使紙黑更深，相片掃描也會保留此效果。"), disabled));

@@ -108,3 +108,35 @@ func TestLayerCalibrationKeepsSavedRecipes(t *testing.T) {
 		t.Fatal("必要欄位缺少時仍應拒絕")
 	}
 }
+
+func TestMeasuredPrintMaterials(t *testing.T) {
+	library, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, style := range []string{"filmVision250D", "filmHP5"} {
+		recipe, err := library.Default(style)
+		if err != nil {
+			t.Fatal(err)
+		}
+		change := func(value string) (contract.Recipe, error) {
+			return library.Edit(contract.EditorRequest{Recipe: recipe, Changes: json.RawMessage(fmt.Sprintf(`[{"key":"scannerSource","value":"paper"},{"key":"paperProfile","value":%q}]`, value))})
+		}
+		for _, material := range []string{"professional", "cinema"} {
+			edited, err := change(material)
+			if err != nil {
+				t.Fatal(style, material, err)
+			}
+			fields, err := library.Project(edited)
+			if err != nil || fields["paperProfile"] != material || fields["scannerSource"] != "paper" {
+				t.Fatal("相片材料未套用", style, fields["paperProfile"], err)
+			}
+			if !strings.Contains(string(edited.Adjustment), fmt.Sprintf(`"paper_profile":%q`, material)) {
+				t.Fatal("相片材料未存入配方", style, material)
+			}
+		}
+		if _, err = change("kodak"); err == nil {
+			t.Fatal("未知的相片材料被接受")
+		}
+	}
+}

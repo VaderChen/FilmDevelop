@@ -233,28 +233,15 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
            coupler = e.get("coupler_amount") / 100,
            contrast = std::pow(2, (e.get("print_contrast", 50) - 50) / 50);
     const FilmCurve film = film_curve(e, p);
+    const PrintPaper printing = print_paper(e, p, db);
     const FilmDensities densities = film_densities(film, p, db, e.text("scanner_illuminant", "reference"),
-                                                   e.text("print_illuminant", "reference"));
+                                                   e.text("print_illuminant", "reference"), printing);
     const CalibrationData &cal = densities.scan;
     double signature = p.reversal ? 1.35 : (p.family == "cinema" ? .65 : 1),
            layer = p.mono ? 0 : e.get("layer_response") / 100;
-    Curve paper = p.paper;
+    const PaperCurve papers = paper_curve(e, p, db, printing, densities.print_gamma);
+    const Curve &paper = papers.first;
     std::string paperProfile = e.text("paper_profile", "reference");
-    if (!scanning && !p.reversal) {
-        if (paperProfile == "glossy") {
-            paper[0] = 1.12;
-            paper[1] = 2.8;
-        } else if (paperProfile == "matte") {
-            paper[0] = .88;
-            paper[1] = 2.05;
-        } else if (paperProfile == "warmFiber") {
-            paper[0] = .96;
-            paper[1] = 2.3;
-        }
-        paper[1] = std::clamp(paper[1] + e.get("paper_density_offset", 0, -1, 1), 1., 4.);
-    }
-    double ratio = -std::log10(.18) / paper[1];
-    paper[2] = std::log(ratio / (1 - ratio));
     double seconds = e.get("exposure_seconds", 1, .0001, 3600),
            baseLoss = e.get("reciprocity_amount") / 100 *
                       (.12 * std::max(0., std::log2(std::max(1., seconds))) +
@@ -264,7 +251,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     Surface guide = source;
     if (coupler > 0 && radius > 0)
         guide = gaussian(unary(15, source, {1, 1, 1}, "coupler-copy"), radius, "coupler-gaussian");
-    std::vector<float> q(333);
+    std::vector<float> q(336);
     q[0] = float(p.mono);
     q[1] = float(p.reversal);
     q[2] = float(scanning);
@@ -286,8 +273,8 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
         put(q, 24 + k * 3, sens);
         put(q, 63 + k * 3, p.negative[k]);
         q[102 + k] = float(p.base[k]);
-        put(q, 115 + k * 3, p.print_sensitivity[k] * printLight[k]);
-        put(q, 154 + k * 3, p.print_dyes[k]);
+        put(q, 115 + k * 3, printing.sensitivity(p)[k] * printLight[k]);
+        put(q, 154 + k * 3, printing.dyes(p)[k]);
         put(q, 193 + k * 3, db.scanner[k] * scanLight[k]);
         put(q, 232 + k * 3, db.scanner[k] * viewLight[k]);
     }
@@ -316,6 +303,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     q[328] = float(densities.black);
     put(q, 329, densities.print_black);
     q[332] = float(densities.print_gamma);
+    put(q, 333, papers.tail);
     auto out = context.create(source.width, source.height);
     const V interimage = interimage_strength(e, p, film.curve);
     Surface released = source;
