@@ -4,6 +4,7 @@
 #include <mtmd.h>
 #include <mtmd-helper.h>
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <thread>
 namespace filmdevelop {
@@ -54,6 +55,10 @@ Json generate(const contract::InferenceRequest &request,const std::vector<unsign
     llama_sampler_chain_add(sampler.get(),grammar);llama_sampler_chain_add(sampler.get(),llama_sampler_init_greedy());
     std::string generated;int depth=0;bool started=false,quoted=false,escaped=false;
     for(int64_t i=0;i<request.maxTokens;++i) {
+        // 模型檔案損壞時分數會是 NaN，格式限制無法從中選字。
+        const float *scores=llama_get_logits_ith(context.get(),-1);
+        if(!scores || std::any_of(scores,scores+llama_vocab_n_tokens(vocab),[](float value){return std::isnan(value);}))
+            throw Failure("unusableScores","AI 模型算不出有效的結果，模型檔案很可能已經損壞。請重新下載這個模型，照片未變更。");
         auto token=llama_sampler_sample(sampler.get(),context.get(),-1);
         if(llama_vocab_is_eog(vocab,token))break;
         std::vector<char> piece(128);int size=llama_token_to_piece(vocab,token,piece.data(),int(piece.size()),0,true);

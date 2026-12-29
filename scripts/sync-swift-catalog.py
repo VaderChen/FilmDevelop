@@ -31,16 +31,18 @@ import PhotoStyleShared
     "promptData":["prompts":style.llmDescriptions,"guidance":style.llmParameterGuidance,
                   "strength":[style.llmStrengthRange.lowerBound,style.llmStrengthRange.upperBound]]]
   }
-  FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject:styles,options:[.sortedKeys]))
+  let output:[String:Any] = ["styles":styles, "request":["system":PhotoStyleAIRequest.systemInstruction, "grammar":PhotoStyleAIRequest.grammar]]
+  FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject:output,options:[.sortedKeys]))
  }
 }
 ''')
 modules, objects = build_product(ROOT/'PhotoStyleShared', ROOT/'build/swift-tools/shared', 'PhotoStyleShared')
-subprocess.run(['xcrun','swiftc','-O','-parse-as-library','-I',modules,
+subprocess.run(['xcrun','swiftc','-O','-D','FILMDEVELOP_GO_HOST','-parse-as-library','-I',modules,
     str(ROOT/'PhotoStyleApp/PhotoStyle.swift'),str(ROOT/'PhotoStyleApp/Comparable+Clamped.swift'),
-    str(ROOT/'PhotoStyleApp/PhotoStylePromptCatalog.swift'),str(source),
+    str(ROOT/'PhotoStyleApp/PhotoStylePromptCatalog.swift'),str(ROOT/'PhotoStyleApp/PhotoStyleAIRequest.swift'),str(source),
     *objects,'-o',str(build/'export')],check=True)
-reference = json.loads(subprocess.check_output([str(build/'export')]))
+exported = json.loads(subprocess.check_output([str(build/'export')]))
+reference = exported['styles']
 (build/'reference.json').write_text(json.dumps(reference,ensure_ascii=False,indent=2)+'\n')
 catalog_path = ROOT/'desktop/internal/recipes/catalog.json'
 prompts_path = ROOT/'desktop/internal/application/prompts.json'
@@ -48,6 +50,7 @@ migration_path = ROOT/'desktop/internal/recipes/migration.json'
 catalog = json.loads(catalog_path.read_text())
 prompts = json.loads(prompts_path.read_text())
 migration = json.loads(migration_path.read_text())
+prompts.update(exported['request']) # AI 系統提示與輸出語法
 old = {style['id']:style for style in catalog['styles']}
 styles = []
 for raw in reference:

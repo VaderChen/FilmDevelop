@@ -14,6 +14,7 @@ enum PhotoStyleLLMRuntimeError: LocalizedError {
     case imageTokenizationFailed(Int32)
     case generationFailed
     case grammarCreateFailed
+    case unusableScores
     case invalidPrompt
     case promptTooLong(Int, Int)
     case invalidOutput(String)
@@ -40,6 +41,8 @@ enum PhotoStyleLLMRuntimeError: LocalizedError {
             "LLM 產生參數失敗"
         case .grammarCreateFailed:
             "無法建立 AI 參數輸出格式，照片未變更。"
+        case .unusableScores:
+            "AI 模型算不出有效的結果，模型檔案很可能已經損壞。請重新下載這個模型，照片未變更。"
         case .invalidPrompt:
             "提示詞含有 NUL 控制字元，無法完整傳送給 AI。請移除該字元後再試，照片未變更。"
         case .promptTooLong(let count, let available):
@@ -639,6 +642,11 @@ final class PhotoStyleLLMRuntime {
 
         for _ in 0..<maxTokens {
             try cancellation.checkCancellation()
+            // 模型檔案損壞時分數會是 NaN；格式限制無法從中選字，會在 C++ 端擲出例外而中止整個引擎。
+            guard let scores = llama_get_logits_ith(context, -1),
+                  !UnsafeBufferPointer(start: scores, count: Int(llama_vocab_n_tokens(vocab))).contains(where: \.isNaN) else {
+                throw PhotoStyleLLMRuntimeError.unusableScores
+            }
             let token = llama_sampler_sample(sampler, context, -1)
             // llama_sampler_sample already accepts the token, including grammar state.
 
