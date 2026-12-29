@@ -10,7 +10,13 @@ Xcode 的 Build RAW 階段執行 `scripts/build-raw-macos.sh`，第一次下載�
 
 相機 mapping 存在 `Mapping/*.cube.gz`，建置時驗證原始 SHA-256 並解壓到 App 的 RAWMapping。授權和上游來源隨 App 放入 RAWLicenses。LibRaw 依 CDDL-1.0 提供，未啟用額外 demosaic packs。
 
-對上游的唯一修改是 `patches/demosaic-parallel.patch`：建置時先核對原始封存檔的 SHA-256，再套用修補，並把修補檔隨 RAWLicenses 發行。修改內容為 AHD 與 X-Trans 的區塊排程及兩個計數迴圈，運算結果與上游單執行緒逐位元相同。升級 LibRaw 時需重新產生此檔並重做雜湊比對。
+對上游的修改都放在 `patches/`，依檔名順序套用：建置時先核對原始封存檔的 SHA-256、重新解開，再套用修補，並把修補檔隨 RAWLicenses 發行。升級 LibRaw 時需重新產生並重做比對；升級到 0.23 正式版後，後兩份多半可以移除。
+
+- `demosaic-parallel.patch`：AHD 與 X-Trans 的區塊排程及兩個計數迴圈，運算結果與上游單執行緒逐位元相同。
+- `new-cameras.patch`：由 0.23 開發版 202611 移植 23 款新機型的色彩矩陣、識別碼與裁切，以及 Canon EOS R6 Mark III、EOS C50、EOS R50 V、PowerShot V1 改過位置的黑位與白位；缺少後者時畫面會整片偏洋紅。Nikon 高效率壓縮改以檔案內容判斷，不再依機型清單，新機身不會被當成一般 NEF 解成雜訊。
+- `nikon-high-efficiency.patch`：同一版本的 Nikon HE／HE* 解碼器。另補上三處損毀檔案的檢查：檔頭長度、分量數與係數位元數；並修正檔頭錯誤碼被當成成功的問題，否則 Windows 會因除以零當機。
+
+DNG 若標示 `BaselineExposure` 達 1 級以上、且沒有相機 mapping，軟體解碼會補回這個曝光，並平滑收住高光。電影機與空拍機的 DNG 會刻意壓低記錄值，不補就會整片過暗。小於 1 級與負值維持不處理。
 
 ## 資料與限制
 

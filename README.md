@@ -76,7 +76,7 @@
 
 RAW 與計算加速預設使用 **系統**，選項會保存並在啟動時重新偵測。Mac 使用 Apple 原生加速；Windows 優先採用通過實際探測的 Vulkan GPU，無法使用時回退 CPU。系統 RAW 解碼失敗時，使用內建 LibRaw 備援。
 
-Nikon HE／HE* NEF、GoPro GPR 等缺少解碼器的來源，可使用另外安裝的免費 [Adobe DNG Converter](https://helpx.adobe.com/camera-raw/desktop/dng-and-file-formats/adobe-dng-converter.html) 自動建立無損 RAW 快取。未安裝時會先跳出確認對話框，確認後才使用預設瀏覽器開啟 Adobe 官方下載頁；取消後仍可從照片下方重新開啟，安裝完成後可重新偵測。Adobe 程式不內附於 FilmDevelop。原始照片與拍攝 EXIF 會保留。
+Nikon HE／HE* NEF 已可直接解碼。GoPro GPR 等缺少解碼器的來源，可使用另外安裝的免費 [Adobe DNG Converter](https://helpx.adobe.com/camera-raw/desktop/dng-and-file-formats/adobe-dng-converter.html) 自動建立無損 RAW 快取。未安裝時會先跳出確認對話框，確認後才使用預設瀏覽器開啟 Adobe 官方下載頁；取消後仍可從照片下方重新開啟，安裝完成後可重新偵測。Adobe 程式不內附於 FilmDevelop。原始照片與拍攝 EXIF 會保留。
 
 本版在 Mac 驗證 47 張 RAW、Windows 驗證 20 張及 14 張預設系統模式樣本，包含 NEF／GPR 缺失格式。成功解碼不代表所有 RAW、HDR 範圍或兩平台每個像素都相同；JPEG XL／Enhanced DNG 尚未驗收。詳細範圍、部署條件與差異見 [RAW 補充解碼紀錄](engine/verification/raw/supplemental-decoder.md)。
 

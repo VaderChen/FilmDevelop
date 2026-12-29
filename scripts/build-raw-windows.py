@@ -52,6 +52,8 @@ def main():
     stamp = output / 'build.sha256'
     if stamp.exists() and stamp.read_text().strip() == digest.hexdigest() and (output / 'libphotoraw.a').is_file():
         return
+    # 修補會新增檔案；先移除上次解開的目錄，避免重複套用到同一個檔案。
+    shutil.rmtree(cache / 'LibRaw-0.22.2', ignore_errors=True)
     with tarfile.open(archive) as tar:
         for member in tar.getmembers():
             if not (member.isfile() or member.isdir()) or Path(member.name).is_absolute() or '..' in Path(member.name).parts:
@@ -117,7 +119,7 @@ def main():
     x3f = (source / 'src/x3f/x3f_utils_patched.cpp').read_text().split('/*', 1)[1].split('*/', 1)[0]
     (licenses / 'X3F-LICENSE.txt').write_text(x3f.strip()+'\n')
     (licenses / 'DEPENDENCIES.json').write_text(json.dumps(dependencies['sources'], indent=2)+'\n')
-    (licenses / 'SOURCE.txt').write_text('LibRaw 0.22.2，依 CDDL 1.0 隨附。原始來源：\n' + URL + '\nSHA256: ' + SHA + '\nFilmDevelop 的修改：AHD 與 X-Trans 去馬賽克改為平行運算，輸出不變。\n修改內容以相同授權隨附原始碼：' + '、'.join(p.name for p in patches) + '\n啟用 zlib、JPEG DNG 及 X3F。未啟用 OpenMP、RawSpeed、DNG SDK、GPR SDK 或額外去馬賽克套件。\n')
+    (licenses / 'SOURCE.txt').write_text('LibRaw 0.22.2，依 CDDL 1.0 隨附。原始來源：\n' + URL + '\nSHA256: ' + SHA + '\nFilmDevelop 的修改：AHD 與 X-Trans 去馬賽克改為平行運算，輸出不變；由 LibRaw 0.23 開發版 202611 移植新機型資料與 Nikon HE／HE* 解碼器，並補上損毀檔案的檢查。\n修改內容以相同授權隨附原始碼：' + '、'.join(p.name for p in patches) + '\n啟用 zlib、JPEG DNG 及 X3F。未啟用 OpenMP、RawSpeed、DNG SDK、GPR SDK 或額外去馬賽克套件。\n')
     stamp.write_text(digest.hexdigest() + '\n')
 
 

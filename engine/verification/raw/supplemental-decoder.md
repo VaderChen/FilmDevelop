@@ -34,7 +34,7 @@ Go 宿主在收到 `rawConversionRequired` 後，才呼叫外部 Converter。指
 
 ## 其他解碼器與限制
 
-- Nikon HE／HE*：LibRaw 0.22 [官方清單](https://www.libraw.org/supported-cameras) 仍排除這些壓縮模式。已接上上述共同轉換流程。
+- Nikon HE／HE*：LibRaw 0.22 [官方清單](https://www.libraw.org/supported-cameras) 仍排除這些壓縮模式。FilmDevelop 已由 LibRaw 0.23 開發版 202611 移植解碼器（`Vendor/PhotoRAW/patches/nikon-high-efficiency.patch`），直接解碼 Z8 的 HE／HE* 與 ZR 的 HE*，不再經過轉換流程；檔案損毀時回報解碼錯誤。
 - GoPro GPR／VC-5：同樣使用共同流程，沒有將 DNG 容器排除。若要完全內建，後續可整合 [GoPro GPR SDK](https://github.com/gopro/gpr) 及其相依授權；目前尚未整合該 SDK。
 - JPEG XL／Enhanced DNG：可延用已辨識缺少解碼器的入口；本輪沒有對應樣本，不能宣稱已驗收。直接解碼可評估 [LibRaw DNG SDK 介面](https://github.com/LibRaw/LibRaw/blob/master/README.DNGSDK.txt)。
 - Nikon 原廠 [NEF/NRW SDK](https://sdk.nikonimaging.com/apply/) 需申請與授權；[更新公告](https://sdk.nikonimaging.com/information/en/) 已於 2025-11-13 結束新版 SDK 的 Windows 10 支援。不能直接作為本輪 Windows 10 的替代品。

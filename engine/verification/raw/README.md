@@ -72,7 +72,7 @@ Windows 在補上 WIC RAW 介面檢查後，完整重跑 system 模式的 44 份
 | 缺口 | 可行方式與目前狀態 |
 | --- | --- |
 | Deflate／JPEG DNG、Sigma X3F | 本輪已補齊建置選項與相依庫，並以實際照片驗證。 |
-| Nikon HE／HE* | LibRaw 官方仍列為不支援。短期可使用 Adobe DNG Converter 轉成保留感光資料的 DNG；本輪已實際轉換 5 份，未改寫原檔。長期可評估 Nikon NEF/NRW Image SDK，需取得授權套件後驗證 HE 模式與平台支援。 |
+| Nikon HE／HE* | 已補齊：由 LibRaw 0.23 開發版移植解碼器，見 `Vendor/PhotoRAW/README.md`。以下是當時的替代方案：LibRaw 0.22 官方仍列為不支援，可使用 Adobe DNG Converter 轉成保留感光資料的 DNG；本輪已實際轉換 5 份，未改寫原檔。長期可評估 Nikon NEF/NRW Image SDK，需取得授權套件後驗證 HE 模式與平台支援。 |
 | GoPro GPR／VC-5 | 本輪已實際用 Adobe DNG Converter 轉換 1 份。若要原生直接解碼，可於共用 C++ 中介層整合 GoPro GPR SDK 及其 DNG 相依，但尚未編譯、整合或宣稱已支援。 |
 | JPEG XL／Enhanced DNG | LibRaw 的 DNG SDK 介面可作為擴充點，需建置新版 Adobe DNG SDK 及所需 JPEG XL 等相依，再加入對應樣本；本輪尚未驗證這些格式。單純加入 DNG SDK 不會讓 proprietary Nikon HE NEF 自動可解。 |
 | 後續新機型／韌體模式 | 更新固定版本的 LibRaw／codec，將新檔的壓縮模式與 SHA 納入同一矩陣；不能只用機型名稱或相機支援清單判定所有模式可用。 |

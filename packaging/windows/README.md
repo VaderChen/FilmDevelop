@@ -59,7 +59,7 @@ python3 engine/verification/inspect-windows.py build/windows-cross
 
 更新 Smoke 涵蓋 ZIP 路徑穿越、重複檔名、錯誤版本、竄改、使用者檔案衝突與還原。歷次 Windows 10 x64、GTX 1060 的影像／UI／GPU 驗證見[功能恢復紀錄](../../desktop/RESTORATION.md)；舊測試不視為此次封裝已通過實機。Windows 11、乾淨系統、其他 GPU 仍需擴大驗證。
 
-Nikon HE／HE* 與 GoPro GPR 直接 RAW 解碼仍有缺口；主體、景深、降噪及字形可能與 Apple 框架有差異。
+GoPro GPR 直接 RAW 解碼仍有缺口；主體、景深、降噪及字形可能與 Apple 框架有差異。
 
 ## 配方跨平台驗證
 

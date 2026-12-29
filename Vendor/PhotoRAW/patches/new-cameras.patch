@@ -1,0 +1,285 @@
+FilmDevelop modification to LibRaw 0.22.2.
+Distributed under the same terms as LibRaw: LGPL 2.1 or CDDL 1.0, as you choose.
+
+Camera identifiers, colour matrices, sensor crops and Canon black-level offsets
+are taken from the LibRaw 0.23 development snapshot 202611 (commit b2065d2).
+High-efficiency NEF is recognised by its JPEG XS signature on every NIKON Z body,
+so a new model is never mistaken for ordinary NEF compression and decoded to noise.
+
+--- a/internal/new_cameraids.h
++++ b/internal/new_cameraids.h
+@@ -0,0 +1,19 @@
++/* FilmDevelop modification to LibRaw 0.22.2.
++ * Distributed under the same terms as LibRaw: LGPL 2.1 or CDDL 1.0, as you choose.
++ * Camera identifiers from the LibRaw 0.23 development snapshot 202611. */
++#ifndef FILMDEVELOP_NEW_CAMERAIDS_H
++#define FILMDEVELOP_NEW_CAMERAIDS_H
++#define CanonID_EOS_C50           (0x40000000ULL + 0x227ULL)
++#define CanonID_PS_V1             (0x80000000ULL + 0x497ULL)
++#define CanonID_EOS_R50_V         (0x80000000ULL + 0x516ULL)
++#define CanonID_EOS_R6_Mark_III   (0x80000000ULL + 0x518ULL)
++#define OlyID_OM_3            OlyID_str2hex("S0123")
++#define OlyID_OM_5_Mark_II    OlyID_str2hex("S0130")
++#define SonyID_ILCE_1M2         0x190ULL
++#define SonyID_DSC_RX1RM3       0x191ULL
++#define SonyID_ILCE_6400A       0x192ULL
++#define SonyID_ILCE_6100A       0x193ULL
++#define SonyID_DSC_RX100M7A     0x194ULL
++#define SonyID_ILCE_7M5         0x197ULL
++#define SonyID_ILCE_7RM6        0x19AULL
++#endif
+--- a/src/metadata/canon.cpp
++++ b/src/metadata/canon.cpp
+@@ -14,6 +14,7 @@
+  */
+ #include "../../internal/dcraw_defs.h"
+ #include "../../internal/libraw_cameraids.h"
++#include "../../internal/new_cameraids.h"
+ 
+ libraw_area_t LibRaw::get_CanonArea() {
+   libraw_area_t la = {};
+@@ -119,6 +120,8 @@
+            || (id == CanonID_EOS_R6)
+            || (id == CanonID_EOS_R6m2)
+            || (id == CanonID_EOS_R8)
++           || (id == CanonID_EOS_C50)
++           || (id == CanonID_EOS_R6_Mark_III)
+           )
+   {
+     ilm.CameraFormat = LIBRAW_FORMAT_FF;
+@@ -131,6 +134,7 @@
+               (id == CanonID_EOS_R7)
+            || (id == CanonID_EOS_R10)
+            || (id == CanonID_EOS_R50)
++           || (id == CanonID_EOS_R50_V)
+            || (id == CanonID_EOS_R100)
+           )
+   {
+@@ -140,6 +144,14 @@
+     ilm.LensMount = LIBRAW_MOUNT_Canon_EF;
+   }
+ 
++  else if (id == CanonID_PS_V1)
++  {
++    ilm.CameraFormat = LIBRAW_FORMAT_Unknown;
++    ilm.CameraMount = LIBRAW_MOUNT_FixedLens;
++    ilm.LensFormat = LIBRAW_FORMAT_Unknown;
++    ilm.LensMount = LIBRAW_MOUNT_FixedLens;
++  }
++
+   else if ((id == CanonID_EOS_D30) ||
+            (id == CanonID_EOS_D60) ||
+            (id > 0x80000000ULL))
+@@ -1311,6 +1323,20 @@
+     case 3778: // R6 Mark II, R7, R8, R10, R50; ColorDataSubVer: 48
+       imCanon.ColorDataVer = 11;
+       AsShot_Auto_MeasuredWB(0x0069);
++
++      /* FilmDevelop: 65 = PowerShot V1, R50 V; 66 = C50, R6 Mark III (LibRaw 0.23 snapshot 202611).
++       * Their black and white levels moved; the old offsets left black unsubtracted. */
++      if (imCanon.ColorDataSubVer == 65 || imCanon.ColorDataSubVer == 66)
++      {
++        fseek(ifp, save1 + ((0x006d+0x0001) << 1), SEEK_SET);
++        Canon_WBpresets(2, 2);
++        fseek(ifp, save1 + ((0x0069+0x00d7) << 1), SEEK_SET);
++        Canon_WBCTpresets(0);
++        offsetChannelBlackLevel2 = save1 + ((0x0069+0x0116) << 1);
++        offsetChannelBlackLevel  = save1 + ((0x0069+0x0227) << 1);
++        offsetWhiteLevels        = save1 + ((0x0069+0x022b) << 1);
++        break;
++      }
+ 
+       fseek(ifp, save1 + ((0x0069+0x0064) << 1), SEEK_SET);
+       Canon_WBpresets(2, 12);
+--- a/src/metadata/identify.cpp
++++ b/src/metadata/identify.cpp
+@@ -18,6 +18,7 @@
+ 
+ #include "../../internal/dcraw_defs.h"
+ #include "../../internal/libraw_cameraids.h"
++#include "../../internal/new_cameraids.h"
+ 
+ // clang-format on
+ static const struct
+@@ -274,6 +275,9 @@
+ 	  { 8480, 5650, 258, 162, 0, 0, 128, 2, 128, 0}, // EOS R5mk2, FF
+ 	  { 5376, 3574, 258, 162, 0, 0, 128, 2, 128, 0}, // EOS R5mk2, APS
+ 	  { 6160, 4144, 128, 120, 0, 0}, // EOS R1, FF
++	  { 5928, 3944, 144, 80, 0, 0}, // PowerShot V1
++	  { 7144, 4760, 158, 96, 0, 0}, // EOS C50 && EOS R6mk3
++	  { 4512, 2994, 160, 96, 0, 0}, // EOS R6mk3 crop
+   };
+ 
+   static const libraw_custom_camera_t const_table[] = {
+@@ -3097,7 +3101,7 @@
+             height = 2846;
+           }
+         }
+-        else if(unique_id == SonyID_ILCE_1)
++        else if((unique_id == SonyID_ILCE_1) || (unique_id == SonyID_ILCE_1M2))
+         {
+           if (raw_width == 8704 && raw_height == 6144) // ILCE-1 FF@Compressed
+           {
+@@ -3132,6 +3136,54 @@
+ 
+ 		  /* need samples for lossy small/medium w/ APC crop*/
+         }
++        else if (unique_id == SonyID_ILCE_7M5)
++		{
++			if (raw_width == 7168 && raw_height == 5120) // FF, lossless
++			{
++              width = 7028;
++              height = 4688;
++			}
++            else if (raw_width == 7040) // FF compressed/compressedHQ
++            {
++              width -= 12;
++            }
++			else if (raw_width == 5120 && raw_height == 3584) // APS-C, lossless
++			{
++              width = 4628;
++              height = 3088;
++			}
++			else if (raw_width == 4640) // APS-C Compressed/CompressedHQ
++			{
++              width -= 12;
++			}
++			else
++              imgdata.process_warnings |= LIBRAW_WARN_VENDOR_CROP_SUGGESTED;
++		}
++		else if (unique_id == SonyID_ILCE_7RM6)
++		{
++          if (raw_width == 10240 && raw_height == 7168) // FF, lossless
++          {
++            width = 10002;
++            height = 6668; // ensure 2:3
++          }
++          else if (raw_width == 10016 && raw_height == 6672) // FF, Compressed
++          {
++            width = 10002;
++            height = 6668; // ensure 2:3
++          }
++          else if (raw_width == 6656 && raw_height == 4608) // APS, Lossless
++          {
++            width = 6540;
++            height = 4360; // ensure 2:3
++          }
++          else if (raw_width == 6592 && raw_height == 4372) // APS, Compressed
++          {
++            width = 6540;
++            height = 4360; // ensure 2:3
++          }
++          else
++            imgdata.process_warnings |= LIBRAW_WARN_VENDOR_CROP_SUGGESTED;
++		}
+         else if ((unique_id == SonyID_ILCE_7M4)|| (unique_id == SonyID_ILCE_7CM2) || (unique_id == SonyID_ILME_FX2))
+         {
+           if (raw_width == 7168 && raw_height == 5120) 
+--- a/src/metadata/normalize_model.cpp
++++ b/src/metadata/normalize_model.cpp
+@@ -15,6 +15,7 @@
+ 
+ #include "../../internal/dcraw_defs.h"
+ #include "../../internal/libraw_cameraids.h"
++#include "../../internal/new_cameraids.h"
+ 
+ void LibRaw::GetNormalizedModel()
+ {
+@@ -112,7 +113,10 @@
+       { CanonID_EOS_R8,            "EOS R8"},
+       { CanonID_EOS_R1,            "EOS R1"},
+       { CanonID_EOS_R5_Mark_II,    "EOS R5 Mark II"}, // EOS R5m2
+-      { CanonID_EOS_R100,          "EOS R100"}
++      { CanonID_PS_V1,             "PowerShot V1"},
++      { CanonID_EOS_R100,          "EOS R100"},
++      { CanonID_EOS_R50_V,         "EOS R50 V"},
++      { CanonID_EOS_R6_Mark_III,   "EOS R6 Mark III"}
+     },
+ #if 0
+     olyque[] = {
+@@ -397,7 +401,14 @@
+       { SonyID_ILCE_7CM2,      "ILCE-7CM2"},
+       { SonyID_ILX_LR1,        "ILX-LR1"},
+       { SonyID_ZV_E10M2,       "ZV-E10M2"},
++      { SonyID_ILCE_1M2,       "ILCE-1M2"},
++      { SonyID_DSC_RX1RM3,     "DSC-RX1RM3"},
++      { SonyID_ILCE_6400A,     "ILCE-6400A"},
++      { SonyID_ILCE_6100A,     "ILCE-6100A"},
++      { SonyID_DSC_RX100M7A,   "DSC-RX100M7A"},
+       { SonyID_ILME_FX2,       "ILME-FX2"},
++      { SonyID_ILCE_7M5,       "ILCE-7M5"},
++      { SonyID_ILCE_7RM6,      "ILCE-7RM6"},
+ };
+ 
+   static const char *orig;
+--- a/src/metadata/tiff.cpp
++++ b/src/metadata/tiff.cpp
+@@ -2260,9 +2260,8 @@
+       {
+         load_raw = &LibRaw::nikon_load_padded_packed_raw;
+       }
+-      else if ((!strncmp(model, "NIKON Z 9", 9) || !strncmp(model, "NIKON Z 8", 9) || !strcmp(model, "NIKON Z f")
+-		  || !strcmp(model, "NIKON Z6_3")) &&
+-               tiff_ifd[raw].offset)
++      /* FilmDevelop: recognise high-efficiency NEF by its JPEG XS signature on every body, not by a model list */
++      else if (!strncmp(model, "NIKON Z", 7) && tiff_ifd[raw].offset)
+       {
+           INT64 pos = ftell(ifp);
+           unsigned char cmp[] = {0xff, 0x10, 0xff, 0x50 }; // JpegXS SOC + Cap
+--- a/src/tables/colordata.cpp
++++ b/src/tables/colordata.cpp
+@@ -31,6 +31,54 @@
+ 	  const char *prefix;
+ 	  int t_black, t_maximum, trans[12];
+   } table[] = {
++    /* FilmDevelop: new cameras from LibRaw 0.23 snapshot 202611, listed first because matching is by prefix */
++    { LIBRAW_CAMERAMAKER_Canon, "EOS R6 Mark III", 0, 0,
++      {8309,-1786,-1095,-4851,12736,2353,-956,1911,5534} },
++    { LIBRAW_CAMERAMAKER_Canon, "PowerShot V1", 0, 0,
++      {12600,-4747,-2027,-6110,15868,-29,110,479,6011} },
++    { LIBRAW_CAMERAMAKER_Canon, "EOS R50 V", 0, 0,
++      {9089,-1810,-1209,-4294,12116,2454,-498,1862,4923} },
++    { LIBRAW_CAMERAMAKER_Canon, "EOS C50", 0, 0,
++      {8309,-1786,-1095,-4851,12736,2353,-956,1911,5534} },
++    { LIBRAW_CAMERAMAKER_Fujifilm, "GFX 100RF", 0, 0,
++      {12806,-5779,-1110,-3546,11507,2318,-177,996,5715} },
++    { LIBRAW_CAMERAMAKER_Fujifilm, "X-T30 III", 0, 0,
++      {12836,-5909,-1032,-3087,11132,2236,-35,872,5330} },
++    { LIBRAW_CAMERAMAKER_Fujifilm, "X-E5", 0, 0,
++      {11809,-5358,-1141,-4248,12164,2343,-514,1097,5848} },
++    { LIBRAW_CAMERAMAKER_Hasselblad, "100-22-Coated6", 0, 0,
++      {6468,-1899,-545,-4526,12267,2542,-388,1276,6096} },
++    { LIBRAW_CAMERAMAKER_Leica, "Q3 43", 0, 0,
++      {11111,-3816,-1057,-3750,12107,1829,-947,1868,4645} },
++    { LIBRAW_CAMERAMAKER_Leica, "Q3", 0, 0,
++      {6903,-824,-903,-3786,13084,687,-714,1430,3055} },
++    { LIBRAW_CAMERAMAKER_Nikon, "Z50_2", 0, 0,
++      {11640,-4829,-1079,-5107,13006,2325,-972,1711,7380} },
++    { LIBRAW_CAMERAMAKER_Nikon, "Z5_2", 0, 0,
++      {13133,-5542,-1280,-4325,12543,1972,34,792,7662} },
++    { LIBRAW_CAMERAMAKER_Nikon, "ZR", 0, 0,
++      {11206,-4286,-941,-4879,12847,2251,-745,1654,7374} },
++    { LIBRAW_CAMERAMAKER_Olympus, "OM-1 Mark II", 0, 0,
++      {9090,-3591,-756,-3252,11396,2109,-318,1059,5606} },
++    { LIBRAW_CAMERAMAKER_Olympus, "OM-5 Mark II", 0, 0,
++      {12008,-5230,-1123,-2265,10496,2046,69,734,4938} },
++    { LIBRAW_CAMERAMAKER_Olympus, "OM-3", 0, 0,
++      {9090,-3591,-756,-3252,11396,2109,-318,1059,5606} },
++    { LIBRAW_CAMERAMAKER_Panasonic, "DC-S1M2ES", 0, 0,
++      {11333,-4794,-1062,-3912,12027,2115,42,784,5904} },
++    { LIBRAW_CAMERAMAKER_Panasonic, "DC-S1RM2", 0, 0,
++      {9941,-4056,-871,-3745,11604,2433,-254,1132,5526} },
++    { LIBRAW_CAMERAMAKER_Panasonic, "DC-S1M2", 0, 0,
++      {10730,-4442,-922,-4478,12504,2199,-380,1198,6039} },
++    { LIBRAW_CAMERAMAKER_Sony, "DSC-RX1RM3", 0, 0,
++      {9034,-3490,-777,-4004,11841,2448,-484,1352,5552} },
++    { LIBRAW_CAMERAMAKER_Sony, "ILCE-7RM6", 0, 0,
++      {11765,-5595,-1192,-3689,11507,2485,51,681,5731} },
++    { LIBRAW_CAMERAMAKER_Sony, "ILCE-1M2", 0, 0,
++      {10058,-4074,-932,-4777,12731,2274,-544,1282,6102} },
++    { LIBRAW_CAMERAMAKER_Sony, "ILCE-7M5", 0, 0,
++      {9089,-3577,-787,-3563,11326,2557,-114,928,5904} },
++
+ 	{ LIBRAW_CAMERAMAKER_Agfa, "DC-833m", 0, 0,
+ 	  { 11438,-3762,-1115,-2409,9914,2497,-1227,2295,5300 } }, /* DJC */
+ 

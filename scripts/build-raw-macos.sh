@@ -41,6 +41,8 @@ with (build / 'build.lock').open('w') as lock:
         if hashlib.sha256(temporary.read_bytes()).hexdigest() != sha:
             temporary.unlink(); raise SystemExit('LibRaw archive checksum mismatch')
         temporary.replace(source_archive)
+    # 修補會新增檔案；先移除上次解開的目錄，避免重複套用到同一個檔案。
+    shutil.rmtree(build/'LibRaw-0.22.2', ignore_errors=True)
     with tarfile.open(source_archive) as tar:
         for member in tar.getmembers():
             if not (member.isfile() or member.isdir()) or pathlib.Path(member.name).is_absolute() or '..' in pathlib.Path(member.name).parts:
@@ -90,7 +92,7 @@ with (build / 'build.lock').open('w') as lock:
     x3f=(source/'src/x3f/x3f_utils_patched.cpp').read_text().split('/*',1)[1].split('*/',1)[0]
     (output/'RAWLicenses/X3F-LICENSE.txt').write_text(x3f.strip()+'\n')
     (output/'RAWLicenses/DEPENDENCIES.json').write_text(json.dumps(dependencies['sources'],indent=2)+'\n')
-    (output/'RAWLicenses/SOURCE.txt').write_text('LibRaw 0.22.2, distributed under CDDL 1.0.\nOriginal source: https://github.com/LibRaw/LibRaw/tree/0.22.2\nArchive: https://codeload.github.com/LibRaw/LibRaw/tar.gz/refs/tags/0.22.2\nSHA256: '+sha+'\nModified by FilmDevelop: the AHD and X-Trans demosaic loops run in parallel with identical output.\nModifications in source form, under the same license: '+', '.join(p.name for p in patches)+'\nEnabled: zlib, JPEG DNG, X3F. Built without OpenMP, RawSpeed, DNG SDK, GPR SDK or additional demosaic packs.\n')
+    (output/'RAWLicenses/SOURCE.txt').write_text('LibRaw 0.22.2, distributed under CDDL 1.0.\nOriginal source: https://github.com/LibRaw/LibRaw/tree/0.22.2\nArchive: https://codeload.github.com/LibRaw/LibRaw/tar.gz/refs/tags/0.22.2\nSHA256: '+sha+'\nModified by FilmDevelop: the AHD and X-Trans demosaic loops run in parallel with identical output;\nnew camera data and the Nikon HE / HE* decoder are ported from the LibRaw 0.23 snapshot 202611, with added checks for damaged files.\nModifications in source form, under the same license: '+', '.join(p.name for p in patches)+'\nEnabled: zlib, JPEG DNG, X3F. Built without OpenMP, RawSpeed, DNG SDK, GPR SDK or additional demosaic packs.\n')
     stamp.write_text(fingerprint+'\n')
     print('Built '+str(archive),flush=True)
 PY

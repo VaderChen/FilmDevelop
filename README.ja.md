@@ -67,7 +67,7 @@ Mac は Apple Silicon・macOS 14 以降に対応。DMG から FilmDevelop を「
 
 RAW と演算の初期値は **システム** です。選択を保存し、起動時に利用可能な機能を再確認します。Mac は Apple の高速化を使用。Windows は実測確認済みの Vulkan GPU を優先し、利用できない場合は CPU へ切り替えます。RAW 解析には内蔵 LibRaw の代替経路があります。
 
-Nikon HE／HE* NEF や GoPro GPR など追加デコーダーが必要な形式は、別途インストールした無料の [Adobe DNG Converter](https://helpx.adobe.com/camera-raw/desktop/dng-and-file-formats/adobe-dng-converter.html) でロスレス RAW キャッシュを自動作成できます。未導入の場合は確認ダイアログを表示し、確認後に既定のブラウザーで Adobe 公式ダウンロードページを開きます。キャンセル後も写真下部から再度開き、インストール後に再検出できます。Adobe ソフトウェアは FilmDevelop に同梱せず、元写真と撮影 EXIF を保持します。
+Nikon HE／HE* NEF は直接デコードできます。GoPro GPR など追加デコーダーが必要な形式は、別途インストールした無料の [Adobe DNG Converter](https://helpx.adobe.com/camera-raw/desktop/dng-and-file-formats/adobe-dng-converter.html) でロスレス RAW キャッシュを自動作成できます。未導入の場合は確認ダイアログを表示し、確認後に既定のブラウザーで Adobe 公式ダウンロードページを開きます。キャンセル後も写真下部から再度開き、インストール後に再検出できます。Adobe ソフトウェアは FilmDevelop に同梱せず、元写真と撮影 EXIF を保持します。
 
 本版は Mac で RAW 47 ファイル、Windows で 20 ファイルとシステム設定の 14 ファイルを検証し、NEF／GPR の未対応部分を含みます。解析成功はすべての RAW 形式、完全な HDR 範囲、プラットフォーム間の画素一致を保証しません。JPEG XL／Enhanced DNG は未検証です。範囲、導入条件、差分は [追加 RAW デコードの記録](engine/verification/raw/supplemental-decoder.md)をご覧ください。
 

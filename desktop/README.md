@@ -39,7 +39,7 @@ Go 管理業務規則、資料、排程與程序生命週期；Swift／C++ 負�
 | 照片與底片管理 | 自訂底片匯入／匯出／改名／複製／刪除，四語提示詞，星級、分類、EXIF、複製照片、批次套用／重設／匯出、移到垃圾桶。 |
 | 模型與 AI | GGUF／MLX 探索、配對、驗證、匯入、Hugging Face 搜尋／下載／取消；完整 AI 配方在 Go 驗證並映射。 |
 | 修復與主體 | Go 管理模型下載、筆刷工作、取消與紀錄；macOS 使用 Core ML／系統主體遮罩，Windows 使用 ONNX／DirectML，均保留高精度修復貼片。 |
-| 補充 RAW 解碼 | Nikon HE／HE*、GPR 等已辨識但缺少解碼器的來源，透過使用者安裝的 Adobe DNG Converter 建立無損 RAW 快取，再交給同一 LibRaw 處理；缺少工具時先自動確認，再用預設瀏覽器開啟 Adobe 官方下載頁；取消後仍保留照片下方入口與重新偵測。詳見 [部署與限制](../engine/verification/raw/supplemental-decoder.md)。 |
+| 補充 RAW 解碼 | GPR 等已辨識但缺少解碼器的來源，透過使用者安裝的 Adobe DNG Converter 建立無損 RAW 快取，再交給同一 LibRaw 處理；缺少工具時先自動確認，再用預設瀏覽器開啟 Adobe 官方下載頁；取消後仍保留照片下方入口與重新偵測。詳見 [部署與限制](../engine/verification/raw/supplemental-decoder.md)。 |
 | 預覽顯影 | 先顯示列表同一張縮圖，再將已套用參數的影像由 0→100% 不透明度漸進顯露；等待文字、轉圈與主體偵測取消按鈕固定在照片下方。 |
 | 匯出 | JPEG、PNG、WebP、TIFF，8／16 bit 與色彩空間、尺寸、品質設定；從原圖重新計算，拍攝 EXIF 預設回填，可關閉。 |
 | MCP | 本機 HTTP 服務與 12 項工具，Bearer 權杖、來源檢查、取消、編輯序列化及 UI 完成確認。 |
@@ -133,7 +133,7 @@ build 1109 的啟動／移轉與共用對話框在 Mac WKWebView、Windows 10 We
 
 已在 Windows 10 x64／GTX 1060 實機驗證 JPEG／RAW、CPU／Vulkan、全部既有配方、裁切與裝飾、色彩空間、EXIF、16 bit 匯出、GGUF 圖文推論及 ONNX LaMa 修復。Mac 使用 MLX Qwen 與 Core ML LaMa 驗證同一 Go 流程。304 組 Swift 影像參考在兩平台 CPU／GPU 共 1,216 組比較通過；主體、景深、降噪與日期字形不在該逐像素門檻內。最新 UI 及資料移轉另有實際 Wails／WebView2 Smoke，詳見 [功能恢復紀錄](RESTORATION.md)。
 
-先前 44 份、17 品牌、31 機型的直接 LibRaw 解碼基線為 38／44，嚴格數值比較為 37／38。build 0924 加入由使用者另行安裝 Adobe DNG Converter 的補充解碼，涵蓋 Nikon HE／HE* 與 GoPro GPR；Mac 47 份、Windows 20 份，以及 Windows 預設系統模式的 14 份缺失格式均通過首次預覽、暖快取及匯出。這不代表 LibRaw 本身已新增 HE／GPR 解碼器，完整比對與安裝條件見 [補充解碼紀錄](../engine/verification/raw/supplemental-decoder.md)。
+先前 44 份、17 品牌、31 機型的直接 LibRaw 解碼基線為 38／44，嚴格數值比較為 37／38。build 0924 加入由使用者另行安裝 Adobe DNG Converter 的補充解碼，涵蓋 Nikon HE／HE* 與 GoPro GPR；Mac 47 份、Windows 20 份，以及 Windows 預設系統模式的 14 份缺失格式均通過首次預覽、暖快取及匯出。其後 LibRaw 已移植 Nikon HE／HE* 解碼器，這類檔案不再需要 Adobe 程式；GPR 仍需要。完整比對與安裝條件見 [補充解碼紀錄](../engine/verification/raw/supplemental-decoder.md)。
 
 WIC／Apple 原生 RAW 顯影、裁切與鏡頭校正可能不同；LibRaw 仍經 RGB16，不能宣稱保留所有場景線性 HDR。Windows 11、缺少 Runtime 的乾淨系統及更多 GPU 驅動尚未完整實測；Windows 執行檔未簽 Authenticode，因此保留 Beta。
 

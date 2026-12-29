@@ -67,7 +67,7 @@ Mac은 Apple Silicon과 macOS 14 이상이 필요합니다. DMG에서 FilmDevelo
 
 RAW와 연산 가속은 기본적으로 **시스템**을 사용합니다. 선택은 저장되며 시작할 때 사용 가능한 기능을 다시 확인합니다. Mac은 Apple 가속을 사용하고, Windows는 실제 검사에 통과한 Vulkan GPU를 우선하며 사용할 수 없으면 CPU로 전환합니다. 내장 LibRaw가 대체 RAW 디코딩을 제공합니다.
 
-Nikon HE/HE* NEF, GoPro GPR 등 추가 디코더가 필요한 형식은 별도로 설치한 무료 [Adobe DNG Converter](https://helpx.adobe.com/camera-raw/desktop/dng-and-file-formats/adobe-dng-converter.html)를 이용해 무손실 RAW 캐시를 자동으로 만들 수 있습니다. 설치되지 않았다면 확인 대화상자를 표시하고 확인 후 기본 브라우저로 Adobe 공식 다운로드 페이지를 엽니다. 취소 후에도 사진 아래에서 다시 열거나 설치 후 다시 검색할 수 있습니다. Adobe 프로그램은 FilmDevelop에 포함하지 않으며 원본 사진과 촬영 EXIF를 보존합니다.
+Nikon HE/HE* NEF는 직접 디코딩합니다. GoPro GPR 등 추가 디코더가 필요한 형식은 별도로 설치한 무료 [Adobe DNG Converter](https://helpx.adobe.com/camera-raw/desktop/dng-and-file-formats/adobe-dng-converter.html)를 이용해 무손실 RAW 캐시를 자동으로 만들 수 있습니다. 설치되지 않았다면 확인 대화상자를 표시하고 확인 후 기본 브라우저로 Adobe 공식 다운로드 페이지를 엽니다. 취소 후에도 사진 아래에서 다시 열거나 설치 후 다시 검색할 수 있습니다. Adobe 프로그램은 FilmDevelop에 포함하지 않으며 원본 사진과 촬영 EXIF를 보존합니다.
 
 이번 버전은 NEF/GPR 미지원 형식을 포함해 Mac RAW 47개, Windows 20개와 시스템 모드 14개를 검증했습니다. 디코딩 성공이 모든 RAW 형식, 전체 HDR 범위 또는 플랫폼 간 픽셀 일치를 보장하지는 않습니다. JPEG XL/Enhanced DNG는 아직 검증하지 않았습니다. 범위, 설치 조건과 차이는 [추가 RAW 디코딩 기록](engine/verification/raw/supplemental-decoder.md)을 참고하세요.
 

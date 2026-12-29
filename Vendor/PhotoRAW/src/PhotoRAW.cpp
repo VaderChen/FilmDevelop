@@ -3,6 +3,8 @@
 #include "OptimizedMapping.hpp"
 #include <map>
 #include <mutex>
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <ctime>
 
@@ -16,6 +18,37 @@ struct Mapping {
 };
 std::map<std::filesystem::path, std::unique_ptr<Mapping>> mappings;
 void checked(int error) { if(error) throw std::runtime_error(libraw_strerror(error)); }
+// 電影機與空拍機的 DNG 會刻意壓低記錄值，並以 BaselineExposure 註明該補回幾級；
+// 不補就會整片過暗。小於一級屬於廠商微調，維持既有亮度，負值也不處理，以免高光變灰。
+double developed_gain(const LibRaw& raw, bool mapped) {
+    const double ev = raw.imgdata.idata.dng_version && !mapped
+        ? raw.imgdata.color.dng_levels.baseline_exposure : 0;
+    return std::isfinite(ev) && ev >= 1 && ev <= 6 ? std::exp2(ev) : 1;
+}
+// 中間調照倍率加亮，超過轉折點後平滑收到 1；三個通道用同一比例，色相不變。
+void apply_gain(photoraw::Raster& linear, photoraw::Raster& display, double gain) {
+    constexpr float knee = .5f;
+    const float g = float(gain), peak = (g - knee) / (1 - knee), inverse = 1 / (peak * peak);
+    auto* source = reinterpret_cast<float*>(linear.data());
+    auto* target = display.data();
+    photoraw::parallel(size_t(linear.width) * linear.height, 4, [&](size_t begin, size_t end) {
+        for (size_t i = begin; i < end; ++i) {
+            float* pixel = source + i * 4;
+            const float top = std::max({pixel[0], pixel[1], pixel[2]}) * g;
+            float scale = g;
+            if (top > knee) {
+                const float t = (top - knee) / (1 - knee);
+                scale = g * (knee + (1 - knee) * t * (1 + t * inverse) / (1 + t)) / top;
+            }
+            for (int c = 0; c < 3; ++c) {
+                const float value = std::clamp(pixel[c] * scale, 0.f, 1.f);
+                pixel[c] = value;
+                const float encoded = value <= .0031308f ? value * 12.92f : 1.055f * std::pow(value, 1 / 2.4f) - .055f;
+                target[i * 3 + c] = static_cast<unsigned char>(encoded * 255 + .5f);
+            }
+        }
+    });
+}
 }
 extern "C" const char* photo_raw_error() { return lastError.c_str(); }
 extern "C" int photo_raw_probe(const unsigned char* bytes, size_t length, PhotoRAWInfo* out) {
@@ -139,6 +172,7 @@ extern "C" int photo_raw_decode(const unsigned char* bytes, size_t length, int h
         }
         if(linear.width != display.width || linear.height != display.height)
             throw std::runtime_error("RAW output dimensions differ");
+        if (const double gain = developed_gain(raw, !path.empty()); gain > 1) apply_gain(linear, display, gain);
         out->width=linear.width; out->height=linear.height; out->mapping_applied=!path.empty();
         out->linear_rgba=reinterpret_cast<float*>(linear.storage.release());
         out->display_rgb=display.storage.release();
