@@ -155,18 +155,10 @@ Image develop(Image source, const Effects &e, double strength,
     reduced.reset();
     if (trace)
         trace("field-active", active);
+    // 鹽與藥水一開始處處充足。縮小後的邊緣列即使只蓋住部分影像也一樣，否則上緣會顯影不足而留下一條亮線。
     Image salt(active.width, active.height);
-    std::vector<float> developer(active.pixels.size()), scratch(active.pixels.size());
-    // CI 的有限矩形對跨越邊界的像素保留面積覆蓋率；初始藥水／鹽量
-    // 取的是預乘 RGB，非整數場的頂列／右欄不能一律初始化為 1。
-    for (std::size_t y = 0; y < salt.height; ++y)
-        for (std::size_t x = 0; x < salt.width; ++x) {
-            const double coverageX = std::clamp(source.width * scale - x, 0., 1.);
-            const double coverageY = std::clamp(source.height * scale - (salt.height - y - 1), 0., 1.);
-            const float coverage = float(coverageX * coverageY);
-            salt.pixels[y * salt.width + x] = {coverage, coverage, coverage, coverage};
-            developer[y * salt.width + x] = coverage;
-        }
+    std::fill(salt.pixels.begin(), salt.pixels.end(), Pixel{1, 1, 1, 1});
+    std::vector<float> developer(active.pixels.size(), 1.f), scratch(active.pixels.size());
     const double sigma = longest * scale * e.get("development_diffusion", .15, .02, 1) / 100 * std::sqrt(dt);
     const int radius = int(std::min(24., std::max(4., std::ceil(4 * sigma + 4))));
     const auto weights = diffusion_weights(sigma * sigma, radius);

@@ -53,6 +53,13 @@ int main() {
         auto developed = develop(flat, active, 1);
         for (auto p : developed.pixels)
             check(std::abs(p.r - .18f) < 2e-6 && p.r == p.g && p.g == p.b, "均勻中性場不應因擴散漂移");
+        // 長邊超過 768 時顯影場先縮小；最上一列只蓋住部分影像，仍不得變亮。
+        Image wide(907, 613);
+        std::fill(wide.pixels.begin(), wide.pixels.end(), Pixel{.18f, .18f, .18f, 1});
+        for (auto p : develop(wide, Effects{{{"development_amount", 100}}}, 1).pixels)
+            check(std::abs(p.r - .18f) < 2e-6, "縮小的顯影場使均勻影像的邊緣變色");
+        const auto kernel = gaussian_weights(.5);
+        check(std::abs(kernel[0] - .6826895) < 1e-6 && std::abs(kernel[1] - .1573054) < 1e-6, "小半徑的擴散與 Core Image 不同");
         auto blurred = gaussian(flat, 3.7);
         check(same(flat, blurred), "邊界延展必須保留常數場");
         auto resized = resize_lanczos(flat, .63);

@@ -24,8 +24,9 @@ extension PhotoFilmMetalStage {
             let size = CGSize(width: source.width, height: source.height)
             guard let plan = PhotoEmulsionExposureProcessor.Plan(size: size, effects: e, monochrome: monochrome, seed: 0, sampling: sampling) else { return false }
             let extent = CGRect(origin: .zero, size: plan.fieldSize), bounds = extent.integral
-            let reduced = source.image.transformed(by: .init(scaleX: 1 / plan.scale, y: 1 / plan.scale))
             let halo = unit(strength) * PhotoFilmEffects.effectAmount(e.halationAmount), ring = unit((e.halationRing ?? 0) / 100)
+            let reduced = PhotoFilmHalation.edgeExtended(source.image, ring: halo > 0 ? ring : 0)
+                .transformed(by: .init(scaleX: 1 / plan.scale, y: 1 / plan.scale))
             return autoreleasepool {
                 guard let captured = PhotoEmulsionField.pixels(reduced, extent: extent, settings: plan.settings, context: context, tileEdge: plan.tileEdge) else { return false }
                 var bounced: MTLBuffer?
@@ -34,7 +35,7 @@ extension PhotoFilmMetalStage {
                     threshold: Float(PhotoFilmEffects.linearLightThreshold(e.halationThreshold)), base: Float(e.halationBase / 100)) : nil
                 if halo > 0, returning == nil {
                     let field = PhotoEmulsionField.image(captured, size: bounds.size)
-                    guard let spread = PhotoEmulsionExposureProcessor.halation(reduced, captured: field, extent: extent, fieldLongEdge: plan.fieldLongEdge, effects: e, halo: halo),
+                    guard let spread = PhotoEmulsionExposureProcessor.halation(reduced, captured: field, extent: ring > 0 ? bounds : extent, fieldLongEdge: plan.fieldLongEdge, effects: e, halo: halo),
                           let pixels = resources.device.makeBuffer(length: Int(bounds.width) * Int(bounds.height) * 16, options: .storageModeShared) else { return false }
                     context.render(spread.clampedToExtent(), toBitmap: pixels.contents(), rowBytes: Int(bounds.width) * 16, bounds: bounds, format: .RGBAf, colorSpace: nil)
                     bounced = pixels

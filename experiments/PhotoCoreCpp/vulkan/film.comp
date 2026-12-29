@@ -400,8 +400,7 @@ void main() {
         return;
     }
     if (work.op == 6) {
-        float cx = clamp(p[0] - x, 0, 1), cy = clamp(p[1] - (work.height - y - 1), 0, 1);
-        dst[i] = vec4(cx * cy);
+        dst[i] = vec4(1);
         return;
     }
     if (optics(i,x,y) || digital(i) || skin(i)) return;

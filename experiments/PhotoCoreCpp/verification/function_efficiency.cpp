@@ -1,4 +1,5 @@
 // 函式層級驗收：參考實作固定取自 8bdd679 的 gaussian，禁止隨最佳化同步修改。
+// 2026-12-30 起權重改為像素寬度內的面積（與 Core Image 相同），是刻意改變定義；卷積流程仍是原版。
 #include "film_math.hpp"
 #include <chrono>
 #include <cstdint>
@@ -24,7 +25,7 @@ static Image gaussian(Image in, double sigma, bool clamp_edges) {
     std::vector<double> weights(std::size_t(radius) + 1);
     double total = 0;
     for (int i = 0; i <= radius; ++i) {
-        weights[std::size_t(i)] = std::exp(-.5 * i * i / (sigma * sigma));
+        weights[std::size_t(i)] = std::erf((i + .5) / (sigma * std::sqrt(2.))) - std::erf((i - .5) / (sigma * std::sqrt(2.)));
         total += weights[std::size_t(i)] * (i ? 2 : 1);
     }
     for (auto &v : weights) v /= total;

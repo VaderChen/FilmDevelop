@@ -157,10 +157,11 @@ vec3 labColorRGB(float fy,vec2 ab) {
 vec4 labColorAdjustment(vec4 source) {
     if(source.a<=0)return vec4(0);
     vec3 rgb=source.rgb/source.a;
-    float y=dot(rgb,EW);if(y<=0)return source;
+    float y=dot(rgb,EW);
     float fy=labf(y),x=dot(rgb,vec3(.41239079926595934,.35758433938387796,.1804807884018343)),z=dot(rgb,vec3(.01933081871559185,.11919477979462599,.9505321522496607));
     vec2 ab=vec2(500*(labf(x/.9504559270516716)-fy),200*(fy-labf(z/1.0890577507598784)));
     float gain=max(0,1+p[1])*max(0,1+p[0]*(1-smoothstep(0,100,length(ab))));
+    if(y<=0 && gain>=1)return source; // 理由見 PhotoLabAdjustmentProcessor.swift。
     ab*=gain;
     vec3 result=labColorRGB(fy,ab);
     // 由原色往外找邊界並保留餘裕，與 digital_math.hpp 同步。

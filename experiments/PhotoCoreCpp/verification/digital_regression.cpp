@@ -77,7 +77,7 @@ int main() {try {
         auto lifted=local_tone(black,a,1,true);require(std::abs(lifted.pixels[0].r/alpha-.05)<1e-5,"HDR 忽略明確的黑位抬升");
     }
     int colorCases=0;
-    for(V color:{V(.9,.03,.01),V(.04,.7,.08),V(.05,.1,.9),V(.18),V(.003,.001,.0005),V(2,.8,.2),V(-.02,.2,.1)})
+    for(V color:{V(.9,.03,.01),V(.04,.7,.08),V(.05,.1,.9),V(.18),V(.003,.001,.0005),V(2,.8,.2),V(-.02,.2,.1),V(-.01,-.001,.02)})
     for(double vibrance:{-1.,0.,1.})for(double saturation:{-1.,0.,1.}) {
         auto output=lab_color(color,vibrance,saturation);
         require(std::abs(dot(output,exact_w)-dot(color,exact_w))<1e-8,"Lab 色彩調整改變亮度");

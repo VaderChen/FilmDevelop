@@ -32,18 +32,10 @@ Surface Pipeline::unary(unsigned op, Surface src, const std::vector<float> &p, c
 Surface Pipeline::gaussian(Surface src, double sigma, const std::string &tag, bool clamp_edges) {
     if (!(sigma > 0))
         return src;
-    if (!std::isfinite(sigma) || sigma > 10000)
-        throw std::invalid_argument("模糊半徑不合法");
-    int radius = std::max(1, int(std::ceil(4 * sigma)));
-    std::vector<double> weights(radius + 1);
-    double total = 0;
-    for (int i = 0; i <= radius; ++i) {
-        weights[i] = std::exp(-.5 * i * i / (sigma * sigma));
-        total += weights[i] * (i ? 2 : 1);
-    }
-    std::vector<float> p{float(radius)};
+    const auto weights = gaussian_weights(sigma);
+    std::vector<float> p{float(weights.size() - 1)};
     for (auto value : weights)
-        p.push_back(float(value / total));
+        p.push_back(float(value));
     auto scratch = context.create(src.width, src.height);
     context.dispatch(clamp_edges ? 3 : 45, src, src, src, scratch, scratch, p, table, 0, tag + "-x");
     // Surface 可能被同一張運算圖的多個分支持有；不得覆寫其他分支仍需使用的來源。
@@ -109,10 +101,9 @@ Surface Pipeline::develop(Surface source, const Effects &e, double strength) {
     auto reduced = resize(source, scale);
     auto active = unary(5, reduced, {}, "development-active");
     reduced = {};
-    auto salt =
-        unary(6, active, floats({source.width * scale, source.height * scale}), "development-initial-salt");
-    auto developer = unary(6, active, floats({source.width * scale, source.height * scale}),
-                           "development-initial-developer");
+    // 鹽與藥水一開始處處充足，理由見 film_development.cpp。
+    auto salt = unary(6, active, {}, "development-initial-salt");
+    auto developer = unary(6, active, {}, "development-initial-developer");
     double sigma = longest * scale * e.get("development_diffusion", .15, .02, 1) / 100 * std::sqrt(dt),
            variance = sigma * sigma, half = variance / 2, leading = 1;
     int radius = int(std::min(24., std::max(4., std::ceil(4 * sigma + 4))));

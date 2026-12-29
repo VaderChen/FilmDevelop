@@ -10,10 +10,11 @@ inline V lab_color_rgb(double fy, double a, double b) {
             dot(xyz,{.05563007969699366,-.20397695888897652,1.0569715142428786})};
 }
 inline V lab_color(V rgb,double vibrance,double saturation) {
-    if(dot(rgb,exact_w)<=0)return rgb;
     auto lab=rgb_to_lab({rgb.x,rgb.y,rgb.z});
     double fy=(lab[0]+16)/116, muted=1-smooth(0,100,std::hypot(lab[1],lab[2]));
     double gain=std::max(0.,1+saturation)*std::max(0.,1+vibrance*muted);
+    // 負亮度的暗色只在增加彩度時略過，理由見 PhotoLabAdjustmentProcessor.swift。
+    if(gain>=1 && dot(rgb,exact_w)<=0)return rgb;
     double a=lab[1]*gain,b=lab[2]*gain;
     auto result=lab_color_rgb(fy,a,b);
     // 由原色往外找邊界並保留餘裕，理由見 PhotoLabAdjustmentProcessor.swift。

@@ -17,7 +17,6 @@ public enum PhotoLabAdjustmentProcessor {
         if(source.a<=0.0) return vec4(0.0);
         vec3 rgb=source.rgb/source.a;
         float y=dot(rgb,vec3(0.21263900587151027,0.7151686787677559,0.07219231536073371));
-        if(y<=0.0) return source;
         float fy=exposureLabF(y);
         float x=dot(rgb,vec3(0.41239079926595934,0.35758433938387796,0.1804807884018343));
         float z=dot(rgb,vec3(0.01933081871559185,0.11919477979462599,0.9505321522496607));
@@ -25,6 +24,9 @@ public enum PhotoLabAdjustmentProcessor {
             200.0*(fy-exposureLabF(z/1.0890577507598784)));
         float muted=1.0-smoothstep(0.0,100.0,length(ab));
         float gain=max(0.0,1.0+saturation)*max(0.0,1.0+vibrance*muted);
+        // 銳化會讓最暗的彩色邊緣亮度略低於零。Lab 在此是線性的，去飽和照樣成立；
+        // 跳過會留下孤立色點。增加彩度則必定超出色域，維持原色。
+        if(y<=0.0 && gain>=1.0) return source;
         ab*=gain;
         vec3 result=labColorRGB(fy,ab);
         // 增加彩度才可能超出色域；沿同一色相由原色往外找邊界，保留 L 與 HDR 亮度。

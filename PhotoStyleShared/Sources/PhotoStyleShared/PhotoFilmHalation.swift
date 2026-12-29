@@ -47,6 +47,12 @@ enum PhotoFilmHalation {
         return 1 - exp(exponent) * correction
     }
 
+    /// 小圖放大到捕獲場時，最外一圈會淡出成半透明；光環的寬模糊會把它往外延伸，使四邊變暗。
+    /// 先延伸邊緣再放大，並以整數範圍計算，最外一列才不會只有部分覆蓋。單一高斯只差不到半級，維持原樣讓既有照片不變。
+    static func edgeExtended(_ image: CIImage, ring: Double) -> CIImage {
+        ring > 0 ? image.clampedToExtent() : image
+    }
+
     /// 反射光擴散後的分布；ring 為 0 時與單一高斯完全相同。pixelsPerMM 為底片上每毫米的取樣數。
     static func spread(_ reflected: CIImage, extent: CGRect, sigma: Double, ring: Double, pixelsPerMM: Double) -> CIImage {
         func blur(_ sigma: Double) -> CIImage {

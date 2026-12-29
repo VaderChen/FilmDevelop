@@ -17,20 +17,6 @@ V bilinear(const Image &in, double x, double y) {
                mix(rgb(at(in, ix, iy + 1)), rgb(at(in, ix + 1, iy + 1)), fx), fy);
 }
 namespace {
-std::vector<double> gaussian_weights(double sigma) {
-    if (!std::isfinite(sigma) || sigma > 10000)
-        throw std::invalid_argument("模糊半徑不合法");
-    const int radius = std::max(1, int(std::ceil(4 * sigma)));
-    std::vector<double> weights(std::size_t(radius) + 1);
-    double total = 0;
-    for (int i = 0; i <= radius; ++i) {
-        weights[std::size_t(i)] = std::exp(-.5 * i * i / (sigma * sigma));
-        total += weights[std::size_t(i)] * (i ? 2 : 1);
-    }
-    for (auto &v : weights)
-        v /= total;
-    return weights;
-}
 // 對稱核心一次累加一小段連續取樣；每個輸出的加總順序與逐點計算相同，只讓編譯器能同時處理數個輸出。
 // RGB 先轉倍精度再相加，alpha 先以單精度相加；兩者保留原有的捨入位置。
 template <bool Alpha, class Row> void convolve_line(float *out, std::size_t count, const std::vector<double> &weights, const Row &row) {

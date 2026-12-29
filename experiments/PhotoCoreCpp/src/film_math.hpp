@@ -5,6 +5,8 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <stdexcept>
+#include <vector>
 
 namespace photocore::film_cpu {
 struct V {
@@ -139,6 +141,23 @@ inline Image expose_rows(Image image, const Exposure &settings) {
         apply_exposure(image.pixels.data() + y * image.width, image.width, settings);
     });
     return image;
+}
+// 對稱核心由中心往外的權重，CPU 與 Vulkan 共用。每個權重是高斯在該像素寬度內的面積，與 Core Image 相同。只取像素中心會讓小半徑的擴散偏弱：
+// 半徑 0.5 像素時中心權重為 0.79，面積積分則為 0.68。
+inline std::vector<double> gaussian_weights(double sigma) {
+    if (!std::isfinite(sigma) || sigma > 10000)
+        throw std::invalid_argument("模糊半徑不合法");
+    const int radius = std::max(1, int(std::ceil(4 * sigma)));
+    std::vector<double> weights(std::size_t(radius) + 1);
+    const auto below = [&](double x) { return std::erf(x / (sigma * std::sqrt(2.))); };
+    double total = 0;
+    for (int i = 0; i <= radius; ++i) {
+        weights[std::size_t(i)] = below(i + .5) - below(i - .5);
+        total += weights[std::size_t(i)] * (i ? 2 : 1);
+    }
+    for (auto &v : weights)
+        v /= total;
+    return weights;
 }
 Image gaussian(Image in, double sigma, bool clamp_edges = true);
 // 單一通道的 Gaussian，數值與 gaussian 的同一通道逐位元一致。read(y, 輸出) 提供一列來源，write(y, 結果) 收下一列結果。

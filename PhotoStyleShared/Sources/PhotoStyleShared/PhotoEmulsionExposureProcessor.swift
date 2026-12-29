@@ -24,7 +24,8 @@ public enum PhotoEmulsionExposureProcessor {
         guard let plan = Plan(size: extent.size, effects: e, monochrome: monochrome, seed: seed, sampling: sampling) else { return image }
         let physicalSize = plan.settings.size, layering = plan.settings.layering, layerScale = pow(3, layering / 2)
         let samplePitch = plan.settings.pitch, scale = plan.scale, fieldLongEdge = plan.fieldLongEdge
-        let source = linear.transformed(by: .init(translationX: -extent.minX, y: -extent.minY))
+        let returnedRing = strength > 0 && e.halationAmount > 0 ? (e.halationRing ?? 0) / 100 : 0
+        let source = PhotoFilmHalation.edgeExtended(linear, ring: returnedRing).transformed(by: .init(translationX: -extent.minX, y: -extent.minY))
             .transformed(by: .init(scaleX: 1 / scale, y: 1 / scale))
         let canonical = CGRect(origin: .zero, size: plan.fieldSize)
         let radius = 12 * physicalSize * layerScale / samplePitch
@@ -47,7 +48,7 @@ public enum PhotoEmulsionExposureProcessor {
         let halo = min(1, max(0, strength.isFinite ? strength : 0)) * PhotoFilmEffects.effectAmount(e.halationAmount)
         let bounced: CIImage, ring = (e.halationRing ?? 0) / 100
         if halo > 0 {
-            guard let spread = halation(source, captured: captured, extent: canonical, fieldLongEdge: fieldLongEdge, effects: e, halo: halo) else { return image }
+            guard let spread = halation(source, captured: captured, extent: ring > 0 ? canonical.integral : canonical, fieldLongEdge: fieldLongEdge, effects: e, halo: halo) else { return image }
             bounced = spread
         } else {
             // 關閉紅暈時不建立透射、反射與模糊分支；顆粒捕獲仍照常計算。
