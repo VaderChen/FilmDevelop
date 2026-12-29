@@ -78,6 +78,16 @@ public enum PhotoCropCalculator {
         )
     }
 
+    /// 裁切框往外對齊整數像素，但不超出影像。框邊若落在像素中間，成品最外一列會變成半透明的暗線。
+    /// 容許極小的捨入誤差，剛好落在整數上的框不會多出一列。
+    public static func pixelAligned(_ rect: CGRect, in extent: CGRect) -> CGRect {
+        guard isUsableExtent(rect), isUsableExtent(extent) else { return rect }
+        let tolerance = 0.000_001
+        let left = floor(rect.minX + tolerance), bottom = floor(rect.minY + tolerance)
+        return CGRect(x: left, y: bottom, width: max(1, ceil(rect.maxX - tolerance) - left), height: max(1, ceil(rect.maxY - tolerance) - bottom))
+            .intersection(extent)
+    }
+
     private static func isUsableExtent(_ extent: CGRect) -> Bool {
         !extent.isInfinite && !extent.isEmpty
             && extent.minX.isFinite && extent.minY.isFinite

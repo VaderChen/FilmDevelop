@@ -104,6 +104,21 @@ for name,recipe,backend,fmt,depth in variants:
     results.append({'case':name,'passed':True,'pixelComparison':comparison,'tolerance':tolerance,
                     'byteIdentical':Path(job['output']['path']).read_bytes()==Path(direct['output']['path']).read_bytes()})
 
+# 裁切框落在像素中間時，最外一列不得變成半透明的暗線；均勻影像的成品必須處處相同。
+flat=run/'flat.bmp'; fw,fh=301,203; row=b'\x8c'*(fw*3); row+=b'\0'*(-len(row)%4)
+flat.write_bytes(b'BM'+struct.pack('<IHHI',54+len(row)*fh,0,0,54)+struct.pack('<IiiHHIIiiII',40,fw,fh,1,24,0,len(row)*fh,2835,2835,0,0)+row*fh)
+for name,crop in [('fourThree',{'cropAspectRatio':'fourThree','cropScale':77}),('free',{'cropAspectRatio':'free','cropWidth':71,'cropHeight':53,'cropHorizontalPosition':13,'cropRotation':-17})]:
+    recipe=copy.deepcopy(recipes['original']); recipe['adjustment'].update(crop)
+    job=make_job(recipe,run/('crop-'+name+'.tiff'),fmt='tiff'); job['input']['path']=str(flat); job['output']['tiffCompression']=1; native('render',job)
+    data=Path(job['output']['path']).read_bytes(); order='<' if data[:2]==b'II' else '>'; start=struct.unpack(order+'I',data[4:8])[0]; tags={}
+    for i in range(struct.unpack(order+'H',data[start:start+2])[0]):
+        tag,kind,count=struct.unpack(order+'HHI',data[start+2+12*i:start+10+12*i]); size={3:2,4:4}.get(kind,0)*count
+        at=start+10+12*i if size<=4 else struct.unpack(order+'I',data[start+10+12*i:start+14+12*i])[0]
+        if size: tags[tag]=struct.unpack(order+{3:'H',4:'I'}[kind]*count,data[at:at+size])
+    samples=struct.unpack(order+'%dH'%(sum(tags[279])//2),b''.join(data[a:a+n] for a,n in zip(tags[273],tags[279]))); channels=tags[277][0]
+    assert all(max(samples[c::channels])-min(samples[c::channels])<=2 for c in range(channels)), ('裁切邊緣出現半透明像素',name)
+results.append({'case':'裁切邊緣完整','passed':True})
+
 for key,value in [('version',99),('unknownAdjustment',1)]:
     recipe=copy.deepcopy(recipes['original'])
     if key=='version': recipe['version']=value

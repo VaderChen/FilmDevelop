@@ -32,6 +32,12 @@ int main(int argc,char **argv){try{
   double rmse=std::sqrt(squared/(source.pixels.size()*3));std::cout<<style<<" "<<effect<<" max="<<maximum<<" rmse="<<rmse<<std::endl;
   require(maximum<.003 && rmse<.0005,"主體／景深 CPU 與 GPU 不一致");require(change>.1,"調整未產生效果");report.push_back({{"style",style},{"effect",effect},{"maxError",maximum},{"rmse",rmse}});
  }
+ // 裁切框落在像素中間時，最外一列不得變成半透明的暗線。
+ for(const auto &aspect:{"source","free","threeTwo","oneOne","fourThree","sixteenNine"})for(int scale:{37,77,100})for(int position:{-58,0,31})for(int rotation:{0,-17}) {
+  Image flat(301,203);std::fill(flat.pixels.begin(),flat.pixels.end(),Pixel{.2f,.2f,.2f,1});
+  Json a=neutral;a["cropAspectRatio"]=aspect;a["cropScale"]=scale;a["cropWidth"]=scale;a["cropHeight"]=scale-6;a["cropHorizontalPosition"]=position;a["cropVerticalPosition"]=-position;a["cropRotation"]=rotation;
+  for(auto p:filmdevelop::CropGeometry(flat.width,flat.height,a).apply(flat).pixels)require(p.a>.99999f && std::abs(p.r-.2f)<1e-5f,"裁切邊緣出現半透明像素");
+ }
  // 分區淡化包含全量及混合區域，必須同時維持 GPU／CPU 一致與灰階次序。
  Image ramp(1025,1);for(size_t i=0;i<ramp.width;++i)ramp.pixels[i]=film_cpu::pixel(film_cpu::V(double(i)/(ramp.width-1)),1);
  for(int intensity:{50,75,100})for(int bits=1;bits<8;++bits) {

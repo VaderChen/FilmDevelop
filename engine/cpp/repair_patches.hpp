@@ -85,7 +85,7 @@ inline photocore::Image apply_repaired_geometry(const photocore::Image &source,c
     // 與 Swift 的延遲影像圖一致：在最終座標直接取樣來源、貼片及遮罩。
     // 先烘焙貼片再旋轉會多插值一次，改變遮罩邊緣與細節。
     return geometry.apply_sampled(source,[&](double sx,double sy) {
-        auto result=sample_transparent(source,sx,sy);
+        auto result=sample_inside(source,sx,sy);
         for(const auto &p:placed) {
             const auto &patch=*p.patch;
             if(sx+1<=p.left || sy+1<=p.top || sx>=p.left+p.width || sy>=p.top+p.height)continue;

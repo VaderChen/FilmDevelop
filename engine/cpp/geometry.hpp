@@ -13,6 +13,10 @@ inline photocore::Pixel sample_transparent(const photocore::Image &source,double
     return pixel(mix(mix(rgb(a),rgb(b),fx),mix(rgb(c),rgb(d),fx),fy),
         float((a.a+(b.a-a.a)*fx)*(1-fy)+(c.a+(d.a-c.a)*fx)*fy));
 }
+// 裁切與旋轉的取樣點必定落在影像內；離邊不到半個像素時沿用最外一列，角點才不會變透明。
+inline photocore::Pixel sample_inside(const photocore::Image &source,double x,double y) {
+    return sample_transparent(source,std::clamp(x,0.,double(source.width)-1),std::clamp(y,0.,double(source.height)-1));
+}
 // UI 的 Y 向下、Core Image 的 Y 向上；保存座標與 Swift 一致，像素只轉換一次。
 struct CropGeometry {
     double x=0,y=0,width,height,rotation=0,scale=1;
@@ -35,8 +39,14 @@ struct CropGeometry {
             x=(w-width)*(number(a,"cropHorizontalPosition",0,-100,100)/100+1)/2;
             y=(h-height)*(1-number(a,"cropVerticalPosition",0,-100,100)/100)/2;
         }
-        left=long(std::floor(x));bottom=long(std::floor(y));
-        columns=size_t(std::ceil(x+width)-left);rows=size_t(std::ceil(y+height)-bottom);
+        // 裁切框往外對齊整數像素，理由見 PhotoCropCalculator.pixelAligned。
+        auto align=[](double &start,double &length,size_t limit,long &first,size_t &count) {
+            constexpr double tolerance=1e-6;
+            first=std::clamp(long(std::floor(start+tolerance)),0L,long(limit)-1);
+            count=size_t(std::clamp(long(std::ceil(start+length-tolerance)),first+1,long(limit))-first);
+            start=double(first);length=double(count);
+        };
+        align(x,width,w,left,columns);align(y,height,h,bottom,rows);
         rotation=number(a,"cropRotation",0,-45,45)*3.14159265358979323846/180;
         if(std::abs(rotation)>1e-7)scale=std::max(std::abs(std::cos(rotation))+std::abs(std::sin(rotation))*h/w,
             std::abs(std::cos(rotation))+std::abs(std::sin(rotation))*w/h);
@@ -46,7 +56,7 @@ struct CropGeometry {
     }
     photocore::Image apply(const photocore::Image &source) const {
         if(is_identity(source))return source;
-        return apply_sampled(source,[&](double sx,double sy){return sample_transparent(source,sx,sy);});
+        return apply_sampled(source,[&](double sx,double sy){return sample_inside(source,sx,sy);});
     }
     template<class Sample> photocore::Image apply_sampled(const photocore::Image &source,Sample sample) const {
         using namespace photocore;using namespace film_cpu;
@@ -55,10 +65,6 @@ struct CropGeometry {
             double dx=left+column+.5-source.width*.5,dy=bottom+rows-row-.5-source.height*.5;
             double sx=(c*dx-s*dy)/scale+source.width*.5-.5,sy=source.height*.5-(s*dx+c*dy)/scale-.5;
             result.pixels[row*columns+column]=sample(sx,sy);
-            double coverageX=std::clamp(std::min(left+column+1.,x+width)-std::max(double(left+column),x),0.,1.);
-            double coverageY=std::clamp(std::min(bottom+rows-row+0.,y+height)-std::max(double(bottom+rows-row-1),y),0.,1.);
-            auto &p=result.pixels[row*columns+column];double coverage=coverageX*coverageY;
-            p=pixel(rgb(p)*coverage,float(p.a*coverage));
         }});
         return result;
     }

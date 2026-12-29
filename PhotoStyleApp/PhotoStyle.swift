@@ -344,14 +344,14 @@ struct StyleAdjustment: Codable, Equatable {
         guard cropAspectRatio != .original else { return extent }
         let isFreeCrop = cropAspectRatio == .free
         let verticalPosition = cropVerticalPosition / 100 * (verticalAxisInverted ? -1 : 1)
-        return PhotoCropCalculator.positionedCropRect(
+        return PhotoCropCalculator.pixelAligned(PhotoCropCalculator.positionedCropRect(
             in: extent,
             targetAspectRatio: cropAspectRatio.targetAspectRatio(for: extent.size),
             widthScale: (isFreeCrop ? cropWidth : cropScale) / 100,
             heightScale: (isFreeCrop ? cropHeight : cropScale) / 100,
             horizontalPosition: cropHorizontalPosition / 100,
             verticalPosition: verticalPosition
-        )
+        ), in: extent)
     }
 
     @discardableResult
