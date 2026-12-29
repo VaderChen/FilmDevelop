@@ -65,7 +65,8 @@ public enum PhotoFilmSpectralProcessor {
             CIVector(x:paper.x,y:paper.y,z:paper.z,w:paper.w),
             vector(reciprocity), e.couplerAmount/100, e.silverRetention/100,
             CIVector(x:profile.toe,y:profile.shoulder,z:profile.bend,w:profile.maxDensity),
-            CIVector(x:profile.layerGain.x,y:profile.layerGain.y,z:profile.layerGain.z,w:shift)
+            CIVector(x:profile.layerGain.x,y:profile.layerGain.y,z:profile.layerGain.z,w:shift),
+            vector(profile.referencePrintExposure), CIVector(x:profile.density(0),y:calibration.black)
         ]
         let sources: [Any] = [linear] + PhotoFilmSpectralReconstruction.planes
         func render(_ kernel: CIKernel, _ arguments: [Any]) -> CIImage? {
@@ -155,13 +156,10 @@ public enum PhotoFilmSpectralProcessor {
         tables += array("float3", "spPrintSensitivity", profiles.flatMap(\.printSensitivity).map(v3))
         tables += array("float3", "spPrintDyes", profiles.flatMap(\.printDyes).map(v3))
         tables += array("float", "spBase", profiles.flatMap(\.baseDensity).map(f))
-        tables += array("float4", "spCurve", profiles.map { v4($0.toe, $0.shoulder, $0.bend, $0.maxDensity) })
         tables += array("float4", "spPaper", profiles.map { v4($0.printSlope, $0.printMaxDensity, $0.printBias, $0.retainedSilver) })
-        tables += array("float", "spMiddleDensity", profiles.map { f($0.density(0)) })
         tables += array("float", "spScanChroma", profiles.map { f($0.scannerChroma) })
         tables += array("float4", "spMode", profiles.map { v4($0.monochrome ? 1 : 0, $0.reversal ? 1 : 0, 0, Double(PhotoFilmLayerMapping($0.stock).rawValue)) })
         tables += array("float3", "spEV", profiles.map { v3($0.layerEV) })
-        tables += array("float3", "spPrintReference", profiles.map { v3($0.referencePrintExposure) })
         tables += array("float", "spFilters", PhotoFilmEffects.MonochromeFilter.allCases.flatMap { filter in
             PhotoFilmSpectralProfile.wavelengths.map { f(PhotoFilmSpectralProfile.filterTransmission(filter, wavelength: $0)) }
         })
@@ -225,7 +223,7 @@ public enum PhotoFilmSpectralProcessor {
             float4 scanSettings, float4 scanTone, float4 scanLook, float4 scanStyle,
             float3 scanBase, float3 scanMiddle, float3 scanRow0, float3 scanRow1, float3 scanRow2,
             float4 layerR, float4 layerG, float4 layerB, float4 paperControl,
-            float3 reciprocity, float coupler, float retainedSilver, float4 filmCurve, float4 filmGain, \(variant == .interimage ? "coreimage::sampler release, float3 interimage, " : "")destination dest) {
+            float3 reciprocity, float coupler, float retainedSilver, float4 filmCurve, float4 filmGain, float3 printReference, float2 scanDensity, \(variant == .interimage ? "coreimage::sampler release, float3 interimage, " : "")destination dest) {
             float4 image = input.sample(input.transform(dest.coord()));
             float alpha = isfinite(image.a) ? clamp(image.a, 0.0, 1.0) : 0.0;
             if (alpha <= 0.0) { return float4(0.0); }
@@ -306,8 +304,11 @@ public enum PhotoFilmSpectralProcessor {
                     float3 logD=-log10(max(t,float3(1e-12f)))-scanMiddle;
                     float3 unmixed=float3(dot(logD,scanRow0),dot(logD,scanRow1),dot(logD,scanRow2));
                     if(mode.x<0.5f && scanTone.w>0.0f)
-                        unmixed=spUnmix(logD+scanMiddle,stock,scanLight,scanBase,scanMiddle,scanRow0,scanRow1,scanRow2);
-                    float3 stops=mix(logD,unmixed,scanTone.w)/scanSettings.z+scanTone.x;
+                        unmixed=spUnmix(logD+scanMiddle,stock,scanLight,scanDensity.x,curve.w,scanBase,scanMiddle,scanRow0,scanRow1,scanRow2);
+                    float3 stops=mix(logD,unmixed,scanTone.w)/scanSettings.z;
+                    if(scanDensity.y>0.0f)
+                        stops=log2(max((exp2(stops)-scanDensity.y)/(1.0f-scanDensity.y),float3(1e-12f)));
+                    stops+=scanTone.x;
                     positive=1/(1+exp(-clamp(-1.516347489f+stops*0.693147181f*scanTone.y,float3(-40),float3(40))));
                     positive=scanRenderIntent(positive,paper,spScanChroma[stock],mode.x);
                 }
@@ -327,7 +328,7 @@ public enum PhotoFilmSpectralProcessor {
                     printH += spPrintSensitivity[base + k] * spLights[printLight + k] * exp(-2.302585092994046 * optical);
                 }
                 // Develop the print baseline before the shared output controls.
-                float3 printEV = log2(max(printH / spPrintReference[stock], float3(1.0e-12)));
+                float3 printEV = log2(max(printH / printReference, float3(1.0e-12)));
                 density = paper.y / (1.0 + exp(-(printEV * paper.x + paper.z)));
                 density += paper.w * dot(density, float3(0.2126, 0.7152, 0.0722));
             }

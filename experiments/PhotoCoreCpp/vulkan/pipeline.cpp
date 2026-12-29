@@ -228,12 +228,13 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     auto &printLight = db.lights.at(e.text("print_illuminant", "reference"));
     auto &viewLight = db.lights.at(e.text("view_illuminant", "reference"));
     auto &scanLight = db.lights.at(e.text("scanner_illuminant", "reference"));
-    auto &cal = p.calibrations.at(e.text("scanner_illuminant", "reference"));
     auto &filter = db.filters.at(e.text("monochrome_filter", "none"));
     double filterAmount = p.mono ? e.get("monochrome_filter_strength", 100) / 100 * strength : 0,
            coupler = e.get("coupler_amount") / 100,
            contrast = std::pow(2, (e.get("print_contrast", 50) - 50) / 50);
     const FilmCurve film = film_curve(e, p);
+    const FilmDensities densities = film_densities(film, p, db, e.text("scanner_illuminant", "reference"));
+    const CalibrationData &cal = densities.scan;
     double signature = p.reversal ? 1.35 : (p.family == "cinema" ? .65 : 1),
            layer = p.mono ? 0 : e.get("layer_response") / 100;
     Curve paper = p.paper;
@@ -262,7 +263,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     Surface guide = source;
     if (coupler > 0 && radius > 0)
         guide = gaussian(unary(15, source, {1, 1, 1}, "coupler-copy"), radius, "coupler-gaussian");
-    std::vector<float> q(328);
+    std::vector<float> q(329);
     q[0] = float(p.mono);
     q[1] = float(p.reversal);
     q[2] = float(scanning);
@@ -274,7 +275,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     put(q, 12, film.gain);
     q[15] = float(film.shift);
     put(q, 16, p.ev);
-    q[19] = float(p.middle);
+    q[19] = float(densities.middle);
     put(q, 20, p.mono ? V(baseLoss) : V(1.12, 1, 1.28) * baseLoss);
     q[23] = float(p.chroma);
     V norm;
@@ -310,7 +311,8 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     q[318] = float(cal.slope);
     q[319] = float(db.dimension);
     q[320] = float(e.get("silver_retention", 0, -100, 100) / 100);
-    put(q, 321, p.reference);
+    put(q, 321, densities.reference);
+    q[328] = float(densities.black);
     auto out = context.create(source.width, source.height);
     const V interimage = interimage_strength(e, p, film.curve);
     Surface released = source;

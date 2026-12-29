@@ -42,12 +42,11 @@ extension PhotoFilmScanner {
 
     /// Requires the spectral tables defined by PhotoFilmSpectralProcessor.
     static let inversionMetal = """
-    float3 spUnmix(float3 optical, int stock, int light, float3 base,
+    float3 spUnmix(float3 optical, int stock, int light, float center, float maximum, float3 base,
                    float3 middle, float3 row0, float3 row1, float3 row2) {
-        float center=spMiddleDensity[stock];
         float3 delta=optical-middle;
         float3 estimate=clamp(center+float3(dot(row0,delta),dot(row1,delta),dot(row2,delta)),
-                              float3(0),float3(spCurve[stock].w));
+                              float3(0),float3(maximum));
         float3 best=estimate;
         float bestError=1e30f;
         for(int iteration=0;iteration<=4;++iteration) {
@@ -73,7 +72,7 @@ extension PhotoFilmScanner {
             float largest=max(abs(step.x),max(abs(step.y),abs(step.z)));
             if(!isfinite(largest)) break;
             step*=min(1.0f,0.75f/max(largest,1e-12f));
-            estimate=clamp(estimate-step,float3(0),float3(spCurve[stock].w));
+            estimate=clamp(estimate-step,float3(0),float3(maximum));
         }
         return best-center;
     }

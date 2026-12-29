@@ -798,7 +798,7 @@
       "type" : "number"
     },
     "layerCalibration" : {
-      "description" : "依 24 色卡的實測反射率修正各感光層的曝光，讓紅色不偏橘、膚色更準；Velvia、Provia 與 E100 另採用原廠特性曲線。中灰不變，0 為校正前的樣貌。",
+      "description" : "依 24 色卡的實測反射率修正各感光層的曝光，讓紅色不偏橘、膚色更準；有原廠特性曲線的底片，亮部與暗部的層次也依曲線呈現。中灰不變，0 為校正前的樣貌。",
       "maximum" : 100,
       "minimum" : 0,
       "type" : "number"

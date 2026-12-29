@@ -10,6 +10,8 @@ enum PhotoFilmScanner {
         let middle: SIMD3<Double>
         let inverse: simd_double3x3
         let slope: Double
+        /// 未曝光片基換算成的線性曝光（中灰為 1）；0 表示不扣除。
+        let black: Double
     }
 
     static func signal(_ density: SIMD3<Double>, profile p: PhotoFilmSpectralProfile,
@@ -40,8 +42,9 @@ enum PhotoFilmScanner {
             }
         }
         let inverse = abs(simd_determinant(jacobian)) > 1e-8 ? jacobian.inverse : matrix_identity_double3x3
-        return Calibration(base:base, middle:middle, inverse:inverse,
-                           slope:max(1e-4, (p.density(0.001) - p.density(-0.001)) / 0.002))
+        let slope = max(1e-4, (p.density(0.001) - p.density(-0.001)) / 0.002)
+        return Calibration(base:base, middle:middle, inverse:inverse, slope:slope,
+                           black:p.scanBaseSubtraction * pow(2, -d / slope))
     }
 
     /// FP64 reference for the GPU path; inputs are developed dye densities.
@@ -73,7 +76,10 @@ enum PhotoFilmScanner {
                 : cal.inverse * logD
             let delta = logD * (1 - mix) + separated * mix
             rgb = .init((0..<3).map {
-                let stops = delta[$0] / cal.slope + e.printExposure
+                var stops = delta[$0] / cal.slope
+                // 與 Cineon 轉換相同：在線性曝光中扣除片基，中灰維持不變。
+                if cal.black > 0 { stops = log2(max(1e-12, (pow(2, stops) - cal.black) / (1 - cal.black))) }
+                stops += e.printExposure
                 return 1 / (1 + exp(-max(-40, min(40, log(0.18 / 0.82) + stops * log(2) * contrast))))
             })
         }

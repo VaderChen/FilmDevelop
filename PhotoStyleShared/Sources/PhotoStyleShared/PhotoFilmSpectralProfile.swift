@@ -28,6 +28,8 @@ struct PhotoFilmSpectralProfile: Sendable {
     var layerEV = SIMD3<Double>(repeating: 0)
     /// 由原廠特性曲線圖擬合的 toe、shoulder、bend、maxDensity；layerCalibration 在上方的藝術曲線與它之間內插。
     var measuredCurve: SIMD4<Double>?
+    /// 掃描負片時扣除片基的比例；原廠曲線的趾部較高，不扣除會讓黑色浮起。
+    var scanBaseSubtraction = 0.0
     var sensitivity: [SIMD3<Double>] = []
     /// 套用感光層校正後的感度；layerCalibration 在兩者之間內插，未使用時只讀 sensitivity。
     var calibratedSensitivity: [SIMD3<Double>] = []
@@ -251,7 +253,7 @@ struct PhotoFilmSpectralProfile: Sendable {
             toe = -8.0; shoulder = 7.0; bend = 1.5; printSlope = 1.06
             monoWeights = .init(0.24, 0.33, 0.43)
         case .filmPhoenix200:
-            toe = -3.8; shoulder = 2.8; bend = 1.4; maxDensity = 2.1; printSlope = 1.40; scannerChroma = 1.28
+            toe = -3.8; shoulder = 2.8; bend = 1.4; maxDensity = 2.1; printSlope = 1.80; scannerChroma = 1.28
             layerEV = .init(0.06, 0, -0.06); layerGain = .init(1.10, 1, 0.94)
         case .filmAerochrome:
             reversal = true; toe = -4.2; shoulder = 1.5; bend = 1.4; maxDensity = 3.4
@@ -264,6 +266,34 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmVelvia50: measuredCurve = .init(-3.84, 0.62, 1.02, 3.77)
         case .filmProvia100F: measuredCurve = .init(-4.23, 1.48, 1.37, 3.37)
         case .filmEktachrome100: measuredCurve = .init(-3.87, 0.74, 0.98, 3.66)
+        // 負片擬合綠記錄，中灰取圖上標示的 Log H Ref 或 14.5／ISO；密度依原本的中灰斜率換算，
+        // 因此中間調與相紙反差不變，只改變趾部與肩部。擬合誤差為密度 0.003～0.017。
+        // Kodak E-4051、E-4050、E-4040、E-4046、E-7022；Fujifilm 013AR0328A 與 2005 年資料指南。
+        case .filmPortra160: measuredCurve = .init(-4.19, 6.62, 2.77, 2.78)
+        case .filmPortra400: measuredCurve = .init(-4.27, 7.25, 2.76, 2.82)
+        case .filmPortra800: measuredCurve = .init(-4.27, 6.53, 2.27, 2.53)
+        case .filmEktar100: measuredCurve = .init(-4.26, 5.86, 2.45, 2.75)
+        case .filmGold200: measuredCurve = .init(-4.18, 5.17, 1.58, 2.64)
+        case .filmPro400H: measuredCurve = .init(-3.26, 6.90, 1.91, 2.22)
+        case .filmSuperia400: measuredCurve = .init(-4.63, 10.81, 1.13, 4.09)
+        // HARMAN 沒有標示中灰位置，以 ISO 感度點推算；寬容度明顯較窄，亮部很快到頂。
+        case .filmPhoenix200: measuredCurve = .init(-2.80, 0.99, 1.28, 1.56)
+        // Kodak VISION3 500T（5219）；同系列的另外三款沒有取得圖表，沿用這條曲線。
+        case .filmVision50D: measuredCurve = .init(-5.10, 7.14, 1.25, 2.66)
+        case .filmVision250D: measuredCurve = .init(-5.10, 7.14, 1.25, 2.75)
+        case .filmVision200T: measuredCurve = .init(-5.10, 7.14, 1.25, 2.74)
+        case .filmVision500T: measuredCurve = .init(-5.10, 7.14, 1.25, 2.61)
+        // 500T 以 EI 800 曝光，整條曲線相對中灰平移 0.68 級。
+        case .filmCineStill800T: measuredCurve = .init(-4.42, 7.82, 1.25, 2.69)
+        // 黑白片以 ISO 感度點（片基灰霧上 0.1）加 4 級為中灰。HP5／FP4 為 ILFORD 資料，Tri-X 為 Kodak F-4017 的 D-76 8 分鐘。
+        case .filmHP5: measuredCurve = .init(-4.03, 7.09, 1.51, 2.69)
+        case .filmFP4: measuredCurve = .init(-3.64, 3.86, 1.31, 2.00)
+        case .filmTriX400: measuredCurve = .init(-3.83, 6.13, 1.15, 2.64)
+        case .filmAcros100: measuredCurve = .init(-4.57, 10.74, 1.16, 3.08)
+        // 沒有公開的特性曲線圖，取 HP5 與 Tri-X 的平均作代表。
+        case .filmOrtho80: measuredCurve = .init(-3.93, 6.61, 1.33, 2.95)
+        case .filmSFX200: measuredCurve = .init(-3.93, 6.61, 1.33, 2.74)
+        case .filmDelta3200: measuredCurve = .init(-3.93, 6.61, 1.33, 2.22)
         default: break
         }
 
@@ -317,7 +347,8 @@ struct PhotoFilmSpectralProfile: Sendable {
         return maxDensity * (softplus(bend * (ev - toe)) - softplus(bend * (ev - shoulder))) / (bend * (shoulder - toe))
     }
 
-    /// 套用感光層校正後的曲線。原廠圖的三層曲線在密度 3 以下幾乎重疊，完整校正時三層增益因此相同。
+    /// 套用感光層校正後的曲線。反轉片原廠圖的三層曲線在密度 3 以下幾乎重疊，完整校正時三層增益因此相同；
+    /// 負片保留各片種的三層增益。
     func calibrated(_ amount: Double) -> Self {
         guard amount > 0, let target = measuredCurve else { return self }
         let mix = min(1, amount / 100)
@@ -325,7 +356,11 @@ struct PhotoFilmSpectralProfile: Sendable {
         var result = self
         result.toe = blend(toe, target.x); result.shoulder = blend(shoulder, target.y)
         result.bend = blend(bend, target.z); result.maxDensity = blend(maxDensity, target.w)
-        result.layerGain = .init(blend(layerGain.x, 1), blend(layerGain.y, 1), blend(layerGain.z, 1))
+        if reversal {
+            result.layerGain = .init(blend(layerGain.x, 1), blend(layerGain.y, 1), blend(layerGain.z, 1))
+        } else {
+            result.scanBaseSubtraction = mix
+        }
         return result
     }
 

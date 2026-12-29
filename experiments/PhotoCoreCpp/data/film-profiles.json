@@ -983,6 +983,12 @@
         1
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -4.5700000000000003,
+        10.74,
+        1.1599999999999999,
+        3.0800000000000001
+      ],
       "middleDensity" : 1.5999971477497663,
       "monochrome" : true,
       "negativeDyes" : [
@@ -3883,6 +3889,12 @@
         1.05
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -4.4199999999999999,
+        7.8200000000000003,
+        1.25,
+        2.6899999999999999
+      ],
       "middleDensity" : 1.8289522407361591,
       "monochrome" : false,
       "negativeDyes" : [
@@ -6058,6 +6070,12 @@
         1
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -3.9300000000000002,
+        6.6100000000000003,
+        1.3300000000000001,
+        2.2200000000000002
+      ],
       "middleDensity" : 1.8803770503756749,
       "monochrome" : true,
       "negativeDyes" : [
@@ -7518,6 +7536,12 @@
         1.0349999999999999
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -4.2599999999999998,
+        5.8600000000000003,
+        2.4500000000000002,
+        2.75
+      ],
       "middleDensity" : 1.8540160675030426,
       "monochrome" : false,
       "negativeDyes" : [
@@ -8245,6 +8269,12 @@
         1
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -3.6400000000000001,
+        3.8599999999999999,
+        1.3100000000000001,
+        2
+      ],
       "middleDensity" : 1.8558175041170386,
       "monochrome" : true,
       "negativeDyes" : [
@@ -8964,6 +8994,12 @@
         0.96875
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -4.1799999999999997,
+        5.1699999999999999,
+        1.5800000000000001,
+        2.6400000000000001
+      ],
       "middleDensity" : 1.8383473341603047,
       "monochrome" : false,
       "negativeDyes" : [
@@ -9691,6 +9727,12 @@
         1
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -4.0300000000000002,
+        7.0899999999999999,
+        1.51,
+        2.6899999999999999
+      ],
       "middleDensity" : 1.8379022851019413,
       "monochrome" : true,
       "negativeDyes" : [
@@ -12599,6 +12641,12 @@
         1
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -3.9300000000000002,
+        6.6100000000000003,
+        1.3300000000000001,
+        2.9500000000000002
+      ],
       "middleDensity" : 1.9048816493310943,
       "monochrome" : true,
       "negativeDyes" : [
@@ -13328,6 +13376,12 @@
         0.93999999999999995
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -2.7999999999999998,
+        0.98999999999999999,
+        1.28,
+        1.5600000000000001
+      ],
       "middleDensity" : 1.2057349994118618,
       "monochrome" : false,
       "negativeDyes" : [
@@ -13398,7 +13452,7 @@
         ]
       ],
       "paper" : [
-        1.3999999999999999,
+        1.8,
         2.6000000000000001,
         -0.91276849446892194,
         0
@@ -14774,6 +14828,12 @@
         1.02
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -4.1900000000000004,
+        6.6200000000000001,
+        2.77,
+        2.7799999999999998
+      ],
       "middleDensity" : 1.8226481522572686,
       "monochrome" : false,
       "negativeDyes" : [
@@ -15501,6 +15561,12 @@
         1.04
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -4.2699999999999996,
+        7.25,
+        2.7599999999999998,
+        2.8199999999999998
+      ],
       "middleDensity" : 1.8186018077035162,
       "monochrome" : false,
       "negativeDyes" : [
@@ -16228,6 +16294,12 @@
         0.96999999999999997
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -4.2699999999999996,
+        6.5300000000000002,
+        2.27,
+        2.5299999999999998
+      ],
       "middleDensity" : 1.8663493243310083,
       "monochrome" : false,
       "negativeDyes" : [
@@ -16956,6 +17028,12 @@
         0.98999999999999999
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -3.2599999999999998,
+        6.9000000000000004,
+        1.9099999999999999,
+        2.2200000000000002
+      ],
       "middleDensity" : 1.8064457302896006,
       "monochrome" : false,
       "negativeDyes" : [
@@ -19144,6 +19222,12 @@
         1
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -3.9300000000000002,
+        6.6100000000000003,
+        1.3300000000000001,
+        2.7400000000000002
+      ],
       "middleDensity" : 1.8762629859749274,
       "monochrome" : true,
       "negativeDyes" : [
@@ -19872,6 +19956,12 @@
         1.03
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -4.6299999999999999,
+        10.81,
+        1.1299999999999999,
+        4.0899999999999999
+      ],
       "middleDensity" : 1.8304807425986129,
       "monochrome" : false,
       "negativeDyes" : [
@@ -22053,6 +22143,12 @@
         1
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -3.8300000000000001,
+        6.1299999999999999,
+        1.1499999999999999,
+        2.6400000000000001
+      ],
       "middleDensity" : 1.841040643382748,
       "monochrome" : true,
       "negativeDyes" : [
@@ -23513,6 +23609,12 @@
         0.97999999999999998
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -5.0999999999999996,
+        7.1399999999999997,
+        1.25,
+        2.6600000000000001
+      ],
       "middleDensity" : 1.7822155994484685,
       "monochrome" : false,
       "negativeDyes" : [
@@ -24240,6 +24342,12 @@
         0.96999999999999997
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -5.0999999999999996,
+        7.1399999999999997,
+        1.25,
+        2.7400000000000002
+      ],
       "middleDensity" : 1.7904744931787009,
       "monochrome" : false,
       "negativeDyes" : [
@@ -24967,6 +25075,12 @@
         0.97999999999999998
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -5.0999999999999996,
+        7.1399999999999997,
+        1.25,
+        2.75
+      ],
       "middleDensity" : 1.8034638110906545,
       "monochrome" : false,
       "negativeDyes" : [
@@ -25694,6 +25808,12 @@
         1.0600000000000001
       ],
       "layerMapping" : 0,
+      "measuredCurve" : [
+        -5.0999999999999996,
+        7.1399999999999997,
+        1.25,
+        2.6099999999999999
+      ],
       "middleDensity" : 1.7985875847680117,
       "monochrome" : false,
       "negativeDyes" : [

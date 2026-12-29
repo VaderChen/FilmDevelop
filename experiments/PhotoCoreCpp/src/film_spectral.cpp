@@ -18,9 +18,9 @@ std::array<V, 13> sensor_weights(const Database &db, const Bands &light) {
     return sensor;
 }
 V unmix(V optical, const Profile &p, const Database &db, const std::array<double, 13> &light,
-        const CalibrationData &cal) {
+        const CalibrationData &cal, double middle, double maximum) {
     const auto sensor = sensor_weights(db, light);
-    V estimate = clamp(p.middle + multiply(cal.inverse, optical - cal.middle), 0, p.curve[3]),
+    V estimate = clamp(middle + multiply(cal.inverse, optical - cal.middle), 0, maximum),
       best = estimate;
     double bestError = 1e30;
     for (int iteration = 0; iteration <= 4; ++iteration) {
@@ -62,9 +62,9 @@ V unmix(V optical, const Profile &p, const Database &db, const std::array<double
         if (!std::isfinite(largest))
             break;
         step *= std::min(1., .75 / std::max(largest, 1e-12));
-        estimate = clamp(estimate - step, 0, p.curve[3]);
+        estimate = clamp(estimate - step, 0, maximum);
     }
-    return best - p.middle;
+    return best - middle;
 }
 // 相紙的黑點與中灰偏移每張影像只算一次。
 struct PaperTone {
@@ -122,7 +122,6 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     const auto &printLight = db.lights.at(e.text("print_illuminant", "reference"));
     const auto &viewLight = db.lights.at(e.text("view_illuminant", "reference"));
     const auto &scanLight = db.lights.at(e.text("scanner_illuminant", "reference"));
-    const auto &cal = p.calibrations.at(e.text("scanner_illuminant", "reference"));
     const auto &filter = db.filters.at(e.text("monochrome_filter", "none"));
     const double filterAmount = p.mono ? e.get("monochrome_filter_strength", 100) / 100 * strength : 0;
     const double coupler = e.get("coupler_amount") / 100,
@@ -131,6 +130,8 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     const double correction = e.get("scan_density_correction", 100) / 100,
                  flare = std::pow(e.get("scan_flare") / 100, 2) * .005;
     const FilmCurve film = film_curve(e, p);
+    const FilmDensities densities = film_densities(film, p, db, e.text("scanner_illuminant", "reference"));
+    const CalibrationData &cal = densities.scan;
     const double signature = p.reversal ? 1.35 : (p.family == "cinema" ? .65 : 1);
     const double layerAmount = p.mono ? 0 : e.get("layer_response") / 100;
     std::array<Curve, 3> curves;
@@ -309,8 +310,11 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                 V logD = -log10(max(t, 1e-12)) - cal.middle;
                 V separated = multiply(cal.inverse, logD);
                 if (!p.mono && correction > 0)
-                    separated = unmix(logD + cal.middle, p, db, scanLight, cal);
+                    separated = unmix(logD + cal.middle, p, db, scanLight, cal, densities.middle, film.curve[3]);
                 V stops = mix(logD, separated, correction) / cal.slope;
+                // 與 Cineon 轉換相同：在線性曝光中扣除片基，中灰維持不變。
+                if (densities.black > 0)
+                    stops = log2(max((exp(stops * .693147180559945) - densities.black) / (1 - densities.black), 1e-12));
                 positive = 1 / (1 + exp(-clamp(-1.516347489 + stops * .693147181, -40, 40)));
                 positive = render_intent(positive, paper, paperTone, p.chroma, p.mono);
             }
@@ -328,7 +332,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                 V printH;
                 for (std::size_t k = 0; k < 13; ++k)
                     printH += printSensor[k] * transmitted[k];
-                V printEV = log2(max(printH / p.reference, 1e-12));
+                V printEV = log2(max(printH / densities.reference, 1e-12));
                 d = paper[1] / (1 + exp(-(printEV * paper[0] + paper[2])));
                 d += paper[3] * dot(d, w);
             }
