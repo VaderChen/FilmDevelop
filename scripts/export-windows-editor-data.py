@@ -21,6 +21,9 @@ if args.check:
     assert hashlib.sha256((OUT / 'white-balance.f32').read_bytes()).hexdigest() == manifest['sha256']
     for name, digest in manifest['files'].items():
         assert hashlib.sha256((OUT / name).read_bytes()).hexdigest() == digest
+    styles = {s['id'] for s in json.loads((ROOT / 'desktop/internal/recipes/catalog.json').read_text())['styles']}
+    zones = set(json.loads((OUT / 'tone-zones.json').read_text()))
+    assert zones == styles, f'三區色調與目錄的風格不一致，需重新匯出：{sorted(zones ^ styles)}'
     print('共用編輯資料與 Swift 來源一致')
     raise SystemExit
 BUILD = ROOT / 'build/windows-editor-data'

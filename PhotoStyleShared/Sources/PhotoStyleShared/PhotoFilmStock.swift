@@ -11,18 +11,19 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     case filmGold200, filmCineStill800T, filmPolaroidSX70, filmDelta3200, filmLomoPurple
     case filmKodachrome64, filmPro400H, filmSuperia400, filmTriX400, filmAcros100, filmPhoenix200, filmAerochrome
     case filmAstia100F, filmTechnicolor, filmTechnicolorTwoColor, filmRedscale, filmCollodion
+    case filmReala100, filmDoubleX, filmTMax400
 
     public var title: String { descriptor.title }
     public var subtitle: String { descriptor.subtitle }
     public var family: String {
         switch self {
         case .filmPortra160, .filmPortra400, .filmPortra800, .filmEktar100, .filmGold200,
-             .filmPro400H, .filmSuperia400, .filmPhoenix200: return "negative"
+             .filmPro400H, .filmSuperia400, .filmPhoenix200, .filmReala100: return "negative"
         case .filmVision50D, .filmVision250D, .filmVision200T, .filmVision500T, .filmCineStill800T: return "cinema"
         case .filmEktachrome100, .filmVelvia50, .filmProvia100F, .filmKodachrome64, .filmAerochrome,
              .filmAstia100F: return "reversal"
         case .filmHP5, .filmFP4, .filmOrtho80, .filmSFX200, .filmInfrared400, .filmDelta3200,
-             .filmTriX400, .filmAcros100, .filmCollodion: return "monochrome"
+             .filmTriX400, .filmAcros100, .filmCollodion, .filmDoubleX, .filmTMax400: return "monochrome"
         case .filmBleachBypass, .filmCrossProcess, .filmLomoPurple,
              .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale: return "creative"
         case .filmPolaroidSX70: return "instant"
@@ -72,6 +73,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
             effects.halationAmount = 24; effects.halationRadius = 0.14; effects.halationRing = 30
             effects.interimageAmount = 15
         case .filmPro400H: effects.interimageAmount = 35
+        case .filmReala100: effects.interimageAmount = 35
         case .filmSuperia400: effects.interimageAmount = 45
         case .filmKodachrome64: effects.interimageAmount = 25
         case .filmRedscale: effects.interimageAmount = 20
@@ -141,6 +143,9 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmTechnicolorTwoColor: return (22, 12, 0, 0)
         case .filmRedscale: return (30, 8, 4, 0)
         case .filmCollodion: return (4, 2, 0, 0)
+        case .filmReala100: return (10, 2, 4, 0)
+        case .filmDoubleX: return (34, 6, 0, 0)
+        case .filmTMax400: return (18, 2, 0, 0)
         }
     }
 
@@ -163,6 +168,9 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmTechnicolorTwoColor: return "只有紅、綠兩條記錄，染成橘紅與藍綠兩色；膚色溫潤，天空轉為青綠，純藍、黃與紫無法呈現。"
         case .filmRedscale: return "底片反裝，光線先穿過片基與紅感層，黃色濾層再擋下藍光；暗部深紅、亮部轉為橘黃，曝光越多越偏黃。"
         case .filmCollodion: return "濕版火棉膠只對藍光與紫外線感光，藍天偏白，紅、黃與膚色偏暗，影像帶暖褐色。"
+        case .filmReala100: return "依原廠光譜感度圖與特性曲線重建，以第四感色層抑制紅感層；色彩忠實、膚色自然，暗部過渡柔和、顆粒極細。"
+        case .filmDoubleX: return "依原廠資料重建的黑白電影底片；對藍光特別敏感，天空偏亮、暗部直接，中間調扎實並帶明顯顆粒。"
+        case .filmTMax400: return "依原廠資料重建的平板顆粒黑白片；對藍光較不敏感，各色明暗接近人眼，層次長而顆粒細。"
         case .filmOrtho80: return "藍綠感光、抑制紅色響應，再經銀鹽與印相雙曲線。"
         case .filmSFX200: return "加重紅色感光的黑白雙曲線，讓紅色物體呈現較亮階調。"
         case .filmInfrared400: return "提亮綠葉、壓暗藍天，強調明暗分離。"
@@ -194,6 +202,9 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmTechnicolorTwoColor: method = "two-color process with only red and green records printed in orange-red and blue-green; pure blue, yellow and purple cannot be reproduced"
         case .filmRedscale: method = "color negative exposed through its base: deep red shadows, orange to yellow highlights, no blue"
         case .filmCollodion: method = "blue-sensitive wet-plate collodion monochrome: pale skies, dark reds, yellows and skin, warm brown image tone"
+        case .filmReala100: method = "natural-color daylight negative with published layer sensitivities, curve and a cyan-sensitive fourth layer; faithful hues, natural skin, very fine grain"
+        case .filmDoubleX: method = "classic motion-picture monochrome negative with published sensitivity and curve; blue-rich response, pale skies, firm midtones and visible grain"
+        case .filmTMax400: method = "tabular-grain panchromatic monochrome with published sensitivity and curve; eye-like tonal rendering, long scale and fine grain"
         case .filmOrtho80: method = "orthochromatic monochrome, blue/green sensitive, dark red objects"
         case .filmSFX200: method = "extended-red monochrome RGB approximation"
         case .filmInfrared400: method = "creative infrared-like monochrome RGB approximation; no recovered infrared data"
@@ -217,8 +228,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         }
     }
     /// 顆粒量依原廠顆粒度換算：本引擎在密度 1.0 的顆粒標準差與顆粒量成正比，因此可直接求出
-    /// 與 RMS 顆粒度（Velvia 50 為 9、Provia 100F 為 8、E100 為 8、Astia 100F 為 7、Tri-X 為 17、ACROS 為 7、
-    /// Kodachrome 64 為 10、EIR 為 17、PRO 400H 與 Superia 為 4）或 Kodak Print Grain Index
+    /// 與 RMS 顆粒度（Velvia 50 為 9、Provia 100F 為 8、E100 為 8、Astia 100F 為 7、Tri-X 為 17、ACROS 為 7、Double-X 為 14、T-MAX 400 為 10、
+    /// Kodachrome 64 為 10、EIR 為 17、PRO 400H、Superia 與 Reala 為 4）或 Kodak Print Grain Index
     /// （Portra、Ektar、Gold）相符的數值。負片以印相反差 0.6 折算。Ilford 未公布 RMS，
     /// HP5、FP4、ORTHO 為比照同級底片的推估；Phoenix、Delta 3200、電影負片與特殊製程沒有可用數值，維持原設定。
     private var descriptor: Descriptor {
@@ -258,6 +269,9 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmTechnicolorTwoColor: return .init("Technicolor 2-Color", "雙色染印・橘紅青綠", ["D4683F", "E3C3A0", "2F7F78"], 16, 1.0, 14)
         case .filmRedscale: return .init("Redscale", "反裝底片・深紅橘黃", ["7E1710", "D4541C", "F0B13A"], 18, 1.0, 16)
         case .filmCollodion: return .init("Wet Plate Collodion", "濕版感藍・暖褐影調", ["DDD0BD", "8A7663", "2B231D"], 3, 0.5, 6)
+        case .filmReala100: return .init("Reala 100", "忠實自然・細緻負片", ["DDB79B", "86A673", "5C8CA8"], 12, 0.7, 8)
+        case .filmDoubleX: return .init("Double-X 5222", "黑白電影・扎實對比", ["DAD8D2", "79787A", "1F1F22"], 46, 1.1, 20)
+        case .filmTMax400: return .init("T-MAX 400", "平板顆粒・自然層次", ["E0DED9", "8E8D8B", "303133"], 40, 0.75, 8)
         }
     }
 }

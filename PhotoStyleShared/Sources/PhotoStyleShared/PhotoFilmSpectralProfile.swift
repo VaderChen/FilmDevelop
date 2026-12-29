@@ -150,7 +150,8 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmTechnicolorTwoColor: dyeWidth = 0.95; sensitivityWidth = 0.90
         case .filmCollodion: monoWeights = .init(0.005, 0.03, 0.965)
         case .filmRedscale: break
-        case .filmPro400H, .filmSuperia400, .filmPhoenix200, .filmTriX400, .filmAcros100:
+        case .filmPro400H, .filmSuperia400, .filmPhoenix200, .filmTriX400, .filmAcros100,
+             .filmReala100, .filmDoubleX, .filmTMax400:
             break
         }
         scannerChroma = 1 / (dyeWidth * dyeWidth)
@@ -257,6 +258,15 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmPhoenix200:
             toe = -3.8; shoulder = 2.8; bend = 1.4; maxDensity = 2.1; printSlope = 1.80; scannerChroma = 1.28
             layerEV = .init(0.06, 0, -0.06); layerGain = .init(1.10, 1, 0.94)
+        case .filmReala100:
+            toe = -7.0; shoulder = 4.7; bend = 0.95; printSlope = 0.98; scannerChroma = 1.02
+            layerEV = .zero; layerGain = .init(repeating: 1)
+        case .filmDoubleX:
+            toe = -7.2; shoulder = 4.9; bend = 1.2; printSlope = 1.24
+            monoWeights = .init(0.08, 0.42, 0.50)
+        case .filmTMax400:
+            toe = -7.3; shoulder = 5.0; bend = 1.05; printSlope = 1.12
+            monoWeights = .init(0.02, 0.64, 0.34)
         case .filmAerochrome:
             reversal = true; toe = -4.2; shoulder = 1.5; bend = 1.4; maxDensity = 3.4
         case .filmCrossProcess, .filmGold200, .filmCineStill800T, .filmPolaroidSX70:
@@ -278,6 +288,8 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmGold200: measuredCurve = .init(-4.18, 5.17, 1.58, 2.64)
         case .filmPro400H: measuredCurve = .init(-3.26, 6.90, 1.91, 2.22)
         case .filmSuperia400: measuredCurve = .init(-4.63, 10.81, 1.13, 4.09)
+        // 中灰取原廠公布的 18% 灰卡紅濾鏡濃度 1.02～1.20 的中點，落在 log H −1.03。
+        case .filmReala100: measuredCurve = .init(-4.55, 7.10, 0.82, 3.07)
         // HARMAN 沒有標示中灰位置，以 ISO 感度點推算；寬容度明顯較窄，亮部很快到頂。
         case .filmPhoenix200: measuredCurve = .init(-2.80, 0.99, 1.28, 1.56)
         // Kodak VISION3 5203、5207、5213、5219 的感光特性圖；圖上的相機級數 0 即 18% 灰。
@@ -293,6 +305,9 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmTriX400: measuredCurve = .init(-3.83, 6.13, 1.15, 2.64)
         case .filmAcros100: measuredCurve = .init(-4.57, 10.74, 1.16, 3.08)
         case .filmOrtho80: measuredCurve = .init(-3.88, 3.12, 1.34, 1.99)
+        // Double-X 為 D-96 6.5 分鐘（gamma 0.66），T-MAX 為 D-76 8 分鐘；由曲線推得的感度為 ISO 254 與 350。
+        case .filmDoubleX: measuredCurve = .init(-4.41, 6.58, 2.49, 2.70)
+        case .filmTMax400: measuredCurve = .init(-3.26, 7.79, 0.88, 2.86)
         // ILFOTEC DD-X 9 分鐘；感度為 ISO 1000，以 EI 3200 曝光等於欠曝 1.68 級。只擬合到中灰以上 5 級。
         case .filmDelta3200: measuredCurve = .init(-2.79, 4.19, 2.18, 1.47)
         // ILFORD 的 SFX 200 資料表沒有特性曲線圖，取 HP5 與 Tri-X 的平均作代表。

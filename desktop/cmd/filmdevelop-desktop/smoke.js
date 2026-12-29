@@ -105,12 +105,12 @@
       image.onerror = () => fail('預覽影像無法解碼');
       image.onload = async function () {
         try {
-        if (image.naturalWidth !== 97 || image.naturalHeight !== 65 || s.styles.length !== 50) return fail('原圖尺寸或底片目錄不符');
+        if (image.naturalWidth !== 97 || image.naturalHeight !== 65 || s.styles.length !== 53) return fail('原圖尺寸或底片目錄不符');
         if (!loadingThumbnailCheck || !inlinePreviewCheck) return fail('未觀察到先顯示縮圖及下方進度提示的流程');
         completed.push('列表與主預覽共用縮圖，等待文字與轉圈位於照片下方');
         await verifyPreviewReveal();
         await verifyRAWDecoderSetup();
-        completed.push('開啟原圖與 50 個底片／相容配方目錄');
+        completed.push('開啟原圖與 53 個底片／相容配方目錄');
         const items = s.photoDirectory.items;
         if (items.length!==3 || items[0].name!=='photo2.bmp' || items[1].name!=='photo10.bmp' || !items[0].selected) return fail('目錄自然排序、選取或檔案過濾不符');
         firstID=items[0].id;secondID=items[1].id;
@@ -389,6 +389,46 @@
     open(panel);await nextFrame();
     completed.push('黑白相片調色：選單、成品、程度控制、復原與彩色底片停用');
   }
+  async function outputPixels() {
+    const image=new Image();image.src=latest.outputImage;await image.decode();
+    const canvas=document.createElement('canvas');canvas.width=64;canvas.height=64;
+    const context=canvas.getContext('2d');context.drawImage(image,0,0,64,64);
+    return context.getImageData(0,0,64,64).data;
+  }
+  async function verifyPrintMaterials() {
+    const control=id=>document.getElementById(id);
+    const panel=document.querySelector('.adjustment-tab.active').dataset.adjustmentPanel;
+    const open=id=>document.querySelector('[data-adjustment-panel="'+id+'"]').click();
+    const difference=(a,b)=>{let sum=0;for(let i=0;i<a.length;i++)sum+=Math.abs(a[i]-b[i]);return sum/a.length;};
+    const pick=async(key,value)=>{
+      const select=control(key),style=latest.selectedStyle;
+      if(!select||select.disabled)throw new Error('相片設定無法操作：'+key);
+      select.value=value;if(select.value!==value)throw new Error('相片設定缺少選項：'+value);
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+      await until(()=>!latest.isRenderingPreview&&latest.adjustments[style][key]===value,'相片設定 '+value);await nextFrame();
+      return outputPixels();
+    };
+    open('scanner');await nextFrame();
+    let edits=0;
+    for(const [style,brand] of [['filmPortra400','Kodak Endura'],['filmHP5','ILFORD Multigrade']]) {
+      if(latest.selectedStyle!==style){command('setStyle',{style});await idle(s=>s.selectedStyle===style);await nextFrame();edits++;}
+      const original=await outputPixels();
+      const reference=await pick('scannerSource','paper');edits++;
+      const names=Array.from(control('paperProfile').options).map(option=>option.textContent);
+      if(names.length!==6||!names[4].includes(brand)||!names[5].includes('Kodak 2383'))throw new Error('相片材料選單不符：'+names.join('、'));
+      const professional=await pick('paperProfile','professional');edits++;
+      const cinema=await pick('paperProfile','cinema');edits++;
+      for(const [name,value] of [['相紙',difference(reference,professional)],['電影拷貝',difference(reference,cinema)],['兩種材料',difference(professional,cinema)]])
+        if(value<0.5)throw new Error(style+' 換成'+name+'後成品沒有改變：'+value);
+      for(let i=0;i<3;i++){const revision=latest.previewRevision;command('undoEdit');await idle(s=>s.previewRevision!==revision);edits--;}
+      const restored=difference(original,await outputPixels());
+      if((latest.adjustments[style].paperProfile||'reference')!=='reference'||restored>0.01)throw new Error('相片材料未復原：'+restored);
+    }
+    while(edits-->0)command('undoEdit');
+    await idle(s=>s.selectedStyle==='filmPortra400');
+    open(panel);await nextFrame();
+    completed.push('相片材料：彩色與黑白選單、Endura／ILFORD／2383 成品與復原');
+  }
   async function menu(action,fields,choice) {hostMenu=null;command(action,fields);await until(()=>hostMenu,'操作選單');if(document.querySelector('dialog[open]'))throw new Error('操作選單仍然使用對話框');if(choice)await choose(choice)}
   async function choose(label) {
     const buttons=Array.from(document.querySelectorAll('dialog[open] button, .host-menu-item'));
@@ -502,7 +542,7 @@
       command('undoEdit');await idle(s=>s.adjustments.filmPortra400.cropWidth===100);
       completed.push('裁切座標、底片切換與整次交易復原');
       await verifyCropEditing();
-      await verifyPrintToning();
+      await verifyPrintToning();await verifyPrintMaterials();
       const revision=latest.previewRevision;
       hover=null;command('previewFilmHover',{style:'filmEktar100',requestID:'hover-smoke',photoGeneration:latest.photoGeneration,previewRevision:revision});
       await until(()=>hover&&hover.requestID==='hover-smoke','底片懸停預覽');

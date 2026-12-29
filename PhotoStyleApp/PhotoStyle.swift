@@ -55,6 +55,9 @@ enum PhotoStyle: String, CaseIterable, Identifiable {
     case filmTechnicolorTwoColor
     case filmRedscale
     case filmCollodion
+    case filmReala100
+    case filmDoubleX
+    case filmTMax400
 
     /// 精簡收藏入口；舊識別碼與配方保留，避免改變已儲存照片及自訂底片。
     var mergedInto: PhotoStyle? {

@@ -40,6 +40,9 @@ extension PhotoFilmStock {
         case .filmTechnicolorTwoColor: return .init(compensation: 20, grain: 9, acutance: 6)
         case .filmRedscale: return .init(contrast: 1.02, compensation: 20, grain: 14, acutance: 8)
         case .filmCollodion: return .init(contrast: 1.04, compensation: 14, grain: 2, acutance: 24)
+        case .filmReala100: return .init(contrast: 0.97, speedEV: 0.02, compensation: 30, grain: 3, acutance: 20)
+        case .filmDoubleX: return .init(contrast: 1.05, compensation: 26, grain: 14, acutance: 18)
+        case .filmTMax400: return .init(contrast: 1.03, compensation: 24, grain: 7, acutance: 26)
         }
     }
 }

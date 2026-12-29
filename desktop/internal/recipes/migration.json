@@ -603,6 +603,36 @@
       "green": 0,
       "red": 0,
       "speedEV": 0
+    },
+    "filmReala100": {
+      "acutance": 20,
+      "blue": 0,
+      "compensation": 30,
+      "contrast": 0.97,
+      "grain": 3,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0.02
+    },
+    "filmDoubleX": {
+      "acutance": 18,
+      "blue": 0,
+      "compensation": 26,
+      "contrast": 1.05,
+      "grain": 14,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
+    },
+    "filmTMax400": {
+      "acutance": 26,
+      "blue": 0,
+      "compensation": 24,
+      "contrast": 1.03,
+      "grain": 7,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
     }
   }
 }

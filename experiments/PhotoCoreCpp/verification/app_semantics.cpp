@@ -12,7 +12,8 @@ int main(int argc,char **argv){try{
  require(argc==4,"需資料、shader、配方目錄");char error[2048]{};
  std::unique_ptr<void,decltype(&photo_compute_destroy)> engine(photo_compute_create(argv[1],argv[2],error,sizeof(error)),photo_compute_destroy);require(bool(engine),error);
  film_cpu::Database data(argv[1]);Json sourceCatalog;std::ifstream(argv[3])>>sourceCatalog;Json catalog,mono,neutral;
- for(const auto &style:sourceCatalog.at("styles")){std::string id=style.at("id");catalog[id]=style.at("adjustment");mono[id]=style.at("isMonochrome");if(id=="original")neutral=style.at("adjustment");}
+ for(const auto &style:sourceCatalog.at("styles")){std::string id=style.at("id");catalog[id]=style.at("adjustment");mono[id]=style.at("isMonochrome");if(id=="original")neutral=style.at("adjustment");
+  require(data.tone_mappings.count(id)==1,"目錄中的風格缺少三區色調資料，分區滑桿會失敗");}
  constexpr size_t width=128,height=96;Image source(width,height),subject(width,height),depth(width,height);
  for(size_t y=0;y<height;++y)for(size_t x=0;x<width;++x){double dx=(x+.5)/width-.5,dy=(y+.5)/height-.5,distance=std::hypot(dx,dy),m=1-film_cpu::smooth(.24,.32,distance),noise=((x*431+y*733)%127)/127.-.5;float alpha=x<3?float(x)/3:1;
   source.pixels[y*width+x]=film_cpu::pixel(film_cpu::V(.48+dx*.35+noise*.04,.28+dy*.25+noise*.04,.16+noise*.04)*(x>120?3.:1)*alpha,alpha);
