@@ -565,7 +565,7 @@ func (l *Library) linkedExposure(effects object, value float64) {
 func (l *Library) printRecipe(document object, style, selected string) error {
 	entry := l.styles[style]
 	family, _ := entry["filmFamily"].(string)
-	if family == "" || family == "camera" || family == "reversal" {
+	if family == "" || family == "camera" || entry["isReversal"] == true {
 		return errors.New("此底片不支援印相配方")
 	}
 	for _, raw := range l.catalog["printRecipes"].([]any) {

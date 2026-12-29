@@ -53,7 +53,7 @@ public enum PhotoFilmMaterialProcessor {
 
     static func printMaterial(to image: CIImage, effects: PhotoFilmEffects, stock: PhotoFilmStock) -> CIImage {
         let e=effects.clamped()
-        guard e.scannerProfile == .off, stock.family != "reversal",
+        guard e.scannerProfile == .off, !stock.isReversal,
               e.paperScatter > 0 || e.paperWhite != 100 || e.paperProfile == .warmFiber,
               let linear=image.matchedFromWorkingSpace(to:space) else { return image }
         let radius=max(image.extent.width,image.extent.height)/3000 * 2.5 * e.paperScatter/100
@@ -68,7 +68,7 @@ public enum PhotoFilmMaterialProcessor {
     /// 獨立感色層曲線。以每層的中灰密度作基準，避免只有不必要的全圖色偏。
     static func layerCurves(_ p: PhotoFilmSpectralProfile, amount: Double) -> [SIMD4<Double>] {
         let a = p.monochrome ? 0 : min(1,max(0,amount/100))
-        let signature = p.stock.family == "reversal" ? 1.35 : (p.stock.family == "cinema" ? 0.65 : 1)
+        let signature = p.stock.isReversal ? 1.35 : (p.stock.family == "cinema" ? 0.65 : 1)
         return (0..<3).map { c in
             let toe=[-0.20,0.04,0.24][c]*signature*a
             let shoulder=[-0.25,0.08,0.32][c]*signature*a

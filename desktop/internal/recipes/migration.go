@@ -68,7 +68,7 @@ func (l *Library) Normalize(recipe contract.Recipe) (contract.Recipe, error) {
 	}
 	delete(document, "hdrEnabled")
 	effects := document["filmEffects"].(object)
-	if family, _ := style["filmFamily"].(string); version < 10 && family != "" && family != "camera" && family != "reversal" {
+	if family, _ := style["filmFamily"].(string); version < 10 && family != "" && family != "camera" && style["isReversal"] != true {
 		effects["print_exposure"] = -effects["print_exposure"].(float64)
 	}
 	// 舊引擎識別仍可讀，但新配方只保存現行引擎。

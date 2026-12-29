@@ -149,6 +149,7 @@ extension PhotoStyleWebCoordinator {
             "supportsScanner": style.filmStock != nil || style == .original,
             "isFilmStock": style.isLibraryLook,
             "filmFamily": style.libraryFamily,
+            "isReversal": style.filmStock?.isReversal ?? false,
             "filmFamilyTitle": style == .original ? "原始影像" : (style.libraryFamilyTitle),
             "filmAlgorithm": style.libraryAlgorithm,
             "prompt": stylePromptStore.prompt(for: style, language: promptLanguage),

@@ -1615,7 +1615,7 @@
       renderRange(L.text("顆粒量"), "grain", value("grain", 0), 0, 100, 1, "", grainHelp)
     ];
     var filmStock = !!(selected && selected.filmFamily && selected.filmFamily !== "camera");
-    var reversal = filmStock && selected.filmFamily === "reversal";
+    var reversal = filmStock && selected.isReversal;
     var scanning = filmStock && value("scannerProfile", "off") !== "off";
     var directFilmScan = scanning && value("scannerSource", "film") === "film";
     var printHelp = filmStock
@@ -1693,7 +1693,7 @@
   function renderPrintRecipeControls(adjustment, selected) {
     if (adjustment.scannerSource !== "paper") return "";
     var filmStock = !!(selected && selected.filmFamily && selected.filmFamily !== "camera" && !selected.isOriginal);
-    var reversal = !!(selected && selected.filmFamily === "reversal");
+    var reversal = !!(selected && selected.isReversal);
     var value = function (key, fallback) { return adjustment[key] == null ? fallback : adjustment[key]; };
     var disabled = !filmStock || reversal || value("scannerSource", "film") !== "paper";
     var printRecipes = state.printRecipes || [];
@@ -1718,7 +1718,7 @@
     var selected = state.styles.find(function (style) { return style.id === currentLookID(); });
     var film = !!(selected && selected.supportsScanner);
     var monochrome = !!(selected && selected.isMonochrome);
-    var reversal = selected && selected.filmFamily === "reversal";
+    var reversal = !!(selected && selected.isReversal);
     var value = function (key, fallback) { return adjustment[key] == null ? fallback : adjustment[key]; };
     var enabled = film && value("scannerProfile", "off") !== "off";
     return renderAdjustmentCard("scanner", null, [

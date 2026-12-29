@@ -598,7 +598,7 @@ public enum PhotoPrintRecipe: String, CaseIterable, Sendable {
 
     public static func supports(_ stock: PhotoFilmStock?) -> Bool {
         guard let stock else { return false }
-        return stock.family != "reversal"
+        return !stock.isReversal
     }
 
     public func applying(to effects: PhotoFilmEffects, stock: PhotoFilmStock?) -> PhotoFilmEffects {

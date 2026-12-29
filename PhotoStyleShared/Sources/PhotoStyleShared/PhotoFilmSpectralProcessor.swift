@@ -18,7 +18,7 @@ public enum PhotoFilmSpectralProcessor {
     ) -> CIImage {
         var e = effects.clamped()
         // 相片掃描先完成光學印相與紙材，再對正像掃描；不再反解負片染料。
-        if e.scannerSource == .paper && e.scannerProfile != .off && stock.family != "reversal" {
+        if e.scannerSource == .paper && e.scannerProfile != .off && !stock.isReversal {
             var printing = e
             printing.scannerProfile = .off
             let paper = apply(to: image, stock: stock, effects: printing, strength: strength)
@@ -29,7 +29,7 @@ public enum PhotoFilmSpectralProcessor {
         guard let kernel = compiled.kernel,
               let index = PhotoFilmStock.allCases.firstIndex(of: stock),
               let linear = image.matchedFromWorkingSpace(to: linearSRGB) else { return image }
-        let compensatesPrintLight = (e.scannerProfile != .off || stock.family == "reversal") && e.printIlluminant != .reference
+        let compensatesPrintLight = (e.scannerProfile != .off || stock.isReversal) && e.printIlluminant != .reference
         let amount = strength.isFinite ? min(1, max(0, strength)) : 0
         let filterIndex = PhotoFilmEffects.MonochromeFilter.allCases.firstIndex(of: e.monochromeFilter) ?? 0
         let profile = PhotoFilmSpectralProfile.all[index].calibrated(e.layerCalibration ?? 0).printed(on: e)

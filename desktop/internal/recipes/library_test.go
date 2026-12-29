@@ -125,6 +125,10 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		id, family := style["id"].(string), style["filmFamily"].(string)
 		adjustment, projected := style["adjustment"].(object), style["uiAdjustment"].(object)
 		effects := adjustment["filmEffects"].(object)
+		if reversal := style["isReversal"] == true; reversal != (family == "reversal" || id == "filmScala200") {
+			t.Errorf("%s 的正片標記為 %v", id, reversal)
+		}
+		delete(style, "isReversal")
 		var expected any
 		if family != "" && family != "camera" && id != "filmInfrared400" {
 			expected = float64(100)
@@ -148,6 +152,8 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 			character = float64(100)
 			if id == "filmBleachBypass" {
 				character = float64(50)
+			} else if id == "filmAerochrome" || id == "filmLomoPurple" {
+				character = float64(0)
 			}
 		}
 		if effects["film_grain"] != character || projected["filmGrain"] != character {

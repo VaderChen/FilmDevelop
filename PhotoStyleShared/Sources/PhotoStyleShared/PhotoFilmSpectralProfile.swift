@@ -152,8 +152,9 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmRedscale: break
         case .filmPro400H, .filmSuperia400, .filmPhoenix200, .filmTriX400, .filmAcros100,
              .filmReala100, .filmDoubleX, .filmTMax400, .filmVelvia100, .filmEternaVivid160,
-             .filmSuperia1600, .filmTMax100:
+             .filmSuperia1600, .filmTMax100, .filmVerita200D, .filmUltra100, .filmScala200:
             break
+        case .filmEktachrome7239: dyeWidth = 1.06
         }
         scannerChroma = 1 / (dyeWidth * dyeWidth)
         // Kodak 2018 原廠比較圖：Portra 160 < 400 < 800 < Ektar 彩度。
@@ -277,6 +278,19 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmTMax100:
             toe = -7.4; shoulder = 5.2; bend = 1.1; printSlope = 1.16
             monoWeights = .init(0.04, 0.46, 0.50)
+        // 印相反差依負片斜率換算：0.44 × gamma ÷ 每級密度，與 VISION3 的平均一致。
+        case .filmVerita200D:
+            toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 0.95; scannerChroma = 1.24
+            // 設計值：原廠說明「膚色溫暖、飽和度較高、黑色扎實」，沒有公布可換算的數字。
+            layerEV = .init(0.05, 0.01, -0.04)
+        case .filmUltra100:
+            toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 1.04; scannerChroma = 1.36
+        // 兩款反轉片直接採用原廠曲線：Kodak H-1-5239 三層平均；Agfa F-PF-D4 的標準沖洗。
+        case .filmEktachrome7239:
+            reversal = true; toe = -3.01; shoulder = 0.10; bend = 0.83; maxDensity = 3.04
+        case .filmScala200:
+            reversal = true; toe = -2.74; shoulder = 0.54; bend = 1.27; maxDensity = 2.95
+            monoWeights = .init(0.02, 0.56, 0.42)
         case .filmAerochrome:
             reversal = true; toe = -4.2; shoulder = 1.5; bend = 1.4; maxDensity = 3.4
         case .filmCrossProcess, .filmGold200, .filmCineStill800T, .filmPolaroidSX70:
@@ -302,6 +316,9 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmSuperia1600: measuredCurve = .init(-3.32, 12.00, 1.49, 4.22)
         // Fujifilm KB-0701E；圖上的相機級數 0 即 18% 灰。
         case .filmEternaVivid160: measuredCurve = .init(-3.91, 6.83, 2.23, 2.91)
+        // Kodak H-1-5206；相機級數 0 即 18% 灰。亮部 +5 級起收緊，比 VISION3 早。
+        case .filmVerita200D: measuredCurve = .init(-5.85, 5.22, 2.05, 3.00)
+        case .filmUltra100: measuredCurve = .init(-4.83, 5.27, 1.50, 2.74)
         // 中灰取原廠公布的 18% 灰卡紅濾鏡濃度 1.02～1.20 的中點，落在 log H −1.03。
         case .filmReala100: measuredCurve = .init(-4.55, 7.10, 0.82, 3.07)
         // HARMAN 沒有標示中灰位置，以 ISO 感度點推算；寬容度明顯較窄，亮部很快到頂。

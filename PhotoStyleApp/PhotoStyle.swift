@@ -62,6 +62,10 @@ enum PhotoStyle: String, CaseIterable, Identifiable {
     case filmEternaVivid160
     case filmSuperia1600
     case filmTMax100
+    case filmVerita200D
+    case filmEktachrome7239
+    case filmUltra100
+    case filmScala200
 
     /// 精簡收藏入口；舊識別碼與配方保留，避免改變已儲存照片及自訂底片。
     var mergedInto: PhotoStyle? {
@@ -526,7 +530,7 @@ struct StyleAdjustment: Codable, Equatable {
         // that stock context: reversal already used positive = brighter in v9.
         if schemaVersion < 10,
            let key = decoder.codingPath.last?.stringValue,
-           let stock = PhotoStyle(rawValue: key)?.filmStock, stock.family != "reversal" {
+           let stock = PhotoStyle(rawValue: key)?.filmStock, !stock.isReversal {
             filmEffects.printExposure = -filmEffects.printExposure
         }
         intensity = try container.decode(Double.self, forKey: .intensity)

@@ -43,6 +43,10 @@ struct PhotoFilmSharpness {
         // 原圖是方波的對比轉移函數，已換算為正弦波。
         case .filmEternaVivid160: return .init(0.078, 60.0, (0.465, 3.36, 9.43))
         case .filmSuperia1600: return .init(0.169, 60.0, (0.669, 2.75, 12.75))
+        case .filmVerita200D: return .init(0.122, 22.7, (0.359, 3.51, 7.94), (0.392, 2.62, 5.70), (0.572, 3.24, 9.88))
+        case .filmEktachrome7239: return .init(0.159, 60.0, (0.506, 5.13, 20.00))
+        case .filmUltra100: return .init(0.346, 60.0, (0.200, 2.01, 4.99))
+        case .filmScala200: return .init(0.047, 60.0, (0.495, 3.59, 10.11))
         case .filmTriX400: return .init(0.163, 52.5, (0.873, 3.86, 3.86))
         case .filmTMax400: return .init(0.350, 27.7, (0.526, 1.59, 5.92))
         case .filmDoubleX: return .init(0.283, 60.0, (0.429, 2.68, 8.36))

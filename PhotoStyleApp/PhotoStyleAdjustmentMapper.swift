@@ -48,7 +48,7 @@ enum PhotoStyleAdjustmentMapper {
         adjustment.filmEffects.keepOptionalEffects(from: baseAdjustment.filmEffects)
         // Archived v1–v3 plans describe physical paper exposure. Live v4 plans
         // and editor/MCP values all describe positive = brighter compensation.
-        if plan.schemaVersion < 4, let stock = style.filmStock, stock.family != "reversal" {
+        if plan.schemaVersion < 4, let stock = style.filmStock, !stock.isReversal {
             adjustment.filmEffects.printExposure = -adjustment.filmEffects.printExposure
         }
         adjustment.intensity = Double(plan.strength).clamped(to: 0...100)

@@ -24,7 +24,7 @@ import PhotoStyleShared
     "title":style.title, "subtitle":style.subtitle, "isMonochrome":style.isMonochrome,
     "isOriginal":style == .original, "supportsScanner":style.filmStock != nil || style == .original,
     "isFilmStock":style.isLibraryLook, "filmFamily":style.libraryFamily,
-    "filmFamilyTitle":style.libraryFamilyTitle,
+    "filmFamilyTitle":style.libraryFamilyTitle, "isReversal":style.filmStock?.isReversal ?? false,
     "filmAlgorithm":style.libraryAlgorithm,
     "adjustment":try JSONSerialization.jsonObject(with:JSONEncoder().encode(adjustment)),
     "developerDefaults":try JSONSerialization.jsonObject(with:JSONEncoder().encode(style.filmStock?.developerDefaults ?? .neutral)),
@@ -59,6 +59,8 @@ for raw in reference:
     # 省略預設 false，維持移植前的金樣本形狀；隱藏項目仍完整保存。
     if not style['isHiddenFromCatalog']:
         del style['isHiddenFromCatalog']
+    if not style['isReversal']:
+        del style['isReversal']
     styles.append(style)
     prompts['styles'][style['id']] = prompt
     # 舊配方缺少沖洗設定時的補值；與新選用時的預設不同，改動會讓已存照片變樣。
