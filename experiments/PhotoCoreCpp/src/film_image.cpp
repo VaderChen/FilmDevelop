@@ -11,10 +11,8 @@ static const Pixel &at(const Image &in, long x, long y) {
 }
 V bilinear(const Image &in, double x, double y) {
     const long ix = long(std::floor(x)), iy = long(std::floor(y));
-    // 原生 Metal 線性取樣器以 8-bit 權重插值；後續的非線性運算會放大此差異。
-    const double fx=std::floor((x-ix)*256+.5)/256, fy=std::floor((y-iy)*256+.5)/256;
-    return mix(mix(rgb(at(in, ix, iy)), rgb(at(in, ix + 1, iy)), fx),
-               mix(rgb(at(in, ix, iy + 1)), rgb(at(in, ix + 1, iy + 1)), fx), fy);
+    return mix(mix(rgb(at(in, ix, iy)), rgb(at(in, ix + 1, iy)), x - ix),
+               mix(rgb(at(in, ix, iy + 1)), rgb(at(in, ix + 1, iy + 1)), x - ix), y - iy);
 }
 namespace {
 template <bool Alpha> void convolve_column(float *out, const std::vector<float> &plane, const std::vector<float> &zero, std::size_t width,

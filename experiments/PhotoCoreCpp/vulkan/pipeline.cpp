@@ -142,10 +142,10 @@ Surface Pipeline::develop(Surface source, const Effects &e, double strength) {
                          "development-replenish");
         std::swap(developer, nextDev);
     }
+    context.dispatch(10, active, salt, active, developer, developer, floats({amount, rate, supplied}), table, 0, "development-growth");
     auto out = context.create(source.width, source.height);
-    context.dispatch(10, source, active, salt, out, out,
-                     floats({scale, amount, rate, supplied, double(active.width), double(active.height)}),
-                     table, 0, "development-growth");
+    context.dispatch(95, source, developer, source, out, out,
+                     floats({scale, double(developer.width), double(developer.height)}), table, 0, "development-composite");
     return out;
 }
 Surface Pipeline::chemistry(Surface source, const Effects &e, double strength, bool mono) {

@@ -58,6 +58,20 @@ int main() {
         std::fill(wide.pixels.begin(), wide.pixels.end(), Pixel{.18f, .18f, .18f, 1});
         for (auto p : develop(wide, Effects{{{"development_amount", 100}}}, 1).pixels)
             check(std::abs(p.r - .18f) < 2e-6, "縮小的顯影場使均勻影像的邊緣變色");
+        // 顯影場放大時只內插修正倍率：同一格內的倍率必須是直線，否則明暗或色彩交界處會多出一條偏色的線。
+        Image step(3072, 24);
+        for (std::size_t i = 0; i < step.pixels.size(); ++i)
+            step.pixels[i] = i % step.width < 1537 ? Pixel{.08f, .08f, .08f, 1} : Pixel{.9f, .9f, .002f, 1};
+        const auto edge = develop(step, Effects{{{"development_amount", 100}}}, 1);
+        const auto gain = [&](std::size_t x) { const auto i = 12 * step.width + x; return double(edge.pixels[i].b) / step.pixels[i].b; };
+        // 縮小四倍時，每格的取樣點是 4k+2 到 4k+5；直線的二階差分為零。
+        double low = 1e9, high = 0;
+        for (std::size_t x = 1400; x < 1700; ++x) {
+            low = std::min(low, gain(x)), high = std::max(high, gain(x));
+            if (x % 4 == 3 || x % 4 == 0)
+                check(std::abs(gain(x - 1) - 2 * gain(x) + gain(x + 1)) < 1e-5, "顯影倍率在格內不是線性內插");
+        }
+        check(high - low > .02, "測試影像沒有顯影邊緣");
         const auto kernel = gaussian_weights(.5);
         check(std::abs(kernel[0] - .6826895) < 1e-6 && std::abs(kernel[1] - .1573054) < 1e-6, "小半徑的擴散與 Core Image 不同");
         // 原廠清晰度：以小振幅正弦比對公式的響應；均勻場不變，高反差邊緣不得出現負值，分帶處不得有接縫。

@@ -71,68 +71,17 @@ void diffuse(std::vector<float> &field, std::vector<float> &scratch, std::size_t
         });
     });
 }
-// 均勻曝光下的參考反應。各色層獨立，輸出 max(1 - 剩餘鹽量, 0) + .0001，只取決於有效鹽量。
-struct ReferenceReaction {
-    double rate, supplied;
-    double operator()(double active) const {
-        std::uint64_t branches = 0;
-        return react(active, branches);
+// 均勻曝光下的參考反應。各色層獨立，輸出已顯影的鹽量，只取決於有效鹽量。
+V reference_growth(V active, double rate, double supplied) {
+    V salt(1), developer(1);
+    for (int step = 0; step < 12; ++step) {
+        const V need = demand(active, salt, developer, rate), uptake = need * min(developer / max(1.6 * need, 1e-7), 1);
+        salt = max(salt - uptake, 0);
+        const V left = max(developer - 1.6 * uptake, 0);
+        developer = left + (1 - left) * supplied;
     }
-    // branches 記錄每一步走過的上下限分支；相同時，輸出在該範圍內是同一個平滑函式。
-    double react(double active, std::uint64_t &branches) const {
-        double salt = 1, developer = 1;
-        auto mark = [&](bool taken) { branches = branches * 1099511628211ULL + (taken ? 2 : 1); };
-        auto at_most = [&](double a, double b) { mark(b < a); return std::min(a, b); };
-        auto at_least = [&](double a, double b) { mark(a < b); return std::max(a, b); };
-        for (int step = 0; step < 12; ++step) {
-            const double radius = std::pow(.125 + (1 - salt) / at_least(active, 1e-6), 1. / 3), dr = .28 * rate * salt * developer;
-            const double need = at_most(salt, at_least(active * dr * (3 * radius * radius + 3 * radius * dr + dr * dr), 0));
-            const double uptake = need * at_most(1, developer / at_least(1.6 * need, 1e-7));
-            salt = at_least(salt - uptake, 0);
-            const double left = at_least(developer - 1.6 * uptake, 0);
-            developer = left + (1 - left) * supplied;
-        }
-        return at_least(1 - salt, 0) + .0001;
-    }
-};
-// 參考反應的分段三次內插表。每段在節點與段內六點核對分支與誤差，並將實測誤差放大 64 倍作為誤差界；
-// 分支不一致、誤差過大或接近零的區段標為無限大，呼叫端須改用原公式。
-class ReactionTable {
-    static constexpr int cells = 4096;
-    struct Cell { std::array<double, 4> polynomial; double error; };
-    std::vector<Cell> table_;
-public:
-    struct Estimate { double value, error; }; // error 為相對誤差上限
-    explicit ReactionTable(const ReferenceReaction &reaction) : table_(cells) {
-        constexpr int blocks = 64;
-        parallel_rows(blocks, 4096, [&](std::size_t block) {
-            for (std::size_t i = block * cells / blocks; i < (block + 1) * cells / blocks; ++i) {
-                constexpr std::array<double, 10> positions{0, 1. / 3, 2. / 3, 1, .04, .15, .27, .5, .82, .96};
-                std::array<double, 10> exact;
-                std::array<std::uint64_t, 10> branches{};
-                for (std::size_t n = 0; n < positions.size(); ++n) exact[n] = reaction.react((double(i) + positions[n]) / cells, branches[n]);
-                const double a = exact[0], b = exact[1], c = exact[2], d = exact[3];
-                auto &cell = table_[i];
-                cell.polynomial = {a, -5.5 * a + 9 * b - 4.5 * c + d, 9 * a - 22.5 * b + 18 * c - 4.5 * d, -4.5 * a + 13.5 * b - 13.5 * c + 4.5 * d};
-                double worst = 0;
-                for (std::size_t n = 4; n < positions.size(); ++n) worst = std::max(worst, std::abs(evaluate(cell, positions[n]) - exact[n]) / exact[n]);
-                const bool smooth = i > 0 && std::all_of(branches.begin(), branches.end(), [&](std::uint64_t v) { return v == branches[0]; });
-                cell.error = smooth && worst < 1e-11 ? 64 * worst + 1e-13 : std::numeric_limits<double>::infinity();
-            }
-        });
-    }
-    Estimate operator()(double active) const {
-        if (!(active >= 0 && active <= 1)) return {1, std::numeric_limits<double>::infinity()};
-        const double position = active * cells;
-        const auto index = std::min(std::size_t(position), std::size_t(cells - 1));
-        return {evaluate(table_[index], position - double(index)), table_[index].error};
-    }
-private:
-    static double evaluate(const Cell &cell, double t) {
-        const auto &k = cell.polynomial;
-        return k[0] + t * (k[1] + t * (k[2] + t * k[3]));
-    }
-};
+    return max(1 - salt, 0);
+}
 } // namespace
 Image develop(Image source, const Effects &e, double strength,
               const std::function<void(const std::string &, const Image &)> &trace) {
@@ -177,42 +126,18 @@ Image develop(Image source, const Effects &e, double strength,
     }
     if (trace)
         trace("field-salt", salt);
-    const ReferenceReaction reference{rate, supplied};
-    auto growth = [&](double saltValue, double referenceValue) {
-        const double relative = (std::max(1 - saltValue, 0.) + .0001) / referenceValue;
-        return std::exp(std::clamp(std::log(relative), -.7, .7) * amount);
-    };
-    if (trace) {
-        Image ratio = active;
-        for (std::size_t i = 0; i < ratio.pixels.size(); ++i)
-            for (float Pixel::*c : {&Pixel::r, &Pixel::g, &Pixel::b})
-                ratio.pixels[i].*c = float(growth(salt.pixels[i].*c, reference(active.pixels[i].*c)));
-        trace("field-ratio", ratio);
-    }
-    // 對齊 Core Image 延後求值：先取樣反應場，再求非線性生長比；不可插值已求值的比值。
+    // 先在反應場上算好生長比，放大時只內插比值。若改為內插鹽量再求比值，明暗或色彩交界處會因非線性多出一條暗邊。
+    update_pixels(active, [&](Pixel &p, std::size_t i) {
+        const V relative = (max(1 - rgb(salt.pixels[i]), 0) + .0001) / (reference_growth(rgb(p), rate, supplied) + .0001);
+        p = pixel(exp(clamp(map(relative, [](double v) { return std::log(v); }), -.7, .7) * amount));
+    });
+    if (trace)
+        trace("field-ratio", active);
     const auto sourceHeight = source.height;
-    // 大圖逐像素重跑十二步參考反應是主要成本；像素夠多時先列表。
-    std::optional<ReactionTable> table;
-    if (source.pixels.size() > 65536)
-        table.emplace(reference);
-    // 估計值加減誤差界若捨入到同一個單精度數，原公式必然也得到該數；否則改用原公式，輸出因此不變。
-    auto grow = [&](double color, double activeValue, double saltValue) {
-        if (table) {
-            const auto estimate = (*table)(activeValue);
-            if (estimate.error < 1) {
-                // log、exp 的捨入誤差遠小於 1e-14；amount 不超過 1，不會放大相對誤差。
-                const double value = color * growth(saltValue, estimate.value), margin = std::abs(value) * (estimate.error + 1e-14);
-                const float lower = float(value - margin), upper = float(value + margin);
-                if (lower == upper) return lower;
-            }
-        }
-        return float(color * growth(saltValue, reference(activeValue)));
-    };
     return transform_owned(std::move(source), [&](Pixel p, std::size_t x, std::size_t y) {
-        const double sx = (x + .5) * scale - .5;
-        const double sy = double(active.height) - (double(sourceHeight) - y - .5) * scale - .5;
-        const V activeValue = bilinear(active, sx, sy), saltValue = bilinear(salt, sx, sy);
-        return Pixel{grow(p.r, activeValue.x, saltValue.x), grow(p.g, activeValue.y, saltValue.y), grow(p.b, activeValue.z, saltValue.z), p.a};
+        const double sx = (x + .5) * scale - .5, sy = double(active.height) - (double(sourceHeight) - y - .5) * scale - .5;
+        const V ratio = bilinear(active, sx, sy);
+        return Pixel{float(p.r * ratio.x), float(p.g * ratio.y), float(p.b * ratio.z), p.a};
     });
 }
 namespace {

@@ -105,19 +105,15 @@ vec4 borderA(ivec2 q) {
     if (work.op == 45 && (any(lessThan(q,ivec2(0))) || any(greaterThanEqual(q,ivec2(work.aw,work.ah))))) return vec4(0);
     return sampleA(q);
 }
-vec3 field(uint which, ivec2 q, int fw, int fh) {
+vec3 field(ivec2 q, int fw, int fh) {
     q = clamp(q, ivec2(0), ivec2(fw, fh) - 1);
-    return which == 0 ? b[q.y * fw + q.x].rgb : c[q.y * fw + q.x].rgb;
+    return b[q.y * fw + q.x].rgb;
 }
-vec3 bilinear(uint which, vec2 q, int fw, int fh) {
+vec3 bilinear(vec2 q, int fw, int fh) {
     ivec2 k = ivec2(floor(q));
-    // 對齊原生 Metal 線性取樣器的 8-bit 插值權重，避免非線性生長比放大差異。
-    vec2 f = floor((q - vec2(k)) * 256 + .5) / 256;
-    vec3 lo = field(which, k, fw, fh) +
-              (field(which, k + ivec2(1, 0), fw, fh) - field(which, k, fw, fh)) * f.x;
-    vec3 hi = field(which, k + ivec2(0, 1), fw, fh) +
-              (field(which, k + ivec2(1, 1), fw, fh) - field(which, k + ivec2(0, 1), fw, fh)) * f.x;
-    return lo + (hi - lo) * f.y;
+    vec2 f = q - vec2(k);
+    return mix(mix(field(k, fw, fh), field(k + ivec2(1, 0), fw, fh), f.x),
+               mix(field(k + ivec2(0, 1), fw, fh), field(k + ivec2(1, 1), fw, fh), f.x), f.y);
 }
 vec3 demand(vec3 activityField, vec3 salt, vec3 developer, float rate) {
     vec3 radius = pow(.125 + (1 - salt) / max(activityField, vec3(1e-6)), vec3(1.0 / 3)),
@@ -475,19 +471,21 @@ void main() {
     } else if (work.op == 9) {
         result = vec4(vec3(clamp(px.r, 0, 1) * (1 - p[0]) + p[0]), 1);
     } else if (work.op == 10) {
-        int fw = int(p[4]), fh = int(p[5]);
-        vec2 q = vec2((x + .5) * p[0] - .5, float(fh) - (float(work.height) - y - .5) * p[0] - .5);
-        vec3 activityField = bilinear(0, q, fw, fh), salt = bilinear(1, q, fw, fh), rs = vec3(1),
-             rd = vec3(1);
+        // 生長比在反應場上先算好；放大時只內插比值，理由見 film_development.cpp。
+        vec3 rs = vec3(1), rd = vec3(1);
         for (int k = 0; k < 12; ++k) {
-            vec3 need = demand(activityField, rs, rd, p[2]),
+            vec3 need = demand(px.rgb, rs, rd, p[1]),
                  uptake = need * min(vec3(1), rd / max(1.6 * need, vec3(1e-7)));
             rs = max(rs - uptake, vec3(0));
             vec3 ref = max(rd - 1.6 * uptake, vec3(0));
-            rd = ref + (1 - ref) * p[3];
+            rd = ref + (1 - ref) * p[2];
         }
-        vec3 rel = (max(1 - salt, vec3(0)) + .0001) / (max(1 - rs, vec3(0)) + .0001);
-        result = vec4(px.rgb * exp(clamp(log(rel), vec3(-.7), vec3(.7)) * p[1]), px.a);
+        vec3 rel = (max(1 - b[i].rgb, vec3(0)) + .0001) / (max(1 - rs, vec3(0)) + .0001);
+        result = vec4(exp(clamp(log(rel), vec3(-.7), vec3(.7)) * p[0]), 1);
+    } else if (work.op == 95) {
+        int fw = int(p[1]), fh = int(p[2]);
+        vec2 q = vec2((x + .5) * p[0] - .5, float(fh) - (float(work.height) - y - .5) * p[0] - .5);
+        result = vec4(px.rgb * bilinear(q, fw, fh), px.a);
     } else if (work.op == 11) {
         float d = chemDensity(chemExposure(dot(straight(px), EW))) * px.a;
         result = vec4(vec3(d), px.a);
