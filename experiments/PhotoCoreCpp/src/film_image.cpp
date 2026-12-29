@@ -17,30 +17,6 @@ V bilinear(const Image &in, double x, double y) {
                mix(rgb(at(in, ix, iy + 1)), rgb(at(in, ix + 1, iy + 1)), fx), fy);
 }
 namespace {
-// 對稱核心一次累加一小段連續取樣；每個輸出的加總順序與逐點計算相同，只讓編譯器能同時處理數個輸出。
-// RGB 先轉倍精度再相加，alpha 先以單精度相加；兩者保留原有的捨入位置。
-template <bool Alpha, class Row> void convolve_line(float *out, std::size_t count, const std::vector<double> &weights, const Row &row) {
-    constexpr std::size_t lanes = 16;
-    const float *center = row(0);
-    for (std::size_t x = 0; x < count; x += lanes) {
-        const std::size_t n = std::min(lanes, count - x);
-        std::array<double, lanes> sum{};
-        auto accumulate = [&](std::size_t width) {
-            for (std::size_t k = 0; k < width; ++k) sum[k] = center[x + k] * weights[0];
-            for (std::size_t i = 1; i < weights.size(); ++i) {
-                const float *a = row(-long(i)) + x, *b = row(long(i)) + x;
-                const double weight = weights[i];
-                for (std::size_t k = 0; k < width; ++k) {
-                    if constexpr (Alpha) sum[k] += double(a[k] + b[k]) * weight;
-                    else sum[k] += (double(a[k]) + double(b[k])) * weight;
-                }
-            }
-        };
-        if (n == lanes) accumulate(lanes);
-        else accumulate(n);
-        for (std::size_t k = 0; k < n; ++k) out[x + k] = float(sum[k]);
-    }
-}
 template <bool Alpha> void convolve_column(float *out, const std::vector<float> &plane, const std::vector<float> &zero, std::size_t width,
                                            std::size_t height, std::size_t y, const std::vector<double> &weights, bool clamp_edges) {
     convolve_line<Alpha>(out, width, weights, [&](long offset) {

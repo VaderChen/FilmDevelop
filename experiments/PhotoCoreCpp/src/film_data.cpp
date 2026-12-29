@@ -220,6 +220,13 @@ Database::Database(const std::string &folder) {
         if (j.contains("materialReferences"))
             for (const auto &reference : j.at("materialReferences").items())
                 p.material_references[reference.key()] = vec(reference.value());
+        if (j.contains("sharpness")) {
+            const auto &s = j.at("sharpness");
+            p.sharpness = {s.at("edge"), s.at("edgeReach"), vec(s.at("share")), vec(s.at("core")), vec(s.at("spread"))};
+            for (int c = 0; c < 3; ++c)
+                if (!(p.sharpness->core[c] > 0) || !(p.sharpness->spread[c] > 0) || !(p.sharpness->edge_reach > 0))
+                    throw std::runtime_error("底片清晰度資料不合法");
+        }
         p.character = j.value("character", std::vector<double>{});
         p.defaults = j.at("defaults");
         for (const auto &cal : j.at("calibrations").items()) {

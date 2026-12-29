@@ -1233,8 +1233,9 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 1,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
         "grain_clumping" : 6,
@@ -1572,6 +1573,25 @@
           0.0035103772584394607
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          1.74,
+          1.74,
+          1.74
+        ],
+        "edge" : 0.161,
+        "edgeReach" : 41.799999999999997,
+        "share" : [
+          1,
+          1,
+          1
+        ],
+        "spread" : [
+          3,
+          3,
+          3
+        ]
+      },
       "shift" : 0
     },
     "filmAerochrome" : {
@@ -1967,8 +1987,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 6,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 18,
@@ -2300,6 +2321,25 @@
           0
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          5.3700000000000001,
+          5.3700000000000001,
+          5.3700000000000001
+        ],
+        "edge" : 0.214,
+        "edgeReach" : 60,
+        "share" : [
+          0.374,
+          0.374,
+          0.374
+        ],
+        "spread" : [
+          18.210000000000001,
+          18.210000000000001,
+          18.210000000000001
+        ]
+      },
       "shift" : 0.38674179951907783
     },
     "filmAstia100F" : {
@@ -2695,8 +2735,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 2,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 6,
@@ -3028,6 +3069,25 @@
           0
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          2.27,
+          2.27,
+          2.27
+        ],
+        "edge" : 0.039,
+        "edgeReach" : 60,
+        "share" : [
+          0.47999999999999998,
+          0.47999999999999998,
+          0.47999999999999998
+        ],
+        "spread" : [
+          9.6199999999999992,
+          9.6199999999999992,
+          9.6199999999999992
+        ]
+      },
       "shift" : 0.51922875968262994
     },
     "filmBleachBypass" : {
@@ -3423,8 +3483,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 5,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 23,
@@ -3768,6 +3829,25 @@
           3.2367169344627157e-21
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          3.1499999999999999,
+          2.6000000000000001,
+          0.82999999999999996
+        ],
+        "edge" : 0.192,
+        "edgeReach" : 19.899999999999999,
+        "share" : [
+          0.40300000000000002,
+          0.58999999999999997,
+          0.35399999999999998
+        ],
+        "spread" : [
+          9.8800000000000008,
+          7.5999999999999996,
+          5.2300000000000004
+        ]
+      },
       "shift" : 0
     },
     "filmCineStill800T" : {
@@ -4155,8 +4235,9 @@
         "development_amount" : 16,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 8,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 22,
@@ -4506,6 +4587,25 @@
           3.2367169344627157e-21
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          3.1499999999999999,
+          2.6000000000000001,
+          0.82999999999999996
+        ],
+        "edge" : 0.192,
+        "edgeReach" : 19.899999999999999,
+        "share" : [
+          0.40300000000000002,
+          0.58999999999999997,
+          0.35399999999999998
+        ],
+        "spread" : [
+          9.8800000000000008,
+          7.5999999999999996,
+          5.2300000000000004
+        ]
+      },
       "shift" : 0
     },
     "filmCollodion" : {
@@ -5623,8 +5723,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 4,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 14,
@@ -5968,6 +6069,25 @@
           3.2367169344627157e-21
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          4.8499999999999996,
+          3,
+          2.2000000000000002
+        ],
+        "edge" : 0,
+        "edgeReach" : 29,
+        "share" : [
+          0.749,
+          0.56799999999999995,
+          0.53300000000000003
+        ],
+        "spread" : [
+          20,
+          8.4900000000000002,
+          6.8399999999999999
+        ]
+      },
       "shift" : 0
     },
     "filmDelta3200" : {
@@ -6363,8 +6483,9 @@
         "development_amount" : 20,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 8,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
         "grain_clumping" : 36,
@@ -6702,6 +6823,25 @@
           0.0043879731261953327
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          3.8599999999999999,
+          3.8599999999999999,
+          3.8599999999999999
+        ],
+        "edge" : 0.16300000000000001,
+        "edgeReach" : 52.5,
+        "share" : [
+          0.873,
+          0.873,
+          0.873
+        ],
+        "spread" : [
+          3.8599999999999999,
+          3.8599999999999999,
+          3.8599999999999999
+        ]
+      },
       "shift" : 0
     },
     "filmDoubleX" : {
@@ -7097,8 +7237,9 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 6,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
         "grain_clumping" : 20,
@@ -7436,6 +7577,25 @@
           0.0011701284653498419
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          2.6800000000000002,
+          2.6800000000000002,
+          2.6800000000000002
+        ],
+        "edge" : 0.28299999999999997,
+        "edgeReach" : 60,
+        "share" : [
+          0.42899999999999999,
+          0.42899999999999999,
+          0.42899999999999999
+        ],
+        "spread" : [
+          8.3599999999999994,
+          8.3599999999999994,
+          8.3599999999999994
+        ]
+      },
       "shift" : 0
     },
     "filmEktachrome100" : {
@@ -7831,8 +7991,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 2,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 8,
@@ -8170,6 +8331,25 @@
           3.2367169344627157e-21
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          4.8499999999999996,
+          3,
+          2.2000000000000002
+        ],
+        "edge" : 0,
+        "edgeReach" : 29,
+        "share" : [
+          0.749,
+          0.56799999999999995,
+          0.53300000000000003
+        ],
+        "spread" : [
+          20,
+          8.4900000000000002,
+          6.8399999999999999
+        ]
+      },
       "shift" : 1.3607971623796162
     },
     "filmEktar100" : {
@@ -8565,8 +8745,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 1,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 6,
@@ -8916,6 +9097,25 @@
           6.9978133333270161e-26
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          2.6899999999999999,
+          2.6000000000000001,
+          2.1000000000000001
+        ],
+        "edge" : 0.30299999999999999,
+        "edgeReach" : 33.700000000000003,
+        "share" : [
+          0.20000000000000001,
+          0.505,
+          0.54900000000000004
+        ],
+        "spread" : [
+          7.6799999999999997,
+          6.7199999999999998,
+          11.65
+        ]
+      },
       "shift" : 0
     },
     "filmFP4" : {
@@ -9311,8 +9511,9 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 3,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
         "grain_clumping" : 10,
@@ -9650,6 +9851,25 @@
           0.0033641144596898158
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          1.5900000000000001,
+          1.5900000000000001,
+          1.5900000000000001
+        ],
+        "edge" : 0.34999999999999998,
+        "edgeReach" : 27.699999999999999,
+        "share" : [
+          0.52600000000000002,
+          0.52600000000000002,
+          0.52600000000000002
+        ],
+        "spread" : [
+          5.9199999999999999,
+          5.9199999999999999,
+          5.9199999999999999
+        ]
+      },
       "shift" : 0
     },
     "filmGold200" : {
@@ -10037,8 +10257,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 6,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 16,
@@ -10388,6 +10609,25 @@
           3.2367169344627157e-21
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          3.0899999999999999,
+          0.5,
+          1.99
+        ],
+        "edge" : 0.25900000000000001,
+        "edgeReach" : 29.300000000000001,
+        "share" : [
+          0.42799999999999999,
+          0.29799999999999999,
+          0.64000000000000001
+        ],
+        "spread" : [
+          9.5899999999999999,
+          5.0599999999999996,
+          8.5999999999999996
+        ]
+      },
       "shift" : 0
     },
     "filmHP5" : {
@@ -10783,8 +11023,9 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 6,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
         "grain_clumping" : 24,
@@ -11122,6 +11363,25 @@
           0.0040954421036226672
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          3.8599999999999999,
+          3.8599999999999999,
+          3.8599999999999999
+        ],
+        "edge" : 0.16300000000000001,
+        "edgeReach" : 52.5,
+        "share" : [
+          0.873,
+          0.873,
+          0.873
+        ],
+        "spread" : [
+          3.8599999999999999,
+          3.8599999999999999,
+          3.8599999999999999
+        ]
+      },
       "shift" : 0
     },
     "filmInfrared400" : {
@@ -12244,8 +12504,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 1,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 10,
@@ -12578,6 +12839,25 @@
           0
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          3.7000000000000002,
+          3.7000000000000002,
+          3.7000000000000002
+        ],
+        "edge" : 0.32300000000000001,
+        "edgeReach" : 51.299999999999997,
+        "share" : [
+          0.42699999999999999,
+          0.42699999999999999,
+          0.42699999999999999
+        ],
+        "spread" : [
+          8.3399999999999999,
+          8.3399999999999999,
+          8.3399999999999999
+        ]
+      },
       "shift" : 0.37068571475538503
     },
     "filmLomoPurple" : {
@@ -12973,8 +13253,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 4,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 14,
@@ -13318,6 +13599,25 @@
           2.3043068338298162e-23
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          3.0899999999999999,
+          0.5,
+          1.99
+        ],
+        "edge" : 0.25900000000000001,
+        "edgeReach" : 29.300000000000001,
+        "share" : [
+          0.42799999999999999,
+          0.29799999999999999,
+          0.64000000000000001
+        ],
+        "spread" : [
+          9.5899999999999999,
+          5.0599999999999996,
+          8.5999999999999996
+        ]
+      },
       "shift" : 0
     },
     "filmOrtho80" : {
@@ -13713,8 +14013,9 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 2,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
         "grain_clumping" : 9,
@@ -14052,6 +14353,25 @@
           5.8625792938893563e-09
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          1.5900000000000001,
+          1.5900000000000001,
+          1.5900000000000001
+        ],
+        "edge" : 0.34999999999999998,
+        "edgeReach" : 27.699999999999999,
+        "share" : [
+          0.52600000000000002,
+          0.52600000000000002,
+          0.52600000000000002
+        ],
+        "spread" : [
+          5.9199999999999999,
+          5.9199999999999999,
+          5.9199999999999999
+        ]
+      },
       "shift" : 0
     },
     "filmPhoenix200" : {
@@ -14447,8 +14767,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 8,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 24,
@@ -14800,6 +15121,25 @@
           0
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          4.5499999999999998,
+          0.5,
+          2.4100000000000001
+        ],
+        "edge" : 0.34999999999999998,
+        "edgeReach" : 30.300000000000001,
+        "share" : [
+          0.5,
+          0.26300000000000001,
+          0.75
+        ],
+        "spread" : [
+          16.399999999999999,
+          5.5499999999999998,
+          20
+        ]
+      },
       "shift" : 0
     },
     "filmPolaroidSX70" : {
@@ -15927,8 +16267,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 3,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 8,
@@ -16278,6 +16619,25 @@
           3.2367169344627157e-21
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          3.4500000000000002,
+          2.3399999999999999,
+          2.2400000000000002
+        ],
+        "edge" : 0.34999999999999998,
+        "edgeReach" : 20.199999999999999,
+        "share" : [
+          0.32600000000000001,
+          0.54900000000000004,
+          0.59499999999999997
+        ],
+        "spread" : [
+          9.4399999999999995,
+          10.85,
+          6.1500000000000004
+        ]
+      },
       "shift" : 0
     },
     "filmPortra400" : {
@@ -16673,8 +17033,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 5,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 14,
@@ -17024,6 +17385,25 @@
           3.2367169344627157e-21
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          3.0899999999999999,
+          0.5,
+          1.99
+        ],
+        "edge" : 0.25900000000000001,
+        "edgeReach" : 29.300000000000001,
+        "share" : [
+          0.42799999999999999,
+          0.29799999999999999,
+          0.64000000000000001
+        ],
+        "spread" : [
+          9.5899999999999999,
+          5.0599999999999996,
+          8.5999999999999996
+        ]
+      },
       "shift" : 0
     },
     "filmPortra800" : {
@@ -17419,8 +17799,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 8,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 20,
@@ -17770,6 +18151,25 @@
           3.2367169344627157e-21
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          4.5499999999999998,
+          0.5,
+          2.4100000000000001
+        ],
+        "edge" : 0.34999999999999998,
+        "edgeReach" : 30.300000000000001,
+        "share" : [
+          0.5,
+          0.26300000000000001,
+          0.75
+        ],
+        "spread" : [
+          16.399999999999999,
+          5.5499999999999998,
+          20
+        ]
+      },
       "shift" : 0
     },
     "filmPro400H" : {
@@ -18165,8 +18565,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 4,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 12,
@@ -18517,6 +18918,25 @@
           0
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          2.4900000000000002,
+          2.4900000000000002,
+          2.4900000000000002
+        ],
+        "edge" : 0.14899999999999999,
+        "edgeReach" : 60,
+        "share" : [
+          0.63500000000000001,
+          0.63500000000000001,
+          0.63500000000000001
+        ],
+        "spread" : [
+          9.9399999999999995,
+          9.9399999999999995,
+          9.9399999999999995
+        ]
+      },
       "shift" : 0
     },
     "filmProvia100F" : {
@@ -18912,8 +19332,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 2,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 6,
@@ -19251,6 +19672,25 @@
           3.2367169344627157e-21
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          4.1900000000000004,
+          4.1900000000000004,
+          4.1900000000000004
+        ],
+        "edge" : 0.27000000000000002,
+        "edgeReach" : 60,
+        "share" : [
+          0.68700000000000006,
+          0.68700000000000006,
+          0.68700000000000006
+        ],
+        "spread" : [
+          10.789999999999999,
+          10.789999999999999,
+          10.789999999999999
+        ]
+      },
       "shift" : 1.3305796039131446
     },
     "filmReala100" : {
@@ -19646,8 +20086,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 2,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 8,
@@ -19998,6 +20439,25 @@
           0
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          2.6400000000000001,
+          2.6400000000000001,
+          2.6400000000000001
+        ],
+        "edge" : 0.20899999999999999,
+        "edgeReach" : 60,
+        "share" : [
+          0.622,
+          0.622,
+          0.622
+        ],
+        "spread" : [
+          7.0999999999999996,
+          7.0999999999999996,
+          7.0999999999999996
+        ]
+      },
       "shift" : 0
     },
     "filmRedscale" : {
@@ -20393,8 +20853,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 8,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 16,
@@ -20739,6 +21200,25 @@
           3.2367169344627157e-21
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          3.0899999999999999,
+          0.5,
+          1.99
+        ],
+        "edge" : 0.25900000000000001,
+        "edgeReach" : 29.300000000000001,
+        "share" : [
+          0.42799999999999999,
+          0.29799999999999999,
+          0.64000000000000001
+        ],
+        "spread" : [
+          9.5899999999999999,
+          5.0599999999999996,
+          8.5999999999999996
+        ]
+      },
       "shift" : 0
     },
     "filmSFX200" : {
@@ -21134,8 +21614,9 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 5,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
         "grain_clumping" : 17,
@@ -21473,6 +21954,25 @@
           0.0081908772946518386
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          3.8599999999999999,
+          3.8599999999999999,
+          3.8599999999999999
+        ],
+        "edge" : 0.16300000000000001,
+        "edgeReach" : 52.5,
+        "share" : [
+          0.873,
+          0.873,
+          0.873
+        ],
+        "spread" : [
+          3.8599999999999999,
+          3.8599999999999999,
+          3.8599999999999999
+        ]
+      },
       "shift" : 0
     },
     "filmSuperia400" : {
@@ -21868,8 +22368,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 5,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 15,
@@ -22220,6 +22721,25 @@
           0
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          2.5899999999999999,
+          2.5899999999999999,
+          2.5899999999999999
+        ],
+        "edge" : 0.25700000000000001,
+        "edgeReach" : 60,
+        "share" : [
+          0.627,
+          0.627,
+          0.627
+        ],
+        "spread" : [
+          9.5,
+          9.5,
+          9.5
+        ]
+      },
       "shift" : 0
     },
     "filmTechnicolor" : {
@@ -24095,8 +24615,9 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 2,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
         "grain_clumping" : 8,
@@ -24434,6 +24955,25 @@
           0.00029253679765077722
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          1.5900000000000001,
+          1.5900000000000001,
+          1.5900000000000001
+        ],
+        "edge" : 0.34999999999999998,
+        "edgeReach" : 27.699999999999999,
+        "share" : [
+          0.52600000000000002,
+          0.52600000000000002,
+          0.52600000000000002
+        ],
+        "spread" : [
+          5.9199999999999999,
+          5.9199999999999999,
+          5.9199999999999999
+        ]
+      },
       "shift" : 0
     },
     "filmTriX400" : {
@@ -24829,8 +25369,9 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 6,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
         "grain_clumping" : 24,
@@ -25168,6 +25709,25 @@
           0.0027790490894995094
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          3.8599999999999999,
+          3.8599999999999999,
+          3.8599999999999999
+        ],
+        "edge" : 0.16300000000000001,
+        "edgeReach" : 52.5,
+        "share" : [
+          0.873,
+          0.873,
+          0.873
+        ],
+        "spread" : [
+          3.8599999999999999,
+          3.8599999999999999,
+          3.8599999999999999
+        ]
+      },
       "shift" : 0
     },
     "filmVelvia50" : {
@@ -25563,8 +26123,9 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 1,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 8,
@@ -25902,6 +26463,25 @@
           3.199119176274657e-28
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          1.1000000000000001,
+          1.1000000000000001,
+          1.1000000000000001
+        ],
+        "edge" : 0.32300000000000001,
+        "edgeReach" : 44.899999999999999,
+        "share" : [
+          0.26200000000000001,
+          0.26200000000000001,
+          0.26200000000000001
+        ],
+        "spread" : [
+          6.46,
+          6.46,
+          6.46
+        ]
+      },
       "shift" : 1.0130850993086056
     },
     "filmVision50D" : {
@@ -26297,8 +26877,9 @@
         "development_amount" : 16,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 2,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 7,
@@ -26648,6 +27229,25 @@
           3.2367169344627157e-21
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          3.8900000000000001,
+          3.4500000000000002,
+          2.54
+        ],
+        "edge" : 0.34999999999999998,
+        "edgeReach" : 17.399999999999999,
+        "share" : [
+          0.41999999999999998,
+          0.57299999999999995,
+          0.40400000000000003
+        ],
+        "spread" : [
+          9.3399999999999999,
+          10.41,
+          13.220000000000001
+        ]
+      },
       "shift" : 0
     },
     "filmVision200T" : {
@@ -27043,8 +27643,9 @@
         "development_amount" : 16,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 4,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 10,
@@ -27394,6 +27995,25 @@
           3.2367169344627157e-21
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          3.0899999999999999,
+          1.6000000000000001,
+          2.6899999999999999
+        ],
+        "edge" : 0.34999999999999998,
+        "edgeReach" : 16,
+        "share" : [
+          0.312,
+          0.38700000000000001,
+          0.751
+        ],
+        "spread" : [
+          8.6400000000000006,
+          6.5199999999999996,
+          8.3000000000000007
+        ]
+      },
       "shift" : 0
     },
     "filmVision250D" : {
@@ -27789,8 +28409,9 @@
         "development_amount" : 16,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 4,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 12,
@@ -28140,6 +28761,25 @@
           3.2367169344627157e-21
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          3.1400000000000001,
+          1.54,
+          2.3700000000000001
+        ],
+        "edge" : 0.189,
+        "edgeReach" : 16,
+        "share" : [
+          0.36799999999999999,
+          0.433,
+          0.66600000000000004
+        ],
+        "spread" : [
+          9.2400000000000002,
+          7.0199999999999996,
+          6.8899999999999997
+        ]
+      },
       "shift" : 0
     },
     "filmVision500T" : {
@@ -28535,8 +29175,9 @@
         "development_amount" : 16,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "emulsion_mtf" : 7,
+        "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 18,
@@ -28886,6 +29527,25 @@
           3.2367169344627157e-21
         ]
       ],
+      "sharpness" : {
+        "core" : [
+          3.1499999999999999,
+          2.6000000000000001,
+          0.82999999999999996
+        ],
+        "edge" : 0.192,
+        "edgeReach" : 19.899999999999999,
+        "share" : [
+          0.40300000000000002,
+          0.58999999999999997,
+          0.35399999999999998
+        ],
+        "spread" : [
+          9.8800000000000008,
+          7.5999999999999996,
+          5.2300000000000004
+        ]
+      },
       "shift" : 0
     }
   },

@@ -14,6 +14,31 @@ public enum PhotoFilmMaterialProcessor {
     kernel vec4 paperWhite(__sample src, vec3 white) { return vec4(src.rgb*white,src.a); }
     """)
 
+    private static let optics = CIColorKernel(source: """
+    vec4 filmOptics(vec4 image, vec3 optical, float around, float edge, float amount) { \(PhotoFilmSharpness.edgeBody) }
+    kernel vec4 emulsionOptics(__sample src, __sample cr, __sample cg, __sample cb, __sample sr, __sample sg, __sample sb, __sample near, vec3 share, float edge, float amount) {
+        vec3 optical = mix(vec3(sr.r,sg.g,sb.b), vec3(cr.r,cg.g,cb.b), share);
+        return filmOptics(src, optical, dot(near.rgb,vec3(0.2126,0.7152,0.0722)), edge, amount);
+    }
+    """)
+
+    /// 依原廠 MTF 曲線重現細節衰減與顯影的鄰接效應；沒有資料的片種不變。
+    public static func sharpness(to image: CIImage, effects: PhotoFilmEffects, strength: Double, stock: PhotoFilmStock?) -> CIImage {
+        let e = effects.clamped()
+        guard let (amount, s) = PhotoFilmSharpness.active(effects: e, strength: strength, stock: stock), let linear = image.matchedFromWorkingSpace(to: space) else { return image }
+        let widths = s.pixelWidths(scale: max(image.extent.width, image.extent.height) / e.filmWidthMM / 1000)
+        func blur(_ sigma: Double) -> CIImage {
+            linear.clampedToExtent().applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: sigma]).cropped(to: image.extent)
+        }
+        func layers(_ sigma: SIMD3<Double>) -> [CIImage] {
+            let red = blur(sigma.x)
+            return [red, sigma.y == sigma.x ? red : blur(sigma.y), sigma.z == sigma.x ? red : blur(sigma.z)]
+        }
+        guard let result = optics?.apply(extent: image.extent, arguments: [linear] + layers(widths.core) + layers(widths.spread) + [blur(widths.edge),
+            CIVector(x: s.share.x, y: s.share.y, z: s.share.z), s.edge, amount]) else { return image }
+        return (result.matchedToWorkingSpace(from: space) ?? image).cropped(to: image.extent)
+    }
+
     public static func emulsion(to image: CIImage, effects: PhotoFilmEffects, strength: Double) -> CIImage {
         let e = effects.clamped(), amount = e.emulsionMTF / 100 * min(1,max(0,strength))
         guard amount > 0, let linear = image.matchedFromWorkingSpace(to: space) else { return image }

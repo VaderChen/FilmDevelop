@@ -100,7 +100,7 @@ func TestSwiftCompatibility(t *testing.T) {
 	}
 }
 
-// 移植後刻意改變的底片預設：感光層校正，以及依原廠顆粒度換算的顆粒量。
+// 移植後刻意改變的底片預設：感光層校正、以原廠清晰度取代藝術柔化，以及依原廠顆粒度換算的顆粒量。
 // 確認目前的數值後換回移植前的數值，其餘欄位仍須與參考答案完全相同。
 func restoreOriginalDefaults(t *testing.T, styles []any) {
 	t.Helper()
@@ -108,6 +108,13 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		"filmPortra160": {14, 10}, "filmPortra800": {17, 24}, "filmEktar100": {12, 8}, "filmGold200": {17, 20},
 		"filmEktachrome100": {15, 10}, "filmVelvia50": {15, 9}, "filmProvia100F": {15, 8},
 		"filmHP5": {45, 28}, "filmFP4": {34, 15}, "filmOrtho80": {30, 12},
+	}
+	// 有清晰度資料的片種，原本的藝術柔化量。
+	softening := map[string]float64{
+		"filmPortra160": 3, "filmPortra400": 5, "filmPortra800": 8, "filmEktar100": 1, "filmGold200": 6,
+		"filmVision50D": 2, "filmVision250D": 4, "filmVision200T": 4, "filmVision500T": 7, "filmCineStill800T": 8,
+		"filmEktachrome100": 2, "filmVelvia50": 1, "filmProvia100F": 2, "filmHP5": 6, "filmFP4": 3, "filmOrtho80": 2,
+		"filmSFX200": 5, "filmDelta3200": 8, "filmBleachBypass": 5, "filmCrossProcess": 4, "filmLomoPurple": 4,
 	}
 	// 套用原廠特性曲線的反轉片，沖洗反差改由 1 開始。
 	contrast := map[string]float64{"filmEktachrome100": 1.04, "filmVelvia50": 1.12, "filmProvia100F": 1.02}
@@ -125,6 +132,17 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		}
 		delete(effects, "layer_calibration")
 		delete(projected, "layerCalibration")
+		if original, changed := softening[id]; changed {
+			if effects["film_sharpness"] != float64(100) || projected["filmSharpness"] != float64(100) ||
+				effects["emulsion_mtf"] != float64(0) || projected["emulsionMTF"] != float64(0) {
+				t.Errorf("%s 應使用原廠清晰度，且不疊加藝術柔化", id)
+			}
+			effects["emulsion_mtf"], projected["emulsionMTF"] = original, original
+		} else if effects["film_sharpness"] != nil {
+			t.Errorf("%s 沒有清晰度資料，不應寫入這個欄位", id)
+		}
+		delete(effects, "film_sharpness")
+		delete(projected, "filmSharpness")
 		if original, changed := contrast[id]; changed {
 			chemistry := effects["developer_chemistry"].(object)
 			if chemistry["contrast"] != float64(1) || projected["developerContrast"] != float64(1) {

@@ -107,6 +107,31 @@ bool optics(uint i,uint x,uint y) {
         float grain=c[i].a*.35/max(1,max(color.r,max(color.g,color.b)));
         dst[i]=vec4(mix(px.rgb,b[i].rgb/p[0],grain)+c[i].rgb*mix(coverage,mix(1,coverage,grain),p[1]),px.a);return true;
     }
+    // 原廠清晰度，與 film_optics.cpp 的 measured_sharpness 同步：窄核與鄰接亮度寫入一張，寬核寫入另一張。
+    if(work.op==93) {
+        int narrow=int(p[0]),wide=int(p[1]),spread=7+4*(narrow+1);
+        precise vec4 core=vec4(a[i].rgb,dot(a[i].rgb,W))*vec4(pv(7),p[10]);
+        precise vec3 soft=a[i].rgb*pv(spread);
+        for(int k=1;k<=max(narrow,wide);++k) {
+            vec3 pair=sampleA(ivec2(int(x)-k,y)).rgb+sampleA(ivec2(int(x)+k,y)).rgb;
+            if(k<=narrow) core+=vec4(pair,dot(pair,W))*vec4(pv(7+4*k),p[10+4*k]);
+            if(k<=wide) soft+=pair*pv(spread+3*k);
+        }
+        dst[i]=core;dst2[i]=vec4(soft,1);return true;
+    }
+    if(work.op==94) {
+        int narrow=int(p[0]),wide=int(p[1]),spread=7+4*(narrow+1),column=int(i)-int(y)*int(work.width),last=int(work.height)-1;
+        precise vec4 core=b[i]*vec4(pv(7),p[10]);
+        precise vec3 soft=c[i].rgb*pv(spread);
+        for(int k=1;k<=max(narrow,wide);++k) {
+            int above=max(int(y)-k,0)*int(work.width)+column,below=min(int(y)+k,last)*int(work.width)+column;
+            if(k<=narrow) core+=(b[above]+b[below])*vec4(pv(7+4*k),p[10+4*k]);
+            if(k<=wide) soft+=(c[above].rgb+c[below].rgb)*pv(spread+3*k);
+        }
+        vec3 optical=mix(soft,core.rgb,pv(4));
+        float ratio=clamp((max(dot(optical,W),0)+1e-4)/(max(core.a,0)+1e-4),.2,5);
+        dst[i]=vec4(mix(a[i].rgb,optical*pow(ratio,p[2]),p[3]),a[i].a);return true;
+    }
     if(work.op<21 || work.op>33) return false;
     vec4 px=a[i],result=px;
     if(work.op==21) result=vec4(px.r,b[i].g,c[i].b,1);

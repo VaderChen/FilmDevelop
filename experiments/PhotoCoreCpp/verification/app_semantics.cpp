@@ -140,6 +140,19 @@ int main(int argc,char **argv){try{
   std::cout<<"halation total plain="<<total[0]<<" ring="<<total[1]<<std::endl;
   require(std::abs(total[1]/total[0]-1)<.03,"光環改變返照總量");
  }
+ // 原廠清晰度：CPU 與 GPU 一致；沒有資料的片種與數位風格不變。
+ for(const char *stock:{"filmPortra400","filmTriX400","filmPolaroidSX70","original"}) {
+  auto request=operation("lightScatter",Json::object());request["effects"]={{"film_sharpness",100},{"film_width_mm",8}};request["stock"]=stock;
+  const auto profile=data.profiles.find(stock);
+  const auto cpu=film_cpu::light_scatter(lights,film_cpu::Effects{request["effects"]},1,profile==data.profiles.end()?nullptr:&profile->second);
+  const auto gpu=compute(lights,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+  double maximum=0,change=0;for(size_t k=0;k<lights.pixels.size();++k)for(int c=0;c<3;++c) {
+   const double value=film_cpu::rgb(cpu.pixels[k])[c];
+   maximum=std::max(maximum,std::abs(value-film_cpu::rgb(gpu.pixels[k])[c]));change=std::max(change,std::abs(value-film_cpu::rgb(lights.pixels[k])[c]));
+  }
+  std::cout<<"sharpness "<<stock<<" max="<<maximum<<" change="<<change<<std::endl;
+  require(maximum<.001,"清晰度 CPU／GPU 不一致");require((change>.1)==(profile!=data.profiles.end() && profile->second.sharpness.has_value()),"清晰度的作用範圍不符");
+ }
  // 在同一外部遮罩下直接比較新柔膚／美白，避免配方或 SDR 匯出掩蓋差異。
  Image skinSource(256,64),skinMask(256,64);
  for(size_t y=0;y<skinSource.height;++y)for(size_t x=0;x<skinSource.width;++x) {

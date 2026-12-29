@@ -329,6 +329,8 @@ window.PhotoLocalizationData = {
   "增加大小晶體的分布寬度，並校正平均覆蓋面積；需啟用顆粒。": ["Widens crystal sizes while normalizing mean covered area. Requires grain.", "平均被覆面積を補正しながら結晶の粒径分布を広げます。粒子の有効化が必要です。", "평균 피복 면적을 보정하면서 결정 크기 분포를 넓힙니다. 입자 효과가 필요합니다."],
   "乳劑分層": ["Emulsion layering", "乳剤の層構造", "유제 층 구조"],
   "讓暗部由粗晶體、亮部由細晶體構成，平均亮度不變；0 為各階調粒徑相同，需啟用顆粒。": ["Builds shadows from coarse crystals and highlights from fine ones without changing mean brightness. 0 keeps one crystal size for every tone. Requires grain.", "平均の明るさを変えずに、暗部を粗い結晶、明部を細かい結晶で構成します。0 では全階調が同じ粒径です。粒子の有効化が必要です。", "평균 밝기를 바꾸지 않고 어두운 영역은 굵은 결정, 밝은 영역은 고운 결정으로 구성합니다. 0이면 모든 톤의 결정 크기가 같습니다. 입자 효과가 필요합니다."],
+  "底片清晰度": ["Film sharpness", "フィルムの鮮鋭度", "필름 선명도"],
+  "依原廠資料表的 MTF 曲線重現底片的細節衰減與顯影邊緣效應；沒有公布資料的片種取同級底片。0 關閉。": ["Reproduces the film's loss of fine detail and the edge effect of development from the manufacturer's published MTF curves. Films without published data use a comparable film. 0 turns it off.", "メーカー公表のMTF曲線に基づき、フィルムの細部の低下と現像のエッジ効果を再現します。公表データのないフィルムは同等のフィルムの値を使います。0でオフ。", "제조사가 공개한 MTF 곡선에 따라 필름의 세부 감쇠와 현상 가장자리 효과를 재현합니다. 공개 자료가 없는 필름은 동급 필름의 값을 사용합니다. 0은 끄기."],
   "乳劑解析力衰減": ["Emulsion resolution loss", "乳剤の解像力低下", "유제 해상력 감소"],
   "模擬片種與色層的光學細節衰減；0 保留原始解析力，數值不是實測 MTF。": ["Approximates detail loss by stock and color layer. Zero preserves resolution. Values are not measured MTF.", "銘柄と色層による細部の減衰を近似。0 は元の解像力を維持。実測 MTF 値ではありません。", "필름과 색층별 세부 감소를 근사합니다. 0은 해상력을 유지하며 실측 MTF 값이 아닙니다."],
   "紙基散射": ["Paper scattering", "印画紙の散乱", "인화지 산란"],

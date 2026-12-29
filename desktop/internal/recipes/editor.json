@@ -149,6 +149,10 @@
       "filmEffects",
       "color_model"
     ],
+    "filmSharpness" : [
+      "filmEffects",
+      "film_sharpness"
+    ],
     "filmWidthMM" : [
       "filmEffects",
       "film_width_mm"
@@ -616,6 +620,12 @@
         "spectral"
       ],
       "type" : "string"
+    },
+    "filmSharpness" : {
+      "description" : "依原廠資料表的 MTF 曲線重現底片的細節衰減與顯影邊緣效應；沒有公布資料的片種取同級底片。0 關閉。",
+      "maximum" : 100,
+      "minimum" : 0,
+      "type" : "number"
     },
     "filmWidthMM" : {
       "description" : "以毫米指定曝光片幅長邊；同樣輸出尺寸下，片幅越大，顆粒及光學散射尺度越小。",

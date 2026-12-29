@@ -142,6 +142,22 @@ inline Image expose_rows(Image image, const Exposure &settings) {
     });
     return image;
 }
+// 高斯權重是像素寬度內的積分，會額外加寬；傳回積分後變異數恰為 sigma² 的寬度（像素）。與 PhotoFilmSharpness.pixelWidth 同步。
+inline double pixel_width(double sigma) {
+    const auto variance = [](double width) {
+        const double scale = width * std::sqrt(2.);
+        double sum = 0;
+        for (int k = 1; k <= std::max(1, int(std::ceil(4 * width))); ++k)
+            sum += k * k * (std::erf((k + .5) / scale) - std::erf((k - .5) / scale));
+        return sum;
+    };
+    double low = 0, high = sigma + .3;
+    for (int i = 0; i < 30; ++i) {
+        const double middle = (low + high) / 2;
+        (variance(middle) < sigma * sigma ? low : high) = middle;
+    }
+    return high;
+}
 // 對稱核心由中心往外的權重，CPU 與 Vulkan 共用。每個權重是高斯在該像素寬度內的面積，與 Core Image 相同。只取像素中心會讓小半徑的擴散偏弱：
 // 半徑 0.5 像素時中心權重為 0.79，面積積分則為 0.68。
 inline std::vector<double> gaussian_weights(double sigma) {
@@ -164,6 +180,30 @@ Image gaussian(Image in, double sigma, bool clamp_edges = true);
 // 所有列都讀完才開始寫回，來源與結果可以是同一張影像；scratch 只有一個通道平面，可供多個通道重複使用。
 using ReadRow = std::function<void(std::size_t, float *)>;
 using WriteRow = std::function<void(std::size_t, const float *)>;
+// 對稱核心一次累加一小段連續取樣；每個輸出的加總順序與逐點計算相同，只讓編譯器能同時處理數個輸出。
+// RGB 先轉倍精度再相加，alpha 先以單精度相加；兩者保留原有的捨入位置。
+template <bool Alpha = false, class Row> void convolve_line(float *out, std::size_t count, const std::vector<double> &weights, const Row &row) {
+    constexpr std::size_t lanes = 16;
+    const float *center = row(0);
+    for (std::size_t x = 0; x < count; x += lanes) {
+        const std::size_t n = std::min(lanes, count - x);
+        std::array<double, lanes> sum{};
+        auto accumulate = [&](std::size_t width) {
+            for (std::size_t k = 0; k < width; ++k) sum[k] = center[x + k] * weights[0];
+            for (std::size_t i = 1; i < weights.size(); ++i) {
+                const float *a = row(-long(i)) + x, *b = row(long(i)) + x;
+                const double weight = weights[i];
+                for (std::size_t k = 0; k < width; ++k) {
+                    if constexpr (Alpha) sum[k] += double(a[k] + b[k]) * weight;
+                    else sum[k] += (double(a[k]) + double(b[k])) * weight;
+                }
+            }
+        };
+        if (n == lanes) accumulate(lanes);
+        else accumulate(n);
+        for (std::size_t k = 0; k < n; ++k) out[x + k] = float(sum[k]);
+    }
+}
 void gaussian_channel(std::vector<float> &scratch, std::size_t width, std::size_t height, double sigma,
                       const ReadRow &read, const WriteRow &write, bool clamp_edges = true, bool alpha = false);
 // 模糊後的 alpha。完全不透明的影像各處相同，只計算並保存一個值。

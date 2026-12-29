@@ -183,6 +183,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
     public var interimageAmount: Double?
     /// 感光層校正，見 PhotoFilmSensitivityData；nil 與 0 為校正前的色彩，未使用時不寫入配方。
     public var layerCalibration: Double?
+    /// 原廠 MTF 曲線的清晰度，見 PhotoFilmSharpness；nil 與 0 為關閉，未使用時不寫入配方。
+    public var filmSharpness: Double?
     public var emulsionMTF: Double
     public var paperScatter: Double
     public var paperWhite: Double
@@ -206,6 +208,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         grainLayering = other.grainLayering
         interimageAmount = other.interimageAmount
         layerCalibration = other.layerCalibration
+        filmSharpness = other.filmSharpness
         halationRing = other.halationRing
         tonerAmount = other.tonerAmount
         printToner = other.printToner
@@ -228,6 +231,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         grainLayering: Double? = nil,
         interimageAmount: Double? = nil,
         layerCalibration: Double? = nil,
+        filmSharpness: Double? = nil,
         emulsionMTF: Double = 0,
         paperScatter: Double = 0,
         paperWhite: Double = 100,
@@ -290,6 +294,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         self.grainLayering = grainLayering
         self.interimageAmount = interimageAmount
         self.layerCalibration = layerCalibration
+        self.filmSharpness = filmSharpness
         self.emulsionMTF = emulsionMTF
         self.paperScatter = paperScatter
         self.paperWhite = paperWhite
@@ -359,6 +364,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             grainLayering: grainLayering.map { bound($0, 0...100, 0) },
             interimageAmount: interimageAmount.map { bound($0, 0...100, 0) },
             layerCalibration: layerCalibration.map { bound($0, 0...100, 0) },
+            filmSharpness: filmSharpness.map { bound($0, 0...100, 0) },
             emulsionMTF: bound(emulsionMTF, 0...100, 0),
             paperScatter: bound(paperScatter, 0...100, 0),
             paperWhite: bound(paperWhite, 80...100, 100),
@@ -424,6 +430,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         case grainLayering = "grain_layering"
         case interimageAmount = "interimage_amount"
         case layerCalibration = "layer_calibration"
+        case filmSharpness = "film_sharpness"
         case emulsionMTF = "emulsion_mtf"
         case paperScatter = "paper_scatter"
         case paperWhite = "paper_white"
@@ -498,6 +505,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             grainLayering: try values.decodeIfPresent(Double.self, forKey: .grainLayering),
             interimageAmount: try values.decodeIfPresent(Double.self, forKey: .interimageAmount),
             layerCalibration: try values.decodeIfPresent(Double.self, forKey: .layerCalibration),
+            filmSharpness: try values.decodeIfPresent(Double.self, forKey: .filmSharpness),
             emulsionMTF: try values.decodeIfPresent(Double.self, forKey: .emulsionMTF) ?? 0,
             paperScatter: try values.decodeIfPresent(Double.self, forKey: .paperScatter) ?? 0,
             paperWhite: try values.decodeIfPresent(Double.self, forKey: .paperWhite) ?? 100,

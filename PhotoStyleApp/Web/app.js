@@ -522,6 +522,7 @@
       couplerRadius: 0.1,
       interimageAmount: 0,
       layerCalibration: 0,
+      filmSharpness: 0,
       filmWidthMM: 36,
       grainDistribution: 0,
       grainLayering: 0,
@@ -1640,6 +1641,7 @@
     sections.push(renderRange(L.text("片幅長邊"), "filmWidthMM", value("filmWidthMM", 36), 8, 120, 1, " mm", L.text("以毫米指定曝光片幅長邊；同樣輸出尺寸下，片幅越大，顆粒及光學散射尺度越小。"), false));
     sections.push(renderRange(L.text("粒徑分布"), "grainDistribution", value("grainDistribution", 0), 0, 100, 1, "", L.text("增加大小晶體的分布寬度，並校正平均覆蓋面積；需啟用顆粒。"), false));
     sections.push(renderRange(L.text("乳劑分層"), "grainLayering", value("grainLayering", 0), 0, 100, 1, "", L.text("讓暗部由粗晶體、亮部由細晶體構成，平均亮度不變；0 為各階調粒徑相同，需啟用顆粒。"), false));
+    sections.push(renderRange(L.text("底片清晰度"), "filmSharpness", value("filmSharpness", 0), 0, 100, 1, "", L.text("依原廠資料表的 MTF 曲線重現底片的細節衰減與顯影邊緣效應；沒有公布資料的片種取同級底片。0 關閉。"), !filmStock || ["filmInfrared400", "filmPolaroidSX70", "filmTechnicolor", "filmTechnicolorTwoColor", "filmCollodion"].indexOf(selected.id) >= 0));
     sections.push(renderRange(L.text("乳劑解析力衰減"), "emulsionMTF", value("emulsionMTF", 0), 0, 100, 1, "", L.text("模擬片種與色層的光學細節衰減；0 保留原始解析力。"), false));
     sections.push('</div><div class="film-section">');
     sections.push(renderRange(L.text("色層感光差異"), "layerResponse", value("layerResponse", 0), 0, 100, 1, "", L.text("各感色層使用獨立暗部、斜率與高光曲線；0 保留原曲線。"), !filmStock || monochrome));
@@ -1821,7 +1823,7 @@
     var emulsionActive = ["grain", "highlightGrain", "midtoneGrain", "shadowGrain", "halationAmount"].some(function (field) {
       return adjustment[field] > 0;
     });
-    return !emulsionActive && !(key === "filmWidthMM" && adjustment.emulsionMTF > 0);
+    return !emulsionActive && !(key === "filmWidthMM" && (adjustment.emulsionMTF > 0 || adjustment.filmSharpness > 0));
   }
 
   function updateRangeDependencies() {
@@ -2778,7 +2780,7 @@
         var defaults = state.adjustmentDefaults || {};
         var key = row.dataset.resetAdjustment;
         // 選用欄位不寫入配方，宿主的預設值因此沒有它們。
-        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, halationRing: 0, tonerAmount: 100 }[key] : defaults[key];
+        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, filmSharpness: 0, halationRing: 0, tonerAmount: 100 }[key] : defaults[key];
         if (key === 'vignetteBalance') value = vignetteBalance(defaults);
         var plan = /^(highlight|midtone|shadow)Plan(.+)$/.exec(key);
         if (plan) {

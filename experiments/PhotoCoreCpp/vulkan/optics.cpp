@@ -8,8 +8,8 @@ Surface Pipeline::resample(Surface src, std::size_t width, std::size_t height) {
     context.dispatch(26, src, src, src, out, out, {}, table, 0, "bilinear");
     return out;
 }
-Surface Pipeline::light_scatter(Surface source, const Effects &e, double strength) {
-    double amount = e.get("emulsion_mtf") / 100 * strength;
+Surface Pipeline::light_scatter(Surface source, const Effects &e, double strength, const Profile *profile) {
+    const double amount = e.get("emulsion_mtf") / 100 * strength;
     if (amount > 0) {
         double scale = double(std::max(source.width, source.height)) / 3000 * 36 / e.get("film_width_mm", 36, 8, 120);
         auto copy = [&] { return unary(15, source, {1,1,1}, "mtf-copy"); };
@@ -19,6 +19,32 @@ Surface Pipeline::light_scatter(Surface source, const Effects &e, double strengt
         r = {}; g = {}; b = {};
         auto out = context.create(source.width, source.height);
         context.dispatch(22, source, packed, source, out, out, {float(amount)}, table, 0, "mtf");
+        source = std::move(out);
+    }
+    const double measured = e.get("film_sharpness") / 100 * strength;
+    if (measured > 0 && profile && profile->sharpness) {
+        const auto &s = *profile->sharpness;
+        const double scale = double(std::max(source.width, source.height)) / e.get("film_width_mm", 36, 8, 120) / 1000;
+        std::array<std::vector<double>, 7> weights;
+        std::size_t narrow = 0, wide = 0;
+        for (int c = 0; c < 3; ++c) {
+            weights[std::size_t(c)] = gaussian_weights(pixel_width(s.core[c] * scale));
+            weights[std::size_t(c + 4)] = gaussian_weights(pixel_width(s.spread[c] * scale));
+            narrow = std::max(narrow, weights[std::size_t(c)].size());
+            wide = std::max(wide, weights[std::size_t(c + 4)].size());
+        }
+        weights[3] = gaussian_weights(pixel_width(s.edge_reach * scale));
+        narrow = std::max(narrow, weights[3].size());
+        std::vector<float> parameters{float(narrow - 1), float(wide - 1), float(s.edge), float(measured), float(s.share[0]), float(s.share[1]), float(s.share[2])};
+        auto append = [&](std::size_t first, std::size_t channels, std::size_t count) {
+            for (std::size_t i = 0; i < count; ++i)
+                for (std::size_t c = first; c < first + channels; ++c) parameters.push_back(i < weights[c].size() ? float(weights[c][i]) : 0.f);
+        };
+        append(0, 4, narrow); append(4, 3, wide);
+        auto core = context.create(source.width, source.height), spread = context.create(source.width, source.height);
+        context.dispatch(93, source, source, source, core, spread, parameters, table, 0, "sharpness-rows");
+        auto out = context.create(source.width, source.height);
+        context.dispatch(94, source, core, spread, out, out, parameters, table, 1, "sharpness-columns");
         source = std::move(out);
     }
     double bloom = std::sqrt(e.get("bloom_amount") / 100) * strength;

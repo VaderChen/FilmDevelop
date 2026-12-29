@@ -68,7 +68,7 @@ func TestPrintToner(t *testing.T) {
 	}
 }
 
-// 新版底片預設含有感光層校正；既有配方沒有這個欄位，必須照常開啟且維持未使用。
+// 新版底片預設含有感光層校正與原廠清晰度；既有配方沒有這些欄位，必須照常開啟且維持未使用。
 func TestLayerCalibrationKeepsSavedRecipes(t *testing.T) {
 	library, err := New()
 	if err != nil {
@@ -78,14 +78,16 @@ func TestLayerCalibrationKeepsSavedRecipes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fields, err := library.Project(recipe); err != nil || fields["layerCalibration"] != float64(100) {
-		t.Fatal("新選用的底片應採用感光層校正", err)
+	if fields, err := library.Project(recipe); err != nil || fields["layerCalibration"] != float64(100) || fields["filmSharpness"] != float64(100) {
+		t.Fatal("新選用的底片應採用感光層校正與原廠清晰度", err)
 	}
 	var document map[string]any
 	if err := json.Unmarshal(recipe.Adjustment, &document); err != nil {
 		t.Fatal(err)
 	}
-	delete(document["filmEffects"].(map[string]any), "layer_calibration")
+	for _, key := range []string{"layer_calibration", "film_sharpness"} {
+		delete(document["filmEffects"].(map[string]any), key)
+	}
 	recipe.Adjustment, _ = json.Marshal(document)
 	for name, open := range map[string]func(contract.Recipe) (contract.Recipe, error){
 		"開啟": library.Normalize,
@@ -97,8 +99,10 @@ func TestLayerCalibrationKeepsSavedRecipes(t *testing.T) {
 		if err != nil {
 			t.Fatal(name, "既有配方失敗：", err)
 		}
-		if strings.Contains(string(opened.Adjustment), "layer_calibration") {
-			t.Fatal(name, "既有配方不應自動加上感光層校正")
+		for _, key := range []string{"layer_calibration", "film_sharpness"} {
+			if strings.Contains(string(opened.Adjustment), key) {
+				t.Fatal(name, "既有配方不應自動加上 ", key)
+			}
 		}
 	}
 	document["filmEffects"].(map[string]any)["coupler_amount"] = nil

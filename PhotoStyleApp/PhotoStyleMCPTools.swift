@@ -32,6 +32,7 @@ enum PhotoStyleMCPTools {
         ranges["couplerRadius"] = 0...1
         ranges["interimageAmount"] = 0...100
         ranges["layerCalibration"] = 0...100
+        ranges["filmSharpness"] = 0...100
         ranges["filmWidthMM"] = 8...120
         ranges["grainDistribution"] = 0...100
         ranges["grainLayering"] = 0...100
@@ -102,6 +103,7 @@ enum PhotoStyleMCPTools {
             "filmWidthMM": "以毫米指定曝光片幅長邊；同樣輸出尺寸下，片幅越大，顆粒及光學散射尺度越小。",
             "grainDistribution": "增加大小晶體的分布寬度，並校正平均覆蓋面積；需啟用顆粒。",
             "grainLayering": "讓暗部由粗晶體、亮部由細晶體構成，平均亮度不變；0 為各階調粒徑相同，需啟用顆粒。",
+            "filmSharpness": "依原廠資料表的 MTF 曲線重現底片的細節衰減與顯影邊緣效應；沒有公布資料的片種取同級底片。0 關閉。",
             "emulsionMTF": "模擬片種與色層的光學細節衰減；0 保留原始解析力，數值不是實測 MTF。",
             "paperScatter": "印相後的紙基散射，相片掃描亦保留；直接底片掃描與正片不套用。",
             "paperWhite": "光學印相紙白的相對反射率；100 不額外降低紙白。",

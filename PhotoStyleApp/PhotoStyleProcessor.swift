@@ -332,6 +332,11 @@ enum PhotoStyleProcessor {
                             PhotoFilmMaterialProcessor.emulsion(to: $0, effects: effects, strength: strength)
                         }
                     }
+                    if try !pipeline.process("emulsion-sharpness", metal: PhotoFilmMetalStage.sharpness(effects: effects, strength: strength, stock: style.filmStock)) {
+                        try pipeline.process("emulsion-sharpness") {
+                            PhotoFilmMaterialProcessor.sharpness(to: $0, effects: effects, strength: strength, stock: style.filmStock)
+                        }
+                    }
                     if try !pipeline.process("light-scatter", metal: PhotoFilmMetalStage.bloom(effects: effects, strength: strength)) {
                         try pipeline.process("light-scatter") {
                             PhotoFilmEffectsProcessor.applyBloom(to: $0, effects: effects, strength: strength)

@@ -37,6 +37,27 @@ public enum PhotoFilmMetalStage {
         }
     }
 
+    /// 原廠清晰度，對應 PhotoFilmMaterialProcessor.sharpness。不需要計算時為 nil。
+    public static func sharpness(effects: PhotoFilmEffects, strength: Double, stock: PhotoFilmStock?) -> Pass? {
+        let e = effects.clamped()
+        guard let (amount, sharpness) = PhotoFilmSharpness.active(effects: e, strength: strength, stock: stock), let resources else { return nil }
+        return { source, destination in
+            let scale = Double(max(source.width, source.height)) / e.filmWidthMM / 1000
+            var parameters = Parameters(source, amount: amount)
+            parameters.curve = SIMD3<Float>(sharpness.share)
+            let widths = sharpness.pixelWidths(scale: scale)
+            let core = weights(.init(widths.core, widths.edge)), spread = weights(.init(widths.spread, 0))
+            let radius = max(core.count, spread.count) - 1
+            let padded = [core, spread].flatMap { $0 + [SIMD4<Float>](repeating: .zero, count: radius + 1 - $0.count) }
+            parameters.layers = .init(Float(sharpness.edge), Float(spread.count - 1), 0)
+            return resources.run(source, destination, &parameters, sigma: .zero, table: padded, texelBytes: 16) { pass in
+                pass.encoder.setBuffer(pass.second, offset: 0, index: 6)
+                pass.tile(resources.opticsRows, to: pass.first, padded: true)
+                pass.tile(resources.opticsColumns, from: pass.first, to: destination.memory)
+            }
+        }
+    }
+
     /// 柔光，對應 PhotoFilmEffectsProcessor.applyBloom。不需要計算時為 nil。
     /// 模糊很寬，先把亮部能量平均縮小到寬度剩 4–8 像素再模糊；縮小與放大造成的擴散已從寬度扣除。
     /// 縮小後的場四周多一格，內容是最外側像素的值；影像外因此沿用邊緣像素，而不是邊緣一整格的平均。
@@ -156,7 +177,7 @@ public enum PhotoFilmMetalStage {
 
     private struct Resources: @unchecked Sendable {
         let device: MTLDevice, queue: MTLCommandQueue
-        let colorRows, colorColumns, develop, density, densityRows, response, reduceRows, reduceColumns, resizeColumns, blurRows, blurColumns, bloomEnergy, bloomCompose: MTLComputePipelineState
+        let colorRows, colorColumns, opticsRows, opticsColumns, develop, density, densityRows, response, reduceRows, reduceColumns, resizeColumns, blurRows, blurColumns, bloomEnergy, bloomCompose: MTLComputePipelineState
 
         func encode(_ encoder: MTLComputeCommandEncoder, _ state: MTLComputePipelineState, _ parameters: Parameters, input: MTLBuffer?, output: MTLBuffer,
                     source: MTLBuffer?, _ width: Int, _ height: Int) {
@@ -170,7 +191,7 @@ public enum PhotoFilmMetalStage {
         }
 
         func blur(_ input: MTLBuffer, width: Int, height: Int, sigma: Double, _ commands: MTLCommandBuffer) -> MTLBuffer? {
-            let weights = PhotoFilmMetalStage.weights(.init(repeating: sigma))
+            let weights = PhotoFilmMetalStage.weights(SIMD3<Double>(repeating: sigma))
             guard let rows = device.makeBuffer(length: width * height * 16, options: .storageModePrivate),
                   let output = device.makeBuffer(length: width * height * 16, options: .storageModePrivate),
                   let table = device.makeBuffer(bytes: weights, length: weights.count * 16, options: .storageModeShared),
@@ -185,7 +206,7 @@ public enum PhotoFilmMetalStage {
         }
 
         /// prepare 在同一批指令中先算出顯影倍率；傳回 nil 表示失敗。
-        func run(_ source: PhotoMetalPixels, _ destination: PhotoMetalPixels, _ parameters: inout Parameters, sigma: SIMD3<Double>, texelBytes: Int,
+        func run(_ source: PhotoMetalPixels, _ destination: PhotoMetalPixels, _ parameters: inout Parameters, sigma: SIMD3<Double>, table: [SIMD4<Float>]? = nil, texelBytes: Int,
                  prepare: ((MTLCommandBuffer) -> MTLBuffer?)? = nil, _ body: (TilePass) -> Void) -> Bool {
             guard source.width == destination.width, source.height == destination.height, source.width > 0, source.height > 0,
                   let commands = queue.makeCommandBuffer() else { return false }
@@ -195,7 +216,8 @@ public enum PhotoFilmMetalStage {
                 if correction == nil { return false }
             }
             guard let encoder = commands.makeComputeCommandEncoder() else { return false }
-            let weights = PhotoFilmMetalStage.weights(sigma), radius = weights.count - 1
+            // table 是前後相接的兩組等長權重。
+            let weights = table ?? PhotoFilmMetalStage.weights(sigma), radius = (table == nil ? weights.count : weights.count / 2) - 1
             let stride = min(tileEdge, source.width) + 2 * radius, rows = min(tileEdge, source.height) + 2 * radius
             func scratch() -> MTLBuffer? { device.makeBuffer(length: stride * rows * texelBytes, options: .storageModePrivate) }
             guard let first = scratch(), let second = scratch(),
@@ -312,28 +334,33 @@ public enum PhotoFilmMetalStage {
     /// 每個權重是高斯在該像素寬度內的積分，不是中心點的取樣：預覽的寬度常小於一個像素，只取樣會明顯偏銳利。
     /// 系統濾鏡在小寬度時的實測響應也是如此。半徑取四倍寬度；三個通道的權重各自總和為 1。
     static func weights(_ sigma: SIMD3<Double>) -> [SIMD4<Float>] {
+        weights(SIMD4<Double>(sigma, 0)).map { .init($0.x, $0.y, $0.z, 0) }
+    }
+    static func weights(_ sigma: SIMD4<Double>) -> [SIMD4<Float>] {
         let widest = sigma.max()
-        guard widest > 0 else { return [.init(1, 1, 1, 0)] }
+        guard widest > 0 else { return [SIMD4<Float>(1, 1, 1, 1)] }
         let values = (0...max(1, Int((4 * widest).rounded(.up)))).map { offset in
-            SIMD3<Double>((0..<3).map { channel in
+            SIMD4<Double>((0..<4).map { channel in
                 let scale = sigma[channel] * 2.0.squareRoot()
                 return erf((Double(offset) + 0.5) / scale) - erf((Double(offset) - 0.5) / scale)
             })
         }
         let total = values.dropFirst().reduce(values[0]) { $0 + 2 * $1 }
-        return values.map { .init(SIMD3<Float>($0 / total), 0) }
+        return values.map { SIMD4<Float>($0 / total) }
     }
 
     private static let resources: Resources? = {
         guard let device = MTLCreateSystemDefaultDevice(), device.hasUnifiedMemory, let queue = device.makeCommandQueue(),
               let library = try? device.makeLibrary(source: source, options: nil) else { return nil }
         func state(_ name: String) -> MTLComputePipelineState? { pipeline(name, library) }
-        guard let colorRows = state("colorRows"), let colorColumns = state("colorColumns"), let develop = state("develop"),
+        guard let colorRows = state("colorRows"), let colorColumns = state("colorColumns"),
+              let opticsRows = state("opticsRows"), let opticsColumns = state("opticsColumns"), let develop = state("develop"),
               let density = state("density"), let densityRows = state("densityRows"), let response = state("response"),
               let reduceRows = state("reduceRows"), let reduceColumns = state("reduceColumns"),
               let resizeColumns = state("resizeColumns"), let blurRows = state("blurRows"), let blurColumns = state("blurColumns"),
               let bloomEnergy = state("bloomEnergy"), let bloomCompose = state("bloomCompose") else { return nil }
-        return Resources(device: device, queue: queue, colorRows: colorRows, colorColumns: colorColumns, develop: develop,
+        return Resources(device: device, queue: queue, colorRows: colorRows, colorColumns: colorColumns,
+                         opticsRows: opticsRows, opticsColumns: opticsColumns, develop: develop,
                          density: density, densityRows: densityRows, response: response, reduceRows: reduceRows, reduceColumns: reduceColumns,
                          resizeColumns: resizeColumns, blurRows: blurRows, blurColumns: blurColumns, bloomEnergy: bloomEnergy, bloomCompose: bloomCompose)
     }()
@@ -446,6 +473,29 @@ public enum PhotoFilmMetalStage {
         for(int i=1;i<=k.radius;++i) sum+=weights[i].rgb*(centre[-i*k.scratchTexels].rgb+centre[i*k.scratchTexels].rgb);
         float4 image=source[at.y*k.sourceTexels+at.x];
         result[at.y*k.destinationTexels+at.x]=float4(mix(image.rgb,sum,k.amount),image.a);
+    }
+    float4 filmOptics(float4 image, float3 optical, float around, float edge, float amount) { \(PhotoFilmSharpness.edgeBody.replacingOccurrences(of: "vec", with: "float")) }
+    // 窄核與鄰接範圍寫入一張暫存（後者只需亮度，放在 alpha），寬核寫入另一張；weights 依序為兩者的權重。
+    kernel void opticsRows(device float4 *narrow [[buffer(1)]], device float4 *wide [[buffer(6)]], ARGUMENTS) {
+        int2 p=int2(position),at=k.origin+p-int2(0,k.radius);
+        device const float4 *line=source+clamp(at.y,0,k.image.y-1)*k.sourceTexels; int last=k.image.x-1,x=at.x;
+        constant float4 *spread=weights+k.radius+1; int reach=int(k.layers.y);
+        const float3 luma=float3(0.2126f,0.7152f,0.0722f);
+        float4 core=float4(line[x].rgb,dot(line[x].rgb,luma))*weights[0]; float3 soft=line[x].rgb*spread[0].rgb;
+        for(int i=1;i<=k.radius;++i) {
+            float3 pair=line[max(x-i,0)].rgb+line[min(x+i,last)].rgb;
+            core+=float4(pair,dot(pair,luma))*weights[i];
+            if(i<=reach) soft+=pair*spread[i].rgb;
+        }
+        int q=p.y*k.scratchTexels+p.x; narrow[q]=core; wide[q]=float4(soft,1.0f);
+    }
+    kernel void opticsColumns(device const float4 *narrow [[buffer(0)]], device float4 *result [[buffer(1)]], device const float4 *wide [[buffer(6)]], ARGUMENTS) {
+        int2 p=int2(position),at=k.origin+p; int q=(p.y+k.radius)*k.scratchTexels+p.x,step=k.scratchTexels,reach=int(k.layers.y);
+        constant float4 *spread=weights+k.radius+1;
+        float4 core=narrow[q]*weights[0]; float3 soft=wide[q].rgb*spread[0].rgb;
+        for(int i=1;i<=k.radius;++i) core+=(narrow[q-i*step]+narrow[q+i*step])*weights[i];
+        for(int i=1;i<=reach;++i) soft+=(wide[q-i*step].rgb+wide[q+i*step].rgb)*spread[i].rgb;
+        result[at.y*k.destinationTexels+at.x]=filmOptics(source[at.y*k.sourceTexels+at.x],mix(soft,core.rgb,k.curve),core.a,k.layers.x,k.amount);
     }
     // 密度只有一個通道；alpha 另存，半透明邊緣才能還原未預乘的平均。
     kernel void density(device float2 *field [[buffer(1)]], ARGUMENTS) {

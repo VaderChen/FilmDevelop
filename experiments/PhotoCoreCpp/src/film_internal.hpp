@@ -1,6 +1,7 @@
 #pragma once
 #include "film_math.hpp"
 #include "nlohmann/json.hpp"
+#include <optional>
 #include <string>
 
 namespace photocore::film_cpu {
@@ -49,6 +50,11 @@ struct PrintMaterial {
     std::array<double, 6> curve{};
     std::array<V, 13> sensitivity{}, dyes{};
 };
+// 由原廠 MTF 曲線擬合的乳劑清晰度，各值意義見 PhotoFilmSharpness.swift；長度為 µm。
+struct Sharpness {
+    double edge = 0, edge_reach = 0;
+    V share, core, spread;
+};
 struct Profile {
     bool mono = false, reversal = false;
     std::string id, family;
@@ -64,6 +70,7 @@ struct Profile {
     // 負片在中灰的真實反差，以及印到各原廠相紙時的中灰基準。
     double negative_gamma = .55;
     std::map<std::string, V> material_references;
+    std::optional<Sharpness> sharpness;
     std::vector<double> character;
     std::map<std::string, CalibrationData> calibrations;
     Json defaults;
@@ -125,7 +132,7 @@ Image spectral(Image source, const Effects &e, double strength, const Profile &p
                const RowBlend &blend = {});
 Image character(Image source, const Profile &profile);
 Image scanner(Image source, const Effects &e, const Database &data, bool monochrome);
-Image light_scatter(Image source, const Effects &e, double strength);
+Image light_scatter(Image source, const Effects &e, double strength, const Profile *profile = nullptr);
 Image emulsion(Image source, const Effects &e, const Json &adjustment, double strength,
                bool monochrome, bool preview, bool live = false);
 Image digital_look(Image source, const DigitalLook &look, const RowBlend &blend = {});

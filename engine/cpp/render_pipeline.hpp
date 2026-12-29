@@ -178,7 +178,7 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
         slider_to_ev(film_cpu::number(adjustment, "midtoneExposure", 0, -100, 100) * strength), slider_to_ev(film_cpu::number(adjustment, "shadowExposure", 0, -100, 100) * strength)};
       input = film_cpu::expose_rows(std::move(input), digitalExposure);
       input = film_cpu::expose_rows(std::move(input), exposure);
-      input = film_cpu::light_scatter(std::move(input), e, strength);
+      input = film_cpu::light_scatter(std::move(input), e, strength, profile);
       input = film_cpu::emulsion(std::move(input), e, adjustment, strength, mono, job.preview, live);
       input = film_cpu::develop(std::move(input), e, strength);
       if (!digital) input = film_cpu::chemistry(std::move(input), e, strength, mono);

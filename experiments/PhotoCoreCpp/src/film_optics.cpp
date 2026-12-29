@@ -30,7 +30,58 @@ int poisson(uint32_t seed, float lambda) {
 struct Grain { V light; float x, y, cosine, sine, limit, reach; };
 constexpr int maximumHits = 9 * 19; // 鄰近九格，poisson 每格最多十九顆
 }
-Image light_scatter(Image source, const Effects &e, double strength) {
+namespace {
+// 三層各一窄一寬兩個高斯，加上鄰接效應的亮度，共七個通道；一次處理一帶影像列，就地寫回，不必另存整張影像。
+void measured_sharpness(Image &image, const Sharpness &s, double scale, double amount) {
+    const std::size_t width = image.width, height = image.height, planes = 7;
+    std::array<std::vector<double>, planes> weights;
+    std::size_t radius = 0;
+    for (std::size_t c = 0; c < planes; ++c) {
+        weights[c] = gaussian_weights(pixel_width((c < 3 ? s.core[int(c)] : c < 6 ? s.spread[int(c - 3)] : s.edge_reach) * scale));
+        radius = std::max(radius, weights[c].size() - 1);
+    }
+    const std::size_t band = std::max<std::size_t>(64, 2 * radius), rows = band + 2 * radius;
+    // 水平模糊後的列以絕對列號對列數取餘數存放；寫回只動到已不再需要讀取的影像列。
+    std::vector<float> ring(rows * width * planes);
+    auto line = [&](std::size_t y, std::size_t c) { return ring.data() + ((y % rows) * planes + c) * width; };
+    std::size_t ready = 0;
+    for (std::size_t begin = 0; begin < height; begin += band) {
+        const std::size_t end = std::min(height, begin + band), needed = std::min(height, end + radius);
+        parallel_rows(needed - ready, width, [&](std::size_t offset) {
+            const std::size_t y = ready + offset;
+            const Pixel *row = image.pixels.data() + y * width;
+            std::array<std::vector<float>, 4> padded;
+            for (int c = 0; c < 4; ++c) {
+                auto &p = padded[std::size_t(c)];
+                p.resize(width + 2 * radius);
+                for (std::size_t x = 0; x < width; ++x)
+                    p[radius + x] = c == 0 ? row[x].r : c == 1 ? row[x].g : c == 2 ? row[x].b : float(dot(rgb(row[x]), w));
+                std::fill_n(p.data(), radius, p[radius]);
+                std::fill_n(p.data() + radius + width, radius, p[radius + width - 1]);
+            }
+            for (std::size_t c = 0; c < planes; ++c)
+                convolve_line(line(y, c), width, weights[c], [&](long i) { return padded[c == 6 ? 3 : c % 3].data() + radius + i; });
+        });
+        ready = needed;
+        parallel_rows(end - begin, width, [&](std::size_t offset) {
+            const long y = long(begin + offset);
+            std::array<std::vector<float>, planes> blurred;
+            for (std::size_t c = 0; c < planes; ++c) {
+                blurred[c].resize(width);
+                convolve_line(blurred[c].data(), width, weights[c], [&](long i) { return line(std::size_t(std::clamp(y + i, 0L, long(height) - 1)), c); });
+            }
+            Pixel *row = image.pixels.data() + std::size_t(y) * width;
+            for (std::size_t x = 0; x < width; ++x) {
+                const V optical = V(blurred[3][x], blurred[4][x], blurred[5][x]) * (V(1, 1, 1) - s.share) + V(blurred[0][x], blurred[1][x], blurred[2][x]) * s.share;
+                // 亮度與周圍平均的比值取 edge 次方；以比例計算如同作用在密度上，高反差邊緣不會被扣成負值。
+                const double ratio = (std::max(dot(optical, w), 0.) + 1e-4) / (std::max(double(blurred[6][x]), 0.) + 1e-4);
+                row[x] = pixel(mix(rgb(row[x]), optical * std::pow(std::clamp(ratio, .2, 5.), s.edge), amount), row[x].a);
+            }
+        });
+    }
+}
+}
+Image light_scatter(Image source, const Effects &e, double strength, const Profile *profile) {
     const double amount = e.get("emulsion_mtf") / 100 * strength;
     if (amount > 0) {
         double scale = double(std::max(source.width, source.height)) / 3000 * 36 / e.get("film_width_mm", 36, 8, 120);
@@ -48,6 +99,9 @@ Image light_scatter(Image source, const Effects &e, double strength) {
                 }
             });
     }
+    const double measured = e.get("film_sharpness") / 100 * strength;
+    if (measured > 0 && profile && profile->sharpness)
+        measured_sharpness(source, *profile->sharpness, double(std::max(source.width, source.height)) / e.get("film_width_mm", 36, 8, 120) / 1000, measured);
     const double bloom = std::sqrt(e.get("bloom_amount") / 100) * strength;
     if (bloom > 0) {
         const double threshold = light_threshold(e.get("bloom_threshold", 75));

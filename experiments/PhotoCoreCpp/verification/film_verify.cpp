@@ -60,6 +60,36 @@ int main() {
             check(std::abs(p.r - .18f) < 2e-6, "縮小的顯影場使均勻影像的邊緣變色");
         const auto kernel = gaussian_weights(.5);
         check(std::abs(kernel[0] - .6826895) < 1e-6 && std::abs(kernel[1] - .1573054) < 1e-6, "小半徑的擴散與 Core Image 不同");
+        // 原廠清晰度：以小振幅正弦比對公式的響應；均勻場不變，高反差邊緣不得出現負值，分帶處不得有接縫。
+        Profile film;
+        film.sharpness = Sharpness{.3, 30, V(.4, .5, .6), V(3, 2.5, 2), V(10, 8, 6)};
+        const Effects sharp{{{"film_sharpness", 100}}};
+        const auto response = [&](double cycles, int c) {
+            const auto g = [&](double sigma) { return std::exp(-2 * std::pow(3.141592653589793 * sigma / 1000 * cycles, 2)); };
+            const auto layer = [&](int k) { const auto &s = *film.sharpness; return s.share[k] * g(s.core[k]) + (1 - s.share[k]) * g(s.spread[k]); };
+            return layer(c) + .3 * (w[0] * layer(0) + w[1] * layer(1) + w[2] * layer(2) - g(30));
+        };
+        for (const bool vertical : {false, true})
+            for (const double cycles : {5., 20., 40.}) {
+                Image sine(vertical ? 9 : 7200, vertical ? 7200 : 9);
+                const auto wave = [&](std::size_t i) { return std::sin(2 * 3.141592653589793 * cycles * (double(i) + .5) / 200); };
+                for (std::size_t i = 0; i < sine.pixels.size(); ++i)
+                    sine.pixels[i] = pixel(V(.18) * (1 + .02 * wave(vertical ? i / 9 : i % 7200)), 1);
+                const auto out = light_scatter(sine, sharp, 1, &film);
+                for (int c = 0; c < 3; ++c) {
+                    double sum = 0;
+                    for (std::size_t i = 600; i < 6600; ++i) sum += (rgb(out.pixels[vertical ? i * 9 + 4 : 4 * 7200 + i])[c] - .18) * wave(i);
+                    check(std::abs(sum / 3000 / .0036 - response(cycles, c)) < .01, "清晰度與原廠曲線的公式不符");
+                }
+            }
+        for (auto p : light_scatter(wide, sharp, 1, &film).pixels)
+            check(std::abs(p.r - .18f) < 2e-6 && std::abs(p.b - .18f) < 2e-6, "清晰度改變均勻影像");
+        auto hard = wide;
+        for (std::size_t i = 0; i < hard.pixels.size(); ++i)
+            if (i / hard.width > 300) hard.pixels[i] = {.0006f, .0006f, .0006f, 1};
+        for (auto p : light_scatter(hard, sharp, 1, &film).pixels)
+            check(p.g > .0002f && p.g < .18f * 1.3f, "高反差邊緣出現負值或過度增亮");
+        check(same(wide, light_scatter(wide, sharp, 1)) && same(hard, light_scatter(hard, Effects{{{"film_sharpness", 0}}}, 1, &film)), "未使用清晰度時影像不應改變");
         auto blurred = gaussian(flat, 3.7);
         check(same(flat, blurred), "邊界延展必須保留常數場");
         auto resized = resize_lanczos(flat, .63);

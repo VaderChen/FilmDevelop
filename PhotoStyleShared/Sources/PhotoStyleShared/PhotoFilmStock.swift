@@ -85,7 +85,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         }
         let material = materialDefaults
         effects.grainDistribution = material.distribution
-        effects.emulsionMTF = material.mtf
+        // 有原廠或同級資料的片種直接重現資料表的清晰度，不再疊加藝術柔化。
+        if PhotoFilmSharpness.measured(self) == nil { effects.emulsionMTF = material.mtf } else { effects.filmSharpness = 100 }
         effects.layerResponse = material.layers
         effects.couplerAmount = material.coupler
         if self != .filmInfrared400 { effects.layerCalibration = 100 }
