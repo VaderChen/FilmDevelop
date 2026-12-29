@@ -4,10 +4,6 @@
 
 namespace photocore::film_cpu {
 namespace {
-double density(double ev, const Curve &c) {
-    auto soft = [](double x) { return std::max(x, 0.) + std::log1p(std::exp(-std::abs(x))); };
-    return c[3] * (soft(c[2] * (ev - c[0])) - soft(c[2] * (ev - c[1]))) / (c[2] * (c[1] - c[0]));
-}
 using Bands = std::array<double, 13>;
 // 各波段的指數一次算完再累加；累加迴圈不夾帶函式呼叫，暫存器不必反覆存取記憶體。
 Bands transmittance(Bands exponent) {
@@ -134,14 +130,15 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     const double silver = e.get("silver_retention", 0, -100, 100) / 100;
     const double correction = e.get("scan_density_correction", 100) / 100,
                  flare = std::pow(e.get("scan_flare") / 100, 2) * .005;
+    const FilmCurve film = film_curve(e, p);
     const double signature = p.reversal ? 1.35 : (p.family == "cinema" ? .65 : 1);
     const double layerAmount = p.mono ? 0 : e.get("layer_response") / 100;
     std::array<Curve, 3> curves;
     for (std::size_t c = 0; c < 3; ++c) {
         const std::array<double, 3> toe{-.20, .04, .24}, shoulder{-.25, .08, .32}, bend{-.07, .025, .09};
-        curves[c] = {p.curve[0] + toe[c] * signature * layerAmount,
-                     p.curve[1] + shoulder[c] * signature * layerAmount,
-                     p.curve[2] * (1 + bend[c] * signature * layerAmount), p.curve[3]};
+        curves[c] = {film.curve[0] + toe[c] * signature * layerAmount,
+                     film.curve[1] + shoulder[c] * signature * layerAmount,
+                     film.curve[2] * (1 + bend[c] * signature * layerAmount), film.curve[3]};
     }
     Curve paper = p.paper;
     const std::string paperProfile = e.text("paper_profile", "reference");
@@ -204,10 +201,10 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
         printSensor[k] = p.print_sensitivity[k] * printLight[k];
         white += scanSensor[k];
     }
-    const double baseDensity = density(p.shift, p.curve);
+    const double baseDensity = density(film.shift, film.curve);
     V layerDensity;
     for (int c = 0; c < 3; ++c)
-        layerDensity[c] = density(p.shift, curves[std::size_t(c)]);
+        layerDensity[c] = density(film.shift, curves[std::size_t(c)]);
     auto valid_color = [](const Pixel &px, double alpha) {
         V color = rgb(px) / alpha;
         for (int c = 0; c < 3; ++c)
@@ -227,12 +224,12 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
         V d;
         for (int c = 0; c < 3; ++c)
             d[c] =
-                std::clamp(density(ev[c] + p.shift, curves[std::size_t(c)]) + baseDensity - layerDensity[c],
-                           0., p.curve[3]);
+                std::clamp(density(ev[c] + film.shift, curves[std::size_t(c)]) + baseDensity - layerDensity[c],
+                           0., film.curve[3]);
         return d;
     };
-    auto film_exposure = [&](const V &h) { return log2(max(h, 1e-7) / .18) * p.gain + p.ev - loss; };
-    const V interimage = interimage_strength(e, p);
+    auto film_exposure = [&](const V &h) { return log2(max(h, 1e-7) / .18) * film.gain + p.ev - loss; };
+    const V interimage = interimage_strength(e, p, film.curve);
     const bool interacting = interimage.x > 0;
     // 各層的釋放量為密度比例；先求整張，擴散後才套用，與 GPU 的兩段處理相同。
     std::vector<std::array<float, 3>> released;
@@ -244,7 +241,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
             auto *row = released.data() + y * source.width;
             for (std::size_t x = 0; x < source.width; ++x) {
                 const double alpha = std::isfinite(line[x].a) ? std::clamp(double(line[x].a), 0., 1.) : 0;
-                const V amount = alpha > 0 ? develop(film_exposure(layer_exposure(valid_color(line[x], alpha)))) / p.curve[3] * alpha : V();
+                const V amount = alpha > 0 ? develop(film_exposure(layer_exposure(valid_color(line[x], alpha)))) / film.curve[3] * alpha : V();
                 for (int c = 0; c < 3; ++c) row[x][std::size_t(c)] = float(amount[c]);
             }
         });
@@ -268,7 +265,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
         const V color = valid_color(px, alpha), h = layer_exposure(color), ev = film_exposure(h);
         V d = develop(ev);
         if (interacting) {
-            V arrived = d / p.curve[3];
+            V arrived = d / film.curve[3];
             if (!released.empty()) {
                 const auto &blurred = released[y * source.width + x];
                 const double coverage = releasedAlpha[y * source.width + x];
@@ -276,7 +273,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
             }
             V shift;
             for (int c = 0; c < 3; ++c)
-                shift[c] = interimage[c] * dot(interimage_matrix[std::size_t(c)], develop(film_exposure(V(h[c]))) / p.curve[3] - arrived);
+                shift[c] = interimage[c] * dot(interimage_matrix[std::size_t(c)], develop(film_exposure(V(h[c]))) / film.curve[3] - arrived);
             d = develop(ev + shift);
         }
         if (coupler > 0) {
@@ -293,7 +290,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
         }
         V positive;
         if (scanning) {
-            const V material = p.reversal ? p.curve[3] - d : d;
+            const V material = p.reversal ? film.curve[3] - d : d;
             const double retained = silver * dot(material, w);
             Bands exponent;
             for (std::size_t k = 0; k < 13; ++k)
@@ -320,7 +317,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
             positive = grade(positive, 1, 0, 0, neutralGrade, p.mono);
         } else {
             if (p.reversal) {
-                d = max(p.curve[3] - d, 0);
+                d = max(film.curve[3] - d, 0);
                 d += silver * dot(d, w);
             } else {
                 const double retained = silver * dot(d, w);

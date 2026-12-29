@@ -106,9 +106,11 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 	t.Helper()
 	grain := map[string][2]float64{
 		"filmPortra160": {14, 10}, "filmPortra800": {17, 24}, "filmEktar100": {12, 8}, "filmGold200": {17, 20},
-		"filmEktachrome100": {27, 10}, "filmVelvia50": {15, 9}, "filmProvia100F": {26, 8},
+		"filmEktachrome100": {15, 10}, "filmVelvia50": {15, 9}, "filmProvia100F": {15, 8},
 		"filmHP5": {45, 28}, "filmFP4": {34, 15}, "filmOrtho80": {30, 12},
 	}
+	// 套用原廠特性曲線的反轉片，沖洗反差改由 1 開始。
+	contrast := map[string]float64{"filmEktachrome100": 1.04, "filmVelvia50": 1.12, "filmProvia100F": 1.02}
 	for _, raw := range styles {
 		style := raw.(object)
 		id, family := style["id"].(string), style["filmFamily"].(string)
@@ -117,15 +119,19 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		var expected any
 		if family != "" && family != "camera" && id != "filmInfrared400" {
 			expected = float64(100)
-			if family == "reversal" {
-				expected = float64(60)
-			}
 		}
 		if effects["layer_calibration"] != expected || projected["layerCalibration"] != expected {
 			t.Errorf("%s 的感光層校正為 %v，應為 %v", id, effects["layer_calibration"], expected)
 		}
 		delete(effects, "layer_calibration")
 		delete(projected, "layerCalibration")
+		if original, changed := contrast[id]; changed {
+			chemistry := effects["developer_chemistry"].(object)
+			if chemistry["contrast"] != float64(1) || projected["developerContrast"] != float64(1) {
+				t.Errorf("%s 的沖洗反差為 %v，應為 1", id, chemistry["contrast"])
+			}
+			chemistry["contrast"], projected["developerContrast"] = original, original
+		}
 		if amount, changed := grain[id]; changed {
 			if adjustment["grain"] != amount[0] || projected["grain"] != amount[0] {
 				t.Errorf("%s 的顆粒量為 %v，應為 %v", id, adjustment["grain"], amount[0])

@@ -21,10 +21,6 @@ void put(std::vector<float> &a, int index, const Matrix &m) {
     for (int j = 0; j < 3; ++j)
         put(a, index + j * 3, m[j]);
 }
-double density(double ev, const Curve &c) {
-    auto soft = [](double x) { return std::max(x, 0.) + std::log1p(std::exp(-std::abs(x))); };
-    return c[3] * (soft(c[2] * (ev - c[0])) - soft(c[2] * (ev - c[1]))) / (c[2] * (c[1] - c[0]));
-}
 } // namespace
 Pipeline::Pipeline(const std::string &data, const std::string &shader, bool validationEnabled)
     : context(shader, validationEnabled), database(data), table(context.upload_floats(database.table)) {}
@@ -237,6 +233,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     double filterAmount = p.mono ? e.get("monochrome_filter_strength", 100) / 100 * strength : 0,
            coupler = e.get("coupler_amount") / 100,
            contrast = std::pow(2, (e.get("print_contrast", 50) - 50) / 50);
+    const FilmCurve film = film_curve(e, p);
     double signature = p.reversal ? 1.35 : (p.family == "cinema" ? .65 : 1),
            layer = p.mono ? 0 : e.get("layer_response") / 100;
     Curve paper = p.paper;
@@ -271,11 +268,11 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     q[2] = float(scanning);
     q[3] = float(p.mapping);
     for (int j = 0; j < 4; ++j) {
-        q[4 + j] = float(p.curve[j]);
+        q[4 + j] = float(film.curve[j]);
         q[8 + j] = float(paper[j]);
     }
-    put(q, 12, p.gain);
-    q[15] = float(p.shift);
+    put(q, 12, film.gain);
+    q[15] = float(film.shift);
     put(q, 16, p.ev);
     q[19] = float(p.middle);
     put(q, 20, p.mono ? V(baseLoss) : V(1.12, 1, 1.28) * baseLoss);
@@ -296,13 +293,13 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     put(q, 280, norm);
     std::array<double, 3> toe{-.20, .04, .24}, shoulder{-.25, .08, .32}, bend{-.07, .025, .09};
     for (int j = 0; j < 3; ++j) {
-        Curve c{p.curve[0] + toe[j] * signature * layer, p.curve[1] + shoulder[j] * signature * layer,
-                p.curve[2] * (1 + bend[j] * signature * layer), p.curve[3]};
-        q[283 + j] = float(density(p.shift, c));
+        Curve c{film.curve[0] + toe[j] * signature * layer, film.curve[1] + shoulder[j] * signature * layer,
+                film.curve[2] * (1 + bend[j] * signature * layer), film.curve[3]};
+        q[283 + j] = float(density(film.shift, c));
         for (int k = 0; k < 4; ++k)
             q[286 + j * 4 + k] = float(c[k]);
     }
-    q[298] = float(density(p.shift, p.curve));
+    q[298] = float(density(film.shift, film.curve));
     q[299] = float(coupler);
     q[300] = float(e.get("scan_density_correction", 100) / 100);
     q[301] = float(std::pow(e.get("scan_flare") / 100, 2) * .005);
@@ -315,7 +312,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     q[320] = float(e.get("silver_retention", 0, -100, 100) / 100);
     put(q, 321, p.reference);
     auto out = context.create(source.width, source.height);
-    const V interimage = interimage_strength(e, p);
+    const V interimage = interimage_strength(e, p, film.curve);
     Surface released = source;
     if (interimage.x > 0) {
         q[327] = 1;

@@ -26,6 +26,7 @@ import simd
                 "gain":v(p.layerGain),"ev":v(p.layerEV),"sensitivity":p.sensitivity.map(v),"calibratedSensitivity":p.calibratedSensitivity.map(v),"layerMapping":PhotoFilmLayerMapping(p.stock).rawValue,"negativeDyes":p.negativeDyes.map(v),
                 "printSensitivity":p.printSensitivity.map(v),"printDyes":p.printDyes.map(v),"baseDensity":p.baseDensity,
                 "referencePrintExposure":v(p.referencePrintExposure),"defaults":try object(p.stock.defaultEffects)]
+            if let c=p.measuredCurve { item["measuredCurve"]=[c.x,c.y,c.z,c.w] }
             var calibrations:[String:Any] = [:]
             for light in lights {
                 let cal=PhotoFilmScanner.calibration(p,light:PhotoFilmIllumination.spectrum(light,wavelengths:PhotoFilmSpectralProfile.wavelengths))

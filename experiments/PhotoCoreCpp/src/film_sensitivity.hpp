@@ -18,6 +18,12 @@ inline V map_layers(int mapping, const V &h, const V &color) {
                      sky = std::pow(std::min(1., std::max(color.x, 1e-7) / std::max(color.z, 1e-7)), .6);
         return V(h.x * sky + 6 * leaf * std::max(0., color.y - color.z), h.y, h.z);
     }
+    if (mapping == 3) {
+        const double balance = (h.x - h.y) / std::max(1e-7, std::max(h.x, h.y));
+        return V(h.x, h.y + (h.x - h.y) * (.16 + .06 * balance), h.y * (1 - .45 * balance * balance));
+    }
+    if (mapping == 4)
+        return V(1.1 * h.x + .4 * h.z, .21 * h.y + .11 * h.z, .03 * h.z);
     return h;
 }
 }

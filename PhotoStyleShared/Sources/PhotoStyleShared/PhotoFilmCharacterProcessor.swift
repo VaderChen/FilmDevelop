@@ -33,6 +33,11 @@ public enum PhotoFilmCharacterProcessor {
         case .filmAcros100: return (.init(1.04, 0), .init(1, 1, 0, 0))
         case .filmPhoenix200: return (.init(1.06, 0.04), .init(1.12, 1.06, -0.08, 0.06))
         case .filmAerochrome: return (.init(1, 0), .init(1.15, 1.30, 0, 0))
+        case .filmAstia100F: return (.init(0.96, 0.02), .init(0.94, 0.92, 0, 0.01))
+        case .filmTechnicolor: return (.init(1.06, 0.06), .init(1.18, 1.10, -0.03, 0.05))
+        case .filmTechnicolorTwoColor: return (.init(1.02, 0.05), .init(1.08, 1.00, 0, 0.05))
+        case .filmRedscale: return (.init(1, 0), .init(1, 1, 0, 0))
+        case .filmCollodion: return (.init(1.16, 0), .init(1, 1, 0, 0))
         case .filmCrossProcess, .filmGold200, .filmCineStill800T, .filmPolaroidSX70: return nil
         }
     }

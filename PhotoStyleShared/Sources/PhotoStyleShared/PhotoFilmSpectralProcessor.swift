@@ -32,7 +32,8 @@ public enum PhotoFilmSpectralProcessor {
         let compensatesPrintLight = (e.scannerProfile != .off || stock.family == "reversal") && e.printIlluminant != .reference
         let amount = strength.isFinite ? min(1, max(0, strength)) : 0
         let filterIndex = PhotoFilmEffects.MonochromeFilter.allCases.firstIndex(of: e.monochromeFilter) ?? 0
-        let profile = PhotoFilmSpectralProfile.all[index]
+        let profile = PhotoFilmSpectralProfile.all[index].calibrated(e.layerCalibration ?? 0)
+        let shift = profile.reversalShift
         let curves = PhotoFilmMaterialProcessor.layerCurves(profile, amount: e.layerResponse)
         let paper = PhotoFilmMaterialProcessor.paper(profile, effects: e)
         let reciprocity = PhotoFilmMaterialProcessor.reciprocityLoss(profile, effects: e)
@@ -62,7 +63,9 @@ public enum PhotoFilmSpectralProcessor {
             CIVector(x:curves[1].x,y:curves[1].y,z:curves[1].z,w:curves[1].w),
             CIVector(x:curves[2].x,y:curves[2].y,z:curves[2].z,w:curves[2].w),
             CIVector(x:paper.x,y:paper.y,z:paper.z,w:paper.w),
-            vector(reciprocity), e.couplerAmount/100, e.silverRetention/100
+            vector(reciprocity), e.couplerAmount/100, e.silverRetention/100,
+            CIVector(x:profile.toe,y:profile.shoulder,z:profile.bend,w:profile.maxDensity),
+            CIVector(x:profile.layerGain.x,y:profile.layerGain.y,z:profile.layerGain.z,w:shift)
         ]
         let sources: [Any] = [linear] + PhotoFilmSpectralReconstruction.planes
         func render(_ kernel: CIKernel, _ arguments: [Any]) -> CIImage? {
@@ -156,8 +159,7 @@ public enum PhotoFilmSpectralProcessor {
         tables += array("float4", "spPaper", profiles.map { v4($0.printSlope, $0.printMaxDensity, $0.printBias, $0.retainedSilver) })
         tables += array("float", "spMiddleDensity", profiles.map { f($0.density(0)) })
         tables += array("float", "spScanChroma", profiles.map { f($0.scannerChroma) })
-        tables += array("float4", "spMode", profiles.map { v4($0.monochrome ? 1 : 0, $0.reversal ? 1 : 0, $0.reversalShift, Double(PhotoFilmLayerMapping($0.stock).rawValue)) })
-        tables += array("float3", "spGain", profiles.map { v3($0.layerGain) })
+        tables += array("float4", "spMode", profiles.map { v4($0.monochrome ? 1 : 0, $0.reversal ? 1 : 0, 0, Double(PhotoFilmLayerMapping($0.stock).rawValue)) })
         tables += array("float3", "spEV", profiles.map { v3($0.layerEV) })
         tables += array("float3", "spPrintReference", profiles.map { v3($0.referencePrintExposure) })
         tables += array("float", "spFilters", PhotoFilmEffects.MonochromeFilter.allCases.flatMap { filter in
@@ -177,7 +179,7 @@ public enum PhotoFilmSpectralProcessor {
             float3 shift = float3(0);
             for (int c = 0; c < 3; ++c) {
                 // 與這一層同曝光的灰階，三層各會釋放多少；相減後均勻灰階的偏移為零。
-                float3 grayEV = stops[c] * spGain[stock] + spEV[stock] - reciprocity;
+                float3 grayEV = stops[c] * filmGain.xyz + spEV[stock] - reciprocity;
                 float3 gray = float3(spDensity(grayEV + mode.z,layerR).r,
                                      spDensity(grayEV + mode.z,layerG).g,
                                      spDensity(grayEV + mode.z,layerB).b);
@@ -223,7 +225,7 @@ public enum PhotoFilmSpectralProcessor {
             float4 scanSettings, float4 scanTone, float4 scanLook, float4 scanStyle,
             float3 scanBase, float3 scanMiddle, float3 scanRow0, float3 scanRow1, float3 scanRow2,
             float4 layerR, float4 layerG, float4 layerB, float4 paperControl,
-            float3 reciprocity, float coupler, float retainedSilver, \(variant == .interimage ? "coreimage::sampler release, float3 interimage, " : "")destination dest) {
+            float3 reciprocity, float coupler, float retainedSilver, float4 filmCurve, float4 filmGain, \(variant == .interimage ? "coreimage::sampler release, float3 interimage, " : "")destination dest) {
             float4 image = input.sample(input.transform(dest.coord()));
             float alpha = isfinite(image.a) ? clamp(image.a, 0.0, 1.0) : 0.0;
             if (alpha <= 0.0) { return float4(0.0); }
@@ -245,7 +247,8 @@ public enum PhotoFilmSpectralProcessor {
             int stock = clamp(int(stockIndex), 0, \(PhotoFilmStock.allCases.count - 1));
             int base = stock * 13;
             float4 mode = spMode[stock];
-            float4 curve = spCurve[stock];
+            mode.z = filmGain.w;
+            float4 curve = filmCurve;
             float4 paper = paperControl;
             int printLight = clamp(int(lights.x), 0, \(PhotoFilmEffects.Illuminant.allCases.count - 1)) * 13;
             int viewLight = clamp(int(lights.y), 0, \(PhotoFilmEffects.Illuminant.allCases.count - 1)) * 13;
@@ -260,7 +263,7 @@ public enum PhotoFilmSpectralProcessor {
             }
             h /= norm;
             \(PhotoFilmLayerMapping.metal)
-            float3 ev = log2(max(h, float3(1.0e-7)) / 0.18) * spGain[stock] + spEV[stock];
+            float3 ev = log2(max(h, float3(1.0e-7)) / 0.18) * filmGain.xyz + spEV[stock];
             ev -= reciprocity;
             float3 density = float3(spDensity(ev + mode.z,layerR).r,
                                    spDensity(ev + mode.z,layerG).g,

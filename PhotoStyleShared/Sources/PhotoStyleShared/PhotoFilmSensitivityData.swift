@@ -6,6 +6,7 @@ import simd
 /// 判讀誤差約 ±0.1（log₁₀），圖表也只代表典型乳劑，不是個別批次的量測。
 /// 資料來源：
 /// - Kodachrome 64：Kodak E-55
+/// - Astia 100F：Fujifilm AF3-149E
 /// - PRO 400H、Superia X-TRA 400：Fujifilm Professional Film Data Guide
 /// - Phoenix 200：HARMAN 技術資料的楔形光譜圖沒有刻度數值，只採用峰值與肩部位置
 /// - Aerochrome：Kodak TI-2323（EIR）；紅外線層只剩可見光端，見 PhotoFilmLayerMapping
@@ -41,6 +42,8 @@ struct PhotoFilmSensitivityData: Sendable {
         case .filmOrtho80: return [0.0807, 0.1663, 0.1980, 0.1752, 0.1490, 0.1513, 0.0796, 0, 0, 0, 0, 0, 0]
         case .filmSFX200: return [0.0429, 0.1024, 0.1331, 0.1243, 0.0991, 0.0829, 0.0692, 0.0608, 0.0626, 0.0583, 0.0537, 0.0549, 0.0559]
         case .filmDelta3200: return [0.0411, 0.0931, 0.1254, 0.1218, 0.1108, 0.1153, 0.1134, 0.0917, 0.0697, 0.0560, 0.0475, 0.0143, 0]
+        // 濕版只對藍光與紫外線感光；沒有刻度可讀的原圖，這裡取銀鹵化物未增感的長波端約 500 nm 作近似。
+        case .filmCollodion: return [0.34, 0.33, 0.22, 0.09, 0.02, 0, 0, 0, 0, 0, 0, 0, 0]
         default: return nil
         }
     }
@@ -53,6 +56,12 @@ struct PhotoFilmSensitivityData: Sendable {
                 green: [0, 0.0008, 0.0069, 0.0193, 0.072, 0.2298, 0.4584, 0.2073, 0.0053, 0.0002, 0, 0, 0],
                 blue: [0.0661, 0.3764, 0.3489, 0.172, 0.0335, 0.003, 0.0001, 0, 0, 0, 0, 0, 0],
                 calibration: [.init(0.824, 0.120, 0.057), .init(-0.308, 1.346, -0.038), .init(0.023, -0.008, 0.985)])
+        case .filmAstia100F:
+            return .init(
+                red: [0, 0, 0, 0, 0, 0.0006, 0.0111, 0.0426, 0.1442, 0.3341, 0.422, 0.0438, 0.0016],
+                green: [0, 0, 0.0003, 0.0077, 0.0576, 0.2241, 0.4402, 0.2427, 0.0269, 0.0005, 0, 0, 0],
+                blue: [0.0371, 0.221, 0.4065, 0.2608, 0.0667, 0.0077, 0.0003, 0, 0, 0, 0, 0, 0],
+                calibration: [.init(0.822, 0.119, 0.059), .init(-0.351, 1.385, -0.034), .init(0.015, -0.005, 0.990)])
         case .filmPro400H:
             return .init(
                 red: [0, 0, 0, 0, 0, 0.0002, 0.0048, 0.0642, 0.3451, 0.4215, 0.1601, 0.0039, 0.0001],
@@ -93,12 +102,14 @@ struct PhotoFilmSensitivityData: Sendable {
 
 /// 顯影前把三層感光量重新分配給染料層的特殊底片。
 enum PhotoFilmLayerMapping: Int, Sendable {
-    case none, purple, infrared
+    case none, purple, infrared, twoColor, redscale
 
     init(_ stock: PhotoFilmStock) {
         switch stock {
         case .filmLomoPurple: self = .purple
         case .filmAerochrome: self = .infrared
+        case .filmTechnicolorTwoColor: self = .twoColor
+        case .filmRedscale: self = .redscale
         default: self = .none
         }
     }
@@ -108,6 +119,14 @@ enum PhotoFilmLayerMapping: Int, Sendable {
     static let foliageGain = 6.0
     /// 天空與水面的散射光往紅外持續減弱；依紅與藍的比例外推，使天空呈深藍。藍色人造物同樣會變暗。
     static let skyFalloff = 0.6
+
+    /// 雙色法沒有藍色記錄：紅綠兩條記錄染成橘紅與藍綠，因此綠與藍都由綠記錄推得。
+    /// 三個係數決定兩種染料的色相；中性色的三層相同，維持灰色。
+    static let twoColorDyes = SIMD3<Double>(0.16, 0.06, 0.45)
+
+    /// 反裝底片的三層曝光，欄為場景的紅、綠、藍感光量。各層都感藍光，光線又先經過橘色片基；
+    /// 藍感層位於黃色濾層之後，幾乎收不到光。衰減量是設計值，沒有可用的量測。
+    static let redscaleLayers: [SIMD3<Double>] = [.init(1.1, 0, 0.4), .init(0, 0.21, 0.11), .init(0, 0, 0.03)]
 
     /// h 依序為紅、綠、藍感光層的曝光；rgb 為線性場景色。
     func apply(_ h: SIMD3<Double>, rgb: SIMD3<Double>) -> SIMD3<Double> {
@@ -127,11 +146,21 @@ enum PhotoFilmLayerMapping: Int, Sendable {
             let leaf = smooth(-0.05, 0.2, (rgb.y - rgb.x) / max(1e-7, rgb.y))
             let sky = pow(min(1, max(rgb.x, 1e-7) / max(rgb.z, 1e-7)), Self.skyFalloff)
             return SIMD3(h.x * sky + Self.foliageGain * leaf * max(0, rgb.y - rgb.z), h.y, h.z)
+        case .twoColor:
+            let balance = (h.x - h.y) / max(1e-7, max(h.x, h.y)), k = Self.twoColorDyes
+            return SIMD3(h.x, h.y + (h.x - h.y) * (k.x + k.y * balance), h.y * (1 - k.z * balance * balance))
+        case .redscale:
+            return SIMD3((0..<3).map { simd_dot(Self.redscaleLayers[$0], h) })
         }
     }
 
     static let metal = """
-            if (mode.w > 1.5f) {
+            if (mode.w > 3.5f) {
+                h=float3(\(redscaleLayers.map { "dot(h,float3(\($0.x)f,\($0.y)f,\($0.z)f))" }.joined(separator: ",")));
+            } else if (mode.w > 2.5f) {
+                float balance=(h.r-h.g)/max(1e-7f,max(h.r,h.g));
+                h=float3(h.r,h.g+(h.r-h.g)*(\(twoColorDyes.x)f+\(twoColorDyes.y)f*balance),h.g*(1.0f-\(twoColorDyes.z)f*balance*balance));
+            } else if (mode.w > 1.5f) {
                 float leaf=smoothstep(-0.05f,0.2f,(rgb.g-rgb.r)/max(1e-7f,rgb.g));
                 float sky=pow(min(1.0f,max(rgb.r,1e-7f)/max(rgb.b,1e-7f)),\(skyFalloff)f);
                 h.r=h.r*sky+\(foliageGain)f*leaf*max(0.0f,rgb.g-rgb.b);

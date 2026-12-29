@@ -48,9 +48,11 @@ struct Profile {
     bool mono = false, reversal = false;
     std::string id, family;
     Curve curve{}, paper{};
+    // 由原廠特性曲線圖擬合；沒有資料的片種為全零。
+    Curve measured{};
     double shift = 0, middle = 0, chroma = 1;
     V gain, ev, reference;
-    // 感光層的重新分配：0 無、1 LomoChrome Purple、2 紅外假色。
+    // 感光層的重新分配：0 無、1 LomoChrome Purple、2 紅外假色、3 雙色法、4 反裝底片。
     int mapping = 0;
     std::array<V, 13> sensitivity{}, calibrated{}, negative{}, print_sensitivity{}, print_dyes{};
     std::array<double, 13> base{};

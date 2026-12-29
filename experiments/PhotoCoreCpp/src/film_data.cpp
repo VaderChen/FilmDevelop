@@ -185,6 +185,11 @@ Database::Database(const std::string &folder) {
         p.paper = j.at("paper").get<Curve>();
         if (!(p.curve[1] > p.curve[0]) || !(p.curve[2] > 0) || !(p.curve[3] > 0))
             throw std::runtime_error("底片密度曲線不合法");
+        if (j.contains("measuredCurve")) {
+            p.measured = j.at("measuredCurve").get<Curve>();
+            if (!(p.measured[1] > p.measured[0]) || !(p.measured[2] > 0) || !(p.measured[3] > 0))
+                throw std::runtime_error("底片原廠曲線不合法");
+        }
         p.shift = j.at("shift");
         p.middle = j.at("middleDensity");
         p.chroma = j.at("scannerChroma");

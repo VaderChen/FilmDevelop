@@ -35,6 +35,11 @@ extension PhotoFilmStock {
         case .filmAcros100: return .init(contrast: 1.04, compensation: 20, grain: 3, acutance: 30)
         case .filmPhoenix200: return .init(contrast: 1.08, compensation: 14, grain: 16, acutance: 14)
         case .filmAerochrome: return .init(contrast: 1.04, compensation: 16, grain: 12, acutance: 14)
+        case .filmAstia100F: return .init(compensation: 28, grain: 2, acutance: 16)
+        case .filmTechnicolor: return .init(compensation: 22, grain: 5, acutance: 8)
+        case .filmTechnicolorTwoColor: return .init(compensation: 20, grain: 9, acutance: 6)
+        case .filmRedscale: return .init(contrast: 1.02, compensation: 20, grain: 14, acutance: 8)
+        case .filmCollodion: return .init(contrast: 1.04, compensation: 14, grain: 2, acutance: 24)
         }
     }
 }

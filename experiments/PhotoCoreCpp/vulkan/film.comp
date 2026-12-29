@@ -280,7 +280,12 @@ vec4 spectral(vec4 px, uint i) {
         h += pv(24 + k * 3) * band(color, k);
     h /= pv(280);
     // 感光層的重新分配，與 film_sensitivity.hpp 同步。
-    if (p[3] > 1.5) {
+    if (p[3] > 3.5) {
+        h = vec3(1.1 * h.x + .4 * h.z, .21 * h.y + .11 * h.z, .03 * h.z);
+    } else if (p[3] > 2.5) {
+        float balance = (h.x - h.y) / max(1e-7, max(h.x, h.y));
+        h = vec3(h.x, h.y + (h.x - h.y) * (.16 + .06 * balance), h.y * (1 - .45 * balance * balance));
+    } else if (p[3] > 1.5) {
         float leaf = smoothGate(-.05, .2, (color.g - color.r) / max(1e-7, color.g)),
               sky = pow(min(1, max(color.r, 1e-7) / max(color.b, 1e-7)), .6);
         h.r = h.r * sky + 6 * leaf * max(0, color.g - color.b);

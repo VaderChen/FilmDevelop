@@ -26,6 +26,8 @@ struct PhotoFilmSpectralProfile: Sendable {
     var scannerChroma = 1.0
     var layerGain = SIMD3<Double>(repeating: 1)
     var layerEV = SIMD3<Double>(repeating: 0)
+    /// 由原廠特性曲線圖擬合的 toe、shoulder、bend、maxDensity；layerCalibration 在上方的藝術曲線與它之間內插。
+    var measuredCurve: SIMD4<Double>?
     var sensitivity: [SIMD3<Double>] = []
     /// 套用感光層校正後的感度；layerCalibration 在兩者之間內插，未使用時只讀 sensitivity。
     var calibratedSensitivity: [SIMD3<Double>] = []
@@ -64,6 +66,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         var sensitivityWidth = 1.0
         var dyeWidth = 1.0
         var dyeShift = 0.0
+        var greenCenter = 540.0
         var monoWeights = SIMD3<Double>(0.28, 0.61, 0.11)
         switch stock {
         case .filmPortra160:
@@ -136,6 +139,13 @@ struct PhotoFilmSpectralProfile: Sendable {
             dyeWidth = 0.90; sensitivityWidth = 0.95
         case .filmKodachrome64: dyeWidth = 0.92
         case .filmAerochrome: dyeWidth = 0.90
+        case .filmAstia100F: dyeWidth = 1.08
+        case .filmTechnicolor:
+            // 綠記錄經綠色濾鏡拍攝，中心比一般彩色底片的綠感層短。
+            dyeWidth = 0.84; sensitivityWidth = 0.82; greenCenter = 533
+        case .filmTechnicolorTwoColor: dyeWidth = 0.95; sensitivityWidth = 0.90
+        case .filmCollodion: monoWeights = .init(0.005, 0.03, 0.965)
+        case .filmRedscale: break
         case .filmPro400H, .filmSuperia400, .filmPhoenix200, .filmTriX400, .filmAcros100:
             break
         }
@@ -212,8 +222,21 @@ struct PhotoFilmSpectralProfile: Sendable {
             // already differentiates it from HP5/FP4 without sacrificing white.
             break
         case .filmKodachrome64:
-            reversal = true; toe = -5.2; shoulder = 1.7; bend = 1.35; maxDensity = 3.6
-            layerGain = .init(1.02, 1, 1.01)
+            // 曲線由 Kodak E-55 的特性曲線圖擬合，方法同下方的 measuredCurve。
+            reversal = true; toe = -4.29; shoulder = 1.40; bend = 1.21; maxDensity = 3.43
+        case .filmAstia100F:
+            // 曲線由 Fujifilm AF3-149E 的特性曲線圖擬合。
+            reversal = true; toe = -3.34; shoulder = 0.92; bend = 0.92; maxDensity = 3.37
+        case .filmTechnicolor:
+            // 三條分色負片沒有層間效應；染料純淨，另疊上由綠記錄印出的淡黑白影像。
+            toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 1.28; printMaxDensity = 2.9
+            scannerChroma = 1.85; retainedSilver = 0.06
+        case .filmTechnicolorTwoColor:
+            toe = -6.4; shoulder = 4.2; bend = 1.15; printSlope = 1.20; scannerChroma = 1.80
+        case .filmRedscale:
+            toe = -6.2; shoulder = 3.8; bend = 1.2; printSlope = 1.10; scannerChroma = 1.10
+        case .filmCollodion:
+            toe = -4.6; shoulder = 3.4; bend = 1.1; printSlope = 1.36; printMaxDensity = 2.2
         case .filmPro400H:
             toe = -8.2; shoulder = 5.4; bend = 0.85; printSlope = 0.86; scannerChroma = 0.92
             layerEV = .init(-0.05, 0.05, 0.05); layerGain = .init(1.05, 1, 0.99)
@@ -235,12 +258,20 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmCrossProcess, .filmGold200, .filmCineStill800T, .filmPolaroidSX70:
             break
         }
+        // 原廠圖以中灰對齊後擬合，越亮的部分權重越高；加權誤差為密度 0.02～0.035。
+        // Velvia 50：Fujifilm AF3-0221E2；Provia 100F：Fujifilm AF3-036E；Ektachrome E100：Kodak E-4000。
+        switch stock {
+        case .filmVelvia50: measuredCurve = .init(-3.84, 0.62, 1.02, 3.77)
+        case .filmProvia100F: measuredCurve = .init(-4.23, 1.48, 1.37, 3.37)
+        case .filmEktachrome100: measuredCurve = .init(-3.87, 0.74, 0.98, 3.66)
+        default: break
+        }
 
         let measured = PhotoFilmSensitivityData.measured(stock)
         let layers = measured.map { data in data.red.indices.map { SIMD3(data.red[$0], data.green[$0], data.blue[$0]) } }
             ?? Self.normalizeChannels(Self.wavelengths.map { lambda in
                 SIMD3<Double>(Self.gaussian(lambda, 625, 30 * sensitivityWidth),
-                              Self.gaussian(lambda, 540, 27 * sensitivityWidth),
+                              Self.gaussian(lambda, greenCenter, 27 * sensitivityWidth),
                               Self.gaussian(lambda, 450, 26 * sensitivityWidth))
             })
         let correction = measured?.calibration ?? PhotoFilmSensitivityData.genericCalibration
@@ -286,6 +317,18 @@ struct PhotoFilmSpectralProfile: Sendable {
         return maxDensity * (softplus(bend * (ev - toe)) - softplus(bend * (ev - shoulder))) / (bend * (shoulder - toe))
     }
 
+    /// 套用感光層校正後的曲線。原廠圖的三層曲線在密度 3 以下幾乎重疊，完整校正時三層增益因此相同。
+    func calibrated(_ amount: Double) -> Self {
+        guard amount > 0, let target = measuredCurve else { return self }
+        let mix = min(1, amount / 100)
+        func blend(_ from: Double, _ to: Double) -> Double { from + (to - from) * mix }
+        var result = self
+        result.toe = blend(toe, target.x); result.shoulder = blend(shoulder, target.y)
+        result.bend = blend(bend, target.z); result.maxDensity = blend(maxDensity, target.w)
+        result.layerGain = .init(blend(layerGain.x, 1), blend(layerGain.y, 1), blend(layerGain.z, 1))
+        return result
+    }
+
     var reversalShift: Double {
         guard reversal else { return 0 }
         let target = maxDensity + log10(0.18)
@@ -300,10 +343,21 @@ struct PhotoFilmSpectralProfile: Sendable {
     /// Uncast neutral negative. Layer offsets are NOT recalibrated away.
     var referencePrintExposure: SIMD3<Double> {
         let d = density(0)
-        return Self.wavelengths.indices.reduce(.zero) { h, i in
+        let neutral = Self.wavelengths.indices.reduce(SIMD3<Double>.zero) { h, i in
             h + printSensitivity[i] * pow(10, -(d + baseDensity[i]))
         }
+        guard stock == .filmRedscale else { return neutral }
+        // 反裝底片的三層密度相差很大，放大時會以濾色片修正一部分偏色；全部修正就失去原本的橙紅。
+        let gray = PhotoFilmLayerMapping(stock).apply(.init(repeating: 0.18), rgb: .init(repeating: 0.18))
+        let layers = SIMD3<Double>((0..<3).map { density(log2(gray[$0] / 0.18) * layerGain[$0] + layerEV[$0]) })
+        let cast = Self.wavelengths.indices.reduce(SIMD3<Double>.zero) { h, i in
+            h + printSensitivity[i] * pow(10, -(simd_dot(negativeDyes[i], layers) + baseDensity[i]))
+        }
+        return .init((0..<3).map { neutral[$0] * pow(cast[$0] / neutral[$0], Self.redscaleFiltration) })
     }
+
+    /// Redscale 印相濾色的修正比例（設計值）。
+    private static let redscaleFiltration = 0.5
 
     static func gaussian(_ lambda: Double, _ center: Double, _ width: Double) -> Double {
         exp(-0.5 * pow((lambda - center) / width, 2))
@@ -353,7 +407,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         var baseline = effects
         baseline.clearPrintExposure()
         baseline.printContrast = 50
-        let rgb = referenceBaselineRGB(exposed, effects: baseline, strength: strength, neighboringExposure: neighboringExposure, neighboringRelease: neighboringRelease)
+        let rgb = calibrated(effects.layerCalibration ?? 0).referenceBaselineRGB(exposed, effects: baseline, strength: strength, neighboringExposure: neighboringExposure, neighboringRelease: neighboringRelease)
         let contrast = pow(2, (effects.printContrast - 50) / 50)
         let contrasted = SIMD3<Double>((0..<3).map { 0.18 * pow(max(rgb[$0], 0) / 0.18, contrast) })
         // 單像素參考涵蓋紙白；紙基散射與乳劑 PSF 需用影像測試驗證。

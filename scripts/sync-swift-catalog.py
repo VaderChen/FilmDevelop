@@ -27,6 +27,7 @@ import PhotoStyleShared
     "filmFamilyTitle":style.libraryFamilyTitle,
     "filmAlgorithm":style.libraryAlgorithm,
     "adjustment":try JSONSerialization.jsonObject(with:JSONEncoder().encode(adjustment)),
+    "developerDefaults":try JSONSerialization.jsonObject(with:JSONEncoder().encode(style.filmStock?.developerDefaults ?? .neutral)),
     "promptData":["prompts":style.llmDescriptions,"guidance":style.llmParameterGuidance,
                   "strength":[style.llmStrengthRange.lowerBound,style.llmStrengthRange.upperBound]]]
   }
@@ -57,8 +58,8 @@ for raw in reference:
         del style['isHiddenFromCatalog']
     styles.append(style)
     prompts['styles'][style['id']] = prompt
-    chemistry = style['adjustment']['filmEffects']['developer_chemistry']
-    migration['developerDefaults'][style['id']] = chemistry
+    # 舊配方缺少沖洗設定時的補值；與新選用時的預設不同，改動會讓已存照片變樣。
+    migration['developerDefaults'][style['id']] = style.pop('developerDefaults')
     # 隱藏的相容配方另存擷取資料；一般底片由 --check 與 Swift 直接比對。
     if style['id'] not in old and style.get('isHiddenFromCatalog'):
         fixture = ROOT/'desktop/internal/recipes/testdata'/f"swift-{style['id']}.json"

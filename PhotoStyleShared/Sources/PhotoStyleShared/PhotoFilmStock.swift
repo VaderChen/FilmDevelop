@@ -10,6 +10,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     case filmBleachBypass, filmCrossProcess
     case filmGold200, filmCineStill800T, filmPolaroidSX70, filmDelta3200, filmLomoPurple
     case filmKodachrome64, filmPro400H, filmSuperia400, filmTriX400, filmAcros100, filmPhoenix200, filmAerochrome
+    case filmAstia100F, filmTechnicolor, filmTechnicolorTwoColor, filmRedscale, filmCollodion
 
     public var title: String { descriptor.title }
     public var subtitle: String { descriptor.subtitle }
@@ -18,10 +19,12 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmPortra160, .filmPortra400, .filmPortra800, .filmEktar100, .filmGold200,
              .filmPro400H, .filmSuperia400, .filmPhoenix200: return "negative"
         case .filmVision50D, .filmVision250D, .filmVision200T, .filmVision500T, .filmCineStill800T: return "cinema"
-        case .filmEktachrome100, .filmVelvia50, .filmProvia100F, .filmKodachrome64, .filmAerochrome: return "reversal"
+        case .filmEktachrome100, .filmVelvia50, .filmProvia100F, .filmKodachrome64, .filmAerochrome,
+             .filmAstia100F: return "reversal"
         case .filmHP5, .filmFP4, .filmOrtho80, .filmSFX200, .filmInfrared400, .filmDelta3200,
-             .filmTriX400, .filmAcros100: return "monochrome"
-        case .filmBleachBypass, .filmCrossProcess, .filmLomoPurple: return "creative"
+             .filmTriX400, .filmAcros100, .filmCollodion: return "monochrome"
+        case .filmBleachBypass, .filmCrossProcess, .filmLomoPurple,
+             .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale: return "creative"
         case .filmPolaroidSX70: return "instant"
         }
     }
@@ -38,8 +41,13 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     public var isMonochrome: Bool { family == "monochrome" }
     public var palette: [String] { descriptor.palette.map { "#" + $0 } }
     public var defaultGrain: Double { descriptor.grain }
-    /// 假色與原片各半會兩者皆非，因此以完整底片為起點；其餘沿用 50（底片與原片各半）。
-    public var defaultStrength: Double { self == .filmAerochrome ? 100 : 50 }
+    /// 假色、歷史製程與原片各半會兩者皆非，因此以完整底片為起點；其餘沿用 50（底片與原片各半）。
+    public var defaultStrength: Double {
+        switch self {
+        case .filmAerochrome, .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmCollodion: return 100
+        default: return 50
+        }
+    }
     public var defaultEffects: PhotoFilmEffects {
         var effects = PhotoFilmEffects(
             grainMode: .emulsion, grainSize: descriptor.size,
@@ -66,6 +74,11 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmPro400H: effects.interimageAmount = 35
         case .filmSuperia400: effects.interimageAmount = 45
         case .filmKodachrome64: effects.interimageAmount = 25
+        case .filmRedscale: effects.interimageAmount = 20
+        case .filmCollodion:
+            // 大尺寸玻璃版幾乎沒有顆粒；影像銀呈暖褐色。
+            effects.filmWidthMM = 120
+            effects.printToner = .sepia; effects.tonerAmount = 35
         default: break
         }
         let material = materialDefaults
@@ -73,16 +86,22 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         effects.emulsionMTF = material.mtf
         effects.layerResponse = material.layers
         effects.couplerAmount = material.coupler
-        // 反轉片的染料與掃描矩陣已修正一部分；以 24 色卡的色相量測，60 時紅色最準，再高會偏洋紅。
-        if self != .filmInfrared400 {
-            effects.layerCalibration = family == "reversal" && self != .filmAerochrome ? 60 : 100
-        }
+        if self != .filmInfrared400 { effects.layerCalibration = 100 }
         // 這是新增選用時的藝術預設；舊配方解碼不補套片種預設。
         // 保留銀 0 表示不額外疊加，Bleach Bypass 自帶的印片銀密度仍保留。
         // 紙材 reference 保留 SX-70 的低密度；拍攝／沖洗條件沿用中性基準。
         effects.scannerProfile = .neutral
         effects.developerChemistry = developerDefaults
+        // 完整的原廠曲線已含沖洗反差，不再另外加重。
+        if hasMeasuredCurve { effects.developerChemistry.contrast = 1 }
         return effects
+    }
+    /// 特性曲線由原廠圖表擬合的反轉片。
+    var hasMeasuredCurve: Bool {
+        switch self {
+        case .filmVelvia50, .filmProvia100F, .filmEktachrome100, .filmKodachrome64, .filmAstia100F: return true
+        default: return false
+        }
     }
     /// 保守的藝術起點，非原廠量測。順序：粒徑分布、解析衰減、色層差異、色層抑制。
     private var materialDefaults: (distribution: Double, mtf: Double, layers: Double, coupler: Double) {
@@ -117,6 +136,11 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmAcros100: return (10, 1, 0, 0)
         case .filmPhoenix200: return (38, 8, 6, 0)
         case .filmAerochrome: return (26, 6, 2, 0)
+        case .filmAstia100F: return (8, 2, 1, 0)
+        case .filmTechnicolor: return (14, 8, 0, 0)
+        case .filmTechnicolorTwoColor: return (22, 12, 0, 0)
+        case .filmRedscale: return (30, 8, 4, 0)
+        case .filmCollodion: return (4, 2, 0, 0)
         }
     }
 
@@ -134,6 +158,11 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmAcros100: return "依原廠光譜圖決定各色明暗，640 nm 以上的深紅幾乎不感光，紅色沉穩、顆粒極細。"
         case .filmPhoenix200: return "三層感光取自原廠光譜圖的峰值與肩部；反差高、寬容度窄，抗暈層有限而帶有紅暈。"
         case .filmAerochrome: return "紅外、紅、綠三層依序成為紅、綠、藍，葉片轉為洋紅。相片沒有紅外資訊，由綠葉的顏色推估。"
+        case .filmAstia100F: return "依原廠光譜感度圖與特性曲線重建的柔調反轉片，亮部過渡較緩、膚色自然、顆粒極細。"
+        case .filmTechnicolor: return "三條黑白分色負片分別記錄紅、綠、藍，再把三種純淨染料依序轉印；色彩濃郁、紅色鮮明，並帶有淡淡的黑白輪廓影像。"
+        case .filmTechnicolorTwoColor: return "只有紅、綠兩條記錄，染成橘紅與藍綠兩色；膚色溫潤，天空轉為青綠，純藍、黃與紫無法呈現。"
+        case .filmRedscale: return "底片反裝，光線先穿過片基與紅感層，黃色濾層再擋下藍光；暗部深紅、亮部轉為橘黃，曝光越多越偏黃。"
+        case .filmCollodion: return "濕版火棉膠只對藍光與紫外線感光，藍天偏白，紅、黃與膚色偏暗，影像帶暖褐色。"
         case .filmOrtho80: return "藍綠感光、抑制紅色響應，再經銀鹽與印相雙曲線。"
         case .filmSFX200: return "加重紅色感光的黑白雙曲線，讓紅色物體呈現較亮階調。"
         case .filmInfrared400: return "提亮綠葉、壓暗藍天，強調明暗分離。"
@@ -160,6 +189,11 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmAcros100: method = "orthopanchromatic monochrome with the published sensitivity; deep reds beyond 640 nm render dark"
         case .filmPhoenix200: method = "high-contrast, narrow-latitude color negative with visible grain; highlight halation is enabled in the baseline"
         case .filmAerochrome: method = "false-color infrared reversal film: foliage becomes magenta-red, reds become yellow-green. Infrared is estimated from leaf color, not recovered"
+        case .filmAstia100F: method = "soft-gradation reversal film with published layer sensitivities and characteristic curve; smooth highlights, natural skin"
+        case .filmTechnicolor: method = "three-strip dye-transfer print: separate red, green and blue records printed with pure dyes; rich saturated color with a faint silver key image"
+        case .filmTechnicolorTwoColor: method = "two-color process with only red and green records printed in orange-red and blue-green; pure blue, yellow and purple cannot be reproduced"
+        case .filmRedscale: method = "color negative exposed through its base: deep red shadows, orange to yellow highlights, no blue"
+        case .filmCollodion: method = "blue-sensitive wet-plate collodion monochrome: pale skies, dark reds, yellows and skin, warm brown image tone"
         case .filmOrtho80: method = "orthochromatic monochrome, blue/green sensitive, dark red objects"
         case .filmSFX200: method = "extended-red monochrome RGB approximation"
         case .filmInfrared400: method = "creative infrared-like monochrome RGB approximation; no recovered infrared data"
@@ -183,7 +217,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         }
     }
     /// 顆粒量依原廠顆粒度換算：本引擎在密度 1.0 的顆粒標準差與顆粒量成正比，因此可直接求出
-    /// 與 RMS 顆粒度（Velvia 50 為 9、Provia 100F 為 8、E100 為 8、Tri-X 為 17、ACROS 為 7、
+    /// 與 RMS 顆粒度（Velvia 50 為 9、Provia 100F 為 8、E100 為 8、Astia 100F 為 7、Tri-X 為 17、ACROS 為 7、
     /// Kodachrome 64 為 10、EIR 為 17、PRO 400H 與 Superia 為 4）或 Kodak Print Grain Index
     /// （Portra、Ektar、Gold）相符的數值。負片以印相反差 0.6 折算。Ilford 未公布 RMS，
     /// HP5、FP4、ORTHO 為比照同級底片的推估；Phoenix、Delta 3200、電影負片與特殊製程沒有可用數值，維持原設定。
@@ -197,9 +231,9 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmVision250D: return .init("VISION3 250D", "日光電影・寬容層次", ["C6AA87", "7D8C77", "526B75"], 13, 0.8, 12)
         case .filmVision200T: return .init("VISION3 200T", "鎢光電影・冷暖分離", ["BCAD96", "758785", "456880"], 12, 0.75, 10)
         case .filmVision500T: return .init("VISION3 500T", "鎢光夜景・豐富暗部", ["BB9573", "65777C", "355C76"], 23, 1.15, 18)
-        case .filmEktachrome100: return .init("Ektachrome E100", "中性反轉・清透層次", ["D9C497", "5C8F89", "376789"], 27, 0.65, 8)
+        case .filmEktachrome100: return .init("Ektachrome E100", "中性反轉・清透層次", ["D9C497", "5C8F89", "376789"], 15, 0.65, 8)
         case .filmVelvia50: return .init("Velvia 50", "濃郁反轉・深邃風景", ["BB554E", "76944F", "405B88"], 15, 0.6, 8)
-        case .filmProvia100F: return .init("Provia 100F", "自然反轉・平衡色階", ["BFA080", "6B8B75", "517C98"], 26, 0.6, 6)
+        case .filmProvia100F: return .init("Provia 100F", "自然反轉・平衡色階", ["BFA080", "6B8B75", "517C98"], 15, 0.6, 6)
         case .filmHP5: return .init("HP5 PLUS 400", "全色黑白・紀實顆粒", ["D4D0C8", "85837E", "30312F"], 45, 1.25, 24)
         case .filmFP4: return .init("FP4 PLUS 125", "全色黑白・精細層次", ["E1DDD5", "96938B", "46443F"], 34, 0.8, 10)
         case .filmOrtho80: return .init("ORTHO PLUS 80", "正色黑白・紅色深沉", ["CEC9BE", "787F78", "2F3434"], 30, 0.7, 9)
@@ -212,13 +246,18 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmPolaroidSX70: return .init("Polaroid SX-70", "即影即有・暖色柔階", ["DBD0B5", "B8937E", "81938C"], 9, 0.7, 12)
         case .filmDelta3200: return .init("ILFORD Delta 3200", "高感黑白・粗顆粒柔階", ["D2CFC9", "8B8985", "454645"], 52, 1.9, 36)
         case .filmLomoPurple: return .init("LomoChrome Purple", "綠轉紫・超現實變色", ["AF70BE", "D29ABB", "54988B"], 18, 0.95, 14)
-        case .filmKodachrome64: return .init("Kodachrome 64", "飽滿紅黃・沉穩綠色", ["B8402E", "D8A03F", "3F5F6E"], 17, 0.65, 10)
+        case .filmKodachrome64: return .init("Kodachrome 64", "飽滿紅黃・沉穩綠色", ["B8402E", "D8A03F", "3F5F6E"], 16, 0.65, 10)
         case .filmPro400H: return .init("PRO 400H", "清透粉彩・柔和膚色", ["E3C4B1", "A9C2AE", "8FB4BA"], 12, 0.85, 12)
         case .filmSuperia400: return .init("Superia X-TRA 400", "鮮明日常・偏綠暗部", ["C96A50", "7F9E5B", "3F7A72"], 12, 0.95, 15)
         case .filmTriX400: return .init("Tri-X 400", "經典紀實・粗顆粒", ["D8D5CF", "7C7A76", "262625"], 48, 1.25, 24)
         case .filmAcros100: return .init("Neopan ACROS 100", "極細黑白・紅色沉穩", ["DFDEDA", "878785", "2C2D2E"], 36, 0.6, 6)
         case .filmPhoenix200: return .init("HARMAN Phoenix 200", "高反差・亮部紅暈", ["D9672F", "C9A23E", "2E6A6B"], 30, 1.25, 24)
         case .filmAerochrome: return .init("Aerochrome", "紅外假色・洋紅綠葉", ["D13A5E", "D9B35A", "3E6E9A"], 20, 1.0, 18)
+        case .filmAstia100F: return .init("Astia 100F", "柔調反轉・自然膚色", ["DDBFA6", "9DAF95", "6E93A8"], 16, 0.55, 6)
+        case .filmTechnicolor: return .init("Technicolor", "三色染印・濃郁電影", ["C2202B", "E0A93B", "1F6F7A"], 10, 0.8, 10)
+        case .filmTechnicolorTwoColor: return .init("Technicolor 2-Color", "雙色染印・橘紅青綠", ["D4683F", "E3C3A0", "2F7F78"], 16, 1.0, 14)
+        case .filmRedscale: return .init("Redscale", "反裝底片・深紅橘黃", ["7E1710", "D4541C", "F0B13A"], 18, 1.0, 16)
+        case .filmCollodion: return .init("Wet Plate Collodion", "濕版感藍・暖褐影調", ["DDD0BD", "8A7663", "2B231D"], 3, 0.5, 6)
         }
     }
 }
