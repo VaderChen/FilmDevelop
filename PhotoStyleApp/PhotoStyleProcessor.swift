@@ -213,7 +213,7 @@ enum PhotoStyleProcessor {
         cacheScope: String = ""
     ) throws -> PhotoImage {
         let stages = ["physical-input", "input-calibration", "subject-mask", "skin-mask",
-                      "skin-white-balance", "white-balance", "sensor-denoise", "digital-exposure", "luminance-exposure", "light-scatter", "emulsion",
+                      "skin-white-balance", "white-balance", "sensor-denoise", "digital-exposure", "luminance-exposure", "emulsion-blur", "light-scatter", "emulsion",
                       "development", "developer-chemistry", "raw-display-mapping", "film-look", "skin-enhancement", "tone",
                       "tone-zones", "hdr", "crop-vignette", "depth-blur", "monochrome", "output-tone", "scanner", "print-toning"]
         var prepared: (pipeline: PhotoProcessingPipeline, input: PipelineInput)?
@@ -228,6 +228,7 @@ enum PhotoStyleProcessor {
                 depth: adjustment.backgroundBlur / 100 > 0.005 ? DepthSource(image: source, bitmap: isPreview ? image.cgImage : nil) : nil)
             let pipeline = PhotoProcessingPipeline(source: source,
                 colorSpace: image.cgImage?.colorSpace ?? CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!,
+                pixels: image.cgImageOrientation == 1 ? image.sharedPixels.flatMap { pixels in image.cgImage.flatMap { pixels.isFor($0) ? pixels : nil } } : nil,
                 progress: progress.map { report in
                     var reported = -1.0
                     return { name, fraction in
@@ -326,13 +327,23 @@ enum PhotoStyleProcessor {
                     try pipeline.process("luminance-exposure") {
                         PhotoFilmEffectsProcessor.applyExposure(to: $0, effects: effects, renderContext: pipeline.context)
                     }
-                    try pipeline.process("light-scatter") {
-                        PhotoFilmEffectsProcessor.applyLightScatter(to: $0, effects: effects, strength: strength)
+                    if try !pipeline.process("emulsion-blur", metal: PhotoFilmMetalStage.emulsionBlur(effects: effects, strength: strength)) {
+                        try pipeline.process("emulsion-blur") {
+                            PhotoFilmMaterialProcessor.emulsion(to: $0, effects: effects, strength: strength)
+                        }
                     }
-                    try pipeline.process("emulsion") {
-                        PhotoEmulsionExposureProcessor.apply(to: $0, effects: effects, amounts: amounts,
-                            strength: strength, monochrome: style.isMonochrome, renderContext: pipeline.context,
-                            sampling: isPreview ? (isLive ? .live : .preview) : .reference)
+                    if try !pipeline.process("light-scatter", metal: PhotoFilmMetalStage.bloom(effects: effects, strength: strength)) {
+                        try pipeline.process("light-scatter") {
+                            PhotoFilmEffectsProcessor.applyBloom(to: $0, effects: effects, strength: strength)
+                        }
+                    }
+                    let sampling: PhotoEmulsionExposureProcessor.Sampling = isPreview ? (isLive ? .live : .preview) : .reference
+                    if try !pipeline.process("emulsion", metal: PhotoFilmMetalStage.emulsion(effects: effects, amounts: amounts,
+                        strength: strength, monochrome: style.isMonochrome, sampling: sampling, context: pipeline.context)) {
+                        try pipeline.process("emulsion") {
+                            PhotoEmulsionExposureProcessor.apply(to: $0, effects: effects, amounts: amounts,
+                                strength: strength, monochrome: style.isMonochrome, renderContext: pipeline.context, sampling: sampling)
+                        }
                     }
                     if compute.supportsResidentPlan {
                         try pipeline.process("development") { input in
@@ -365,19 +376,25 @@ enum PhotoStyleProcessor {
                             return try compute.apply(plan, to: input)
                         }
                     } else {
-                        try pipeline.process("development") { input in
-                            try compute.apply(.development, to: input, effects: effects, strength: strength,
-                                monochrome: style.isMonochrome, stock: style.filmStock) {
-                                PhotoFilmDevelopmentProcessor.apply(to: input, effects: effects, strength: strength,
-                                    renderContext: pipeline.context)
+                        let responds = style.filmStock != nil || style == .original
+                        // 兩者併成一個直接計算的階段；無法使用時才各自建立運算圖。
+                        if try !pipeline.process("development", metal: PhotoFilmMetalStage.development(effects: effects,
+                            chemistry: responds ? effects.developerChemistry : nil, strength: strength, monochrome: style.isMonochrome)) {
+                            try pipeline.process("development") { input in
+                                try compute.apply(.development, to: input, effects: effects, strength: strength,
+                                    monochrome: style.isMonochrome, stock: style.filmStock) {
+                                    PhotoFilmDevelopmentProcessor.apply(to: input, effects: effects, strength: strength,
+                                        renderContext: pipeline.context)
+                                }
                             }
-                        }
-                        try pipeline.process("developer-chemistry", local: true) { input in
-                            guard style.filmStock != nil || style == .original else { return input }
-                            return try compute.apply(.chemistry, to: input, effects: effects, strength: strength,
-                                monochrome: style.isMonochrome, stock: style.filmStock) {
-                                PhotoDeveloperChemistryProcessor.apply(to: input, settings: effects.developerChemistry,
-                                    strength: strength, monochrome: style.isMonochrome)
+                            // 銳邊效應同時讀取原值與模糊後的密度；接在同一次算圖會讓顯影重算一遍。
+                            try pipeline.process("developer-chemistry", local: effects.developerChemistry.acutance == 0) { input in
+                                guard responds else { return input }
+                                return try compute.apply(.chemistry, to: input, effects: effects, strength: strength,
+                                    monochrome: style.isMonochrome, stock: style.filmStock) {
+                                    PhotoDeveloperChemistryProcessor.apply(to: input, settings: effects.developerChemistry,
+                                        strength: strength, monochrome: style.isMonochrome)
+                                }
                             }
                         }
                     }
@@ -389,7 +406,9 @@ enum PhotoStyleProcessor {
                     source.requiresRAWDisplayMapping && style.filmStock == nil && style != .original
                         ? PhotoRAWDynamicRangeProcessor.prepareForDisplayAdjustments($0) : $0
                 }
-                try pipeline.process("film-look", local: style.filmStock != nil || style == .original) {
+                // 成色劑與層間抑制另外讀取模糊後的影像，理由同顯影。
+                let sharesInput = effects.couplerAmount == 0 && (effects.interimageAmount ?? 0) == 0
+                try pipeline.process("film-look", local: style == .original || (style.filmStock != nil && sharesInput)) {
                     if compute.supportsResidentPlan && style.filmStock != nil {
                         // 底片與強度混合已在 GPU 圖完成；此處只執行尚未移植的輸出校色。
                         return PhotoColorCalibrationProcessor.apply(to: $0,

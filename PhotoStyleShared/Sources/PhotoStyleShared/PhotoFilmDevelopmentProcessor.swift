@@ -37,12 +37,10 @@ public enum PhotoFilmDevelopmentProcessor {
         stepCount: Int,
         renderContext: CIContext? = nil
     ) -> CIImage {
-        let effects = effects.clamped()
-        let amount = PhotoFilmEffects.effectAmount(effects.developmentAmount) * unit(strength)
         let extent = image.extent
         let longEdge = max(extent.width, extent.height)
-        guard amount > 0, extent.width > 0, extent.height > 0,
-              extent.minX.isFinite, extent.minY.isFinite, longEdge.isFinite,
+        guard extent.minX.isFinite, extent.minY.isFinite,
+              let plan = Plan(size: extent.size, effects: effects, strength: strength, stepCount: stepCount),
               let activation = kernels.activation,
               let saltStep = kernels.saltStep,
               let developerStep = kernels.developerStep,
@@ -52,17 +50,10 @@ public enum PhotoFilmDevelopmentProcessor {
               let composite = kernels.composite,
               let linear = image.matchedFromWorkingSpace(to: linearSRGB) else { return image }
 
-        let steps = min(48, max(4, stepCount))
-        // Q10=2 的有界相對動力學；不是特定藥水校準。
-        let activity = effects.developerActivity / 100 * pow(2, (effects.developerTemperature - 20) / 10)
-        let time = min(6, (0.4 + 2.6 * effects.developmentTime / 100) * activity)
-        let dt = time / Double(steps)
-        let reaction = 1.6 * dt
-        let replenishment = 1 - exp(-2.5 * effects.developmentAgitation / 100 * dt)
-        let scale = min(1, maximumFieldLongEdge / longEdge)
+        let steps = plan.steps, reaction = plan.reaction, replenishment = plan.replenishment, amount = plan.amount, scale = plan.scale
         let origin = CGAffineTransform(translationX: -extent.minX, y: -extent.minY)
         let local = linear.transformed(by: origin)
-        let fieldExtent = CGRect(x: 0, y: 0, width: extent.width * scale, height: extent.height * scale)
+        let fieldExtent = CGRect(origin: .zero, size: plan.fieldSize)
         let reduced: CIImage
         if scale < 1 {
             reduced = local.applyingFilter("CILanczosScaleTransform", parameters: [
@@ -81,11 +72,7 @@ public enum PhotoFilmDevelopmentProcessor {
         let one = CIImage(color: CIColor(red: 1, green: 1, blue: 1)).cropped(to: fieldExtent)
         var salt = one
         var developer = one
-        // Diffusion distance is in percent of the full-frame long edge at unit
-        // time. Heat-equation variances add: each substep has sigma = distance√dt.
-        let sigma = Double(longEdge * scale) * effects.developmentDiffusion / 100 * sqrt(dt)
-        let diffusionRadius = min(24, max(4, ceil(4 * sigma + 4)))
-        let weights = diffusionWeights(variance: sigma * sigma, radius: Int(diffusionRadius))
+        let diffusionRadius = Double(plan.radius), weights = plan.weights
         func full(_ ratio: CIImage) -> CIImage {
             // The correction field, never the source photograph, is interpolated.
             // Clamping before upsampling prevents a dark border at the frame edge.
@@ -98,7 +85,7 @@ public enum PhotoFilmDevelopmentProcessor {
         }
         if let renderContext, let ratio = autoreleasepool(invoking: {
             PhotoFilmDevelopmentField.correction(active: field, extent: fieldExtent, reaction: reaction, supplied: replenishment,
-                amount: amount, steps: steps, weights: weights, radius: Int(diffusionRadius), context: renderContext)
+                amount: amount, steps: steps, weights: weights, radius: plan.radius, context: renderContext)
         }) { return full(ratio) }
         let active = PhotoFilmFieldSnapshot.resolve(activationGraph, context: renderContext, tileEdge: tileEdge)
         let stencilArguments: [Any] = weights + [diffusionRadius]
@@ -122,6 +109,33 @@ public enum PhotoFilmDevelopmentProcessor {
         // 輸出以圖塊分批算圖；未先固定反應場時，每一塊都會連同鄰域重跑
         // 全部擴散步驟。場的長邊有上限，算一次即可供所有圖塊共用。
         return full(PhotoFilmFieldSnapshot.resolve(growth, context: renderContext))
+    }
+
+    /// 反應場的大小與係數；運算圖與 PhotoFilmMetalStage 共用。強度為 0 或尺寸不合法時為 nil。
+    struct Plan {
+        let amount, reaction, replenishment: Double
+        let scale: CGFloat, fieldSize: CGSize
+        let steps: Int, radius: Int, weights: [CIVector]
+
+        init?(size: CGSize, effects: PhotoFilmEffects, strength: Double, stepCount: Int = defaultStepCount) {
+            let effects = effects.clamped(), longEdge = max(size.width, size.height)
+            amount = PhotoFilmEffects.effectAmount(effects.developmentAmount) * unit(strength)
+            guard amount > 0, size.width > 0, size.height > 0, longEdge.isFinite else { return nil }
+            steps = min(48, max(4, stepCount))
+            // Q10=2 的有界相對動力學；不是特定藥水校準。
+            let activity = effects.developerActivity / 100 * pow(2, (effects.developerTemperature - 20) / 10)
+            let time = min(6, (0.4 + 2.6 * effects.developmentTime / 100) * activity)
+            let dt = time / Double(steps)
+            reaction = 1.6 * dt
+            replenishment = 1 - exp(-2.5 * effects.developmentAgitation / 100 * dt)
+            scale = min(1, maximumFieldLongEdge / longEdge)
+            fieldSize = CGSize(width: size.width * scale, height: size.height * scale)
+            // Diffusion distance is in percent of the full-frame long edge at unit
+            // time. Heat-equation variances add: each substep has sigma = distance√dt.
+            let sigma = Double(longEdge * scale) * effects.developmentDiffusion / 100 * sqrt(dt)
+            radius = Int(min(24, max(4, ceil(4 * sigma + 4))))
+            weights = diffusionWeights(variance: sigma * sigma, radius: radius)
+        }
     }
 
     static var kernelsAreAvailable: Bool {
@@ -171,6 +185,14 @@ public enum PhotoFilmDevelopmentProcessor {
         let composite: CIColorKernel?
     }
 
+    static let activationBody = """
+        vec3 rgb = max(image.rgb / max(image.a, 0.00000001), vec3(0.0));
+        // The bounded activation describes the fraction of latent centres;
+        // HDR source values are retained separately in the final composite.
+        vec3 active = vec3(1.0) - vec3(0.18) / (rgb + vec3(0.18));
+        return vec4(clamp(active, 0.0, 1.0), 1.0);
+        """
+
     // Crystal volume growth for a frozen developer concentration. Limiting
     // uptake by the remaining shared pool keeps both reagents nonnegative,
     // even at the longest development time and the coarsest allowed step.
@@ -211,13 +233,7 @@ public enum PhotoFilmDevelopmentProcessor {
             }
             return CIColorKernel(source: "\(helpers)\nkernel vec4 \(name)(\(parameters)) { \(body) }")
         }
-        let activation = make("filmDevelopmentActivation", parameters: "__sample image", body: """
-            vec3 rgb = max(image.rgb / max(image.a, 0.00000001), vec3(0.0));
-            // The bounded activation describes the fraction of latent centres;
-            // HDR source values are retained separately in the final composite.
-            vec3 active = vec3(1.0) - vec3(0.18) / (rgb + vec3(0.18));
-            return vec4(clamp(active, 0.0, 1.0), 1.0);
-            """)
+        let activation = make("filmDevelopmentActivation", parameters: "__sample image", body: activationBody)
         let saltStep = make("filmDevelopmentSalt", parameters: "__sample active, __sample salt, __sample developer, float rate", body: """
             vec3 uptake = developmentUptake(active.rgb, salt.rgb, developer.r, rate);
             return vec4(max(salt.rgb - uptake, vec3(0.0)), 1.0);

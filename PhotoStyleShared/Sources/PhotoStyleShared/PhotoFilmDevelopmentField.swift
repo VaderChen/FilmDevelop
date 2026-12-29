@@ -19,17 +19,35 @@ enum PhotoFilmDevelopmentField {
         guard let metal, let space = context.workingColorSpace, bounds.origin == .zero, !bounds.isEmpty,
               bounds.width <= 4096, bounds.height <= 4096, weights.count == 7, radius <= 24 else { return nil }
         let width = Int(bounds.width), height = Int(bounds.height), count = width * height
+        guard let source = field(width: width, height: height), let commands = metal.queue.makeCommandBuffer() else { return nil }
+        context.render(active.clampedToExtent(), to: source, commandBuffer: commands, bounds: bounds, colorSpace: space)
+        guard let output = encode(source, reaction: reaction, supplied: supplied, amount: amount, steps: steps,
+                                  weights: weights, radius: radius, into: commands) else { return nil }
+        commands.commit()
+        commands.waitUntilCompleted()
+        guard commands.status == .completed else { return nil }
+        let pixels = Data(bytesNoCopy: output.contents(), count: count * 16, deallocator: .custom { _, _ in _ = output })
+        return CIImage(bitmapData: pixels, bytesPerRow: width * 16, size: bounds.size, format: .RGBAf, colorSpace: nil)
+    }
+
+    /// 存放感光比例的貼圖，第 0 列是影像底部。
+    static func field(width: Int, height: Int) -> MTLTexture? {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba32Float, width: width, height: height, mipmapped: false)
         descriptor.storageMode = .private
         descriptor.usage = [.shaderRead, .shaderWrite, .renderTarget]
-        guard let source = metal.device.makeTexture(descriptor: descriptor),
+        return metal?.device.makeTexture(descriptor: descriptor)
+    }
+
+    /// 由感光比例算出顯影倍率。傳回的點陣第 0 列是影像頂部，commands 完成後才有內容。
+    static func encode(_ source: MTLTexture, reaction: Double, supplied: Double, amount: Double, steps: Int,
+                       weights: [CIVector], radius: Int, into commands: MTLCommandBuffer) -> MTLBuffer? {
+        let width = source.width, height = source.height, count = width * height
+        guard let metal, weights.count == 7, radius <= 24,
               let salt = metal.device.makeBuffer(length: count * 16, options: .storageModePrivate),
               let developer = metal.device.makeBuffer(length: count * 4, options: .storageModePrivate),
               let scratch = metal.device.makeBuffer(length: count * 4, options: .storageModePrivate),
               let output = metal.device.makeBuffer(length: count * 16, options: .storageModeShared),
-              let commands = metal.queue.makeCommandBuffer() else { return nil }
-        context.render(active.clampedToExtent(), to: source, commandBuffer: commands, bounds: bounds, colorSpace: space)
-        guard let encoder = commands.makeComputeCommandEncoder() else { return nil }
+              let encoder = commands.makeComputeCommandEncoder() else { return nil }
         var parameters = Parameters(size: .init(Int32(width), Int32(height)), reaction: Float(reaction), supplied: Float(supplied),
                                     amount: Float(amount), steps: Int32(steps), radius: Int32(radius))
         var stencil = weights.flatMap { [Float($0.x), Float($0.y), Float($0.z), Float($0.w)] }
@@ -53,11 +71,7 @@ enum PhotoFilmDevelopmentField {
         }
         run(metal.finish, scratch, developer)
         encoder.endEncoding()
-        commands.commit()
-        commands.waitUntilCompleted()
-        guard commands.status == .completed else { return nil }
-        let pixels = Data(bytesNoCopy: output.contents(), count: count * 16, deallocator: .custom { _, _ in _ = output })
-        return CIImage(bitmapData: pixels, bytesPerRow: width * 16, size: bounds.size, format: .RGBAf, colorSpace: nil)
+        return output
     }
 
     private struct Resources: @unchecked Sendable {

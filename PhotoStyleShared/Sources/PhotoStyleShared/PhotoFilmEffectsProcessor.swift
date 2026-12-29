@@ -17,8 +17,13 @@ public enum PhotoFilmEffectsProcessor {
         effects: PhotoFilmEffects,
         strength: Double = 1
     ) -> CIImage {
+        applyBloom(to: PhotoFilmMaterialProcessor.emulsion(to: image, effects: effects, strength: strength),
+                   effects: effects, strength: strength)
+    }
+
+    /// 只有柔光。輸入在此被讀取三次，呼叫端宜先把乳劑的光學模糊算成點陣，避免重複計算。
+    public static func applyBloom(to image: CIImage, effects: PhotoFilmEffects, strength: Double = 1) -> CIImage {
         let effects = effects.clamped()
-        let image = PhotoFilmMaterialProcessor.emulsion(to: image, effects: effects, strength: strength)
         let strength = unit(strength)
         let bloom = PhotoFilmEffects.effectAmount(effects.bloomAmount) * strength
         guard bloom > 0,
@@ -163,6 +168,21 @@ public enum PhotoFilmEffectsProcessor {
         value.isFinite ? min(1, max(0, value)) : 0
     }
 
+    /// 柔光的公式；運算圖與 PhotoFilmMetalStage 共用。
+    static let extractBody = """
+        vec3 rgb = image.rgb / max(image.a, 0.000001);
+        float luminance = dot(max(rgb, vec3(0.0)), vec3(0.2126, 0.7152, 0.0722));
+        float energy = max(luminance - threshold, 0.0) * image.a;
+        return vec4(energy, energy, energy, 1.0);
+        """
+    static let scatterBody = """
+        // Positive local spread leaves a flat field unchanged and adds no
+        // highlight brightness where the source already contains energy.
+        float bloomRing = max(bloomSpread.r - bloomEnergy.r - 0.000001, 0.0);
+        vec3 glow = vec3(bloomRing * bloom);
+        return vec4(image.rgb + glow * image.a, image.a);
+        """
+
     private struct FilmKernels: @unchecked Sendable {
         let extract: CIColorKernel?
         let scatter: CIColorKernel?
@@ -173,19 +193,8 @@ public enum PhotoFilmEffectsProcessor {
         func make(_ name: String, parameters: String, body: String, destination: Bool = false, helpers: String = "") -> CIColorKernel? {
             PhotoGPUColorKernel.make(name, parameters: parameters, body: body, destination: destination, helpers: helpers)
         }
-        let extract = make("filmExtractLight", parameters: "__sample image, float threshold", body: """
-            vec3 rgb = image.rgb / max(image.a, 0.000001);
-            float luminance = dot(max(rgb, vec3(0.0)), vec3(0.2126, 0.7152, 0.0722));
-            float energy = max(luminance - threshold, 0.0) * image.a;
-            return vec4(energy, energy, energy, 1.0);
-            """)
-        let scatter = make("filmScatterLight", parameters: "__sample image, __sample bloomEnergy, __sample bloomSpread, float bloom", body: """
-            // Positive local spread leaves a flat field unchanged and adds no
-            // highlight brightness where the source already contains energy.
-            float bloomRing = max(bloomSpread.r - bloomEnergy.r - 0.000001, 0.0);
-            vec3 glow = vec3(bloomRing * bloom);
-            return vec4(image.rgb + glow * image.a, image.a);
-            """)
+        let extract = make("filmExtractLight", parameters: "__sample image, float threshold", body: extractBody)
+        let scatter = make("filmScatterLight", parameters: "__sample image, __sample bloomEnergy, __sample bloomSpread, float bloom", body: scatterBody)
         let print = make("filmPrint", parameters: "__sample image, vec3 printR, vec3 printG, vec3 printB, vec3 viewR, vec3 viewG, vec3 viewB, vec4 controls", body: """
             if (image.a <= 0.0) { return vec4(0.0); }
             vec3 source = image.rgb / image.a;

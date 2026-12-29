@@ -20,29 +20,13 @@ public enum PhotoEmulsionExposureProcessor {
               max(amounts.shadows, max(amounts.midtones, amounts.highlights)) > 0 || e.halationAmount * strength > 0,
               let field = (e.grainLayering ?? 0) > 0 ? layeredField : field, let transmission, let composite, let returned,
               let linear = image.matchedFromWorkingSpace(to: space) else { return image }
-        let extent = image.extent, longEdge = max(extent.width, extent.height)
-        guard longEdge.isFinite, longEdge > 0, extent.width > 0, extent.height > 0 else { return image }
-        // 3000 is the physical coordinate reference, not a minimum bitmap size.
-        // Preview resolution follows the image with a grain-size sampling floor:
-        // fine crystals still need enough samples to avoid inflated/aliased grain.
-        // Exports retain the original bandwidth, seeds and physical dimensions.
-        let physicalSize = e.grainSize * 36 / e.filmWidthMM
-        let spread = e.grainDistribution / 100
-        let smallestScale = spread > 0.0001 ? exp(-spread) / sqrt(sinh(2 * spread) / (2 * spread)) : 1
-        // 分層後最細的慢層更小、最粗的快層更大；取樣下限與鄰域都依實際尺寸調整。
-        let layering = (e.grainLayering ?? 0) / 100, layerScale = pow(3, layering / 2)
-        let samplingFloor = min(3000, ceil(2000 / (physicalSize * smallestScale / layerScale)))
-        let previewLongEdge = min(3000, max(longEdge, samplingFloor))
-        let fieldLongEdge: CGFloat = switch sampling {
-        case .reference: 3000
-        case .preview: previewLongEdge
-        case .live: min(previewLongEdge, max(longEdge, liveFieldLongEdge))
-        }
-        let samplePitch = 3000 / fieldLongEdge
-        let scale = longEdge / fieldLongEdge
+        let extent = image.extent
+        guard let plan = Plan(size: extent.size, effects: e, monochrome: monochrome, seed: seed, sampling: sampling) else { return image }
+        let physicalSize = plan.settings.size, layering = plan.settings.layering, layerScale = pow(3, layering / 2)
+        let samplePitch = plan.settings.pitch, scale = plan.scale, fieldLongEdge = plan.fieldLongEdge
         let source = linear.transformed(by: .init(translationX: -extent.minX, y: -extent.minY))
             .transformed(by: .init(scaleX: 1 / scale, y: 1 / scale))
-        let canonical = CGRect(x: 0, y: 0, width: extent.width / scale, height: extent.height / scale)
+        let canonical = CGRect(origin: .zero, size: plan.fieldSize)
         let radius = 12 * physicalSize * layerScale / samplePitch
         // 四個子樣本最多跨一格時，共用鄰格的晶體幾何；更細的晶體仍走
         // 原路徑，避免把四個分離的小鄰域擴成很大的搜尋矩形。
@@ -53,24 +37,18 @@ public enum PhotoEmulsionExposureProcessor {
         guard let captureGraph = capture.apply(extent: canonical, roiCallback: { _, r in r.insetBy(dx: -radius, dy: -radius) },
             arguments: arguments) else { return image }
         // 紅暈與成品共用同一個捕獲場，避免分支重算晶體取樣。
-        // 匯出逐塊計算，GPU 不必一次放進整張原尺寸影像；預覽的來源小，維持整張計算。
-        let tileEdge = sampling == .reference ? 768 : nil
+        let tileEdge = plan.tileEdge
         let captured = renderContext.map { context in
             autoreleasepool {
-                PhotoEmulsionField.capture(source, extent: canonical, settings: .init(
-                    size: physicalSize, clumping: e.grainClumping / 100, chroma: monochrome ? 0 : e.grainChroma / 100,
-                    spread: spread, layering: layering, pitch: samplePitch, seed: seed), context: context, tileEdge: tileEdge)
+                PhotoEmulsionField.capture(source, extent: canonical, settings: plan.settings, context: context, tileEdge: tileEdge)
                     ?? PhotoFilmFieldSnapshot.resolve(captureGraph, context: context, tileEdge: tileEdge)
             }
         } ?? captureGraph.insertingIntermediate(cache: true)
         let halo = min(1, max(0, strength.isFinite ? strength : 0)) * PhotoFilmEffects.effectAmount(e.halationAmount)
         let bounced: CIImage, ring = (e.halationRing ?? 0) / 100
         if halo > 0 {
-            guard let remaining = transmission.apply(extent: canonical, arguments: [source, captured]),
-                  let reflected = returned.apply(extent: canonical, arguments: [source, remaining, halo, PhotoFilmEffects.linearLightThreshold(e.halationThreshold), e.halationBase / 100]) else { return image }
-            let sigma = fieldLongEdge * e.halationRadius / 100 * 36 / e.filmWidthMM
-            bounced = PhotoFilmHalation.spread(reflected, extent: canonical, sigma: sigma,
-                ring: ring, pixelsPerMM: fieldLongEdge / e.filmWidthMM)
+            guard let spread = halation(source, captured: captured, extent: canonical, fieldLongEdge: fieldLongEdge, effects: e, halo: halo) else { return image }
+            bounced = spread
         } else {
             // 關閉紅暈時不建立透射、反射與模糊分支；顆粒捕獲仍照常計算。
             bounced = CIImage(color: .clear).cropped(to: canonical)
@@ -82,14 +60,57 @@ public enum PhotoEmulsionExposureProcessor {
         }
         let masks = PhotoToneMasks(input: image, profile: .layered, renderContext: renderContext)
         let chroma = monochrome ? 0 : e.grainChroma / 100, clumping = e.grainClumping / 100
-        let inputs: [Any] = [linear, full(captured), full(bounced), masks.shadows, masks.midtones, masks.highlights,
+        let inputs: [Any] = [linear, full(captured), full(bounced), masks.packed,
             CIVector(x: unit(amounts.shadows), y: unit(amounts.midtones), z: unit(amounts.highlights))]
         let ringed = halo > 0 && ring > 0 ? PhotoFilmHalation.composite?.apply(extent: extent,
             arguments: inputs + [PhotoFilmHalation.absorption(chroma: chroma, clumping: clumping), ring]) : nil
         guard let result = ringed ?? composite.apply(extent: extent, arguments: inputs + [chroma, clumping]) else { return image }
         return result.matchedToWorkingSpace(from: space) ?? image
     }
-    private static func unit(_ x: Double) -> Double { x.isFinite ? min(1,max(0,x)) : 0 }
+    /// 穿過乳劑、由片基返回的光。extent 為捕獲場的範圍，halo 是紅暈的有效強度。
+    static func halation(_ source: CIImage, captured: CIImage, extent: CGRect, fieldLongEdge: CGFloat, effects e: PhotoFilmEffects, halo: Double) -> CIImage? {
+        guard let remaining = transmission?.apply(extent: extent, arguments: [source, captured]),
+              let reflected = returned?.apply(extent: extent, arguments: [source, remaining, halo, PhotoFilmEffects.linearLightThreshold(e.halationThreshold), e.halationBase / 100]) else { return nil }
+        return PhotoFilmHalation.spread(reflected, extent: extent, sigma: fieldLongEdge * e.halationRadius / 100 * 36 / e.filmWidthMM,
+                                        ring: (e.halationRing ?? 0) / 100, pixelsPerMM: fieldLongEdge / e.filmWidthMM)
+    }
+
+    /// 捕獲場的大小與晶體設定；運算圖與 PhotoEmulsionMetalStage 共用。
+    struct Plan {
+        let settings: PhotoEmulsionField.Settings
+        let fieldLongEdge: CGFloat
+        /// 影像像素與場像素的比例；場的範圍以左下角為原點，寬高可以不是整數。
+        let scale: CGFloat, fieldSize: CGSize
+        /// 匯出逐塊計算，GPU 不必一次放進整張原尺寸影像；預覽的來源小，維持整張計算。
+        let tileEdge: Int?
+
+        init?(size: CGSize, effects e: PhotoFilmEffects, monochrome: Bool, seed: UInt32, sampling: Sampling) {
+            let longEdge = max(size.width, size.height)
+            guard longEdge.isFinite, longEdge > 0, size.width > 0, size.height > 0 else { return nil }
+            // 3000 is the physical coordinate reference, not a minimum bitmap size.
+            // Preview resolution follows the image with a grain-size sampling floor:
+            // fine crystals still need enough samples to avoid inflated/aliased grain.
+            // Exports retain the original bandwidth, seeds and physical dimensions.
+            let physicalSize = e.grainSize * 36 / e.filmWidthMM
+            let spread = e.grainDistribution / 100
+            let smallestScale = spread > 0.0001 ? exp(-spread) / sqrt(sinh(2 * spread) / (2 * spread)) : 1
+            // 分層後最細的慢層更小、最粗的快層更大；取樣下限與鄰域都依實際尺寸調整。
+            let layering = (e.grainLayering ?? 0) / 100, layerScale = pow(3, layering / 2)
+            let samplingFloor = min(3000, ceil(2000 / (physicalSize * smallestScale / layerScale)))
+            let previewLongEdge = min(3000, max(longEdge, samplingFloor))
+            fieldLongEdge = switch sampling {
+            case .reference: 3000
+            case .preview: previewLongEdge
+            case .live: min(previewLongEdge, max(longEdge, liveFieldLongEdge))
+            }
+            scale = longEdge / fieldLongEdge
+            fieldSize = CGSize(width: size.width / scale, height: size.height / scale)
+            tileEdge = sampling == .reference ? 768 : nil
+            settings = .init(size: physicalSize, clumping: e.grainClumping / 100, chroma: monochrome ? 0 : e.grainChroma / 100,
+                             spread: spread, layering: layering, pitch: 3000 / fieldLongEdge, seed: seed)
+        }
+    }
+    static func unit(_ x: Double) -> Double { x.isFinite ? min(1,max(0,x)) : 0 }
     // Exposed internally to test the raw photon budget independently from gain.
     static func capturedField(_ image: CIImage, size: Double = 1, seed: UInt32 = 0) -> CIImage? {
         field?.apply(extent: image.extent, roiCallback: { _, r in r.insetBy(dx: -24, dy: -24) },
@@ -130,6 +151,37 @@ public enum PhotoEmulsionExposureProcessor {
         }
 
         """
+    /// 片基返回的光；參數名稱與 emulsionReturn 相同。
+    static let returnBody = """
+    float y=source.a>0.0?dot(max(source.rgb/source.a,float3(0.0)),float3(0.2126,0.7152,0.0722)):0.0;
+    float gate=smoothstep(threshold,threshold+0.25f,y);
+    // Channel-wise substrate reflectance. The unreturned remainder escapes.
+    return float4(transmitted.rgb*min(float3(1.0f),float3(0.65f,0.16f,0.035f)*exp(-float3(1.0f,1.8f,2.5f)*(base-0.5f)))*(amount*gate),source.a);
+    """
+    /// 影像、捕獲場與返照的合成；參數名稱與 emulsionComposite 相同。
+    static let compositeBody = """
+    float3 weights=max(zones.rgb,float3(0.0));
+    float amount=dot(weights,amounts)/max(dot(weights,float3(1.0)),0.000001f);
+    // Flat-field expected absorption: three Poisson polygon layers.
+    // Hex area = 3sqrt(3)/2 r², E[r²]=(.25²+.25*.35+.35²)/3.
+    float mu=1.2f*2.598076211f*(0.25f*0.25f+0.25f*0.35f+0.35f*0.35f)/3.0f;
+    float3 tau=mix(float3(0.70f),float3(0.25f,0.5f,1.35f),chroma);
+    float3 exponent=mu*(exp(-tau)-1.0f);
+    // Each layer has an independent uniform density modulation. Its
+    // Poisson Laplace transform fixes mean drift from chroma/clumping.
+    float3 delta=exponent*0.25f*clumping;
+    float3 correction=float3(1.0f)+delta*delta/6.0f+delta*delta*delta*delta/120.0f;
+    float absorption=1.0f-exp(exponent.x+exponent.y+exponent.z)*correction.x*correction.y*correction.z;
+    float fraction=source.a>0.0f ? clamp(captured.a/source.a,0.0f,1.0f) : 0.0f;
+    float peak=source.a>0.0f ? max(source.r,max(source.g,source.b))/source.a : 0.0f;
+    // Finite developed-grain contrast saturates in HDR; radiance itself
+    // is preserved and never clipped to the display interval.
+    float grainMix=amount*0.35f/max(1.0f,peak);
+    float3 developed=mix(source.rgb,captured.rgb/absorption,grainMix);
+    // Returning light traverses the same absorption field a second time.
+    developed+=bounced.rgb*fraction/absorption;
+    return float4(developed,source.a);
+    """
     // 分層另外編譯成獨立變體。把參數設為 0 雖然數學上等價，編譯器仍會重排浮點
     // 運算而改變既有成品；未分層時因此沿用原本的程式碼，也不增加計算。
     private static func compile(layered: Bool) -> [CIKernel] {
@@ -345,34 +397,11 @@ public enum PhotoEmulsionExposureProcessor {
             return float4(max(source.rgb-captured.rgb,float3(0.0)),source.a);
         }
         [[ stitchable ]] float4 emulsionReturn(sample_t source,sample_t transmitted,float amount,float threshold,float base) {
-            float y=source.a>0.0?dot(max(source.rgb/source.a,float3(0.0)),float3(0.2126,0.7152,0.0722)):0.0;
-            float gate=smoothstep(threshold,threshold+0.25f,y);
-            // Channel-wise substrate reflectance. The unreturned remainder escapes.
-            return float4(transmitted.rgb*min(float3(1.0f),float3(0.65f,0.16f,0.035f)*exp(-float3(1.0f,1.8f,2.5f)*(base-0.5f)))*(amount*gate),source.a);
+            \(returnBody)
         }
         [[ stitchable ]] float4 emulsionComposite(sample_t source,sample_t captured,sample_t bounced,
-            sample_t shadows,sample_t midtones,sample_t highlights,float3 amounts,float chroma,float clumping) {
-            float3 weights=max(float3(shadows.r,midtones.r,highlights.r),float3(0.0));
-            float amount=dot(weights,amounts)/max(dot(weights,float3(1.0)),0.000001f);
-            // Flat-field expected absorption: three Poisson polygon layers.
-            // Hex area = 3sqrt(3)/2 r², E[r²]=(.25²+.25*.35+.35²)/3.
-            float mu=1.2f*2.598076211f*(0.25f*0.25f+0.25f*0.35f+0.35f*0.35f)/3.0f;
-            float3 tau=mix(float3(0.70f),float3(0.25f,0.5f,1.35f),chroma);
-            float3 exponent=mu*(exp(-tau)-1.0f);
-            // Each layer has an independent uniform density modulation. Its
-            // Poisson Laplace transform fixes mean drift from chroma/clumping.
-            float3 delta=exponent*0.25f*clumping;
-            float3 correction=float3(1.0f)+delta*delta/6.0f+delta*delta*delta*delta/120.0f;
-            float absorption=1.0f-exp(exponent.x+exponent.y+exponent.z)*correction.x*correction.y*correction.z;
-            float fraction=source.a>0.0f ? clamp(captured.a/source.a,0.0f,1.0f) : 0.0f;
-            float peak=source.a>0.0f ? max(source.r,max(source.g,source.b))/source.a : 0.0f;
-            // Finite developed-grain contrast saturates in HDR; radiance itself
-            // is preserved and never clipped to the display interval.
-            float grainMix=amount*0.35f/max(1.0f,peak);
-            float3 developed=mix(source.rgb,captured.rgb/absorption,grainMix);
-            // Returning light traverses the same absorption field a second time.
-            developed+=bounced.rgb*fraction/absorption;
-            return float4(developed,source.a);
+            sample_t zones,float3 amounts,float chroma,float clumping) {
+            \(compositeBody)
         }
         """
         do { return try CIKernel.kernels(withMetalString: source) }

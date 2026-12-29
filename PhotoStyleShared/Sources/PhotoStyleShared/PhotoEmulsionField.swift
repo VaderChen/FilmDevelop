@@ -24,6 +24,19 @@ enum PhotoEmulsionField {
     /// 傳回的場涵蓋整數範圍，寬高不是整數時邊緣一列也有完整資料。
     static func capture(_ image: CIImage, extent: CGRect, settings: Settings,
                         context: CIContext, tileEdge: Int?) -> CIImage? {
+        pixels(image, extent: extent, settings: settings, context: context, tileEdge: tileEdge).map { self.image($0, size: extent.integral.size) }
+    }
+
+    /// 捕獲場點陣的唯讀檢視；記憶體由影像持有。
+    static func image(_ field: MTLBuffer, size: CGSize) -> CIImage {
+        let rowBytes = Int(size.width) * 16
+        let data = Data(bytesNoCopy: field.contents(), count: rowBytes * Int(size.height), deallocator: .custom { _, _ in _ = field })
+        return CIImage(bitmapData: data, bytesPerRow: rowBytes, size: size, format: .RGBAf, colorSpace: nil)
+    }
+
+    /// 同上，傳回第 0 列為影像頂部的 FP32 點陣，寬高為 extent 的整數範圍。
+    static func pixels(_ image: CIImage, extent: CGRect, settings: Settings,
+                       context: CIContext, tileEdge: Int?) -> MTLBuffer? {
         let bounds = extent.integral
         guard let metal, let space = context.workingColorSpace, bounds.origin == .zero, !bounds.isEmpty, bounds.width <= 4096, bounds.height <= 4096, fits(settings) else { return nil }
         let width = Int(bounds.width), height = Int(bounds.height), rowBytes = width * 16
@@ -32,12 +45,23 @@ enum PhotoEmulsionField {
         let source = image.clampedToExtent()
         // 晶體的三點曝光最遠取樣到半徑之外，再加上雙線性的一個像素。
         let reach = 4 * settings.size * pow(3, settings.layering / 2) / settings.pitch + 2
+        // 各塊寫入成品的不同範圍；同時兩塊，GPU 不必等 CPU 準備下一塊。
+        var submitted: [MTLCommandBuffer] = []
+        func finish(leaving count: Int) -> Bool {
+            var completed = true
+            while submitted.count > count {
+                let commands = submitted.removeFirst()
+                commands.waitUntilCompleted()
+                completed = completed && commands.status == .completed
+            }
+            return completed
+        }
         for y in stride(from: 0, to: height, by: edge) {
             for x in stride(from: 0, to: width, by: edge) {
                 let w = min(edge, width - x), h = min(edge, height - y)
                 let region = CGRect(x: x, y: height - y - h, width: w, height: h)
                     .insetBy(dx: -reach, dy: -reach).integral.intersection(bounds)
-                let done = autoreleasepool { () -> Bool in
+                let done = finish(leaving: 1) && autoreleasepool { () -> Bool in
                     let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba32Float,
                         width: Int(region.width), height: Int(region.height), mipmapped: false)
                     descriptor.storageMode = .private
@@ -61,14 +85,13 @@ enum PhotoEmulsionField {
                         threadsPerThreadgroup: .init(width: group, height: group, depth: 1))
                     encoder.endEncoding()
                     commands.commit()
-                    commands.waitUntilCompleted()
-                    return commands.status == .completed
+                    submitted.append(commands)
+                    return true
                 }
-                guard done else { return nil }
+                guard done else { _ = finish(leaving: 0); return nil }
             }
         }
-        let pixels = Data(bytesNoCopy: output.contents(), count: rowBytes * height, deallocator: .custom { _, _ in _ = output })
-        return CIImage(bitmapData: pixels, bytesPerRow: rowBytes, size: bounds.size, format: .RGBAf, colorSpace: nil)
+        return finish(leaving: 0) ? output : nil
     }
 
     /// 每組涵蓋的格子數須在組內記憶體的上限之內；晶體極細時沿用原本的核心。

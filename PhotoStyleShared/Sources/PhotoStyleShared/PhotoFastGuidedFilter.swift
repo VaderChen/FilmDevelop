@@ -100,10 +100,12 @@ enum PhotoFastGuidedFilter {
             guard maximumSampleShortEdge.isFinite, maximumSampleShortEdge > 0,
                   let sampling = PhotoFilterSampling(extent: extent, scale: min(maximumSampleShortEdge / shortEdge, 0.5)) else { return nil }
             self.sampling = sampling
-            let sampledShortEdge = max(min(sampling.sampledExtent.width, sampling.sampledExtent.height), 1)
-            radius = min(max(sampledShortEdge / 32, 2), 8)
+            radius = windowRadius(sampling.sampledExtent.size)
         }
     }
+
+    /// 視窗半徑依取樣格的短邊決定。
+    static func windowRadius(_ grid: CGSize) -> CGFloat { min(max(max(min(grid.width, grid.height), 1) / 32, 2), 8) }
 
     /// RGB 三個通道各自以自身為引導，公式與逐一呼叫 `smooth` 相同；
     /// 縮小、視窗平均與上採樣只做一次，來源也只讀取一次。

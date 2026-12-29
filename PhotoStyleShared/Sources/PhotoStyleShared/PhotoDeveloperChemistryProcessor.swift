@@ -26,61 +26,73 @@ public enum PhotoDeveloperChemistryProcessor {
         return 0.18*exp(clamp(x*log(10.0),-60.0,25.0));
     }
     """
+    private static let densityBody = """
+    if(source.a<=0.0) return vec4(0.0);
+    float y=dot(source.rgb/source.a,vec3(0.2126390059,0.7151686788,0.0721923154));
+    float d=developerDensity(developerLogExposure(y,curve),curve.x);
+    return vec4(vec3(d)*source.a,source.a);
+    """
+    private static let responseHelpers = PhotoExposureColor.kernel + densityHelpers + """
+    float developerNoise(vec2 p) {
+        return 2.0*fract(sin(dot(p,vec2(127.1,311.7))+17.0)*43758.5453)-1.0;
+    }
+    """
+    private static let responseBody = """
+    if(source.a<=0.0) return vec4(0.0);
+    vec3 rgb=source.rgb/source.a;
+    vec3 weights=vec3(0.2126390059,0.7151686788,0.0721923154);
+    float y=dot(rgb,weights);
+    if(y<=1.0e-10) return source;
+    float x=developerLogExposure(y,curve);
+    float d=developerDensity(x,curve.x);
+    if(detail.y>0.0) {
+        float local=meanDensity.r/max(meanDensity.a,1.0e-10);
+        float delta=d-local;
+        d+=detail.y*delta/(1.0+abs(delta)/0.08);
+    }
+    if(detail.x>0.0) {
+        vec2 p=(destCoord()-coordinates.xy)*coordinates.z;
+        vec2 cell=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+        float n=mix(mix(developerNoise(cell),developerNoise(cell+vec2(1.0,0.0)),f.x),
+                    mix(developerNoise(cell+vec2(0.0,1.0)),developerNoise(cell+vec2(1.0,1.0)),f.x),f.y);
+        d+=detail.x*n;
+    }
+    float target=developerInverse(d);
+    // Limit extreme relative gains, retaining HDR rather than clipping RGB to white.
+    target=y*clamp(target/y,0.015625,64.0);
+    vec3 result=exposureLabLuminance(rgb,y,target/y,0.0);
+    if(detail.z<0.5 && dot(abs(layers),vec3(1.0))>0.0) {
+        result*=exp(clamp(x,-3.0,2.0)*layers*log(10.0));
+        float colorY=dot(result,weights);
+        // Wide-gamut RAW can contain negative channels. Color-layer gains
+        // may make their weighted sum nonpositive: never divide by epsilon
+        // and then try to cancel the resulting enormous chroma components.
+        if(colorY<=target*0.0001) {
+            result+=vec3(target-colorY);
+            colorY=target;
+        }
+        result*=target/colorY;
+        float lower=min(0.0,min(rgb.r,min(rgb.g,rgb.b)))*target/y;
+        float minimum=min(result.r,min(result.g,result.b));
+        if(minimum<lower) result=vec3(target)+(result-vec3(target))*clamp((target-lower)/(target-minimum),0.0,1.0);
+    }
+    return vec4(mix(rgb,result,amount)*source.a,source.a);
+    """
+    private static let responseParameters = "vec3 curve, vec3 layers, vec3 detail, vec3 coordinates, float amount"
     private static let densityKernel = PhotoGPUColorKernel.make("developerDensityField",
-        parameters: "__sample source, vec3 curve", body: """
-        if(source.a<=0.0) return vec4(0.0);
-        float y=dot(source.rgb/source.a,vec3(0.2126390059,0.7151686788,0.0721923154));
-        float d=developerDensity(developerLogExposure(y,curve),curve.x);
-        return vec4(vec3(d)*source.a,source.a);
-        """, helpers: densityHelpers)
-
+        parameters: "__sample source, vec3 curve", body: densityBody, helpers: densityHelpers)
     static let responseKernel = PhotoGPUColorKernel.make("developerChemistryResponse",
-        parameters: "__sample source, __sample meanDensity, vec3 curve, vec3 layers, vec3 detail, vec3 coordinates, float amount",
-        body: """
-        if(source.a<=0.0) return vec4(0.0);
-        vec3 rgb=source.rgb/source.a;
-        vec3 weights=vec3(0.2126390059,0.7151686788,0.0721923154);
-        float y=dot(rgb,weights);
-        if(y<=1.0e-10) return source;
-        float x=developerLogExposure(y,curve);
-        float d=developerDensity(x,curve.x);
-        if(detail.y>0.0) {
-            float local=meanDensity.r/max(meanDensity.a,1.0e-10);
-            float delta=d-local;
-            d+=detail.y*delta/(1.0+abs(delta)/0.08);
-        }
-        if(detail.x>0.0) {
-            vec2 p=(destCoord()-coordinates.xy)*coordinates.z;
-            vec2 cell=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
-            float n=mix(mix(developerNoise(cell),developerNoise(cell+vec2(1.0,0.0)),f.x),
-                        mix(developerNoise(cell+vec2(0.0,1.0)),developerNoise(cell+vec2(1.0,1.0)),f.x),f.y);
-            d+=detail.x*n;
-        }
-        float target=developerInverse(d);
-        // Limit extreme relative gains, retaining HDR rather than clipping RGB to white.
-        target=y*clamp(target/y,0.015625,64.0);
-        vec3 result=exposureLabLuminance(rgb,y,target/y,0.0);
-        if(detail.z<0.5 && dot(abs(layers),vec3(1.0))>0.0) {
-            result*=exp(clamp(x,-3.0,2.0)*layers*log(10.0));
-            float colorY=dot(result,weights);
-            // Wide-gamut RAW can contain negative channels. Color-layer gains
-            // may make their weighted sum nonpositive: never divide by epsilon
-            // and then try to cancel the resulting enormous chroma components.
-            if(colorY<=target*0.0001) {
-                result+=vec3(target-colorY);
-                colorY=target;
-            }
-            result*=target/colorY;
-            float lower=min(0.0,min(rgb.r,min(rgb.g,rgb.b)))*target/y;
-            float minimum=min(result.r,min(result.g,result.b));
-            if(minimum<lower) result=vec3(target)+(result-vec3(target))*clamp((target-lower)/(target-minimum),0.0,1.0);
-        }
-        return vec4(mix(rgb,result,amount)*source.a,source.a);
-        """, destination: true, helpers: PhotoExposureColor.kernel + densityHelpers + """
-        float developerNoise(vec2 p) {
-            return 2.0*fract(sin(dot(p,vec2(127.1,311.7))+17.0)*43758.5453)-1.0;
-        }
-        """)
+        parameters: "__sample source, __sample meanDensity, " + responseParameters,
+        body: responseBody, destination: true, helpers: responseHelpers)
+
+    /// 同一份公式的一般 Metal 函式，供 PhotoFilmMetalStage 使用；座標由呼叫端傳入。
+    static let metalFunctions = (responseHelpers + """
+
+    vec4 developerDensityField(vec4 source, vec3 curve) { \(densityBody) }
+    vec4 developerChemistryResponse(vec4 source, vec4 meanDensity, \(responseParameters), vec2 position) {
+        \(responseBody.replacingOccurrences(of: "destCoord()", with: "position"))
+    }
+    """).replacingOccurrences(of: "vec", with: "float")
 
     public static func apply(to image: CIImage, settings: PhotoDeveloperSettings,
                              strength: Double = 1, monochrome: Bool = false) -> CIImage {

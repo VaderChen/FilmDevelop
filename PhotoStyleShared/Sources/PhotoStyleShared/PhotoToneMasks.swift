@@ -12,15 +12,14 @@ public enum PhotoToneMaskProfile: Sendable {
 }
 
 public struct PhotoToneMasks: Sendable {
-    private static let packedMaskKernel = CIColorKernel(source: """
+    static let packedHelpers = """
     float toneGaussian(float stops, float negativeSigma, float positiveSigma) {
         float sigma = stops < 0.0 ? negativeSigma : positiveSigma;
         float normalized = stops / max(sigma, 0.0001);
         return exp2(-0.5 * normalized * normalized);
     }
-
-    kernel vec4 logarithmicToneMasks(
-        __sample source,
+    """
+    static let packedParameters = """
         float middleGray,
         float shadowStart,
         float shadowEnd,
@@ -28,7 +27,9 @@ public struct PhotoToneMasks: Sendable {
         float highlightEnd,
         float negativeSigma,
         float positiveSigma
-    ) {
+    """
+    /// source 為預乘 alpha 的線性像素；傳回 RGB＝暗部、中間調與亮部的權重。
+    static let packedBody = """
         // Coverage must not move the same scene color into a darker tone zone.
         // Fully transparent samples have no tone contribution; avoid 0/0.
         if (source.a <= 0.0) { return vec4(0.0, 0.0, 0.0, 1.0); }
@@ -50,12 +51,19 @@ public struct PhotoToneMasks: Sendable {
             highlightWeight / totalWeight,
             1.0
         );
+    """
+    private static let packedMaskKernel = CIColorKernel(source: """
+    \(packedHelpers)
+    kernel vec4 logarithmicToneMasks(__sample source, \(packedParameters)) {
+    \(packedBody)
     }
     """)
 
     let profile: PhotoToneMaskProfile
     let middleGray: Double
 
+    /// 三張權重依序放在 RGB 通道。同時需要三者的核心直接讀這一張，不必讓同一張圖被展開三次。
+    let packed: CIImage
     public let shadows: CIImage
     public let midtones: CIImage
     public let highlights: CIImage
@@ -82,6 +90,7 @@ public struct PhotoToneMasks: Sendable {
                 renderContext: renderContext
             ).cropped(to: packed.extent)
         }
+        self.packed = packed
         shadows = Self.channelMask(from: packed, region: .shadows)
         midtones = Self.channelMask(from: packed, region: .midtones)
         highlights = Self.channelMask(from: packed, region: .highlights)

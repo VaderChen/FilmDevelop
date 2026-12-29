@@ -103,6 +103,7 @@ public enum PhotoFilmSpectralProcessor {
     public static func prepare() {
         _ = compiled.error
         _ = PhotoEmulsionExposureProcessor.kernelsAreAvailable
+        PhotoFilmMetalStage.prepare()
     }
 
     /// Bake immutable profile constants once, not once per image or per slider.

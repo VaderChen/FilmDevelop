@@ -5,6 +5,7 @@ import OSLog
 import CryptoKit
 import IOSurface
 import Metal
+import PhotoStyleShared
 
 /// A stage that samples far-away pixels reads a completed bitmap and writes the
 /// other buffer. No stage may retain an input image/graph after its closure
@@ -107,7 +108,9 @@ final class PhotoProcessingPipeline {
     private static let scratchLimit = 512 * 1024 * 1024
     // 換掉 context 後，舊暫存要稍後才歸還；以當時的配置量為基準，避免重複更換。
     private var scratchBase = device?.currentAllocatedSize ?? 0
+    /// 成品的色彩空間。中間階段一律存成線性，JPEG 等來源不必在每個階段來回換算轉換曲線。
     private let colorSpace: CGColorSpace
+    private static let linearSpace = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
     private var source: CIImage?
     private var current: Buffer?
     private var storage: Storage?
@@ -116,16 +119,21 @@ final class PhotoProcessingPipeline {
     private static let profilesMemory = ProcessInfo.processInfo.environment["PHOTO_PROFILE_NATIVE"] == "1"
     private static let profilesTiming = ProcessInfo.processInfo.environment["PHOTO_PROFILE_TIMING"] == "1"
 
-    init(source: CIImage, colorSpace: CGColorSpace,
+    /// pixels 是 source 所指的同一份點陣；有提供時，直接計算的階段不必先複製一次。
+    init(source: CIImage, colorSpace: CGColorSpace, pixels: PhotoSharedPixels? = nil,
          progress: ((String, Double) -> Void)? = nil) {
         self.progress = progress
-        self.source = source
         self.colorSpace = colorSpace
+        if let pixels, CVPixelBufferGetIOSurface(pixels.buffer) != nil {
+            current = Buffer(pixels: pixels.buffer, bounds: source.extent, colorSpace: pixels.colorSpace)
+        } else {
+            self.source = source
+        }
     }
 
     private func inputImage() throws -> CIImage {
         if let pending { return pending.image }
-        if let current, let image = current.image(colorSpace: colorSpace) {
+        if let current, let image = current.image() {
             return image.transformed(by: .init(translationX: current.bounds.minX, y: current.bounds.minY))
         }
         guard let source else { throw Failure.render }
@@ -157,13 +165,43 @@ final class PhotoProcessingPipeline {
             guard graph !== input else { return }
             pending = (graph, name, tileEdge)
         }
-        timing(name, start: start, materialized: false)
+        Self.timing(name, start: start, materialized: false)
         memory(name + ".end")
         if pending?.name != name { progress?(name, 1) }
     }
 
+    /// 直接在點陣上計算一個階段。沒有對應的運算或計算失敗時傳回 false，影像不變，由呼叫端改用運算圖。
+    func process(_ name: String, metal: PhotoFilmMetalStage.Pass?) throws -> Bool {
+        guard let metal, let device = Self.device else { return false }
+        try Task.checkCancellation()
+        try settle()
+        if current?.isLinear != true {
+            pending = (try inputImage(), name, Self.tileEdge)
+            try settle()
+        }
+        guard let input = current, input.isLinear else { return false }
+        memory(name + ".begin")
+        progress?(name, 0)
+        let start = ProcessInfo.processInfo.systemUptime
+        // 階段內建立的影像檢視要立即釋放；留到之後才釋放的話，緩衝池會以為輸入仍在使用而多配置一整張。
+        let result: Buffer? = try autoreleasepool {
+            let output = try buffer(for: input.bounds, colorSpace: Self.linearSpace)
+            let done = try input.withMemory(device: device, readOnly: true) { source in
+                try output.withMemory(device: device, readOnly: false) { metal(source, $0) }
+            }
+            return done == true ? output : nil
+        }
+        guard let result else { return false }
+        current = result
+        releaseScratch()
+        Self.timing(name, start: start, materialized: true)
+        memory(name + ".settled")
+        progress?(name, 1)
+        return true
+    }
+
     /// 將尚未計算的階段算成點陣。
-    private func settle() throws {
+    private func settle(final: Bool = false) throws {
         guard let name = pending?.name else { return }
         let start = ProcessInfo.processInfo.systemUptime
         let result: Buffer = try autoreleasepool {
@@ -171,7 +209,7 @@ final class PhotoProcessingPipeline {
             let bounds = graph.extent.integral
             // 緩衝池只重用已無任何影像或 GPU 工作持有的記憶體；交給快取的
             // 階段成品仍被持有，因此不會被後續階段覆寫。
-            let destination = try buffer(for: bounds)
+            let destination = try buffer(for: bounds, colorSpace: final ? colorSpace : Self.linearSpace)
             try render(graph, into: destination, tileEdge: pending!.tileEdge, progress: { self.progress?(name, $0) })
             pending = nil
             return destination
@@ -182,7 +220,7 @@ final class PhotoProcessingPipeline {
         // CPU readback precedes reuse of either buffer on the following stage.
         releaseScratch()
         Self.logger.debug("Stage \(name, privacy: .public): \(ProcessInfo.processInfo.systemUptime-start) seconds")
-        timing(name, start: start, materialized: true)
+        Self.timing(name, start: start, materialized: true)
         memory(name + ".settled")
         progress?(name, 1)
     }
@@ -197,7 +235,7 @@ final class PhotoProcessingPipeline {
         progress?(name, 0)
         let value = try autoreleasepool { try body(inputImage()) }
         releaseScratch()
-        timing(name, start: start, materialized: false)
+        Self.timing(name, start: start, materialized: false)
         memory(name + ".end")
         progress?(name, 1)
         return value
@@ -205,7 +243,12 @@ final class PhotoProcessingPipeline {
 
     func finish() throws -> PhotoImage {
         defer { storage = nil; context.clearCaches() }
-        try settle()
+        try settle(final: true)
+        if let current, current.colorSpace.name != colorSpace.name {
+            // 最後一個有作用的階段已存成線性，補上一次色彩空間轉換。
+            pending = (try inputImage(), "output", Self.tileEdge)
+            try settle(final: true)
+        }
         if let current, let pixels = PhotoSharedPixels(buffer: current.pixels, colorSpace: colorSpace, shouldInterpolate: false) {
             var result = PhotoImage(cgImage: pixels.cgImage)
             result.sharedPixels = pixels
@@ -277,7 +320,7 @@ final class PhotoProcessingPipeline {
         guard let surface = CVPixelBufferGetIOSurface(pixels)?.takeUnretainedValue(), let device = Self.device,
               let memory = device.makeBuffer(bytesNoCopy: base, length: IOSurfaceGetAllocSize(surface), options: .storageModeShared) else {
             return try render(image, bitmap: base, rowBytes: rowBytes, bounds: buffer.bounds,
-                              format: .RGBAf, bytesPerPixel: 16, colorSpace: colorSpace, tileEdge: tileEdge, progress: progress)
+                              format: .RGBAf, bytesPerPixel: 16, colorSpace: buffer.colorSpace, tileEdge: tileEdge, progress: progress)
         }
         var tasks: [CIRenderTask] = []
         defer { for task in tasks { _ = try? task.waitUntilCompleted() } }
@@ -289,7 +332,7 @@ final class PhotoProcessingPipeline {
             descriptor.usage = [.renderTarget, .shaderRead, .shaderWrite]
             guard let texture = memory.makeTexture(descriptor: descriptor, offset: y * rowBytes + x * 16, bytesPerRow: rowBytes) else { throw Failure.render }
             let destination = CIRenderDestination(mtlTexture: texture, commandBuffer: nil)
-            destination.colorSpace = colorSpace
+            destination.colorSpace = buffer.colorSpace
             destination.alphaMode = .premultiplied
             destination.isFlipped = true
             tasks.append(try context.startTask(toRender: image, from: tile, to: destination, at: .zero))
@@ -315,8 +358,8 @@ final class PhotoProcessingPipeline {
     }
 
     // 效能診斷寫入 stderr，避免污染 Go 與原生引擎之間的 JSONL 契約。
-    private func timing(_ stage: String, start: TimeInterval, materialized: Bool) {
-        guard Self.profilesTiming else { return }
+    static func timing(_ stage: String, start: TimeInterval, materialized: Bool) {
+        guard profilesTiming else { return }
         let row: [String: Any] = ["stage": stage,
             "milliseconds": (ProcessInfo.processInfo.systemUptime - start) * 1000,
             "materialized": materialized]
@@ -346,7 +389,21 @@ final class PhotoProcessingPipeline {
     private struct Buffer {
         let pixels: CVPixelBuffer
         let bounds: CGRect
+        let colorSpace: CGColorSpace
         var isShared: Bool { CVPixelBufferGetIOSurface(pixels) != nil }
+        var isLinear: Bool { isShared && colorSpace.name == PhotoProcessingPipeline.linearSpace.name }
+
+        /// 讓 Metal 直接讀寫這份點陣；不是共用記憶體時傳回 nil。
+        func withMemory<T>(device: MTLDevice, readOnly: Bool, _ body: (PhotoMetalPixels) throws -> T) rethrows -> T? {
+            let flags: CVPixelBufferLockFlags = readOnly ? .readOnly : []
+            guard let surface = CVPixelBufferGetIOSurface(pixels)?.takeUnretainedValue(),
+                  CVPixelBufferLockBaseAddress(pixels, flags) == kCVReturnSuccess else { return nil }
+            defer { CVPixelBufferUnlockBaseAddress(pixels, flags) }
+            guard let base = CVPixelBufferGetBaseAddress(pixels), let image = image(),
+                  let memory = device.makeBuffer(bytesNoCopy: base, length: IOSurfaceGetAllocSize(surface), options: .storageModeShared) else { return nil }
+            return try body(PhotoMetalPixels(memory: memory, image: image, width: Int(bounds.width), height: Int(bounds.height),
+                                             rowBytes: CVPixelBufferGetBytesPerRow(pixels)))
+        }
 
         static func byteCount(_ bounds: CGRect) throws -> Int {
             guard !bounds.isEmpty, !bounds.isInfinite,
@@ -354,7 +411,7 @@ final class PhotoProcessingPipeline {
                   bounds.width < CGFloat(Int.max/16), bounds.height < CGFloat(Int.max)/bounds.width/16 else { throw Failure.invalidSize }
             return Int(bounds.width) * Int(bounds.height) * 16
         }
-        func image(colorSpace: CGColorSpace) -> CIImage? {
+        func image() -> CIImage? {
             if isShared { return CIImage(cvPixelBuffer: pixels, options: [.colorSpace: colorSpace]) }
             return PhotoSharedPixels(buffer: pixels, colorSpace: colorSpace, shouldInterpolate: false).map { CIImage(cgImage: $0.cgImage) }
         }
@@ -365,7 +422,7 @@ final class PhotoProcessingPipeline {
         let pool: CVPixelBufferPool
     }
 
-    private func buffer(for bounds: CGRect) throws -> Buffer {
+    private func buffer(for bounds: CGRect, colorSpace: CGColorSpace) throws -> Buffer {
         _ = try Buffer.byteCount(bounds)
         if storage?.size != bounds.size {
             var pool: CVPixelBufferPool?
@@ -376,6 +433,6 @@ final class PhotoProcessingPipeline {
         var pixels: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, storage!.pool, &pixels)
         guard let pixels else { throw Failure.render }
-        return Buffer(pixels: pixels, bounds: bounds)
+        return Buffer(pixels: pixels, bounds: bounds, colorSpace: colorSpace)
     }
 }

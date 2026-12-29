@@ -23,16 +23,17 @@ enum PhotoFilmHalation {
 
     /// 光環比單一高斯寬得多。返照與影像曝在同一層乳劑，顆粒對比因此跟影像相同；原本的合成
     /// 以晶體覆蓋完全遮擋返照，寬光環會變成粗斑點。兩者的平均亮度一樣。
+    static let compositeBody = """
+    vec3 weights=max(zones.rgb,vec3(0.0));
+    float amount=dot(weights,amounts)/max(dot(weights,vec3(1.0)),0.000001);
+    float coverage=source.a>0.0 ? clamp(captured.a/source.a,0.0,1.0)/absorption : 0.0;
+    float peak=source.a>0.0 ? max(source.r,max(source.g,source.b))/source.a : 0.0;
+    float grain=amount*0.35/max(1.0,peak);
+    vec3 developed=mix(source.rgb,captured.rgb/absorption,grain);
+    return vec4(developed+bounced.rgb*mix(coverage,mix(1.0,coverage,grain),ring),source.a);
+    """
     static let composite = PhotoGPUColorKernel.make("halationComposite", parameters: "__sample source, __sample captured, __sample bounced, "
-        + "__sample shadows, __sample midtones, __sample highlights, vec3 amounts, float absorption, float ring", body: """
-        vec3 weights=max(vec3(shadows.r,midtones.r,highlights.r),vec3(0.0));
-        float amount=dot(weights,amounts)/max(dot(weights,vec3(1.0)),0.000001);
-        float coverage=source.a>0.0 ? clamp(captured.a/source.a,0.0,1.0)/absorption : 0.0;
-        float peak=source.a>0.0 ? max(source.r,max(source.g,source.b))/source.a : 0.0;
-        float grain=amount*0.35/max(1.0,peak);
-        vec3 developed=mix(source.rgb,captured.rgb/absorption,grain);
-        return vec4(developed+bounced.rgb*mix(coverage,mix(1.0,coverage,grain),ring),source.a);
-        """)
+        + "__sample zones, vec3 amounts, float absorption, float ring", body: compositeBody)
 
     /// 平坦場的平均吸收率，與 emulsionComposite 內的算式相同。
     static func absorption(chroma: Double, clumping: Double) -> Double {
