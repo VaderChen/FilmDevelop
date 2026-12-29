@@ -5,13 +5,69 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/VaderChen/FilmDevelop/internal/contract"
 )
 
 // 裁切、修復與液化工具顯示未裁切的來源編輯圖。裁切或液化使用中時，
 // 這張圖要另外完整顯影一次；拖曳期間略過，放開後先顯示成品再補算。
-var editorImageOmit, editorImageOnly = "omit", "only"
+var editorImageOmit, editorImageOnly, editorImageSource = "omit", "only", "source"
+
+// 連續切換照片時不必為每一張補齊；停在某張照片超過此時間才開始。
+const sourceCompletionDelay = 150 * time.Millisecond
+
+// 開啟 RAW 時引擎先只解出成品需要的一份顯影，照片可以提早顯示；
+// 原圖比較與另一份顯影在成品發布後由同一工作補齊。取消或失敗時，下一次清晰預覽會再嘗試。
+// 回傳補齊後的結果，供後續補算編輯圖時一起保存。
+func (a *App) finishSourcePreview(ctx context.Context, revision uint64, job contract.RenderJob, cacheKey string, result json.RawMessage) json.RawMessage {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(result, &fields) != nil || string(fields["sourcePending"]) != "true" {
+		return result
+	}
+	timer := time.NewTimer(sourceCompletionDelay)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+	case <-ctx.Done():
+		return result
+	}
+	folder, err := os.MkdirTemp("", "filmdevelop-preview-")
+	if err != nil {
+		return result
+	}
+	defer os.RemoveAll(folder)
+	job.Output.Path = filepath.Join(folder, "source."+job.Output.Format)
+	job.EditorImage = &editorImageSource
+	source, err := a.services.Render(ctx, job, nil)
+	if err != nil {
+		return result
+	}
+	info := object{}
+	if json.Unmarshal(source, &info) != nil {
+		return result
+	}
+	key, _ := json.Marshal(info["sourceImageKey"])
+	fields["sourceImageKey"] = key
+	delete(fields, "sourcePending")
+	merged, err := json.Marshal(fields)
+	if err != nil {
+		return result
+	}
+	a.mu.Lock()
+	if revision != a.revision {
+		a.mu.Unlock()
+		return result
+	}
+	a.adoptSourcePreview(info)
+	if entry, found := a.previewResults.get(cacheKey); found {
+		entry.result = merged
+		a.previewResults.put(entry)
+	}
+	a.mu.Unlock()
+	a.state()
+	return merged
+}
 
 // 呼叫端持有 App.mu。略過補算時保留上一張編輯圖，不以已液化或裁切的成品代替。
 func (a *App) adoptEditorImages(info object) {

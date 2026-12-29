@@ -8,6 +8,26 @@ import UniformTypeIdentifiers
 /// and the decoder's camera-specific noise reduction and sharpening remain active.
 public enum PhotoRAWDecoder {
     public static func makeSceneLinearFilter(data: Data, identifierHint: String?, lensCorrectionEnabled: Bool = true) -> CIRAWFilter? {
+        guard let filter = makeCameraFilter(data: data, identifierHint: identifierHint, lensCorrectionEnabled: lensCorrectionEnabled) else { return nil }
+        filter.scaleFactor = 1
+        filter.isDraftModeEnabled = false
+        filter.exposure = 0
+        // 保留解碼器依 RAW 設定的基準曝光補償，讓底片從校正後的曝光開始。
+        // 它是線性曝光增益，與下方停用的顯影曲線及局部色調映射不同。
+        // 強制歸零會讓需要正補償的照片在所有底片中一致偏暗。
+        // shadowBias subtracts from shadows; it is not a measured sensor black
+        // level or an EV value. Leaving the camera default here can erase the
+        // low-light signal before the app's exposure adjustment sees it.
+        filter.shadowBias = 0
+        filter.boostAmount = 0
+        if filter.isLocalToneMapSupported { filter.localToneMapAmount = 0 }
+        filter.isGamutMappingEnabled = false
+        filter.extendedDynamicRangeAmount = 2
+        return filter
+    }
+
+    /// 確認內容是感光資料，並保留解碼器對此相機的預設顯影。
+    public static func makeCameraFilter(data: Data, identifierHint: String?, lensCorrectionEnabled: Bool = true) -> CIRAWFilter? {
         // Inspect the bytes rather than trusting the filename/hint.
         // X-Trans RAF can omit CFA/Maker/Photometric tags in CIRAWFilter's
         // properties, and LinearRaw DNG legitimately has no CFA at all.
@@ -24,20 +44,6 @@ public enum PhotoRAWDecoder {
         if filter.isLensCorrectionSupported {
             filter.isLensCorrectionEnabled = lensCorrectionEnabled
         }
-        filter.scaleFactor = 1
-        filter.isDraftModeEnabled = false
-        filter.exposure = 0
-        // 保留解碼器依 RAW 設定的基準曝光補償，讓底片從校正後的曝光開始。
-        // 它是線性曝光增益，與下方停用的顯影曲線及局部色調映射不同。
-        // 強制歸零會讓需要正補償的照片在所有底片中一致偏暗。
-        // shadowBias subtracts from shadows; it is not a measured sensor black
-        // level or an EV value. Leaving the camera default here can erase the
-        // low-light signal before the app's exposure adjustment sees it.
-        filter.shadowBias = 0
-        filter.boostAmount = 0
-        if filter.isLocalToneMapSupported { filter.localToneMapAmount = 0 }
-        filter.isGamutMappingEnabled = false
-        filter.extendedDynamicRangeAmount = 2
         return filter
     }
 

@@ -299,7 +299,11 @@ func (c *Client) render(ctx context.Context, job contract.RenderJob, progress fu
 		return nil, fmt.Errorf("原生引擎未產生成品：%w", err)
 	}
 	info, statErr := file.Stat()
-	syncErr := file.Sync()
+	var syncErr error
+	// 預覽成品讀取後隨即刪除，不需要等磁碟落盤；匯出仍須確認寫入完成。
+	if !job.Preview {
+		syncErr = file.Sync()
+	}
 	_ = file.Close()
 	if statErr != nil {
 		return nil, statErr

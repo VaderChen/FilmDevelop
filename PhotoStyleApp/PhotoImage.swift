@@ -70,6 +70,8 @@ struct PhotoImage: Sendable {
     var decodedSourceSize: CGSize?
     /// 互動預覽固定使用的長邊：拖曳中與放開後各一份。
     static let processingSizes: [CGFloat] = [2048, previewMaxPixel]
+    /// 預覽可先只解出眼前要用的顯影；不是 .all 時由呼叫端在需要前補上另一份。
+    var decodedRendition = PhotoRAWRendition.all
     /// 解碼時已逐份縮好的處理圖；有值時本身不再帶有原尺寸像素。
     var processingPreviews: [ProcessingPreview] = []
     struct ProcessingPreview: Sendable {

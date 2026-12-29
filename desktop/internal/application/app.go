@@ -1260,6 +1260,7 @@ func (a *App) startPreviewMode(computeSwitch, live bool, epoch uint64) {
 		}
 		a.previewDone(revision, output, result, err)
 		if err == nil && !live {
+			result = a.finishSourcePreview(ctx, revision, cacheJob, cacheKey, result)
 			a.finishEditorImages(ctx, revision, cacheJob, cacheKey, result)
 		}
 	}()

@@ -123,32 +123,37 @@ enum PhotoImageDecoder {
     static func decodeRAWImage(data: Data, url: URL, lensCorrection: Bool, rendition: PhotoRAWRendition = .all,
                                processingSizes: [CGFloat] = []) -> PhotoImage? {
         if !processingSizes.isEmpty {
-            return decodeRAWPreviews(data: data, url: url, lensCorrection: lensCorrection, sizes: processingSizes)
+            return decodeRAWPreviews(data: data, url: url, lensCorrection: lensCorrection, sizes: processingSizes, rendition: rendition)
         }
         // RAW 濾鏡及其 GPU 暫存約為成品的兩倍；每份顯影完成就釋放，不跨到下一份或後續階段。
         // 畫布讓 GPU 直接寫入成品記憶體，不必另留一份原尺寸貼圖再讀回。
         let canvas = PhotoRAWCanvas()
-        func sceneLinear() -> (image: PhotoImage, extent: CGRect, colorSpaceName: CFString)? {
+        func sceneLinear() -> (image: PhotoImage, extent: CGRect)? {
             releasingDecodeResources { decodeSceneLinear(data: data, url: url, lensCorrection: lensCorrection, context: $0, canvas: canvas) }
         }
-        func cameraDisplay(_ extent: CGRect, _ colorSpaceName: CFString, canvas: PhotoRAWCanvas) -> PhotoImage? {
+        func cameraDisplay(_ extent: CGRect, canvas: PhotoRAWCanvas) -> PhotoImage? {
             releasingDecodeResources {
-                decodeCameraDisplay(data: data, url: url, lensCorrection: lensCorrection, extent: extent,
-                                    colorSpaceName: colorSpaceName, context: $0, canvas: canvas)
+                decodeCameraDisplay(data: data, url: url, lensCorrection: lensCorrection, extent: extent, context: $0, canvas: canvas)
             }
         }
         switch rendition {
         case .sceneLinear:
             return sceneLinear()?.image
         case .all:
-            guard let (linear, extent, colorSpaceName) = sceneLinear() else { return nil }
+            guard let (linear, extent) = sceneLinear() else { return nil }
             var decoded = linear
-            decoded.cameraOriginal = cameraDisplay(extent, colorSpaceName, canvas: PhotoRAWCanvas())?.cgImage
+            decoded.cameraOriginal = cameraDisplay(extent, canvas: PhotoRAWCanvas())?.cgImage
             return decoded
         case .cameraDisplay:
+            if var decoded = releasingDecodeResources({
+                decodeVisibleCameraDisplay(data: data, url: url, lensCorrection: lensCorrection, context: $0, canvas: canvas)
+            })?.image {
+                decoded.cameraOriginal = decoded.cgImage
+                return decoded
+            }
             // 線性顯影只用來確認感光資料有效；確認後就放開像素，讓相機顯影寫入同一塊記憶體。
-            guard let (extent, colorSpaceName) = sceneLinear().map({ ($0.extent, $0.colorSpaceName) }) else { return nil }
-            guard var decoded = cameraDisplay(extent, colorSpaceName, canvas: canvas) else { return sceneLinear()?.image }
+            guard let extent = sceneLinear()?.extent else { return nil }
+            guard var decoded = cameraDisplay(extent, canvas: canvas) else { return sceneLinear()?.image }
             decoded.cameraOriginal = decoded.cgImage
             decoded.rawDecoderBackend = .system
             return decoded
@@ -157,30 +162,46 @@ enum PhotoImageDecoder {
 
     /// 一般編輯只使用縮小後的處理圖。RAW 直接算入一塊共享記憶體，縮圖由 GPU 讀同一塊，
     /// 兩份顯影輪流使用：不回讀成影像再上傳，也不會同時存在兩張原尺寸像素。
-    private static func decodeRAWPreviews(data: Data, url: URL, lensCorrection: Bool, sizes: [CGFloat]) -> PhotoImage? {
+    /// 只要求其中一份時，另一份由呼叫端稍後補上，照片可以提早約一次解碼的時間顯示。
+    private static func decodeRAWPreviews(data: Data, url: URL, lensCorrection: Bool, sizes: [CGFloat],
+                                          rendition: PhotoRAWRendition) -> PhotoImage? {
         let canvas = PhotoRAWCanvas()
+        func packaged(_ previews: [PhotoImage], extent: CGRect, rendition: PhotoRAWRendition) -> PhotoImage {
+            var previews = previews
+            for index in previews.indices {
+                previews[index].rawDecoderBackend = .system
+                previews[index].decodedRendition = rendition
+            }
+            var result = previews[0]
+            result.decodedSourceSize = extent.integral.size
+            result.decodedRendition = rendition
+            result.processingPreviews = zip(sizes, previews).map { PhotoImage.ProcessingPreview(maxPixel: $0, image: $1) }
+            return result
+        }
+        if rendition == .cameraDisplay, let display = releasingDecodeResources({
+            decodeVisibleCameraDisplay(data: data, url: url, lensCorrection: lensCorrection, context: $0, canvas: canvas)
+        }), var previews = canvas.previews(sizes: sizes, of: display.image) {
+            for index in previews.indices { previews[index].cameraOriginal = previews[index].cgImage }
+            return packaged(previews, extent: display.extent, rendition: .cameraDisplay)
+        }
         // 先釋放 RAW 濾鏡的 GPU 暫存才縮圖；兩者重疊會讓開啟照片的峰值更高。
-        func linear() -> (previews: [PhotoImage], extent: CGRect, colorSpaceName: CFString)? {
+        func linear() -> (previews: [PhotoImage], extent: CGRect)? {
             releasingDecodeResources {
                 decodeSceneLinear(data: data, url: url, lensCorrection: lensCorrection, context: $0, canvas: canvas)
             }.flatMap { scene in
-                canvas.previews(sizes: sizes, of: scene.image).map { ($0, scene.extent, scene.colorSpaceName) }
+                canvas.previews(sizes: sizes, of: scene.image).map { ($0, scene.extent) }
             }
         }
         guard let scene = linear() else { return nil }
+        if rendition == .sceneLinear { return packaged(scene.previews, extent: scene.extent, rendition: .sceneLinear) }
         var previews = scene.previews
         let originals = releasingDecodeResources {
-            decodeCameraDisplay(data: data, url: url, lensCorrection: lensCorrection, extent: scene.extent,
-                                colorSpaceName: scene.colorSpaceName, context: $0, canvas: canvas)
+            decodeCameraDisplay(data: data, url: url, lensCorrection: lensCorrection, extent: scene.extent, context: $0, canvas: canvas)
         }.flatMap { canvas.previews(sizes: sizes, of: $0) }
         for index in previews.indices {
             previews[index].cameraOriginal = originals?[index].cgImage
-            previews[index].rawDecoderBackend = .system
         }
-        var result = previews[0]
-        result.decodedSourceSize = scene.extent.integral.size
-        result.processingPreviews = zip(sizes, previews).map { PhotoImage.ProcessingPreview(maxPixel: $0, image: $1) }
-        return result
+        return packaged(previews, extent: scene.extent, rendition: .all)
     }
 
     /// clearCaches 只把 RAW 解碼的 GPU 暫存標為可回收，約一秒後才歸還，會與後續階段疊加；
@@ -190,7 +211,7 @@ enum PhotoImageDecoder {
     }
 
     private static func decodeSceneLinear(data: Data, url: URL, lensCorrection: Bool, context: CIContext, canvas: PhotoRAWCanvas? = nil)
-        -> (image: PhotoImage, extent: CGRect, colorSpaceName: CFString)? {
+        -> (image: PhotoImage, extent: CGRect)? {
         let identifierHint = UTType(filenameExtension: url.pathExtension)?.identifier
         let rawFilter = PhotoRAWDecoder.makeSceneLinearFilter(
             data: data,
@@ -200,7 +221,7 @@ enum PhotoImageDecoder {
         // Malformed files can return nil metadata despite the SDK's nonnull annotation.
         // KVC keeps that Objective-C nil optional instead of trapping during Swift bridging.
         guard let rawFilter,
-              let rawProperties = rawFilter.value(forKey: "properties") as? NSDictionary,
+              rawFilter.value(forKey: "properties") is NSDictionary,
               let output = rawFilter.outputImage,
               output.extent.minX.isFinite,
               output.extent.minY.isFinite,
@@ -210,16 +231,10 @@ enum PhotoImageDecoder {
             return nil
         }
 
-        let properties = rawProperties
-        let profileName = properties[kCGImagePropertyProfileName] as? String
-        let colorSpaceName = profileName?.localizedCaseInsensitiveContains("P3") == true
-            ? CGColorSpace.extendedLinearDisplayP3
-            : CGColorSpace.extendedLinearSRGB
         // Finish RAW decoding before any preview, statistics or development
         // branch resamples it. A deferred RAW provider can replay decoding
         // and return corrupt tiles when those branches request different scales.
-        guard var decoded = renderedRAW(output, context: context, highPrecision: true,
-                                        colorSpace: CGColorSpace(name: colorSpaceName)!, canvas: canvas) else { return nil }
+        guard var decoded = renderedRAW(output, context: context, highPrecision: true, canvas: canvas) else { return nil }
         // CIRAWFilter can succeed yet return only near-zero pixels for a NEF.
         // Require contradictory, visible camera-JPEG content before replacing
         // a dark RAW: real black frames and ordinary underexposure stay RAW.
@@ -230,13 +245,27 @@ enum PhotoImageDecoder {
             if Self.rawPreviewHasVisibleContent(PhotoImage(cgImage: bitmap)) { return nil }
         }
         decoded.rawDecoderBackend = .system
-        return (decoded, output.extent, colorSpaceName)
+        return (decoded, output.extent)
+    }
+
+    /// 相機顯影有可見內容，就足以證明感光資料有效，不必另外算一次線性顯影來檢查。
+    /// 近乎全黑時回傳 nil，由呼叫端走完整檢查，分辨真正的黑畫面與解碼失敗。
+    private static func decodeVisibleCameraDisplay(data: Data, url: URL, lensCorrection: Bool, context: CIContext,
+                                                   canvas: PhotoRAWCanvas) -> (image: PhotoImage, extent: CGRect)? {
+        guard let filter = PhotoRAWDecoder.makeCameraFilter(data: data, identifierHint: UTType(filenameExtension: url.pathExtension)?.identifier,
+                                                            lensCorrectionEnabled: lensCorrection),
+              filter.value(forKey: "properties") is NSDictionary,
+              let output = filter.outputImage, !output.extent.isInfinite, !output.extent.isEmpty,
+              var decoded = renderedRAW(output, context: context, highPrecision: false, canvas: canvas),
+              rawPreviewHasVisibleContent(decoded) else { return nil }
+        decoded.rawDecoderBackend = .system
+        return (decoded, output.extent)
     }
 
     /// 另存預設 RAW 顯影，保留每張照片的基準曝光、色調增強與白平衡。
     /// 不使用內嵌 JPEG 代替 RAW，也不把顯示曲線灌入底片的線性輸入。
     private static func decodeCameraDisplay(data: Data, url: URL, lensCorrection: Bool, extent: CGRect,
-                                            colorSpaceName: CFString, context: CIContext, canvas: PhotoRAWCanvas? = nil) -> PhotoImage? {
+                                            context: CIContext, canvas: PhotoRAWCanvas? = nil) -> PhotoImage? {
         let identifierHint = UTType(filenameExtension: url.pathExtension)?.identifier
         let cameraFilter = CIRAWFilter(imageData: data, identifierHint: identifierHint)
         if let cameraFilter, cameraFilter.isLensCorrectionSupported {
@@ -245,12 +274,13 @@ enum PhotoImageDecoder {
         guard let cameraFilter,
               let cameraOutput = cameraFilter.outputImage,
               cameraOutput.extent == extent else { return nil }
-        return renderedRAW(cameraOutput, context: context, highPrecision: false,
-                           colorSpace: CGColorSpace(name: colorSpaceName)!, canvas: canvas)
+        return renderedRAW(cameraOutput, context: context, highPrecision: false, canvas: canvas)
     }
 
-    private static func renderedRAW(_ output: CIImage, context: CIContext, highPrecision: Bool,
-                                    colorSpace: CGColorSpace, canvas: PhotoRAWCanvas?) -> PhotoImage? {
+    /// 一律存成線性 extended sRGB。FP32 保留負值與高光，廣色域相機的顏色不會被裁切；
+    /// 後續階段的運算本來就在這個色彩空間，不必每個階段換算一次。
+    private static func renderedRAW(_ output: CIImage, context: CIContext, highPrecision: Bool, canvas: PhotoRAWCanvas?) -> PhotoImage? {
+        let colorSpace = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
         if let pixels = canvas?.render(output, colorSpace: colorSpace) {
             var result = PhotoImage(cgImage: pixels.cgImage, requiresRAWDisplayMapping: highPrecision)
             result.sharedPixels = pixels

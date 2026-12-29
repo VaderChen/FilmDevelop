@@ -334,7 +334,8 @@ struct WorkerFailure: Error {
             }
             throw WorkerFailure(code: "decodeFailed", message: "無法解碼來源照片")
         }
-        return image.keeping(rendition)
+        // 縮小的處理圖已只含要求的顯影；改走軟體解碼時兩份都在，必須一起保留。
+        return processingSizes.isEmpty ? image.keeping(rendition) : image
     }
 
     // Go 管理目錄與快取；此入口只解碼小型顯示影像，RAW 優先讀取相機內嵌預覽。
@@ -436,8 +437,9 @@ struct WorkerFailure: Error {
             adjustment.filmEffects.modernFilmExposureEnabled = policy.modernExposure
             if !policy.hdr { adjustment.hdrAmount = 0 }
         }
-        // omit：未裁切編輯圖有現成才附上；only：只算編輯圖，供宿主在成品顯示後補上。
-        guard job.editorImage == nil || (job.preview && ["omit", "only"].contains(job.editorImage)) else {
+        // omit：未裁切編輯圖有現成才附上；only：只算編輯圖；source：只補齊略過的 RAW 顯影與原圖比較。
+        // 後兩者供宿主在成品顯示後補上。
+        guard job.editorImage == nil || (job.preview && ["omit", "only", "source"].contains(job.editorImage)) else {
             throw WorkerFailure(code: "invalidRequest", message: "編輯圖設定不符")
         }
         if job.editorImage == "only" { adjustment = adjustment.forSourceEditingPreview }
@@ -479,26 +481,48 @@ struct WorkerFailure: Error {
             cache = previewCache
         } else { cache = PreviewCache() }
         var sourceCacheHit = true
-        func decode() throws -> PhotoImage {
+        // 宿主會在成品顯示後補齊時，RAW 先只解出這次成品需要的一份顯影。
+        // 偵測主體固定使用線性顯影，不能由較早取得的相機顯影代替。
+        let required: PhotoRAWRendition
+        if !job.preview || (usesProcessing && useCache && job.knownImages != nil && !job.recipe.detectSubject
+                            && ["omit", "only"].contains(job.editorImage)) {
+            required = PhotoStyleProcessor.requiredRendition(style: style, adjustment: adjustment)
+        } else { required = .all }
+        func decode(_ rendition: PhotoRAWRendition, sizes: [CGFloat]) throws -> PhotoImage {
             sourceCacheHit = false
             if style.filmStock != nil { DispatchQueue.global(qos: .userInitiated).async { PhotoFilmSpectralProcessor.prepare() } }
             let decoded = try decodeSource(job.input, data: bytes, url: inputURL, purpose: decodePurpose,
-                rendition: job.preview ? .all : PhotoStyleProcessor.requiredRendition(style: style, adjustment: adjustment),
-                processingSizes: processingSizes)
+                rendition: rendition, processingSizes: sizes)
             cache.info = PreviewCache.SourceInfo(decoded)
             return decoded
+        }
+        /// 補上先前略過的另一份顯影。解碼器改走其他路徑時整組替換，不混用兩種來源。
+        func completeRenditions(of partial: PhotoRAWRendition) throws {
+            let sizes = cache.processing.filter { $0.image.decodedRendition == partial }.map { CGFloat($0.size) }
+            let missing: PhotoRAWRendition = partial == .sceneLinear ? .cameraDisplay : .sceneLinear
+            let other = try decode(missing, sizes: sizes)
+            for index in cache.processing.indices where cache.processing[index].image.decodedRendition == partial {
+                let current = cache.processing[index].image, added = other.processingPreview(maxPixel: CGFloat(cache.processing[index].size))
+                guard added.decodedRendition == missing else { cache.processing[index].image = added; continue }
+                var merged = partial == .sceneLinear ? current : added
+                merged.cameraOriginal = (partial == .sceneLinear ? added : current).cgImage
+                merged.decodedRendition = .all
+                cache.processing[index].image = merged
+            }
         }
         var image: PhotoImage!
         var processingCacheHit = false
         if usesProcessing {
             if let index = cache.processing.firstIndex(where: { $0.size == job.previewMaxPixel }) {
+                let partial = cache.processing[index].image.decodedRendition
+                if partial != .all && partial != required { try completeRenditions(of: partial) }
                 let entry = cache.processing.remove(at: index)
                 cache.processing.append(entry)
                 image = entry.image
                 processingCacheHit = true
             } else {
                 // LibRaw 預覽另有半尺寸解碼，不能由完整解碼代替；其餘可直接縮小現有來源。
-                let source = try cache.source.flatMap { $0.rawDecoderBackend == .software ? nil : $0 } ?? decode()
+                let source = try cache.source.flatMap { $0.rawDecoderBackend == .software ? nil : $0 } ?? decode(required, sizes: processingSizes)
                 for size in processingSizes.map({ Int($0) }) where !cache.processing.contains(where: { $0.size == size }) {
                     cache.processing.append((size: size, image: source.processingPreview(maxPixel: CGFloat(size))))
                 }
@@ -508,13 +532,58 @@ struct WorkerFailure: Error {
             // 原尺寸編輯的拖曳縮圖仍保留來源；放開後的一般預覽代表已離開該模式。
             if CGFloat(job.previewMaxPixel) > PhotoImage.previewMaxPixel { cache.source = nil }
         } else {
-            if cache.source == nil { cache.source = try decode() }
+            if cache.source == nil { cache.source = try decode(required, sizes: []) }
             image = cache.source
         }
         // 匯出算圖途中會釋放來源；回報用的解碼結果先行取出。
         let decoder = cache.info!
         let sourceSize = decoder.size
         let decodedAt = ProcessInfo.processInfo.systemUptime
+        PhotoProcessingPipeline.timing("decode", start: started, materialized: true)
+        // 宿主附上已持有的圖片識別時，不重送相同的原圖比較，與成品相同的編輯圖也只回報記號。
+        func knownImages() throws -> [String]? {
+            try !useCache ? nil : job.knownImages.flatMap { $0 == .null ? nil : try $0.decoded([String].self) }
+        }
+        /// 宿主已持有，或這份預覽還沒有相機顯影時，不附影像。
+        func sourceComparison(of image: PhotoImage, known: [String]?) throws -> (image: String?, key: String, cacheHit: Bool) {
+            let base = key + ":\(job.policy?.fullResolution == true):"
+                + "\(adjustment.cropAspectRatio):\(adjustment.cropRotation):\(adjustment.cropScale):"
+                + "\(adjustment.cropWidth):\(adjustment.cropHeight):\(adjustment.cropHorizontalPosition):\(adjustment.cropVerticalPosition):"
+            let current = base + String(job.previewMaxPixel)
+            // 宿主已有相同或更清晰的同一張原圖就沿用；拖曳與放開之間不必來回更換。
+            let heldSize = (known ?? []).compactMap { $0.hasPrefix(base) ? Int($0.dropFirst(base.count)) : nil }.max() ?? 0
+            if heldSize >= job.previewMaxPixel {
+                // 宿主自行保存，不再占用引擎的記憶體。
+                let held = base + String(heldSize)
+                cache.comparisons.removeAll { $0.key == held }
+                return (nil, held, true)
+            }
+            if let index = cache.comparisons.firstIndex(where: { $0.key == current }) {
+                let entry = cache.comparisons.remove(at: index)
+                cache.comparisons.append(entry)
+                return (entry.image, current, true)
+            }
+            if image.decodedRendition == .sceneLinear { return (nil, current, false) }
+            let rotated = image.originalRendering.rotatedForCrop(degrees: adjustment.cropRotation)
+            let rect = adjustment.cropRect(in: CGRect(origin: .zero, size: rotated.size))
+            let cropped = rect == CGRect(origin: .zero, size: rotated.size) ? rotated : rotated.cropped(to: rect)
+            guard let data = cropped.resizedForWebPreview(maxPixel: CGFloat(job.previewMaxPixel)).jpegData(compressionQuality: 0.88) else {
+                throw WorkerFailure(code: "renderFailed", message: "無法產生原圖比較")
+            }
+            let encoded = "data:image/jpeg;base64," + data.base64EncodedString()
+            if known == nil { cache.comparisons.append((key: current, image: encoded)) }
+            // 拖曳、靜止及未裁切編輯圖各一份顯示用 JPEG。
+            if cache.comparisons.count > 3 { cache.comparisons.removeFirst() }
+            return (encoded, current, false)
+        }
+        if job.editorImage == "source" {
+            let source = try sourceComparison(of: image, known: knownImages())
+            // 引擎契約要求每件工作都留下成品；此模式的成品只是完成記號，宿主不使用。
+            try Data("source".utf8).write(to: outputURL, options: .withoutOverwriting)
+            var fields: [String: Any] = ["sourceImageKey": source.key]
+            fields["sourceImage"] = source.image
+            return try payload(fields)
+        }
         var subjectMask: CIImage?
         var maskCacheHit = false
         if job.recipe.detectSubject && (job.preview || job.subjectMask != nil) {
@@ -574,12 +643,12 @@ struct WorkerFailure: Error {
                 tiffCompression: job.output.tiffCompression, exportColorSpace: colorSpace) else {
             throw WorkerFailure(code: "renderFailed", message: "完整渲染或成品編碼未完成")
         }
+        PhotoProcessingPipeline.timing("encode", start: renderedAt, materialized: true)
         try output.write(to: outputURL, options: .withoutOverwriting)
         var previewFields: [String: Any] = [:]
         if job.preview, let image {
             let editing = adjustment.forSourceEditingPreview
-            // 宿主附上已持有的圖片識別時，不重送相同的原圖比較，與成品相同的編輯圖也只回報記號。
-            let known = try !useCache ? nil : job.knownImages.flatMap { $0 == .null ? nil : try $0.decoded([String].self) }
+            let known = try knownImages()
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
             func editorPayload(mesh: PhotoLiquifyMesh?, value: JSONValue?, canReuseRendered: Bool) throws -> (String,Bool)? {
@@ -628,38 +697,15 @@ struct WorkerFailure: Error {
             previewFields["cropImage"] = crop?.0
             previewFields["liquifyImage"] = unwarped?.0
             if crop == nil || unwarped == nil { previewFields["editorSkipped"] = true }
-            let comparisonBase = key + ":\(job.policy?.fullResolution == true):"
-                + "\(adjustment.cropAspectRatio):\(adjustment.cropRotation):\(adjustment.cropScale):"
-                + "\(adjustment.cropWidth):\(adjustment.cropHeight):\(adjustment.cropHorizontalPosition):\(adjustment.cropVerticalPosition):"
-            let comparisonKey = comparisonBase + String(job.previewMaxPixel)
-            // 宿主已有相同或更清晰的同一張原圖就沿用；拖曳與放開之間不必來回更換。
-            let heldSize = (known ?? []).compactMap { $0.hasPrefix(comparisonBase) ? Int($0.dropFirst(comparisonBase.count)) : nil }.max() ?? 0
-            let held = heldSize >= job.previewMaxPixel ? comparisonBase + String(heldSize) : nil
-            var comparisonCacheHit = held != nil
-            var comparison: String?
-            if held != nil {
-                // 宿主自行保存，不再占用引擎的記憶體。
-                cache.comparisons.removeAll { $0.key == held }
-            } else if let index = cache.comparisons.firstIndex(where: { $0.key == comparisonKey }) {
-                let entry = cache.comparisons.remove(at: index)
-                cache.comparisons.append(entry)
-                comparison = entry.image
-                comparisonCacheHit = true
-            } else {
-                let rotated = image.originalRendering.rotatedForCrop(degrees: adjustment.cropRotation)
-                let rect = adjustment.cropRect(in: CGRect(origin: .zero, size: rotated.size))
-                let cropped = rect == CGRect(origin: .zero, size: rotated.size) ? rotated : rotated.cropped(to: rect)
-                guard let data = cropped.resizedForWebPreview(maxPixel: CGFloat(job.previewMaxPixel)).jpegData(compressionQuality: 0.88) else {
-                    throw WorkerFailure(code: "renderFailed", message: "無法產生原圖比較")
-                }
-                let encoded = "data:image/jpeg;base64," + data.base64EncodedString()
-                comparison = encoded
-                if known == nil { cache.comparisons.append((key: comparisonKey, image: encoded)) }
-                // 拖曳、靜止及未裁切編輯圖各一份顯示用 JPEG。
-                if cache.comparisons.count > 3 { cache.comparisons.removeFirst() }
+            var comparisonCacheHit = true
+            // 只補編輯圖時宿主沿用原有的原圖比較；尚未解出相機顯影時由宿主稍後補上。
+            if job.editorImage != "only" {
+                let source = try sourceComparison(of: image, known: known)
+                previewFields["sourceImage"] = source.image
+                if known != nil { previewFields["sourceImageKey"] = source.key }
+                comparisonCacheHit = source.cacheHit
             }
-            previewFields["sourceImage"] = comparison
-            if known != nil { previewFields["sourceImageKey"] = held ?? comparisonKey }
+            if image.decodedRendition != .all { previewFields["sourcePending"] = true }
             previewFields["timing"] = ["decodeMilliseconds": (decodedAt - started) * 1000,
                 "renderMilliseconds": (renderedAt - decodedAt) * 1000,
                 "encodeMilliseconds": (ProcessInfo.processInfo.systemUptime - renderedAt) * 1000,

@@ -60,6 +60,7 @@ func (a *App) adoptSourcePreview(info object) {
 	}
 	delete(info, "sourceImage")
 	delete(info, "sourceImageKey")
+	delete(info, "sourcePending")
 }
 
 // 快取的成品只記原圖比較的識別；圖片已被淘汰時須重新計算。呼叫端持有 App.mu。
