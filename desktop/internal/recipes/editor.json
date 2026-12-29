@@ -247,6 +247,10 @@
       "filmEffects",
       "layer_calibration"
     ],
+    "filmGrain" : [
+      "filmEffects",
+      "film_grain"
+    ],
     "layerResponse" : [
       "filmEffects",
       "layer_response"
@@ -809,6 +813,12 @@
     },
     "layerCalibration" : {
       "description" : "依 24 色卡的實測反射率修正各感光層的曝光，讓紅色不偏橘、膚色更準；有原廠特性曲線的底片，亮部與暗部的層次也依曲線呈現。中灰不變，0 為校正前的樣貌。",
+      "maximum" : 100,
+      "minimum" : 0,
+      "type" : "number"
+    },
+    "filmGrain" : {
+      "description" : "彩色底片的三個感光層各有獨立的顆粒，依 Kodak 的分層顆粒曲線，沒有公布資料的片種取相近底片；黑白底片的顆粒隨銀密度增加，亮部比暗部明顯。0 為原本的顆粒，需啟用顆粒。",
       "maximum" : 100,
       "minimum" : 0,
       "type" : "number"

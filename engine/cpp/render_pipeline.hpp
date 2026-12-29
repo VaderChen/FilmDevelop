@@ -179,7 +179,7 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       input = film_cpu::expose_rows(std::move(input), digitalExposure);
       input = film_cpu::expose_rows(std::move(input), exposure);
       input = film_cpu::light_scatter(std::move(input), e, strength, profile);
-      input = film_cpu::emulsion(std::move(input), e, adjustment, strength, mono, job.preview, live);
+      input = film_cpu::emulsion(std::move(input), e, adjustment, strength, mono, job.preview, live, profile);
       input = film_cpu::develop(std::move(input), e, strength);
       if (!digital) input = film_cpu::chemistry(std::move(input), e, strength, mono);
       // 以下階段的結果只與同一像素混合，逐像素完成即可就地寫回，不另存第二張影像。

@@ -84,11 +84,11 @@ Surface Pipeline::guided(Surface masks, double epsilon) {
     context.dispatch(29, masks, slope, intercept, out, out, {float(slope.width), float(slope.height)}, table, 0, "guided-reconstruct");
     return out;
 }
-Surface Pipeline::emulsion(Surface source, const Effects &e, const Json &adjustment, double strength, bool mono, bool preview, bool live) {
-    EmulsionSettings s(source.width, source.height, e, adjustment, strength, mono, preview, live);
+Surface Pipeline::emulsion(Surface source, const Effects &e, const Json &adjustment, double strength, bool mono, bool preview, bool live, const Profile *profile) {
+    EmulsionSettings s(source.width, source.height, e, adjustment, strength, mono, preview, live, profile);
     if (!s.active) return source;
     auto captured = context.create(s.width, s.height);
-    std::vector<float> params{float(s.size),float(s.clumping),float(s.chroma),float(s.spread),float(s.pitch),float(s.scale),float(s.layering)};
+    std::vector<float> params{float(s.size),float(s.clumping),float(s.chroma),float(s.spread),float(s.pitch),float(s.scale),float(s.layering),float(s.separation)};
     context.dispatch(30, source, source, source, captured, captured, params, table, 0, "emulsion-capture");
     Surface bounced;
     if (s.halo > 0) {
@@ -129,8 +129,8 @@ Surface Pipeline::emulsion(Surface source, const Effects &e, const Json &adjustm
     masks = {}; bounced = {};
     auto out = context.create(source.width, source.height);
     if (s.halo > 0 && s.ring > 0)
-        context.dispatch(91, source, captured, withAmount, out, out, {float(s.absorption()), float(s.ring)}, table, 0, "emulsion-composite-ring");
-    else context.dispatch(33, source, captured, withAmount, out, out, {float(s.absorption())}, table, 0, "emulsion-composite");
+        context.dispatch(91, source, captured, withAmount, out, out, {float(s.absorption()), float(s.ring), float(s.separation), float(s.gains.x), float(s.gains.y), float(s.gains.z)}, table, 0, "emulsion-composite-ring");
+    else context.dispatch(33, source, captured, withAmount, out, out, {float(s.absorption()), float(s.separation), float(s.gains.x), float(s.gains.y), float(s.gains.z)}, table, 0, "emulsion-composite");
     return out;
 }
 } // namespace photocore::vk

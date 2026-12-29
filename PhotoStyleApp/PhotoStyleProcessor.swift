@@ -247,7 +247,8 @@ enum PhotoStyleProcessor {
         let effects = adjustment.filmEffects.clamped()
         let amounts = PhotoToneZoneProcessor.resolvedGrainAmounts(
             globalAmount: adjustment.grain / 100 * strength, highlightAmount: adjustment.highlightGrain / 100 * strength,
-            midtoneAmount: adjustment.midtoneGrain / 100 * strength, shadowAmount: adjustment.shadowGrain / 100 * strength)
+            midtoneAmount: adjustment.midtoneGrain / 100 * strength, shadowAmount: adjustment.shadowGrain / 100 * strength,
+            silver: PhotoFilmGrain.silver(effects: effects, stock: style.filmStock))
         let whitening = adjustment.skinWhitening / 100 * strength
         let smoothing = adjustment.skinSmoothing / 100 * strength
         let warmth = adjustment.skinWarmth / 100 * strength
@@ -344,10 +345,10 @@ enum PhotoStyleProcessor {
                     }
                     let sampling: PhotoEmulsionExposureProcessor.Sampling = isPreview ? (isLive ? .live : .preview) : .reference
                     if try !pipeline.process("emulsion", metal: PhotoFilmMetalStage.emulsion(effects: effects, amounts: amounts,
-                        strength: strength, monochrome: style.isMonochrome, sampling: sampling, context: pipeline.context)) {
+                        strength: strength, monochrome: style.isMonochrome, stock: style.filmStock, sampling: sampling, context: pipeline.context)) {
                         try pipeline.process("emulsion") {
                             PhotoEmulsionExposureProcessor.apply(to: $0, effects: effects, amounts: amounts,
-                                strength: strength, monochrome: style.isMonochrome, renderContext: pipeline.context, sampling: sampling)
+                                strength: strength, monochrome: style.isMonochrome, renderContext: pipeline.context, sampling: sampling, stock: style.filmStock)
                         }
                     }
                     if compute.supportsResidentPlan {

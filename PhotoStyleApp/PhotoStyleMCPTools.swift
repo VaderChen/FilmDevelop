@@ -33,6 +33,7 @@ enum PhotoStyleMCPTools {
         ranges["interimageAmount"] = 0...100
         ranges["layerCalibration"] = 0...100
         ranges["filmSharpness"] = 0...100
+        ranges["filmGrain"] = 0...100
         ranges["filmWidthMM"] = 8...120
         ranges["grainDistribution"] = 0...100
         ranges["grainLayering"] = 0...100
@@ -104,6 +105,7 @@ enum PhotoStyleMCPTools {
             "grainDistribution": "增加大小晶體的分布寬度，並校正平均覆蓋面積；需啟用顆粒。",
             "grainLayering": "讓暗部由粗晶體、亮部由細晶體構成，平均亮度不變；0 為各階調粒徑相同，需啟用顆粒。",
             "filmSharpness": "依原廠資料表的 MTF 曲線重現底片的細節衰減與顯影邊緣效應；沒有公布資料的片種取同級底片。0 關閉。",
+            "filmGrain": "彩色底片的三個感光層各有獨立的顆粒，依 Kodak 的分層顆粒曲線，沒有公布資料的片種取相近底片；黑白底片的顆粒隨銀密度增加，亮部比暗部明顯。0 為原本的顆粒，需啟用顆粒。",
             "emulsionMTF": "模擬片種與色層的光學細節衰減；0 保留原始解析力，數值不是實測 MTF。",
             "paperScatter": "印相後的紙基散射，相片掃描亦保留；直接底片掃描與正片不套用。",
             "paperWhite": "光學印相紙白的相對反射率；100 不額外降低紙白。",

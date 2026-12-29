@@ -12,18 +12,25 @@ struct EmulsionSettings {
     double size, clumping, chroma, spread, layering, pitch, scale, halo, threshold, base, sigma, ring, thickness;
     std::size_t width, height;
     V amounts;
+    // 三個感色層的顆粒各自獨立的程度與各色對比；見 PhotoFilmGrain.swift。
+    double separation = 0;
+    V gains{1, 1, 1};
     bool active;
     EmulsionSettings(std::size_t w, std::size_t h, const Effects &e, const Json &a,
-                     double strength, bool mono, bool preview, bool live) {
+                     double strength, bool mono, bool preview, bool live, const Profile *profile = nullptr) {
         size = e.get("grain_size", 1, .5, 4) * 36 / e.get("film_width_mm", 36, 8, 120);
         clumping = e.get("grain_clumping") / 100;
         chroma = mono ? 0 : e.get("grain_chroma") / 100;
         spread = e.get("grain_distribution") / 100;
         layering = e.get("grain_layering") / 100;
         double grain = number(a, "grain", 0, 0, 100) / 100 * strength;
-        amounts = V(std::max(grain, number(a, "shadowGrain", 0, 0, 100) / 100 * strength),
+        // 黑白底片的顆粒隨銀密度增加，影調分配與染料相反；見 PhotoFilmGrain.swift。
+        const double silver = mono && profile && profile->mono ? e.get("film_grain") / 100 : 0;
+        amounts = V(std::max(grain * (1 - .55 * silver), number(a, "shadowGrain", 0, 0, 100) / 100 * strength),
                     std::max(grain * .75, number(a, "midtoneGrain", 0, 0, 100) / 100 * strength),
-                    std::max(grain * .45, number(a, "highlightGrain", 0, 0, 100) / 100 * strength));
+                    std::max(grain * (.45 + .55 * silver), number(a, "highlightGrain", 0, 0, 100) / 100 * strength));
+        if (!mono && profile && profile->layer_grain) separation = e.get("film_grain") / 100;
+        if (separation > 0) gains = layer_gains(*profile->layer_grain);
         halo = strength * std::sqrt(e.get("halation_amount") / 100);
         active = e.text("grain_mode", "emulsion") == "emulsion" &&
                  (halo > 0 || amounts.x > 0 || amounts.y > 0 || amounts.z > 0);
@@ -51,10 +58,38 @@ struct EmulsionSettings {
         if (!(layering > 0) || layer == 1) return 1;
         const double stops = std::log2(std::max(dot(incident, V(.2126, .7152, .0722)), 1e-6) / .18);
         const double t = std::clamp((stops + 4) / 8, 0., 1.);
-        return 1 + ((layer == 0 ? 1.8 - 1.6 * t : .2 + 1.6 * t) - 1) * layering;
+        // 三層獨立時不再依曝光換層，粒徑差別留給感色層。
+        return 1 + ((layer == 0 ? 1.8 - 1.6 * t : .2 + 1.6 * t) - 1) * layering * (1 - separation);
     }
-    V depth(std::size_t layer) const {
-        return mix(V(.70), layer == 0 ? V(.25,.5,1.35) : layer == 1 ? V(.5,1.35,.25) : V(1.35,.25,.5), chroma);
+    V depth(std::size_t layer) const { return depth(layer, separation); }
+    V depth(std::size_t layer, double separated) const {
+        const V tau = mix(V(.70), layer == 0 ? V(.25,.5,1.35) : layer == 1 ? V(.5,1.35,.25) : V(1.35,.25,.5), chroma);
+        return separated > 0 ? mix(tau, layer == 0 ? V(0,0,2.1) : layer == 1 ? V(0,2.1,0) : V(2.1,0,0), separated) : tau;
+    }
+    // 各色顆粒的對比：由平坦場的 Poisson 共變異推得，亮度顆粒與中性時相同；與 Swift PhotoFilmGrain.gain 相同。
+    V layer_gains(V ratio) const {
+        const V weight(.2126, .7152, .0722);
+        const double mu = 1.2 * 2.598076211 * (.25 * .25 + .25 * .35 + .35 * .35) / 3;
+        auto luminance = [&](double separated, V gain) {
+            const std::array<V, 3> depths{depth(0, separated), depth(1, separated), depth(2, separated)};
+            // 只看 a，或同時穿過 a 與 b 兩色的透射期望值。
+            auto transmitted = [&](int a, int b) {
+                double product = 1;
+                for (const V &layer : depths) {
+                    const double exponent = mu * (std::exp(-layer[a] - (b < 0 ? 0 : layer[b])) - 1), delta = exponent * .25 * clumping;
+                    product *= std::exp(exponent) * (1 + delta * delta / 6 + delta * delta * delta * delta / 120);
+                }
+                return product;
+            };
+            double variance = 0;
+            for (int a = 0; a < 3; ++a) for (int b = 0; b < 3; ++b) {
+                const double first = transmitted(a, -1), second = transmitted(b, -1);
+                variance += weight[a] * weight[b] * gain[a] * gain[b] * (transmitted(a, b) - first * second) / ((1 - first) * (1 - second));
+            }
+            return variance;
+        };
+        const V shape = mix(V(1), ratio, separation);
+        return shape * std::sqrt(luminance(0, V(1)) / luminance(separation, shape));
     }
     // 平坦場平均吸收率之比，讓分層不改變平均亮度。
     V gain(V incident) const {
@@ -69,6 +104,7 @@ struct EmulsionSettings {
     double absorption() const {
         const double mu = 1.2 * 2.598076211 * (.25 * .25 + .25 * .35 + .35 * .35) / 3;
         V tau = mix(V(.70), V(.25, .5, 1.35), chroma);
+        if (separation > 0) tau = mix(tau, V(0, 0, 2.1), separation);
         V exponent = (exp(-tau) - 1) * mu, delta = exponent * (.25 * clumping);
         V correction = V(1) + delta * delta / 6 + delta * delta * delta * delta / 120;
         return 1 - std::exp(exponent.x + exponent.y + exponent.z) * correction.x * correction.y * correction.z;

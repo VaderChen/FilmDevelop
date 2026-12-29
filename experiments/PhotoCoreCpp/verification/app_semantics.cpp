@@ -159,6 +159,40 @@ int main(int argc,char **argv){try{
   std::cout<<"sharpness "<<stock<<" max="<<maximum<<" change="<<change<<std::endl;
   require(maximum<.001,"清晰度 CPU／GPU 不一致");require((change>.1)==(profile!=data.profiles.end() && profile->second.sharpness.has_value()),"清晰度的作用範圍不符");
  }
+ // 底片顆粒特性：CPU 與 GPU 一致；彩色片三層獨立但亮度顆粒與平均不變，黑白片的顆粒移向亮部，數位風格不變。
+ for(const char *stock:{"filmVision500T","filmEktachrome100","filmTriX400","original"}) {
+  const auto found=data.profiles.find(stock);const film_cpu::Profile *profile=found==data.profiles.end()?nullptr:&found->second;const bool mono=profile && profile->mono;
+  double spread[2][3]={};
+  for(int zone=0;zone<3;++zone) {
+   const double level[]={.02,.18,1.2};const auto flat=[&]{Image image(300,200);for(auto &p:image.pixels)p=film_cpu::pixel(film_cpu::V(level[zone]),1);return image;}();
+   film_cpu::V mean[2];double correlation[2]={};
+   for(int i=0;i<2;++i) {
+    const Json adjustment={{"grain",40}},effects={{"grain_size",2},{"grain_chroma",22},{"film_grain",i*100}};
+    auto request=operation("emulsion",adjustment);request["effects"]=effects;request["stock"]=stock;request["monochrome"]=mono;
+    const auto cpu=film_cpu::emulsion(flat,film_cpu::Effects{effects},adjustment,1,mono,false,false,profile);
+    const auto gpu=compute(flat,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+    // 晶體剛好落在格線上時捨入方向可能不同，以平均差判定。
+    double difference=0;film_cpu::V sum(0),square(0),cross(0);double light=0,light2=0;const double count=double(flat.pixels.size());
+    for(size_t k=0;k<flat.pixels.size();++k) {
+     const auto v=film_cpu::rgb(cpu.pixels[k])/level[zone],g=film_cpu::rgb(gpu.pixels[k])/level[zone];
+     for(int c=0;c<3;++c)difference+=std::abs(v[c]-g[c])/3;
+     sum+=v;square+=v*v;cross+=v*film_cpu::V(v.y,v.z,v.x);const double y=film_cpu::dot(v,film_cpu::V(.2126,.7152,.0722));light+=y;light2+=y*y;
+    }
+    mean[i]=sum/count;spread[i][zone]=std::sqrt(std::max(0.,light2/count-light/count*(light/count)));
+    const auto deviation=[&](int c){return std::sqrt(std::max(1e-12,square[c]/count-mean[i][c]*mean[i][c]));};
+    for(int c=0;c<3;++c){const int n=(c+1)%3;correlation[i]=std::max(correlation[i],(cross[c]/count-mean[i][c]*mean[i][n])/(deviation(c)*deviation(n)));}
+    require(difference/count<2e-4,"底片顆粒 CPU／GPU 不一致");
+    for(int c=0;c<3;++c)require(std::abs(mean[i][c]-1)<.02,"底片顆粒改變平均亮度或顏色");
+   }
+   std::cout<<"film grain "<<stock<<" zone="<<zone<<" sigma="<<spread[0][zone]<<"/"<<spread[1][zone]<<" correlation="<<correlation[0]<<"/"<<correlation[1]<<std::endl;
+   if(!profile)require(spread[0][zone]==spread[1][zone],"數位風格不應受底片顆粒影響");
+   else if(!mono) {
+    require(std::abs(spread[1][zone]/spread[0][zone]-1)<.06,"三層獨立後亮度顆粒改變");
+    require(correlation[0]>.9 && correlation[1]<.15,"三層顆粒沒有獨立");
+   }
+  }
+  if(mono)require(spread[0][0]>spread[0][2]*1.6 && spread[1][2]>spread[1][0]*1.6 && std::abs(spread[1][1]/spread[0][1]-1)<.02,"黑白顆粒沒有隨銀密度增加");
+ }
  // 在同一外部遮罩下直接比較新柔膚／美白，避免配方或 SDR 匯出掩蓋差異。
  Image skinSource(256,64),skinMask(256,64);
  for(size_t y=0;y<skinSource.height;++y)for(size_t x=0;x<skinSource.width;++x) {

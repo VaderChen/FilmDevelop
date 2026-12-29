@@ -523,6 +523,7 @@
       interimageAmount: 0,
       layerCalibration: 0,
       filmSharpness: 0,
+      filmGrain: 0,
       filmWidthMM: 36,
       grainDistribution: 0,
       grainLayering: 0,
@@ -1638,6 +1639,7 @@
     sections.push(renderRange(L.text("顆粒尺寸"), "grainSize", value("grainSize", 1), 0.5, 4, 0.05, " px"));
     sections.push(renderRange(L.text("聚集程度"), "grainClumping", value("grainClumping", 0)));
     sections.push(renderRange(L.text("彩色比例"), "grainChroma", value("grainChroma", 0), 0, 100, 1, "", null, monochrome));
+    sections.push(renderRange(L.text("底片顆粒特性"), "filmGrain", value("filmGrain", 0), 0, 100, 1, "", L.text("彩色底片的三個感光層各有獨立的顆粒，依 Kodak 的分層顆粒曲線，沒有公布資料的片種取相近底片；黑白底片的顆粒隨銀密度增加，亮部比暗部明顯。0 為原本的顆粒，需啟用顆粒。"), !filmStock));
     sections.push(renderRange(L.text("片幅長邊"), "filmWidthMM", value("filmWidthMM", 36), 8, 120, 1, " mm", L.text("以毫米指定曝光片幅長邊；同樣輸出尺寸下，片幅越大，顆粒及光學散射尺度越小。"), false));
     sections.push(renderRange(L.text("粒徑分布"), "grainDistribution", value("grainDistribution", 0), 0, 100, 1, "", L.text("增加大小晶體的分布寬度，並校正平均覆蓋面積；需啟用顆粒。"), false));
     sections.push(renderRange(L.text("乳劑分層"), "grainLayering", value("grainLayering", 0), 0, 100, 1, "", L.text("讓暗部由粗晶體、亮部由細晶體構成，平均亮度不變；0 為各階調粒徑相同，需啟用顆粒。"), false));
@@ -1817,7 +1819,9 @@
     };
     if (parents[key]) return !(adjustment[parents[key]] > 0);
     if (key === "couplerRadius") return !(adjustment.couplerAmount > 0 || adjustment.interimageAmount > 0);
-    if (["grainSize", "grainClumping", "grainChroma", "grainDistribution", "grainLayering", "filmWidthMM"].indexOf(key) < 0) return false;
+    if (["grainSize", "grainClumping", "grainChroma", "grainDistribution", "grainLayering", "filmGrain", "filmWidthMM"].indexOf(key) < 0) return false;
+    // 三層完全獨立時，彩色比例不再有作用。
+    if (key === "grainChroma" && adjustment.filmGrain >= 100) return true;
     // Zone grain can remain active with global grain at zero. Substrate return
     // also samples the emulsion's crystal field, even with all grain amounts off.
     var emulsionActive = ["grain", "highlightGrain", "midtoneGrain", "shadowGrain", "halationAmount"].some(function (field) {
@@ -2780,7 +2784,7 @@
         var defaults = state.adjustmentDefaults || {};
         var key = row.dataset.resetAdjustment;
         // 選用欄位不寫入配方，宿主的預設值因此沒有它們。
-        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, filmSharpness: 0, halationRing: 0, tonerAmount: 100 }[key] : defaults[key];
+        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, filmSharpness: 0, filmGrain: 0, halationRing: 0, tonerAmount: 100 }[key] : defaults[key];
         if (key === 'vignetteBalance') value = vignetteBalance(defaults);
         var plan = /^(highlight|midtone|shadow)Plan(.+)$/.exec(key);
         if (plan) {

@@ -14,14 +14,19 @@ public enum PhotoEmulsionExposureProcessor {
     static var kernelsAreAvailable: Bool { field != nil && transmission != nil && composite != nil && returned != nil }
     public static func apply(to image: CIImage, effects: PhotoFilmEffects,
                              amounts: PhotoToneZoneGrainAmounts, strength: Double = 1,
-                             monochrome: Bool = false, seed: UInt32 = 0, renderContext: CIContext? = nil, sampling: Sampling = .reference) -> CIImage {
-        let e = effects.clamped()
+                             monochrome: Bool = false, seed: UInt32 = 0, renderContext: CIContext? = nil, sampling: Sampling = .reference,
+                             stock: PhotoFilmStock? = nil) -> CIImage {
+        let e = effects.clamped(), layers = PhotoFilmGrain.active(effects: e, monochrome: monochrome, stock: stock)
+        func kernel(_ name: String) -> CIKernel? {
+            let variant = (e.grainLayering ?? 0) > 0 ? (layers == nil ? layeredKernels : separatedLayeredKernels) : (layers == nil ? kernels : separatedKernels)
+            return variant.first { $0.name == name }
+        }
         guard e.grainMode == .emulsion,
               max(amounts.shadows, max(amounts.midtones, amounts.highlights)) > 0 || e.halationAmount * strength > 0,
-              let field = (e.grainLayering ?? 0) > 0 ? layeredField : field, let transmission, let composite, let returned,
+              let field = kernel("emulsionCapture"), let transmission, let composite = kernel("emulsionComposite") as? CIColorKernel, let returned,
               let linear = image.matchedFromWorkingSpace(to: space) else { return image }
         let extent = image.extent
-        guard let plan = Plan(size: extent.size, effects: e, monochrome: monochrome, seed: seed, sampling: sampling) else { return image }
+        guard let plan = Plan(size: extent.size, effects: e, monochrome: monochrome, seed: seed, sampling: sampling, separation: layers?.separation ?? 0) else { return image }
         let physicalSize = plan.settings.size, layering = plan.settings.layering, layerScale = pow(3, layering / 2)
         let samplePitch = plan.settings.pitch, scale = plan.scale, fieldLongEdge = plan.fieldLongEdge
         let returnedRing = strength > 0 && e.halationAmount > 0 ? (e.halationRing ?? 0) / 100 : 0
@@ -31,10 +36,11 @@ public enum PhotoEmulsionExposureProcessor {
         let radius = 12 * physicalSize * layerScale / samplePitch
         // 四個子樣本最多跨一格時，共用鄰格的晶體幾何；更細的晶體仍走
         // 原路徑，避免把四個分離的小鄰域擴成很大的搜尋矩形。
-        let capture = 3.6 * physicalSize / layerScale >= samplePitch * 0.5 ? ((layering > 0 ? layeredSharedField : sharedField) ?? field) : field
+        let capture = 3.6 * physicalSize / layerScale >= samplePitch * 0.5 ? (kernel("emulsionCaptureShared") ?? field) : field
         var arguments: [Any] = [source.clampedToExtent(), physicalSize, e.grainClumping / 100,
             monochrome ? 0 : e.grainChroma / 100, Double(seed & 0xffff), Double(seed >> 16), e.grainDistribution / 100, samplePitch]
         if layering > 0 { arguments.append(layering) }
+        if let layers { arguments.append(layers.separation) }
         guard let captureGraph = capture.apply(extent: canonical, roiCallback: { _, r in r.insetBy(dx: -radius, dy: -radius) },
             arguments: arguments) else { return image }
         // 紅暈與成品共用同一個捕獲場，避免分支重算晶體取樣。
@@ -63,9 +69,11 @@ public enum PhotoEmulsionExposureProcessor {
         let chroma = monochrome ? 0 : e.grainChroma / 100, clumping = e.grainClumping / 100
         let inputs: [Any] = [linear, full(captured), full(bounced), masks.packed,
             CIVector(x: unit(amounts.shadows), y: unit(amounts.midtones), z: unit(amounts.highlights))]
-        let ringed = halo > 0 && ring > 0 ? PhotoFilmHalation.composite?.apply(extent: extent,
-            arguments: inputs + [PhotoFilmHalation.absorption(chroma: chroma, clumping: clumping), ring]) : nil
-        guard let result = ringed ?? composite.apply(extent: extent, arguments: inputs + [chroma, clumping]) else { return image }
+        let gain = layers.map { CIVector(x: $0.gain.x, y: $0.gain.y, z: $0.gain.z) }
+        let ringed = halo > 0 && ring > 0 ? (gain == nil ? PhotoFilmHalation.composite : PhotoFilmHalation.separatedComposite)?.apply(extent: extent,
+            arguments: inputs + [PhotoFilmHalation.absorption(chroma: chroma, clumping: clumping, separation: layers?.separation ?? 0), ring] + (gain.map { [$0] } ?? [])) : nil
+        let separated: [Any] = layers.flatMap { layers in gain.map { [layers.separation, $0] } } ?? []
+        guard let result = ringed ?? composite.apply(extent: extent, arguments: inputs + [chroma, clumping] + separated) else { return image }
         return result.matchedToWorkingSpace(from: space) ?? image
     }
     /// 穿過乳劑、由片基返回的光。extent 為捕獲場的範圍，halo 是紅暈的有效強度。
@@ -85,7 +93,7 @@ public enum PhotoEmulsionExposureProcessor {
         /// 匯出逐塊計算，GPU 不必一次放進整張原尺寸影像；預覽的來源小，維持整張計算。
         let tileEdge: Int?
 
-        init?(size: CGSize, effects e: PhotoFilmEffects, monochrome: Bool, seed: UInt32, sampling: Sampling) {
+        init?(size: CGSize, effects e: PhotoFilmEffects, monochrome: Bool, seed: UInt32, sampling: Sampling, separation: Double = 0) {
             let longEdge = max(size.width, size.height)
             guard longEdge.isFinite, longEdge > 0, size.width > 0, size.height > 0 else { return nil }
             // 3000 is the physical coordinate reference, not a minimum bitmap size.
@@ -108,7 +116,7 @@ public enum PhotoEmulsionExposureProcessor {
             fieldSize = CGSize(width: size.width / scale, height: size.height / scale)
             tileEdge = sampling == .reference ? 768 : nil
             settings = .init(size: physicalSize, clumping: e.grainClumping / 100, chroma: monochrome ? 0 : e.grainChroma / 100,
-                             spread: spread, layering: layering, pitch: 3000 / fieldLongEdge, seed: seed)
+                             spread: spread, layering: layering, pitch: 3000 / fieldLongEdge, seed: seed, separation: separation)
         }
     }
     static func unit(_ x: Double) -> Double { x.isFinite ? min(1,max(0,x)) : 0 }
@@ -117,6 +125,23 @@ public enum PhotoEmulsionExposureProcessor {
         field?.apply(extent: image.extent, roiCallback: { _, r in r.insetBy(dx: -24, dy: -24) },
             arguments: [image.clampedToExtent(), size, 0.0, 1.0, Double(seed & 0xffff), Double(seed >> 16), 0.0, 1.0])
     }
+    /// 三個感色層各自獨立時的光學深度與平均亮度修正，見 PhotoFilmGrain。
+    private static let separatedFunctions = """
+    float3 separatedDepth(int layer, float chroma, float separation) {
+        return mix(layerDepth(layer,chroma),2.1f*float3(layer==2,layer==1,layer==0),separation);
+    }
+    // 三層獨立時不再依曝光換層，粒徑差別留給感色層：感藍層最粗、感紅層最細。
+    float3 separatedGain(float3 incident, float chroma, float layering, float separation) {
+        float mu=1.2f*2.598076211f*(0.25f*0.25f+0.25f*0.35f+0.35f*0.35f)/3.0f;
+        float3 uniform=float3(0.0f),layered=float3(0.0f);
+        for(int layer=0;layer<3;++layer) {
+            float3 tau=separatedDepth(layer,chroma,separation);
+            uniform+=mu*(exp(-tau)-1.0f);
+            layered+=mu*(exp(-tau*mix(sublayer(layer,incident,layering).y,1.0f,separation))-1.0f);
+        }
+        return (1.0f-exp(uniform))/(1.0f-exp(layered));
+    }
+    """
     /// 亂數、晶體數與分層的共用函式，供 PhotoEmulsionField 使用；內容須與 compile 內相同。
     static let crystalFunctions = """
         #include <metal_stdlib>
@@ -150,6 +175,7 @@ public enum PhotoEmulsionExposureProcessor {
             }
             return (1.0f-exp(uniform))/(1.0f-exp(layered));
         }
+        \(separatedFunctions)
 
         """
     /// 片基返回的光；參數名稱與 emulsionReturn 相同。
@@ -183,10 +209,14 @@ public enum PhotoEmulsionExposureProcessor {
     developed+=bounced.rgb*fraction/absorption;
     return float4(developed,source.a);
     """
+    /// 三層顆粒獨立時，各色有自己的平均吸收率與顆粒對比。
+    static let separatedBody = compositeBody
+        .replacingOccurrences(of: "chroma);\n", with: "chroma);\ntau=mix(tau,float3(0.0f,0.0f,2.1f),separation);\n")
+        .replacingOccurrences(of: "float grainMix=amount*0.35f/max(1.0f,peak);", with: "float3 grainMix=min(amount*0.35f*gain/max(1.0f,peak),float3(1.0f));")
     // 分層另外編譯成獨立變體。把參數設為 0 雖然數學上等價，編譯器仍會重排浮點
     // 運算而改變既有成品；未分層時因此沿用原本的程式碼，也不增加計算。
-    private static func compile(layered: Bool) -> [CIKernel] {
-        let source = "#define LAYERED \(layered ? 1 : 0)\n" + """
+    private static func compile(layered: Bool, separated: Bool = false) -> [CIKernel] {
+        let source = "#define LAYERED \(layered ? 1 : 0)\n#define SEPARATED \(separated ? 1 : 0)\n" + """
         #include <metal_stdlib>
         #include <CoreImage/CoreImage.h>
         using namespace metal; using namespace coreimage;
@@ -214,6 +244,11 @@ public enum PhotoEmulsionExposureProcessor {
         #if LAYERED
         #define LAYER_PARAMETER , float layering
         #define LAYER_ARGUMENT , layering
+        #else
+        #define LAYER_PARAMETER
+        #define LAYER_ARGUMENT
+        #endif
+        #if LAYERED || SEPARATED
         // 真實負片由粗而快的晶體記錄暗部、細而慢的晶體補足亮部。x 為粒徑倍率
         // （面積比 3:1:1/3），y 為該層在此曝光下的捕光倍率；三層倍率總和固定。
         float2 sublayer(int layer, float3 incident, float layering) {
@@ -238,12 +273,17 @@ public enum PhotoEmulsionExposureProcessor {
             }
             return (1.0f-exp(uniform))/(1.0f-exp(layered));
         }
+        #endif
+        #if SEPARATED
+        #define SEPARATION_PARAMETER , float separation
+        #define SEPARATION_ARGUMENT , separation
+        \(separatedFunctions)
         #else
-        #define LAYER_PARAMETER
-        #define LAYER_ARGUMENT
+        #define SEPARATION_PARAMETER
+        #define SEPARATION_ARGUMENT
         #endif
         float4 emulsionCaptureReference(coreimage::sampler src, float size, float clumping,
-            float chroma, float seedLo, float seedHi, float spread, float samplePitch LAYER_PARAMETER, destination dest) {
+            float chroma, float seedLo, float seedHi, float spread, float samplePitch LAYER_PARAMETER SEPARATION_PARAMETER, destination dest) {
             float2 p=dest.coord()*samplePitch; float4 original=src.sample(src.transform(dest.coord()));
             if (!(original.a>0.0)) return float4(0.0);
             float3 incident=max(original.rgb/original.a,float3(0.0));
@@ -292,6 +332,12 @@ public enum PhotoEmulsionExposureProcessor {
                     float3 tau=mix(float3(0.70f),layer==0?float3(0.25f,0.5f,1.35f):
                         (layer==1?float3(0.5f,1.35f,0.25f):float3(1.35f,0.25f,0.5f)),chroma);
                     #endif
+                    #if SEPARATED
+                    tau=separatedDepth(layer,chroma,separation);
+                    #if LAYERED
+                    tau*=mix(crystal.y,1.0f,separation);
+                    #endif
+                    #endif
                     throughput*=exp(-0.70f*hits);
                     float3 capacity=hits>0.0 ? footprint/hits : float3(0.0);
                     float3 absorbed=min(remaining,capacity)*(1.0f-exp(-tau*hits));
@@ -301,17 +347,19 @@ public enum PhotoEmulsionExposureProcessor {
             }
             // Alpha carries the scalar reverse-pass opacity (a data channel),
             // including unexposed grains. Final output restores source alpha.
-            #if LAYERED
+            #if LAYERED && SEPARATED
+            total*=separatedGain(incident,chroma,layering,separation);
+            #elif LAYERED
             total*=sublayerGain(incident,chroma,layering);
             #endif
             return float4(total*(0.25f*original.a),opacity*(0.25f*original.a));
         }
         [[ stitchable ]] float4 emulsionCapture(coreimage::sampler src, float size, float clumping,
-            float chroma, float seedLo, float seedHi, float spread, float samplePitch LAYER_PARAMETER, destination dest) {
-            return emulsionCaptureReference(src,size,clumping,chroma,seedLo,seedHi,spread,samplePitch LAYER_ARGUMENT,dest);
+            float chroma, float seedLo, float seedHi, float spread, float samplePitch LAYER_PARAMETER SEPARATION_PARAMETER, destination dest) {
+            return emulsionCaptureReference(src,size,clumping,chroma,seedLo,seedHi,spread,samplePitch LAYER_ARGUMENT SEPARATION_ARGUMENT,dest);
         }
         [[ stitchable ]] float4 emulsionCaptureShared(coreimage::sampler src, float size, float clumping,
-            float chroma, float seedLo, float seedHi, float spread, float samplePitch LAYER_PARAMETER, destination dest) {
+            float chroma, float seedLo, float seedHi, float spread, float samplePitch LAYER_PARAMETER SEPARATION_PARAMETER, destination dest) {
             float2 p=dest.coord()*samplePitch; float4 original=src.sample(src.transform(dest.coord()));
             if (!(original.a>0.0)) return float4(0.0);
             float3 incident=max(original.rgb/original.a,float3(0.0));
@@ -363,7 +411,7 @@ public enum PhotoEmulsionExposureProcessor {
                         // 以座標尺度保守界定不確定區域，該像素改用原路徑；
                         // 不擴張晶體、不改命中門檻，也不放寬成品誤差限制。
                         if(any(nearby&(abs(edge-0.8660254f*radius)<=boundaryTolerance)))
-                            return emulsionCaptureReference(src,size,clumping,chroma,seedLo,seedHi,spread,samplePitch LAYER_ARGUMENT,dest);
+                            return emulsionCaptureReference(src,size,clumping,chroma,seedLo,seedHi,spread,samplePitch LAYER_ARGUMENT SEPARATION_ARGUMENT,dest);
                         bool4 covered=nearby&(edge<=0.8660254f*radius);
                         if(any(covered)) {
                             float3 exposure=(radiance(src,center/samplePitch)+radiance(src,(center+float2(radius*0.5f,0))/samplePitch)+
@@ -381,6 +429,12 @@ public enum PhotoEmulsionExposureProcessor {
                 float3 tau=mix(float3(0.70f),layer==0?float3(0.25f,0.5f,1.35f):
                     (layer==1?float3(0.5f,1.35f,0.25f):float3(1.35f,0.25f,0.5f)),chroma);
                 #endif
+                #if SEPARATED
+                tau=separatedDepth(layer,chroma,separation);
+                #if LAYERED
+                tau*=mix(crystal.y,1.0f,separation);
+                #endif
+                #endif
                 throughput*=exp(-0.70f*hits);
                 float4 divisor=max(hits,1.0f);
                 remainingR-=min(remainingR,footprintR/divisor)*(1.0f-exp(-tau.r*hits));
@@ -389,7 +443,9 @@ public enum PhotoEmulsionExposureProcessor {
             }
             float3 total=float3(0.0f); float opacity=0.0f;
             for(int s=0;s<4;++s) { total+=incident-float3(remainingR[s],remainingG[s],remainingB[s]); opacity+=1.0f-throughput[s]; }
-            #if LAYERED
+            #if LAYERED && SEPARATED
+            total*=separatedGain(incident,chroma,layering,separation);
+            #elif LAYERED
             total*=sublayerGain(incident,chroma,layering);
             #endif
             return float4(total*(0.25f*original.a),opacity*(0.25f*original.a));
@@ -401,8 +457,8 @@ public enum PhotoEmulsionExposureProcessor {
             \(returnBody)
         }
         [[ stitchable ]] float4 emulsionComposite(sample_t source,sample_t captured,sample_t bounced,
-            sample_t zones,float3 amounts,float chroma,float clumping) {
-            \(compositeBody)
+            sample_t zones,float3 amounts,float chroma,float clumping\(separated ? ",float separation,float3 gain" : "")) {
+            \(separated ? separatedBody : compositeBody)
         }
         """
         do { return try CIKernel.kernels(withMetalString: source) }
@@ -411,10 +467,9 @@ public enum PhotoEmulsionExposureProcessor {
     private static let kernels = compile(layered: false)
     // 第一次使用分層時才編譯，不影響一般啟動。
     private static let layeredKernels = compile(layered: true)
-    private static let layeredField = layeredKernels.first { $0.name == "emulsionCapture" }
-    private static let layeredSharedField = layeredKernels.first { $0.name == "emulsionCaptureShared" }
+    private static let separatedKernels = compile(layered: false, separated: true)
+    private static let separatedLayeredKernels = compile(layered: true, separated: true)
     private static let field = kernels.first { $0.name == "emulsionCapture" }
-    private static let sharedField = kernels.first { $0.name == "emulsionCaptureShared" }
     private static let transmission = kernels.first { $0.name == "emulsionTransmission" } as? CIColorKernel
     private static let returned = kernels.first { $0.name == "emulsionReturn" } as? CIColorKernel
     private static let composite = kernels.first { $0.name == "emulsionComposite" } as? CIColorKernel

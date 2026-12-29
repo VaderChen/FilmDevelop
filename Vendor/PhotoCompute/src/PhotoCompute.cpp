@@ -58,11 +58,10 @@ class AppBridge {
             const auto v = mono ? print_toner(e, strength) : std::nullopt;
             return v ? p.unary(92, std::move(image), {v->tint[0], v->tint[1], v->tint[2], v->limit, v->amount, v->gain, v->mix}, "print-toner") : image;
         }
-        if (stage == "lightScatter") {
-            const auto profile = p.database.profiles.find(request.value("stock", std::string()));
-            return p.light_scatter(std::move(image), e, strength, profile == p.database.profiles.end() ? nullptr : &profile->second);
-        }
-        if (stage == "emulsion") return p.emulsion(std::move(image), e, request.at("adjustment"), strength, mono, request.value("preview", false), request.value("live", false));
+        const auto found = p.database.profiles.find(request.value("stock", std::string()));
+        const auto *film = found == p.database.profiles.end() ? nullptr : &found->second;
+        if (stage == "lightScatter") return p.light_scatter(std::move(image), e, strength, film);
+        if (stage == "emulsion") return p.emulsion(std::move(image), e, request.at("adjustment"), strength, mono, request.value("preview", false), request.value("live", false), film);
         if (stage == "development") return p.develop(std::move(image), e, strength);
         if (stage == "chemistry") return p.chemistry(std::move(image), e, strength, mono);
         if (stage == "spectral" || stage == "character") {

@@ -1342,7 +1342,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "hdrAmount": 0,
         "schemaVersion": 12,
@@ -1461,7 +1462,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "hdrAmount": 0,
         "highlightIntensity": 0,
@@ -1579,7 +1581,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -1698,7 +1701,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -1818,7 +1822,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "hdrAmount": 0,
         "shadowIntensity": 0,
@@ -1840,7 +1845,7 @@
         "cropHorizontalPosition": 0,
         "highlightExposure": 0,
         "shadowGrain": 0,
-        "grain": 7,
+        "grain": 23,
         "cropRotation": 0,
         "denoise": 0,
         "midtoneWarmth": 0,
@@ -1937,7 +1942,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "hdrAmount": 0,
         "schemaVersion": 12,
@@ -1963,7 +1969,7 @@
         "cropRotation": 0,
         "denoise": 0,
         "midtoneWarmth": 0,
-        "grain": 13,
+        "grain": 22,
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
         "dateEnabled": false,
@@ -2055,7 +2061,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -2082,7 +2089,7 @@
         "cropRotation": 0,
         "denoise": 0,
         "midtoneWarmth": 0,
-        "grain": 12,
+        "grain": 25,
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
         "dateEnabled": false,
@@ -2174,7 +2181,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -2198,7 +2206,7 @@
         "highlightExposure": 0,
         "shadowGrain": 0,
         "brightness": 50,
-        "grain": 23,
+        "grain": 20,
         "cropRotation": 0,
         "midtoneWarmth": 0,
         "frameEnabled": false,
@@ -2294,7 +2302,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "hdrAmount": 0,
         "shadowIntensity": 0,
@@ -2413,7 +2422,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "hdrAmount": 0,
         "shadowIntensity": 0,
@@ -2531,7 +2541,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -2651,7 +2662,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "hdrAmount": 0,
         "schemaVersion": 12,
@@ -2770,7 +2782,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "hdrAmount": 0,
         "schemaVersion": 12,
@@ -2889,7 +2902,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "hdrAmount": 0,
         "schemaVersion": 12,
@@ -3008,7 +3022,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "hdrAmount": 0,
         "schemaVersion": 12,
@@ -3124,7 +3139,8 @@
           "halation_radius": 0.1,
           "scanner_profile": "neutral",
           "scan_saturation": 50,
-          "film_width_mm": 36
+          "film_width_mm": 36,
+          "film_grain": 100
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -3244,7 +3260,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 50
         },
         "hdrAmount": 0,
         "highlightIntensity": 0,
@@ -3362,7 +3379,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -3481,7 +3499,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -3601,7 +3620,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "hdrAmount": 0,
         "schemaVersion": 12,
@@ -3631,7 +3651,7 @@
         "dateStyle": "numeric",
         "dateEnabled": false,
         "frameStyle": "whitePaperThin",
-        "grain": 28,
+        "grain": 24,
         "midtoneGrain": 0,
         "midtoneExposure": 0
       },
@@ -3719,7 +3739,8 @@
           "scanner_profile": "neutral",
           "scan_saturation": 50,
           "film_width_mm": 36,
-          "layer_calibration": 100
+          "layer_calibration": 100,
+          "film_grain": 100
         },
         "hdrAmount": 0,
         "highlightIntensity": 0,
@@ -3838,7 +3859,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "hdrAmount": 0,
         "shadowIntensity": 0,
@@ -4543,7 +4565,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "hdrAmount": 0,
         "schemaVersion": 12,
@@ -4666,7 +4689,8 @@
           "silver_retention": 0,
           "view_illuminant": "reference",
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -4786,11 +4810,12 @@
           "silver_retention": 0,
           "view_illuminant": "reference",
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
-        "grain": 12,
+        "grain": 17,
         "hdrAmount": 0,
         "highlightExposure": 0,
         "highlightGrain": 0,
@@ -4906,11 +4931,12 @@
           "silver_retention": 0,
           "view_illuminant": "reference",
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
-        "grain": 12,
+        "grain": 15,
         "hdrAmount": 0,
         "highlightExposure": 0,
         "highlightGrain": 0,
@@ -5025,11 +5051,12 @@
           "silver_retention": 0,
           "view_illuminant": "reference",
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
-        "grain": 48,
+        "grain": 49,
         "hdrAmount": 0,
         "highlightExposure": 0,
         "highlightGrain": 0,
@@ -5144,11 +5171,12 @@
           "silver_retention": 0,
           "view_illuminant": "reference",
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
-        "grain": 36,
+        "grain": 39,
         "hdrAmount": 0,
         "highlightExposure": 0,
         "highlightGrain": 0,
@@ -5265,7 +5293,8 @@
           "silver_retention": 0,
           "view_illuminant": "reference",
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -5384,7 +5413,8 @@
           "silver_retention": 0,
           "view_illuminant": "reference",
           "layer_calibration": 100,
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -5503,7 +5533,8 @@
           "scanner_source": "film",
           "silver_retention": 0,
           "view_illuminant": "reference",
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -5621,7 +5652,8 @@
           "scanner_profile": "neutral",
           "scanner_source": "film",
           "silver_retention": 0,
-          "view_illuminant": "reference"
+          "view_illuminant": "reference",
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -5739,7 +5771,8 @@
           "scanner_profile": "neutral",
           "scanner_source": "film",
           "silver_retention": 0,
-          "view_illuminant": "reference"
+          "view_illuminant": "reference",
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -5859,7 +5892,8 @@
           "scanner_source": "film",
           "silver_retention": 0,
           "view_illuminant": "reference",
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -5979,7 +6013,8 @@
           "scanner_source": "film",
           "silver_retention": 0,
           "toner_amount": 35,
-          "view_illuminant": "reference"
+          "view_illuminant": "reference",
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -6099,11 +6134,12 @@
           "scanner_source": "film",
           "silver_retention": 0,
           "view_illuminant": "reference",
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
-        "grain": 16,
+        "grain": 21,
         "hdrAmount": 0,
         "highlightExposure": 0,
         "highlightGrain": 0,
@@ -6218,7 +6254,8 @@
           "scanner_source": "film",
           "silver_retention": 0,
           "view_illuminant": "reference",
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -6337,11 +6374,12 @@
           "scanner_source": "film",
           "silver_retention": 0,
           "view_illuminant": "reference",
-          "film_sharpness": 100
+          "film_sharpness": 100,
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
-        "grain": 40,
+        "grain": 46,
         "hdrAmount": 0,
         "highlightExposure": 0,
         "highlightGrain": 0,
@@ -6457,7 +6495,8 @@
           "scanner_profile": "neutral",
           "scanner_source": "film",
           "silver_retention": 0,
-          "view_illuminant": "reference"
+          "view_illuminant": "reference",
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -6577,11 +6616,12 @@
           "scanner_profile": "neutral",
           "scanner_source": "film",
           "silver_retention": 0,
-          "view_illuminant": "reference"
+          "view_illuminant": "reference",
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
-        "grain": 13,
+        "grain": 17,
         "hdrAmount": 0,
         "highlightExposure": 0,
         "highlightGrain": 0,
@@ -6697,11 +6737,12 @@
           "scanner_profile": "neutral",
           "scanner_source": "film",
           "silver_retention": 0,
-          "view_illuminant": "reference"
+          "view_illuminant": "reference",
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
-        "grain": 18,
+        "grain": 23,
         "hdrAmount": 0,
         "highlightExposure": 0,
         "highlightGrain": 0,
@@ -6816,11 +6857,12 @@
           "scanner_profile": "neutral",
           "scanner_source": "film",
           "silver_retention": 0,
-          "view_illuminant": "reference"
+          "view_illuminant": "reference",
+          "film_grain": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
-        "grain": 41,
+        "grain": 43,
         "hdrAmount": 0,
         "highlightExposure": 0,
         "highlightGrain": 0,

@@ -93,6 +93,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         effects.grainDistribution = material.distribution
         // 有原廠或同級資料的片種直接重現資料表的清晰度，不再疊加藝術柔化。
         if PhotoFilmSharpness.measured(self) == nil { effects.emulsionMTF = material.mtf } else { effects.filmSharpness = 100 }
+        // 漂白略過留在片上的銀是中性顆粒，與三層染料各半。
+        effects.filmGrain = self == .filmBleachBypass ? 50 : 100
         effects.layerResponse = material.layers
         effects.couplerAmount = material.coupler
         if self != .filmInfrared400 { effects.layerCalibration = 100 }
@@ -246,21 +248,24 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
             self.grain = grain; self.size = size; self.clumping = clumping
         }
     }
-    /// 顆粒量依原廠顆粒度換算：本引擎在密度 1.0 的顆粒標準差與顆粒量成正比，因此可直接求出
-    /// 與 RMS 顆粒度（Velvia 50 為 9、Provia 100F 為 8、E100 為 8、Astia 100F 為 7、Tri-X 為 17、ACROS 為 7、Double-X 為 14、T-MAX 400 為 10、T-MAX 100 為 8、
-    /// Kodachrome 64 為 10、EIR 為 17、Velvia 100 為 8、PRO 400H、Superia 400 與 Reala 為 4、ETERNA Vivid 160 為 3.5、Superia 1600 為 7）或 Kodak Print Grain Index
-    /// （Portra、Ektar、Gold）相符的數值。負片以印相反差 0.6 折算。Ilford 未公布 RMS，
-    /// HP5、FP4、ORTHO 為比照同級底片的推估；Phoenix、Delta 3200、電影負片與特殊製程沒有可用數值，維持原設定。
+    /// 顆粒量依原廠顆粒度換算：本引擎的顆粒標準差與顆粒量成正比，因此可直接求出與 RMS 顆粒度相符的數值。
+    /// 反轉片取密度 1.0，負片取淨密度 1.0（約中灰以上 1.2 級），以負片斜率 0.6 折算；彩色片以三層合成的亮度計算。
+    /// RMS：Velvia 50 為 9、Provia 100F 為 8、E100 為 8、Astia 100F 為 7、Kodachrome 64 為 10、EIR 為 17、Velvia 100 為 8；
+    /// Tri-X 為 17、Double-X 為 14、T-MAX 400 為 10、T-MAX 100 為 8、ACROS 為 7；
+    /// PRO 400H、Superia 400 與 Reala 為 4、ETERNA Vivid 160 為 3.5、Superia 1600 為 7。
+    /// VISION3 四款取自分層 RMS 曲線在中灰的數值；CineStill 800T 是同一種乳劑，沿用 500T 並維持原本的比例。
+    /// Portra、Ektar、Gold 只有 Kodak Print Grain Index。Ilford 未公布 RMS，HP5、FP4、ORTHO 為比照同級底片的推估；
+    /// Phoenix、Delta 3200 與特殊製程沒有可用數值，維持原設定。
     private var descriptor: Descriptor {
         switch self {
         case .filmPortra160: return .init("Portra 160", "柔和膚色・細緻日光負片", ["D7BA9D", "A78E75", "637D72"], 14, 0.65, 8)
         case .filmPortra400: return .init("Portra 400", "自然人像・均衡階調", ["D8AD8A", "A58C6B", "677D76"], 16, 0.9, 14)
         case .filmPortra800: return .init("Portra 800", "低光氛圍・柔暖顆粒", ["D19F77", "88745F", "546B71"], 17, 1.2, 20)
         case .filmEktar100: return .init("Ektar 100", "鮮明色彩・細緻風景", ["C66545", "D5B861", "437A84"], 12, 0.55, 6)
-        case .filmVision50D: return .init("VISION3 50D", "日光電影・細膩高光", ["D2B995", "9A9C71", "60807C"], 7, 0.55, 7)
-        case .filmVision250D: return .init("VISION3 250D", "日光電影・寬容層次", ["C6AA87", "7D8C77", "526B75"], 13, 0.8, 12)
-        case .filmVision200T: return .init("VISION3 200T", "鎢光電影・冷暖分離", ["BCAD96", "758785", "456880"], 12, 0.75, 10)
-        case .filmVision500T: return .init("VISION3 500T", "鎢光夜景・豐富暗部", ["BB9573", "65777C", "355C76"], 23, 1.15, 18)
+        case .filmVision50D: return .init("VISION3 50D", "日光電影・細膩高光", ["D2B995", "9A9C71", "60807C"], 23, 0.55, 7)
+        case .filmVision250D: return .init("VISION3 250D", "日光電影・寬容層次", ["C6AA87", "7D8C77", "526B75"], 22, 0.8, 12)
+        case .filmVision200T: return .init("VISION3 200T", "鎢光電影・冷暖分離", ["BCAD96", "758785", "456880"], 25, 0.75, 10)
+        case .filmVision500T: return .init("VISION3 500T", "鎢光夜景・豐富暗部", ["BB9573", "65777C", "355C76"], 20, 1.15, 18)
         case .filmEktachrome100: return .init("Ektachrome E100", "中性反轉・清透層次", ["D9C497", "5C8F89", "376789"], 15, 0.65, 8)
         case .filmVelvia50: return .init("Velvia 50", "濃郁反轉・深邃風景", ["BB554E", "76944F", "405B88"], 15, 0.6, 8)
         case .filmProvia100F: return .init("Provia 100F", "自然反轉・平衡色階", ["BFA080", "6B8B75", "517C98"], 15, 0.6, 6)
@@ -272,15 +277,15 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmBleachBypass: return .init("Bleach Bypass", "保留銀・深黑強反差", ["B8B3A7", "787C78", "303B42"], 26, 1.1, 23)
         case .filmCrossProcess: return .init("Cross Process", "交叉沖洗・色彩交錯", ["D3B353", "799B75", "55577F"], 18, 0.9, 14)
         case .filmGold200: return .init("Kodak Gold 200", "暖金日常・鮮明懷舊", ["D9AD58", "BD754D", "708A64"], 17, 1.0, 16)
-        case .filmCineStill800T: return .init("CineStill 800T", "鎢光夜景・亮部紅暈", ["D06449", "607E92", "274E65"], 28, 1.3, 22)
+        case .filmCineStill800T: return .init("CineStill 800T", "鎢光夜景・亮部紅暈", ["D06449", "607E92", "274E65"], 24, 1.3, 22)
         case .filmPolaroidSX70: return .init("Polaroid SX-70", "即影即有・暖色柔階", ["DBD0B5", "B8937E", "81938C"], 9, 0.7, 12)
         case .filmDelta3200: return .init("ILFORD Delta 3200", "高感黑白・粗顆粒柔階", ["D2CFC9", "8B8985", "454645"], 52, 1.9, 36)
         case .filmLomoPurple: return .init("LomoChrome Purple", "綠轉紫・超現實變色", ["AF70BE", "D29ABB", "54988B"], 18, 0.95, 14)
         case .filmKodachrome64: return .init("Kodachrome 64", "飽滿紅黃・沉穩綠色", ["B8402E", "D8A03F", "3F5F6E"], 16, 0.65, 10)
-        case .filmPro400H: return .init("PRO 400H", "清透粉彩・柔和膚色", ["E3C4B1", "A9C2AE", "8FB4BA"], 12, 0.85, 12)
-        case .filmSuperia400: return .init("Superia X-TRA 400", "鮮明日常・偏綠暗部", ["C96A50", "7F9E5B", "3F7A72"], 12, 0.95, 15)
-        case .filmTriX400: return .init("Tri-X 400", "經典紀實・粗顆粒", ["D8D5CF", "7C7A76", "262625"], 48, 1.25, 24)
-        case .filmAcros100: return .init("Neopan ACROS 100", "極細黑白・紅色沉穩", ["DFDEDA", "878785", "2C2D2E"], 36, 0.6, 6)
+        case .filmPro400H: return .init("PRO 400H", "清透粉彩・柔和膚色", ["E3C4B1", "A9C2AE", "8FB4BA"], 17, 0.85, 12)
+        case .filmSuperia400: return .init("Superia X-TRA 400", "鮮明日常・偏綠暗部", ["C96A50", "7F9E5B", "3F7A72"], 15, 0.95, 15)
+        case .filmTriX400: return .init("Tri-X 400", "經典紀實・粗顆粒", ["D8D5CF", "7C7A76", "262625"], 49, 1.25, 24)
+        case .filmAcros100: return .init("Neopan ACROS 100", "極細黑白・紅色沉穩", ["DFDEDA", "878785", "2C2D2E"], 39, 0.6, 6)
         case .filmPhoenix200: return .init("HARMAN Phoenix 200", "高反差・亮部紅暈", ["D9672F", "C9A23E", "2E6A6B"], 30, 1.25, 24)
         case .filmAerochrome: return .init("Aerochrome", "紅外假色・洋紅綠葉", ["D13A5E", "D9B35A", "3E6E9A"], 20, 1.0, 18)
         case .filmAstia100F: return .init("Astia 100F", "柔調反轉・自然膚色", ["DDBFA6", "9DAF95", "6E93A8"], 16, 0.55, 6)
@@ -288,13 +293,13 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmTechnicolorTwoColor: return .init("Technicolor 2-Color", "雙色染印・橘紅青綠", ["D4683F", "E3C3A0", "2F7F78"], 16, 1.0, 14)
         case .filmRedscale: return .init("Redscale", "反裝底片・深紅橘黃", ["7E1710", "D4541C", "F0B13A"], 18, 1.0, 16)
         case .filmCollodion: return .init("Wet Plate Collodion", "濕版感藍・暖褐影調", ["DDD0BD", "8A7663", "2B231D"], 3, 0.5, 6)
-        case .filmReala100: return .init("Reala 100", "忠實自然・細緻負片", ["DDB79B", "86A673", "5C8CA8"], 16, 0.7, 8)
+        case .filmReala100: return .init("Reala 100", "忠實自然・細緻負片", ["DDB79B", "86A673", "5C8CA8"], 21, 0.7, 8)
         case .filmDoubleX: return .init("Double-X 5222", "黑白電影・扎實對比", ["DAD8D2", "79787A", "1F1F22"], 46, 1.1, 20)
-        case .filmTMax400: return .init("T-MAX 400", "平板顆粒・自然層次", ["E0DED9", "8E8D8B", "303133"], 40, 0.75, 8)
+        case .filmTMax400: return .init("T-MAX 400", "平板顆粒・自然層次", ["E0DED9", "8E8D8B", "303133"], 46, 0.75, 8)
         case .filmVelvia100: return .init("Velvia 100", "極濃反轉・豔紅深影", ["C23A44", "5F8F3C", "33508F"], 12, 0.55, 6)
-        case .filmEternaVivid160: return .init("ETERNA Vivid 160", "鎢光電影・濃郁通透", ["D4623C", "3F8F7A", "2B5C93"], 13, 0.7, 10)
-        case .filmSuperia1600: return .init("Superia 1600", "高感日常・粗顆粒", ["C7674B", "7A8A55", "35606A"], 18, 1.2, 22)
-        case .filmTMax100: return .init("T-MAX 100", "極細平板・銳利線條", ["E3E1DC", "929190", "2A2B2D"], 41, 0.62, 6)
+        case .filmEternaVivid160: return .init("ETERNA Vivid 160", "鎢光電影・濃郁通透", ["D4623C", "3F8F7A", "2B5C93"], 17, 0.7, 10)
+        case .filmSuperia1600: return .init("Superia 1600", "高感日常・粗顆粒", ["C7674B", "7A8A55", "35606A"], 23, 1.2, 22)
+        case .filmTMax100: return .init("T-MAX 100", "極細平板・銳利線條", ["E3E1DC", "929190", "2A2B2D"], 43, 0.62, 6)
         }
     }
 }

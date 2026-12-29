@@ -30,10 +30,12 @@ float layerDiameter(uint layer) { return layer==1?1.:pow(3.,layer==0?p[6]*.5:-p[
 float layerCapture(uint layer,vec3 incident) {
     if(layer==1) return 1.;
     float t=clamp((log2(max(dot(incident,W),1e-6)/.18)+4)/8,0,1);
-    return mix(1.,layer==0?1.8-1.6*t:.2+1.6*t,p[6]);
+    return mix(1.,layer==0?1.8-1.6*t:.2+1.6*t,p[7]>0?p[6]*(1-p[7]):p[6]);
 }
 vec3 layerDepth(uint layer) {
-    return mix(vec3(.70),layer==0?vec3(.25,.5,1.35):(layer==1?vec3(.5,1.35,.25):vec3(1.35,.25,.5)),p[2]);
+    vec3 tau=mix(vec3(.70),layer==0?vec3(.25,.5,1.35):(layer==1?vec3(.5,1.35,.25):vec3(1.35,.25,.5)),p[2]);
+    // p[7] 為三個感色層各自獨立的程度，見 PhotoFilmGrain.swift。
+    return p[7]>0?mix(tau,layer==0?vec3(0,0,2.1):(layer==1?vec3(0,2.1,0):vec3(2.1,0,0)),p[7]):tau;
 }
 // 平坦場平均吸收率之比，讓分層不改變平均亮度。
 vec3 layerGain(vec3 incident) {
@@ -105,7 +107,8 @@ bool optics(uint i,uint x,uint y) {
     if(work.op==91) {
         vec4 px=a[i];float coverage=px.a>0?clamp(b[i].a/px.a,0,1)/p[0]:0;vec3 color=straight(px);
         float grain=c[i].a*.35/max(1,max(color.r,max(color.g,color.b)));
-        dst[i]=vec4(mix(px.rgb,b[i].rgb/p[0],grain)+c[i].rgb*mix(coverage,mix(1,coverage,grain),p[1]),px.a);return true;
+        vec3 contrast=p[2]>0?min(grain*pv(3),vec3(1)):vec3(grain);
+        dst[i]=vec4(mix(px.rgb,b[i].rgb/p[0],contrast)+c[i].rgb*mix(coverage,mix(1,coverage,grain),p[1]),px.a);return true;
     }
     // 原廠清晰度，與 film_optics.cpp 的 measured_sharpness 同步：窄核與鄰接亮度寫入一張，寬核寫入另一張。
     if(work.op==93) {
@@ -154,7 +157,8 @@ bool optics(uint i,uint x,uint y) {
     } else if(work.op==33) {
         float fraction=px.a>0?clamp(b[i].a/px.a,0,1):0;vec3 color=straight(px);
         float peak=max(color.r,max(color.g,color.b));
-        result=vec4(mix(px.rgb,b[i].rgb/p[0],c[i].a*.35/max(1,peak))+c[i].rgb*fraction/p[0],px.a);
+        float grain=c[i].a*.35/max(1,peak);
+        result=vec4(mix(px.rgb,b[i].rgb/p[0],p[1]>0?min(grain*pv(2),vec3(1)):vec3(grain))+c[i].rgb*fraction/p[0],px.a);
     }
     dst[i]=result;return true;
 }

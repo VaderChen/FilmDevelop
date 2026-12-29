@@ -227,6 +227,11 @@ Database::Database(const std::string &folder) {
                 if (!(p.sharpness->core[c] > 0) || !(p.sharpness->spread[c] > 0) || !(p.sharpness->edge_reach > 0))
                     throw std::runtime_error("底片清晰度資料不合法");
         }
+        if (j.contains("layerGrain")) {
+            p.layer_grain = vec(j.at("layerGrain"));
+            for (int c = 0; c < 3; ++c)
+                if (!((*p.layer_grain)[c] > 0)) throw std::runtime_error("底片分層顆粒資料不合法");
+        }
         p.character = j.value("character", std::vector<double>{});
         p.defaults = j.at("defaults");
         for (const auto &cal : j.at("calibrations").items()) {

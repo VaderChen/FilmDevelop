@@ -14,15 +14,17 @@ extension PhotoFilmMetalStage {
     }
 
     /// 不需要計算時為 nil。
-    public static func emulsion(effects: PhotoFilmEffects, amounts: PhotoToneZoneGrainAmounts, strength: Double, monochrome: Bool,
+    public static func emulsion(effects: PhotoFilmEffects, amounts: PhotoToneZoneGrainAmounts, strength: Double, monochrome: Bool, stock: PhotoFilmStock? = nil,
                                 sampling: PhotoEmulsionExposureProcessor.Sampling, context: CIContext) -> Pass? {
         let e = effects.clamped(), unit = PhotoEmulsionExposureProcessor.unit
         guard e.grainMode == .emulsion,
               max(amounts.shadows, max(amounts.midtones, amounts.highlights)) > 0 || e.halationAmount * strength > 0,
               let resources = PhotoEmulsionMetalResources.shared else { return nil }
+        let layers = PhotoFilmGrain.active(effects: e, monochrome: monochrome, stock: stock)
         return { source, destination in
             let size = CGSize(width: source.width, height: source.height)
-            guard let plan = PhotoEmulsionExposureProcessor.Plan(size: size, effects: e, monochrome: monochrome, seed: 0, sampling: sampling) else { return false }
+            guard let plan = PhotoEmulsionExposureProcessor.Plan(size: size, effects: e, monochrome: monochrome, seed: 0, sampling: sampling,
+                                                                       separation: layers?.separation ?? 0) else { return false }
             let extent = CGRect(origin: .zero, size: plan.fieldSize), bounds = extent.integral
             let halo = unit(strength) * PhotoFilmEffects.effectAmount(e.halationAmount), ring = unit((e.halationRing ?? 0) / 100)
             let reduced = PhotoFilmHalation.edgeExtended(source.image, ring: halo > 0 ? ring : 0)
@@ -43,7 +45,7 @@ extension PhotoFilmMetalStage {
                 let chroma = plan.settings.chroma, clumping = plan.settings.clumping
                 return resources.composite(source, destination, captured: captured, bounced: bounced, halation: returning, field: bounds.size, scale: Double(plan.scale),
                     amounts: .init(Float(unit(amounts.shadows)), Float(unit(amounts.midtones)), Float(unit(amounts.highlights))),
-                    chroma: chroma, clumping: clumping, ring: halo > 0 ? ring : 0)
+                    chroma: chroma, clumping: clumping, ring: halo > 0 ? ring : 0, layers: layers)
             }
         }
     }
@@ -63,11 +65,13 @@ private struct PhotoEmulsionMetalResources: @unchecked Sendable {
         var halo: Float = 0, threshold: Float = 0, base: Float = 0
         var amounts: SIMD3<Float>
         var tones: (SIMD4<Float>, SIMD4<Float>)
+        /// 三層顆粒獨立時為各色的顆粒對比與獨立程度，否則為零。
+        var layers: SIMD4<Float>
     }
 
     /// captured 與 bounced 的大小為 field；scale 是影像像素與場像素的比例。
     func composite(_ source: PhotoMetalPixels, _ destination: PhotoMetalPixels, captured: MTLBuffer, bounced: MTLBuffer?, halation: Halation?, field: CGSize, scale: Double,
-                   amounts: SIMD3<Float>, chroma: Double, clumping: Double, ring: Double) -> Bool {
+                   amounts: SIMD3<Float>, chroma: Double, clumping: Double, ring: Double, layers: PhotoFilmGrain?) -> Bool {
         let bounds = CGRect(x: 0, y: 0, width: source.width, height: source.height)
         guard let commands = queue.makeCommandBuffer(),
               let sampling = PhotoFilterSampling(extent: bounds, scale: min(256 / max(1, min(bounds.width, bounds.height)), 0.5)) else { return false }
@@ -76,8 +80,9 @@ private struct PhotoEmulsionMetalResources: @unchecked Sendable {
         let tones = PhotoToneMasks.parameters(for: .layered)
         var parameters = Parameters(image: .init(Int32(source.width), Int32(source.height)), field: fieldSize, grid: .init(1, 1),
             sourceTexels: Int32(source.rowTexels), destinationTexels: Int32(destination.rowTexels), radius: 0, fieldScale: Float(fieldScale),
-            absorption: Float(PhotoFilmHalation.absorption(chroma: chroma, clumping: clumping)), ring: Float(ring), chroma: Float(chroma), clumping: Float(clumping),
-            amounts: amounts, tones: (.init(0.18, tones.shadowStart, tones.shadowEnd, tones.highlightStart), .init(tones.highlightEnd, tones.negativeSigma, tones.positiveSigma, 0)))
+            absorption: Float(PhotoFilmHalation.absorption(chroma: chroma, clumping: clumping, separation: layers?.separation ?? 0)), ring: Float(ring), chroma: Float(chroma), clumping: Float(clumping),
+            amounts: amounts, tones: (.init(0.18, tones.shadowStart, tones.shadowEnd, tones.highlightStart), .init(tones.highlightEnd, tones.negativeSigma, tones.positiveSigma, 0)),
+            layers: layers.map { SIMD4<Float>(SIMD4($0.gain, $0.separation)) } ?? .zero)
         if let halation {
             parameters.halo = halation.amount; parameters.threshold = halation.threshold; parameters.base = halation.base
             let width = Int(field.width), height = Int(field.height)
@@ -164,12 +169,18 @@ private struct PhotoEmulsionMetalResources: @unchecked Sendable {
     float4 halationComposite(float4 source,float4 captured,float4 bounced,float4 zones,float3 amounts,float absorption,float ring) {
         \(PhotoFilmHalation.compositeBody.replacingOccurrences(of: "vec", with: "float"))
     }
+    float4 separatedComposite(float4 source,float4 captured,float4 bounced,float4 zones,float3 amounts,float chroma,float clumping,float separation,float3 gain) {
+        \(PhotoEmulsionExposureProcessor.separatedBody)
+    }
+    float4 separatedHalation(float4 source,float4 captured,float4 bounced,float4 zones,float3 amounts,float absorption,float ring,float3 gain) {
+        \(PhotoFilmHalation.separatedBody.replacingOccurrences(of: "vec", with: "float"))
+    }
     struct Parameters {
         int2 image, field, grid;
         int sourceTexels, destinationTexels, radius;
         float fieldScale, absorption, ring, chroma, clumping, halo, threshold, base;
         float3 amounts;
-        float4 tones[2];
+        float4 tones[2], layers;
     };
     float4 emulsionReturn(float4 source,float4 transmitted,float amount,float threshold,float base) { \(PhotoEmulsionExposureProcessor.returnBody) }
     // 穿過乳劑的光就是來源減去捕獲量；來源在場的像素中心以雙線性讀取。
@@ -229,7 +240,8 @@ private struct PhotoEmulsionMetalResources: @unchecked Sendable {
         float2 q=p*k.fieldScale-0.5f,t=fract(q);
         int2 low=clamp(int2(floor(q)),int2(0),k.field-1),high=clamp(int2(floor(q))+1,int2(0),k.field-1);
         float4 grain=fieldAt(captured,k,low,high,t),back=hasReturn!=0 ? fieldAt(bounced,k,low,high,t) : float4(0.0f);
-        result[at.y*k.destinationTexels+at.x]=k.ring>0.0f ? halationComposite(image,grain,back,zones,k.amounts,k.absorption,k.ring)
+        result[at.y*k.destinationTexels+at.x]=k.layers.w>0.0f ? (k.ring>0.0f ? separatedHalation(image,grain,back,zones,k.amounts,k.absorption,k.ring,k.layers.xyz)
+            : separatedComposite(image,grain,back,zones,k.amounts,k.chroma,k.clumping,k.layers.w,k.layers.xyz)) : k.ring>0.0f ? halationComposite(image,grain,back,zones,k.amounts,k.absorption,k.ring)
             : emulsionComposite(image,grain,back,zones,k.amounts,k.chroma,k.clumping);
     }
     """

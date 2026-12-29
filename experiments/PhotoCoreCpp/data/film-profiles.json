@@ -1235,6 +1235,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
@@ -1989,6 +1990,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -2035,6 +2037,11 @@
         1,
         1,
         1
+      ],
+      "layerGrain" : [
+        1.5900000000000001,
+        1,
+        1.76
       ],
       "layerMapping" : 2,
       "middleDensity" : 2.4572334132093183,
@@ -2737,6 +2744,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -2783,6 +2791,11 @@
         1,
         1,
         1
+      ],
+      "layerGrain" : [
+        1.5900000000000001,
+        1,
+        1.76
       ],
       "layerMapping" : 0,
       "middleDensity" : 2.3741917286338574,
@@ -3485,6 +3498,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 50,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -3531,6 +3545,11 @@
         1,
         1,
         1
+      ],
+      "layerGrain" : [
+        0.92000000000000004,
+        1,
+        2.6099999999999999
       ],
       "layerMapping" : 0,
       "materialReferences" : {
@@ -4237,6 +4256,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -4283,6 +4303,11 @@
         0.96249999999999991,
         1,
         1.05
+      ],
+      "layerGrain" : [
+        0.92000000000000004,
+        1,
+        2.6099999999999999
       ],
       "layerMapping" : 0,
       "materialReferences" : {
@@ -5003,6 +5028,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 2,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_width_mm" : 120,
         "grain_chroma" : 0,
         "grain_clumping" : 6,
@@ -5725,6 +5751,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -5771,6 +5798,11 @@
         1.1624999999999999,
         0.84999999999999998,
         1.2749999999999999
+      ],
+      "layerGrain" : [
+        1.5900000000000001,
+        1,
+        1.76
       ],
       "layerMapping" : 0,
       "materialReferences" : {
@@ -6485,6 +6517,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
@@ -7239,6 +7272,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
@@ -7993,6 +8027,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -8039,6 +8074,11 @@
         1,
         1,
         1
+      ],
+      "layerGrain" : [
+        1.5900000000000001,
+        1,
+        1.76
       ],
       "layerMapping" : 0,
       "measuredCurve" : [
@@ -8747,6 +8787,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -8793,6 +8834,11 @@
         1.05,
         1,
         1.0349999999999999
+      ],
+      "layerGrain" : [
+        1.03,
+        1,
+        1.9099999999999999
       ],
       "layerMapping" : 0,
       "materialReferences" : {
@@ -9513,6 +9559,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -9560,6 +9607,11 @@
         1,
         1,
         1
+      ],
+      "layerGrain" : [
+        1.03,
+        1,
+        1.9099999999999999
       ],
       "layerMapping" : 0,
       "materialReferences" : {
@@ -10280,6 +10332,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
@@ -11026,6 +11079,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -11072,6 +11126,11 @@
         1.04375,
         1,
         0.96875
+      ],
+      "layerGrain" : [
+        1.0700000000000001,
+        1,
+        1.9199999999999999
       ],
       "layerMapping" : 0,
       "materialReferences" : {
@@ -11792,6 +11851,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
@@ -12546,6 +12606,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 5,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
         "grain_clumping" : 18,
@@ -13273,6 +13334,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -13320,6 +13382,11 @@
         1,
         1,
         1
+      ],
+      "layerGrain" : [
+        1.5900000000000001,
+        1,
+        1.76
       ],
       "layerMapping" : 0,
       "middleDensity" : 2.5047765088487837,
@@ -14022,6 +14089,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -14068,6 +14136,11 @@
         1,
         1,
         1
+      ],
+      "layerGrain" : [
+        1.0700000000000001,
+        1,
+        1.9199999999999999
       ],
       "layerMapping" : 1,
       "materialReferences" : {
@@ -14782,6 +14855,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
@@ -15536,6 +15610,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -15584,6 +15659,11 @@
         1.1000000000000001,
         1,
         0.93999999999999995
+      ],
+      "layerGrain" : [
+        1.0700000000000001,
+        1,
+        1.9199999999999999
       ],
       "layerMapping" : 0,
       "materialReferences" : {
@@ -16296,6 +16376,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 12,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 12,
@@ -16341,6 +16422,11 @@
         0.92499999999999993,
         0.86250000000000004,
         1.0375000000000001
+      ],
+      "layerGrain" : [
+        1.5900000000000001,
+        1,
+        1.76
       ],
       "layerMapping" : 0,
       "materialReferences" : {
@@ -17036,6 +17122,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -17082,6 +17169,11 @@
         0.97999999999999998,
         1,
         1.02
+      ],
+      "layerGrain" : [
+        1.03,
+        1,
+        1.9099999999999999
       ],
       "layerMapping" : 0,
       "materialReferences" : {
@@ -17802,6 +17894,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -17848,6 +17941,11 @@
         0.97999999999999998,
         1,
         1.04
+      ],
+      "layerGrain" : [
+        1.0700000000000001,
+        1,
+        1.9199999999999999
       ],
       "layerMapping" : 0,
       "materialReferences" : {
@@ -18568,6 +18666,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -18614,6 +18713,11 @@
         1.04,
         1,
         0.96999999999999997
+      ],
+      "layerGrain" : [
+        0.92000000000000004,
+        1,
+        2.6099999999999999
       ],
       "layerMapping" : 0,
       "materialReferences" : {
@@ -19334,6 +19438,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -19381,6 +19486,11 @@
         1.05,
         1,
         0.98999999999999999
+      ],
+      "layerGrain" : [
+        1.0700000000000001,
+        1,
+        1.9199999999999999
       ],
       "layerMapping" : 0,
       "materialReferences" : {
@@ -20101,6 +20211,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -20147,6 +20258,11 @@
         1.01,
         1,
         0.98999999999999999
+      ],
+      "layerGrain" : [
+        1.5900000000000001,
+        1,
+        1.76
       ],
       "layerMapping" : 0,
       "measuredCurve" : [
@@ -20855,6 +20971,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -20902,6 +21019,11 @@
         1,
         1,
         1
+      ],
+      "layerGrain" : [
+        1.03,
+        1,
+        1.9099999999999999
       ],
       "layerMapping" : 0,
       "materialReferences" : {
@@ -21622,6 +21744,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -21669,6 +21792,11 @@
         1,
         1,
         1
+      ],
+      "layerGrain" : [
+        1.0700000000000001,
+        1,
+        1.9199999999999999
       ],
       "layerMapping" : 4,
       "materialReferences" : {
@@ -22383,6 +22511,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
@@ -23137,6 +23266,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -23184,6 +23314,11 @@
         1.0700000000000001,
         1,
         1.03
+      ],
+      "layerGrain" : [
+        1.0700000000000001,
+        1,
+        1.9199999999999999
       ],
       "layerMapping" : 0,
       "materialReferences" : {
@@ -23904,6 +24039,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -23951,6 +24087,11 @@
         1,
         1,
         1
+      ],
+      "layerGrain" : [
+        0.92000000000000004,
+        1,
+        2.6099999999999999
       ],
       "layerMapping" : 0,
       "materialReferences" : {
@@ -24671,6 +24812,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 8,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 10,
@@ -24713,6 +24855,11 @@
       ],
       "family" : "creative",
       "gain" : [
+        1,
+        1,
+        1
+      ],
+      "layerGrain" : [
         1,
         1,
         1
@@ -25411,6 +25558,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 12,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
         "grain_clumping" : 14,
@@ -25453,6 +25601,11 @@
       ],
       "family" : "creative",
       "gain" : [
+        1,
+        1,
+        1
+      ],
+      "layerGrain" : [
         1,
         1,
         1
@@ -26151,6 +26304,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
@@ -26905,6 +27059,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
@@ -27659,6 +27814,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 0,
@@ -28413,6 +28569,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -28459,6 +28616,11 @@
         1.02,
         1.0700000000000001,
         1.01
+      ],
+      "layerGrain" : [
+        1.5900000000000001,
+        1,
+        1.76
       ],
       "layerMapping" : 0,
       "measuredCurve" : [
@@ -29167,6 +29329,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -29214,6 +29377,11 @@
         1,
         1,
         1
+      ],
+      "layerGrain" : [
+        1.5900000000000001,
+        1,
+        1.76
       ],
       "layerMapping" : 0,
       "measuredCurve" : [
@@ -29922,6 +30090,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -29968,6 +30137,11 @@
         1.02,
         1.02,
         0.97999999999999998
+      ],
+      "layerGrain" : [
+        1.03,
+        1,
+        1.9099999999999999
       ],
       "layerMapping" : 0,
       "materialReferences" : {
@@ -30688,6 +30862,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -30734,6 +30909,11 @@
         1.03,
         1,
         0.96999999999999997
+      ],
+      "layerGrain" : [
+        0.96999999999999997,
+        1,
+        2.3100000000000001
       ],
       "layerMapping" : 0,
       "materialReferences" : {
@@ -31454,6 +31634,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -31500,6 +31681,11 @@
         1,
         1.02,
         0.97999999999999998
+      ],
+      "layerGrain" : [
+        1.0700000000000001,
+        1,
+        1.9199999999999999
       ],
       "layerMapping" : 0,
       "materialReferences" : {
@@ -32220,6 +32406,7 @@
         "development_time" : 50,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
+        "film_grain" : 100,
         "film_sharpness" : 100,
         "film_width_mm" : 36,
         "grain_chroma" : 22,
@@ -32266,6 +32453,11 @@
         0.93999999999999995,
         1,
         1.0600000000000001
+      ],
+      "layerGrain" : [
+        0.92000000000000004,
+        1,
+        2.6099999999999999
       ],
       "layerMapping" : 0,
       "materialReferences" : {

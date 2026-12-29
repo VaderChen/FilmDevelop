@@ -147,8 +147,8 @@ static void spread_halation(Image &reflected, const EmulsionSettings &s) {
         for (std::size_t i = 0; i < total.size(); ++i) reflected.pixels[i].*channel = total[i];
     }
 }
-Image emulsion(Image source, const Effects &e, const Json &adjustment, double strength, bool mono, bool preview, bool live) {
-    EmulsionSettings s(source.width, source.height, e, adjustment, strength, mono, preview, live);
+Image emulsion(Image source, const Effects &e, const Json &adjustment, double strength, bool mono, bool preview, bool live, const Profile *profile) {
+    EmulsionSettings s(source.width, source.height, e, adjustment, strength, mono, preview, live, profile);
     if (!s.active) return source;
     // 沒有背向散射時不配置反射光影像，合成時以零計。
     const bool reflects = s.halo > 0;
@@ -283,7 +283,7 @@ Image emulsion(Image source, const Effects &e, const Json &adjustment, double st
         double coverage = fraction / absorption;
         // 光環的顆粒對比跟影像相同，平均亮度不變；依據見 PhotoFilmHalation.swift。
         if (s.ring > 0) coverage += (1 + (coverage - 1) * grain - coverage) * s.ring;
-        p = pixel(mix(rgb(p), rgb(c) / absorption, grain) + light * coverage, p.a);
+        p = pixel((s.separation > 0 ? rgb(p) + (rgb(c) / absorption - rgb(p)) * min(s.gains * grain, 1) : mix(rgb(p), rgb(c) / absorption, grain)) + light * coverage, p.a);
     };
     if (s.scale < 1) {
         const LanczosRows capturedRows(captured, s.scale, true);

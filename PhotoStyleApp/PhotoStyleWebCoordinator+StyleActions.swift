@@ -418,7 +418,7 @@ extension PhotoStyleWebCoordinator {
         defer { editHistoryBatchID = previousHistoryBatch }
         // Film edits have a strict shared contract. Reject a malformed batch before
         // changing any style so a bad enum/value cannot partially apply other edits.
-        let filmKeys = Set(["scannerSource", "printRecipe", "paperProfile", "layerResponse", "couplerAmount", "couplerRadius", "interimageAmount", "layerCalibration", "filmSharpness", "filmWidthMM", "grainDistribution", "grainLayering", "emulsionMTF", "paperScatter", "paperWhite", "paperDensityOffset", "reciprocityAmount", "exposureSeconds", "halationBase", "halationRing", "printToner", "tonerAmount", "silverRetention", "developerTemperature", "developerActivity", "scannerProfile", "scannerIlluminant", "scanExposure", "scanContrast", "scanSaturation", "scanDensityCorrection", "scanFlare", "scanMidtoneWarmth", "scanHighlightWarmth", "printIlluminant", "viewIlluminant", "filmColorModel", "printExposure", "printExposureHighlights", "printExposureMidtones", "printExposureShadows", "deepShadowAmount", "printContrast", "developmentAmount", "developmentTime", "developmentDiffusion", "developmentAgitation", "grainMode", "grainSize", "grainClumping", "grainChroma",
+        let filmKeys = Set(["scannerSource", "printRecipe", "paperProfile", "layerResponse", "couplerAmount", "couplerRadius", "interimageAmount", "layerCalibration", "filmSharpness", "filmGrain", "filmWidthMM", "grainDistribution", "grainLayering", "emulsionMTF", "paperScatter", "paperWhite", "paperDensityOffset", "reciprocityAmount", "exposureSeconds", "halationBase", "halationRing", "printToner", "tonerAmount", "silverRetention", "developerTemperature", "developerActivity", "scannerProfile", "scannerIlluminant", "scanExposure", "scanContrast", "scanSaturation", "scanDensityCorrection", "scanFlare", "scanMidtoneWarmth", "scanHighlightWarmth", "printIlluminant", "viewIlluminant", "filmColorModel", "printExposure", "printExposureHighlights", "printExposureMidtones", "printExposureShadows", "deepShadowAmount", "printContrast", "developmentAmount", "developmentTime", "developmentDiffusion", "developmentAgitation", "grainMode", "grainSize", "grainClumping", "grainChroma",
                             "bloomAmount", "bloomRadius", "bloomThreshold",
                             "halationAmount", "halationRadius", "halationThreshold",
                             "monochromeFilter", "monochromeFilterStrength"]).union(PhotoDeveloperSettings.Control.allCases.map(\.rawValue))
@@ -536,6 +536,7 @@ extension PhotoStyleWebCoordinator {
                 case "interimageAmount": adjustment.filmEffects.interimageAmount = doubleValue(from: value)!
                 case "layerCalibration": adjustment.filmEffects.layerCalibration = doubleValue(from: value)!
                 case "filmSharpness": adjustment.filmEffects.filmSharpness = doubleValue(from: value)!
+                case "filmGrain": adjustment.filmEffects.filmGrain = doubleValue(from: value)!
                 case "filmWidthMM": adjustment.filmEffects.filmWidthMM = doubleValue(from: value)!
                 case "grainDistribution": adjustment.filmEffects.grainDistribution = doubleValue(from: value)!
                 case "grainLayering": adjustment.filmEffects.grainLayering = doubleValue(from: value)!

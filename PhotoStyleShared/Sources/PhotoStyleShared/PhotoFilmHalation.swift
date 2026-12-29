@@ -34,13 +34,18 @@ enum PhotoFilmHalation {
     """
     static let composite = PhotoGPUColorKernel.make("halationComposite", parameters: "__sample source, __sample captured, __sample bounced, "
         + "__sample zones, vec3 amounts, float absorption, float ring", body: compositeBody)
+    /// 三層顆粒獨立時，各色有自己的顆粒對比；返照仍共用亮度顆粒。
+    static let separatedBody = compositeBody.replacingOccurrences(of: "captured.rgb/absorption,grain)", with: "captured.rgb/absorption,min(grain*gain,vec3(1.0)))")
+    static let separatedComposite = PhotoGPUColorKernel.make("halationComposite", parameters: "__sample source, __sample captured, __sample bounced, "
+        + "__sample zones, vec3 amounts, float absorption, float ring, vec3 gain", body: separatedBody)
 
     /// 平坦場的平均吸收率，與 emulsionComposite 內的算式相同。
-    static func absorption(chroma: Double, clumping: Double) -> Double {
+    static func absorption(chroma: Double, clumping: Double, separation: Double = 0) -> Double {
         let mu = 1.2 * 2.598076211 * (0.25 * 0.25 + 0.25 * 0.35 + 0.35 * 0.35) / 3
         var exponent = 0.0, correction = 1.0
-        for depth in [0.25, 0.5, 1.35] {
-            let layer = mu * (exp(-(0.70 + (depth - 0.70) * chroma)) - 1), delta = layer * 0.25 * clumping
+        for (depth, own) in [(0.25, 0.0), (0.5, 0), (1.35, 2.1)] {
+            let mixed = 0.70 + (depth - 0.70) * chroma
+            let layer = mu * (exp(-(mixed + (own - mixed) * separation)) - 1), delta = layer * 0.25 * clumping
             exponent += layer
             correction *= 1 + delta * delta / 6 + pow(delta, 4) / 120
         }

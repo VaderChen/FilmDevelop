@@ -10,6 +10,7 @@ enum PhotoEmulsionField {
     struct Settings {
         var size, clumping, chroma, spread, layering, pitch: Double
         var seed: UInt32
+        var separation = 0.0
     }
     private struct Parameters {
         var origin: SIMD2<UInt32>, extent: SIMD2<UInt32>
@@ -17,6 +18,7 @@ enum PhotoEmulsionField {
         var height, size, clumping, chroma, spread, layering, pitch: Float
         var seed: UInt32
         var columns: UInt32
+        var separation: Float
     }
     private static let group = 16, cellLimit = 20, crystalLimit = 832
 
@@ -38,7 +40,8 @@ enum PhotoEmulsionField {
     static func pixels(_ image: CIImage, extent: CGRect, settings: Settings,
                        context: CIContext, tileEdge: Int?) -> MTLBuffer? {
         let bounds = extent.integral
-        guard let metal, let space = context.workingColorSpace, bounds.origin == .zero, !bounds.isEmpty, bounds.width <= 4096, bounds.height <= 4096, fits(settings) else { return nil }
+        guard let metal, let space = context.workingColorSpace, bounds.origin == .zero, !bounds.isEmpty, bounds.width <= 4096, bounds.height <= 4096, fits(settings),
+              let state = settings.separation > 0 ? (settings.layering > 0 ? separatedLayered : separated) : (settings.layering > 0 ? metal.layered : metal.single) else { return nil }
         let width = Int(bounds.width), height = Int(bounds.height), rowBytes = width * 16
         guard let output = metal.device.makeBuffer(length: rowBytes * height, options: .storageModeShared) else { return nil }
         let edge = tileEdge.map { max(group, $0 / group * group) } ?? max(width, height)
@@ -73,8 +76,8 @@ enum PhotoEmulsionField {
                         sourceOrigin: .init(Float(region.minX), Float(region.minY)),
                         height: Float(height), size: Float(settings.size), clumping: Float(settings.clumping), chroma: Float(settings.chroma),
                         spread: Float(settings.spread), layering: Float(settings.layering), pitch: Float(settings.pitch),
-                        seed: settings.seed, columns: UInt32(width))
-                    encoder.setComputePipelineState(settings.layering > 0 ? metal.layered : metal.single)
+                        seed: settings.seed, columns: UInt32(width), separation: Float(settings.separation))
+                    encoder.setComputePipelineState(state)
                     encoder.setTexture(texture, index: 0)
                     encoder.setBuffer(output, offset: 0, index: 0)
                     encoder.setBytes(&parameters, length: MemoryLayout<Parameters>.stride, index: 1)
@@ -103,31 +106,36 @@ enum PhotoEmulsionField {
     }
 
     private struct Resources: @unchecked Sendable {
-        let device: MTLDevice, queue: MTLCommandQueue, single, layered: MTLComputePipelineState
+        let device: MTLDevice, queue: MTLCommandQueue, library: MTLLibrary, single, layered: MTLComputePipelineState
     }
     private static let metal: Resources? = {
         guard let device = MTLCreateSystemDefaultDevice(), device.hasUnifiedMemory, device.supports32BitFloatFiltering, let queue = device.makeCommandQueue(),
               device.maxThreadgroupMemoryLength >= crystalLimit * 32 + cellLimit * cellLimit * 4 + 16,
               let library = try? device.makeLibrary(source: PhotoEmulsionExposureProcessor.crystalFunctions + code, options: nil) else { return nil }
-        func pipeline(_ layered: Bool) -> MTLComputePipelineState? {
-            let constants = MTLFunctionConstantValues(); var value = layered
-            constants.setConstantValue(&value, type: .bool, index: 0)
-            guard let function = try? library.makeFunction(name: "emulsionField", constantValues: constants),
-                  let state = try? device.makeComputePipelineState(function: function),
-                  state.maxTotalThreadsPerThreadgroup >= group * group else { return nil }
-            return state
-        }
-        guard let single = pipeline(false), let layered = pipeline(true) else { return nil }
-        return Resources(device: device, queue: queue, single: single, layered: layered)
+        guard let single = pipeline(library, layered: false), let layered = pipeline(library, layered: true) else { return nil }
+        return Resources(device: device, queue: queue, library: library, single: single, layered: layered)
     }()
+    private static func pipeline(_ library: MTLLibrary, layered: Bool, separated: Bool = false) -> MTLComputePipelineState? {
+        let constants = MTLFunctionConstantValues(); var layered = layered, separated = separated
+        constants.setConstantValue(&layered, type: .bool, index: 0)
+        constants.setConstantValue(&separated, type: .bool, index: 1)
+        guard let function = try? library.makeFunction(name: "emulsionField", constantValues: constants),
+              let state = try? library.device.makeComputePipelineState(function: function),
+              state.maxTotalThreadsPerThreadgroup >= group * group else { return nil }
+        return state
+    }
+    // 三層顆粒獨立的變體第一次使用時才建立。
+    private static let separated = metal.flatMap { pipeline($0.library, layered: false, separated: true) }
+    private static let separatedLayered = metal.flatMap { pipeline($0.library, layered: true, separated: true) }
     static var isAvailable: Bool { metal != nil }
 
     private static let code = """
     constant bool layered [[function_constant(0)]];
+    constant bool separated [[function_constant(1)]];
     constant uint cellLimit = \(cellLimit), crystalLimit = \(crystalLimit);
     struct Parameters {
         uint2 origin, extent; float2 sourceOrigin;
-        float height, size, clumping, chroma, spread, layering, pitch; uint seed, columns;
+        float height, size, clumping, chroma, spread, layering, pitch; uint seed, columns; float separation;
     };
     struct Crystal { float2 center; float radius, cs, sn; packed_float3 exposure; };
     float4 fetch(texture2d<float> source, constant Parameters &k, float2 p) {
@@ -159,6 +167,7 @@ enum PhotoEmulsionField {
         float widest=k.spread>0.0001f ? exp(k.spread)/sqrt(sinh(2*k.spread)/(2*k.spread)) : 1.0f;
         for(int layer=0;layer<3;++layer) {
             float2 crystalSize=layered ? sublayer(layer,incident,k.layering) : float2(1.0f);
+            if(separated) crystalSize.y=mix(crystalSize.y,1.0f,k.separation);
             float spacing=3.6f*k.size*crystalSize.x;
             uint layerSeed=k.seed ^ (0x243f6a88u+uint(layer)*0x9e3779b9u);
             // 晶體外接圓半徑的上限；超出此距離不可能命中。
@@ -212,6 +221,7 @@ enum PhotoEmulsionField {
             }
             float3 tau=mix(float3(0.70f),layer==0?float3(0.25f,0.5f,1.35f):
                 (layer==1?float3(0.5f,1.35f,0.25f):float3(1.35f,0.25f,0.5f)),k.chroma)*crystalSize.y;
+            if(separated) tau=separatedDepth(layer,k.chroma,k.separation)*crystalSize.y;
             throughput*=exp(-0.70f*hits);
             float4 divisor=max(hits,1.0f);
             remainingR-=min(remainingR,footprintR/divisor)*(1.0f-exp(-tau.r*hits));
@@ -223,7 +233,7 @@ enum PhotoEmulsionField {
         if(active) {
             float3 total=float3(0.0f); float opacity=0.0f;
             for(int s=0;s<4;++s) { total+=incident-float3(remainingR[s],remainingG[s],remainingB[s]); opacity+=1.0f-throughput[s]; }
-            if(layered) total*=sublayerGain(incident,k.chroma,k.layering);
+            if(layered) total*=separated ? separatedGain(incident,k.chroma,k.layering,k.separation) : sublayerGain(incident,k.chroma,k.layering);
             result=float4(total*(0.25f*original.a),opacity*(0.25f*original.a));
         }
         output[pixel.y*k.columns+pixel.x]=result;
