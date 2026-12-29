@@ -160,11 +160,13 @@ vec4 labColorAdjustment(vec4 source) {
     float y=dot(rgb,EW);if(y<=0)return source;
     float fy=labf(y),x=dot(rgb,vec3(.41239079926595934,.35758433938387796,.1804807884018343)),z=dot(rgb,vec3(.01933081871559185,.11919477979462599,.9505321522496607));
     vec2 ab=vec2(500*(labf(x/.9504559270516716)-fy),200*(fy-labf(z/1.0890577507598784)));
-    ab*=max(0,1+p[1])*max(0,1+p[0]*(1-smoothstep(0,100,length(ab))));
+    float gain=max(0,1+p[1])*max(0,1+p[0]*(1-smoothstep(0,100,length(ab))));
+    ab*=gain;
     vec3 result=labColorRGB(fy,ab);
-    float lower=min(0,min(rgb.r,min(rgb.g,rgb.b))),upper=max(1,max(rgb.r,max(rgb.g,rgb.b)));
-    if(min(result.r,min(result.g,result.b))<lower || max(result.r,max(result.g,result.b))>upper) {
-        float lo=0,hi=1;
+    // 由原色往外找邊界並保留餘裕，與 digital_math.hpp 同步。
+    float lower=min(0,min(rgb.r,min(rgb.g,rgb.b))),upper=max(1,max(rgb.r,max(rgb.g,rgb.b)))+.035;
+    if(gain>1 && (min(result.r,min(result.g,result.b))<lower || max(result.r,max(result.g,result.b))>upper)) {
+        float lo=1/gain,hi=1;
         for(int k=0;k<12;++k) {
             float mid=(lo+hi)*.5;vec3 q=labColorRGB(fy,ab*mid);
             if(min(q.r,min(q.g,q.b))>=lower && max(q.r,max(q.g,q.b))<=upper)lo=mid;else hi=mid;
@@ -217,7 +219,12 @@ bool digital(uint i) {
     } else if(work.op==43) result=vec4(px.rgb+p[0]*px.a,px.a);
     else if(work.op==44) {
         vec3 color=straight(px);float y=dot(color,EW),target=max(dot(straight(b[i]),EW),0);
-        result=vec4((y>1e-20?labLum(color,y,target/y):vec3(target))*px.a,px.a);
+        vec3 shifted=color+vec3(target-max(y,0)),restored=shifted;
+        if(y>1e-20) {
+            restored=labLum(color,y,target/y);
+            if(min(color.r,min(color.g,color.b))<0)restored=mix(shifted,restored,smoothstep(0.,.002,y));
+        }
+        result=vec4(restored*px.a,px.a);
     }
     else if(work.op==52) {
         vec3 rgb=mix(vec3(dot(px.rgb,vec3(.2125,.7154,.0721))),px.rgb,p[0]);

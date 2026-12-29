@@ -5,7 +5,7 @@ from pathlib import Path
 from swift_package_product import build_product
 root=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser();parser.add_argument('--check',action='store_true');args=parser.parse_args()
-sources=['PhotoStyleApp/PhotoStyleProcessor.swift','PhotoStyleShared/Sources/PhotoStyleShared/PhotoCameraProcessor.swift']
+sources=['PhotoStyleApp/PhotoStyleProcessor.swift','PhotoStyleShared/Sources/PhotoStyleShared/PhotoCameraProcessor.swift','PhotoStyleShared/Sources/PhotoStyleShared/PhotoImageEffectsProcessor.swift']
 output=root/'experiments/PhotoCoreCpp/data/digital-looks';manifest=output/'manifest.json'
 fingerprint={p:hashlib.sha256((root/p).read_bytes()).hexdigest() for p in sources}
 if args.check:
@@ -33,6 +33,13 @@ var casts: [[String: Any]] = []
 var spatial: [[String: Any]] = []
 var splitToneCurve=false
 var toneCurve: [String:Any] = [:]
+var toeCurve: ((CIImage)->CIImage)?
+typealias SharedEffects=PhotoImageEffectsProcessor // 別名避開下方的來源取代
+// 逐通道的趾部反差與色調曲線一樣，拆成獨立的輸出曲線，不烘焙進三維表。
+func recordToe(_ image:CIImage,contrast:Double,brightness:Double,toe:Double)->CIImage {
+ toeCurve={SharedEffects.toeContrast($0,contrast:contrast,brightness:brightness,toe:toe)}
+ return splitToneCurve ? image:toeCurve!(image)
+}
 extension CIImage {
  func recordCurve(_ name:String, parameters:[String:Any]) -> CIImage {
   if !splitToneCurve {return self.applyingFilter(name,parameters:parameters)}
@@ -55,7 +62,7 @@ enum Reference {
  let styleBaseImage = style == "japaneseBWStrong" ? correctedBaseImage.applyingFilter("CIPhotoEffectNoir") : correctedBaseImage.applyingFilter("CIColorControls",parameters:[kCIInputSaturationKey:0])
  let filtered:CIImage
 '''+look+'\n}\n'+functions+'\n}\n'
-code=code.replace('.applyingFilter("CIToneCurve"','.recordCurve("CIToneCurve"').replace('.applyingFilter("CIBloom"','.recordSpatial("CIBloom"').replace('.applyingFilter("CISharpenLuminance"','.recordSpatial("CISharpenLuminance"')
+code=code.replace('PhotoImageEffectsProcessor.toeContrast(','recordToe(').replace('.applyingFilter("CIToneCurve"','.recordCurve("CIToneCurve"').replace('.applyingFilter("CIBloom"','.recordSpatial("CIBloom"').replace('.applyingFilter("CISharpenLuminance"','.recordSpatial("CISharpenLuminance"')
 code+='''
 @main enum Export {
  static func main() throws {
@@ -73,12 +80,12 @@ code+='''
   let ids=["autoDetection","japaneseColor1","japaneseColor2","japaneseBWStrong","japaneseBWStandard","japaneseBWSoft","fujiProvia","fujiClassicChrome","fujiClassicNeg"]+PhotoCameraProfile.all.map(\\.id)
   let folder=URL(fileURLWithPath:CommandLine.arguments[1]);var styles:[[String:Any]]=[]
   for id in ids {
-   casts=[];spatial=[];splitToneCurve=false;toneCurve=[:]
+   casts=[];spatial=[];splitToneCurve=false;toneCurve=[:];toeCurve=nil
    var result:CIImage
    if let camera=PhotoCameraProfile.profile(id:id) {result=PhotoCameraProcessor.apply(to:input,profile:camera)}
    else {result=try Reference.look(id,input)}
    // 色調曲線在色彩混合之後執行；不可把夾限邊界一起烘焙進低解析三維表。
-   if !casts.isEmpty {
+   if !casts.isEmpty || toeCurve != nil {
     casts=[];spatial=[];splitToneCurve=true
     result=try Reference.look(id,input)
    }
@@ -184,7 +191,7 @@ code+='''
      }
     }
    }
-   if !toneCurve.isEmpty {
+   if !toneCurve.isEmpty || toeCurve != nil {
     let count=32769,w=257,h=129
     var ramp=[Float](repeating:1,count:w*h*4)
     for i in 0..<(w*h) {
@@ -194,7 +201,7 @@ code+='''
     }
     let field=CIImage(bitmapData:ramp.withUnsafeBytes{Data($0)},bytesPerRow:w*16,size:CGSize(width:w,height:h),format:.RGBAf,colorSpace:space)
     var curve=[Float](repeating:0,count:ramp.count)
-    context.render(field.applyingFilter("CIToneCurve",parameters:toneCurve),toBitmap:&curve,rowBytes:w*16,bounds:field.extent,format:.RGBAf,colorSpace:space)
+    context.render(toeCurve?(field) ?? field.applyingFilter("CIToneCurve",parameters:toneCurve),toBitmap:&curve,rowBytes:w*16,bounds:field.extent,format:.RGBAf,colorSpace:space)
     let file=id+".output.f32"
     try Array(curve.prefix(count*4)).withUnsafeBytes{try Data($0).write(to:folder.appendingPathComponent(file))}
     metadata["outputCurve"]=file

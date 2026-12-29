@@ -14,6 +14,21 @@ import (
 //go:embed plan.json
 var planTemplate []byte
 
+// PlanBaseline 只留下模型契約內的底片欄位，避免模型照抄契約以外的選用欄位。
+func PlanBaseline(effects any) any {
+	source, ok := effects.(map[string]any)
+	if !ok {
+		return effects
+	}
+	result := make(map[string]any, len(source))
+	for key, value := range source {
+		if _, optional := optionalFilmEffects[key]; !optional {
+			result[key] = value
+		}
+	}
+	return result
+}
+
 // MapPlan 驗證模型的完整 schema 6 輸出，並轉成共用 schema 12 配方。
 // 只接受完整物件，不用舊配方的寬鬆遷移規則補上模型遺漏的控制項。
 func (l *Library) MapPlan(text string, base contract.Recipe) (contract.Recipe, error) {
@@ -47,6 +62,9 @@ func (l *Library) MapPlan(text string, base contract.Recipe) (contract.Recipe, e
 	}
 	fullFilm := clone(sample["film_effects"].(object))
 	for k, v := range film {
+		if _, optional := optionalFilmEffects[k]; optional {
+			continue // 不在模型契約內；沿用底片原有的數值。
+		}
 		if k == "developer_chemistry" {
 			chem, ok := v.(object)
 			if !ok {

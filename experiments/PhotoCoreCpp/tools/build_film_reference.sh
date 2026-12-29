@@ -17,10 +17,10 @@ from pathlib import Path
 import sys
 root,out=map(Path,sys.argv[1:])
 s=(root/'PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmDevelopmentProcessor.swift').read_text()
-for anchor in ('        let one = CIImage(', '        let fullRatio = ratio.clampedToExtent()', '        guard let developed = composite.apply'):
+for anchor in ('        let stencilArguments: [Any]', '        let fullRatio = ratio.clampedToExtent()', '        guard let developed = composite.apply'):
     if s.count(anchor)!=1:
         raise RuntimeError('Swift 來源已改變，需重新確認診斷插入位置：'+anchor)
-s=s.replace('        let one = CIImage(', '        FilmReference.debugField(active,"field-active")\n        let one = CIImage(')
+s=s.replace('        let stencilArguments: [Any]', '        FilmReference.debugField(active,"field-active")\n        let stencilArguments: [Any]')
 s=s.replace('        let fullRatio = ratio.clampedToExtent()', '        FilmReference.debugField(salt,"field-salt")\n        FilmReference.debugField(ratio,"field-ratio")\n        let fullRatio = ratio.clampedToExtent()')
 s=s.replace('        guard let developed = composite.apply', '        FilmReference.debugField(fullRatio,"field-fullRatio")\n        guard let developed = composite.apply')
 (out/'PhotoFilmDevelopmentProcessor-reference.swift').write_text(s)

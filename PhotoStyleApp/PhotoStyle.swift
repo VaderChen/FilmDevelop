@@ -43,6 +43,13 @@ enum PhotoStyle: String, CaseIterable, Identifiable {
     case gr4Green = "gr4-green"
 
     case filmLomoPurple
+    case filmKodachrome64
+    case filmPro400H
+    case filmSuperia400
+    case filmTriX400
+    case filmAcros100
+    case filmPhoenix200
+    case filmAerochrome
 
     /// 精簡收藏入口；舊識別碼與配方保留，避免改變已儲存照片及自訂底片。
     var mergedInto: PhotoStyle? {
@@ -682,6 +689,7 @@ extension StyleAdjustment {
             adjustment.contrast = 0
             adjustment.hdrAmount = 0
             adjustment.grain = stock.defaultGrain
+            adjustment.intensity = stock.defaultStrength
             adjustment.highlightGrain = 0
             adjustment.midtoneGrain = 0
             adjustment.shadowGrain = 0

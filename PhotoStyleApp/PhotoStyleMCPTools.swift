@@ -31,6 +31,7 @@ enum PhotoStyleMCPTools {
         ranges["couplerAmount"] = 0...100
         ranges["couplerRadius"] = 0...1
         ranges["interimageAmount"] = 0...100
+        ranges["layerCalibration"] = 0...100
         ranges["filmWidthMM"] = 8...120
         ranges["grainDistribution"] = 0...100
         ranges["grainLayering"] = 0...100
@@ -96,6 +97,7 @@ enum PhotoStyleMCPTools {
             "couplerAmount": "模擬色層間的密度依賴顯影抑制；0 關閉，並非一般彩度。",
             "couplerRadius": "抑制劑影響鄰近區域的近似範圍，以畫面長邊百分比表示；需啟用色層抑制或層間效應。",
             "interimageAmount": "已顯影的色層抑制相鄰色層，提高色彩分離與邊緣反差；均勻灰階維持不變，0 關閉。",
+            "layerCalibration": "依 24 色卡的實測反射率修正各感光層的曝光，讓紅色不偏橘、膚色更準；中性灰不變，0 為校正前的色彩。",
             "filmWidthMM": "以毫米指定曝光片幅長邊；同樣輸出尺寸下，片幅越大，顆粒及光學散射尺度越小。",
             "grainDistribution": "增加大小晶體的分布寬度，並校正平均覆蓋面積；需啟用顆粒。",
             "grainLayering": "讓暗部由粗晶體、亮部由細晶體構成，平均亮度不變；0 為各階調粒徑相同，需啟用顆粒。",

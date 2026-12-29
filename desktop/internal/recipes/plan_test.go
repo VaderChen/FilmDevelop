@@ -34,6 +34,19 @@ func TestGeneratedPlanContract(t *testing.T) {
 			t.Fatal("接受無效或多份配方")
 		}
 	}
+	// 模型照抄契約以外的選用欄位時不視為錯誤，並沿用底片原有的數值。
+	p["film_effects"].(object)["layer_calibration"] = float64(7)
+	if result, err = l.MapPlan(encode(p), base); err != nil {
+		t.Fatal(err)
+	}
+	_ = json.Unmarshal(result.Adjustment, &fields)
+	if fields["filmEffects"].(object)["layer_calibration"] != float64(100) {
+		t.Fatal("AI 建議改動了契約以外的欄位", fields["filmEffects"].(object)["layer_calibration"])
+	}
+	if baseline := PlanBaseline(fields["filmEffects"]).(object); baseline["layer_calibration"] != nil || baseline["halation_base"] == nil {
+		t.Fatal("模型參考值應只含契約內的欄位")
+	}
+	delete(p["film_effects"].(object), "layer_calibration")
 	delete(p["editor_controls"].(object), "crop_rotation")
 	if _, err = l.MapPlan(encode(p), base); err == nil {
 		t.Fatal("接受不完整編輯控制")

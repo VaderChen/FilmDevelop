@@ -55,7 +55,7 @@ public enum PhotoFilmSpectralProcessor {
                      y:Double(PhotoFilmEffects.Illuminant.allCases.firstIndex(of:e.scannerIlluminant)!),
                      z:calibration.slope, w:pow(e.scanFlare / 100, 2) * 0.005),
             CIVector(x:0, y:1, z:deferScannerRendering ? 1 : e.scanSaturation/50, w:e.scanDensityCorrection/100),
-            CIVector(x:0, y:deferScannerRendering ? 0 : (e.scanMidtoneWarmth + warmth.x)/100, z:deferScannerRendering ? 0 : (e.scanHighlightWarmth + warmth.y)/100, w:0),
+            CIVector(x:0, y:deferScannerRendering ? 0 : (e.scanMidtoneWarmth + warmth.x)/100, z:deferScannerRendering ? 0 : (e.scanHighlightWarmth + warmth.y)/100, w:(e.layerCalibration ?? 0)/100),
             CIVector(x:style.x,y:style.y,z:style.z,w:style.w),
             vector(calibration.base), vector(calibration.middle), scanRows[0], scanRows[1], scanRows[2],
             CIVector(x:curves[0].x,y:curves[0].y,z:curves[0].z,w:curves[0].w),
@@ -147,6 +147,7 @@ public enum PhotoFilmSpectralProcessor {
         var tables = array("float3", "spScanner", PhotoFilmSpectralProfile.scanner.map(v3))
         tables += array("float3", "spScanRows", scanRows.map(v3))
         tables += array("float3", "spSensitivity", profiles.flatMap(\.sensitivity).map(v3))
+        tables += array("float3", "spCalibrated", profiles.flatMap(\.calibratedSensitivity).map(v3))
         tables += array("float3", "spNegativeDyes", profiles.flatMap(\.negativeDyes).map(v3))
         tables += array("float3", "spPrintSensitivity", profiles.flatMap(\.printSensitivity).map(v3))
         tables += array("float3", "spPrintDyes", profiles.flatMap(\.printDyes).map(v3))
@@ -155,7 +156,7 @@ public enum PhotoFilmSpectralProcessor {
         tables += array("float4", "spPaper", profiles.map { v4($0.printSlope, $0.printMaxDensity, $0.printBias, $0.retainedSilver) })
         tables += array("float", "spMiddleDensity", profiles.map { f($0.density(0)) })
         tables += array("float", "spScanChroma", profiles.map { f($0.scannerChroma) })
-        tables += array("float4", "spMode", profiles.map { v4($0.monochrome ? 1 : 0, $0.reversal ? 1 : 0, $0.reversalShift, 0) })
+        tables += array("float4", "spMode", profiles.map { v4($0.monochrome ? 1 : 0, $0.reversal ? 1 : 0, $0.reversalShift, Double(PhotoFilmLayerMapping($0.stock).rawValue)) })
         tables += array("float3", "spGain", profiles.map { v3($0.layerGain) })
         tables += array("float3", "spEV", profiles.map { v3($0.layerEV) })
         tables += array("float3", "spPrintReference", profiles.map { v3($0.referencePrintExposure) })
@@ -252,17 +253,13 @@ public enum PhotoFilmSpectralProcessor {
             float3 h = float3(0.0), norm = float3(0.0);
             for (int k = 0; k < 13; ++k) {
                 float transmission = mode.x > 0.5 ? mix(1.0, spFilters[filterBase + k], controls.z) : 1.0;
-                float3 sensitivity = spSensitivity[base + k] * transmission;
+                float3 sensitivity = mix(spSensitivity[base + k], spCalibrated[base + k], scanLook.w) * transmission;
                 float radiance = k < 3 ? bands0[k] : (k < 6 ? bands1[k-3] : (k < 9 ? bands2[k-6] : (k < 12 ? bands3[k-9] : bands4.x)));
                 h += radiance * sensitivity;
                 norm += sensitivity;
             }
             h /= norm;
-            if (stock == \(PhotoFilmStock.allCases.firstIndex(of: .filmLomoPurple)!)) {
-                float dominance=(rgb.r-max(rgb.g,rgb.b))/max(1e-7f,rgb.r);
-                float preserve=smoothstep(0.15f,0.65f,dominance);
-                h=mix(float3(0.45f*h.r+0.55f*h.g,h.b,h.g),h,preserve);
-            }
+            \(PhotoFilmLayerMapping.metal)
             float3 ev = log2(max(h, float3(1.0e-7)) / 0.18) * spGain[stock] + spEV[stock];
             ev -= reciprocity;
             float3 density = float3(spDensity(ev + mode.z,layerR).r,

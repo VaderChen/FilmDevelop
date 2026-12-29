@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/VaderChen/FilmDevelop/internal/contract"
+	"github.com/VaderChen/FilmDevelop/internal/recipes"
 )
 
 var aiComputationItems = []string{"場景、主體與整體亮度分析", "亮部／中調／暗部調整參數", "單張局部動態範圍壓縮曲線", "風格比例與背景模糊", "膚色、美白與磨皮", "降噪、顆粒與暗角", "套用參數並產生預覽"}
@@ -124,7 +125,7 @@ func (a *App) applyAIWith(promptOverride, languageOverride string) error {
 			if custom {
 				user += "The customized target REPLACES aesthetic defaults. Preserve every explicitly requested numeric value, zone and disabled effect. Other/rest/其餘 refers only to unspecified controls. Never reintroduce grain, fade, warmth or glow against the request.\n"
 			} else {
-				baseline, _ := json.Marshal(recipeFields(a.defaults[style])["filmEffects"])
+				baseline, _ := json.Marshal(recipes.PlanBaseline(recipeFields(a.defaults[style])["filmEffects"]))
 				user += fmt.Sprintf("Suggested starting ranges: %s\nSelected film texture baseline: grain=%v, film_effects=%s. Correct the photograph's exposure independently of this baseline. Inspect faces and subjects separately from bright backgrounds; use global exposure for the main correction and zones only for remaining problems. Do not brighten an intentionally dark scene or compound several corrections for the same shadow deficit.\n", defaultPrompts.Styles[style].Guidance, recipeFields(a.defaults[style])["grain"], baseline)
 			}
 			user += "Return one complete executable schema 6 JSON object. Recheck all explicit numbers before answering."

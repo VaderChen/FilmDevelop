@@ -44,6 +44,8 @@ enum PhotoStyleAdjustmentMapper {
         adjustment.imageScoped = true
         adjustment.sourceToneZones = plan.toneZones
         adjustment.filmEffects = plan.filmEffects.clamped()
+        // 選用欄位不在模型契約內；沿用底片原有的數值。
+        adjustment.filmEffects.keepOptionalEffects(from: baseAdjustment.filmEffects)
         // Archived v1–v3 plans describe physical paper exposure. Live v4 plans
         // and editor/MCP values all describe positive = brighter compensation.
         if plan.schemaVersion < 4, let stock = style.filmStock, stock.family != "reversal" {

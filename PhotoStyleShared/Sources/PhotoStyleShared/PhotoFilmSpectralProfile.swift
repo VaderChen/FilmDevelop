@@ -2,7 +2,8 @@ import Foundation
 import simd
 
 /// Original artistic profiles, NOT manufacturer measurements or CIE observer
-/// data. The fixed 13-band visible-light model cannot recover infrared or the
+/// data. Stocks listed in PhotoFilmSensitivityData use spectral sensitivities read
+/// from published charts; their curves and dyes remain artistic. The fixed 13-band visible-light model cannot recover infrared or the
 /// original spectrum from RGB. All construction/calibration uses Double.
 /// Runtime projection uses these constants as Metal float, without an 8-bit LUT.
 struct PhotoFilmSpectralProfile: Sendable {
@@ -26,6 +27,8 @@ struct PhotoFilmSpectralProfile: Sendable {
     var layerGain = SIMD3<Double>(repeating: 1)
     var layerEV = SIMD3<Double>(repeating: 0)
     var sensitivity: [SIMD3<Double>] = []
+    /// 套用感光層校正後的感度；layerCalibration 在兩者之間內插，未使用時只讀 sensitivity。
+    var calibratedSensitivity: [SIMD3<Double>] = []
     var negativeDyes: [SIMD3<Double>] = []
     var printSensitivity: [SIMD3<Double>] = []
     var printDyes: [SIMD3<Double>] = []
@@ -131,6 +134,10 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmLomoPurple:
             toe = -6.8; shoulder = 4.1; printSlope = 1.10; bend = 1.2
             dyeWidth = 0.90; sensitivityWidth = 0.95
+        case .filmKodachrome64: dyeWidth = 0.92
+        case .filmAerochrome: dyeWidth = 0.90
+        case .filmPro400H, .filmSuperia400, .filmPhoenix200, .filmTriX400, .filmAcros100:
+            break
         }
         scannerChroma = 1 / (dyeWidth * dyeWidth)
         // Kodak 2018 原廠比較圖：Portra 160 < 400 < 800 < Ektar 彩度。
@@ -204,17 +211,55 @@ struct PhotoFilmSpectralProfile: Sendable {
             // Preserve its intentionally soft curve; stock-specific coarse grain
             // already differentiates it from HP5/FP4 without sacrificing white.
             break
+        case .filmKodachrome64:
+            reversal = true; toe = -5.2; shoulder = 1.7; bend = 1.35; maxDensity = 3.6
+            layerGain = .init(1.02, 1, 1.01)
+        case .filmPro400H:
+            toe = -8.2; shoulder = 5.4; bend = 0.85; printSlope = 0.86; scannerChroma = 0.92
+            layerEV = .init(-0.05, 0.05, 0.05); layerGain = .init(1.05, 1, 0.99)
+        case .filmSuperia400:
+            toe = -6.9; shoulder = 4.4; bend = 1.15; printSlope = 1.14; scannerChroma = 1.16
+            layerEV = .init(-0.05, 0.07, -0.05); layerGain = .init(1.07, 1, 1.03)
+        // 兩款黑白片的三層權重由原廠光譜感度圖求得：以 24 色卡的真實曝光為目標，平均誤差約 0.05～0.07 級。
+        case .filmTriX400:
+            toe = -7.0; shoulder = 4.4; bend = 1.2; printSlope = 1.34
+            monoWeights = .init(0.19, 0.31, 0.50)
+        case .filmAcros100:
+            toe = -8.0; shoulder = 7.0; bend = 1.5; printSlope = 1.06
+            monoWeights = .init(0.24, 0.33, 0.43)
+        case .filmPhoenix200:
+            toe = -3.8; shoulder = 2.8; bend = 1.4; maxDensity = 2.1; printSlope = 1.40; scannerChroma = 1.28
+            layerEV = .init(0.06, 0, -0.06); layerGain = .init(1.10, 1, 0.94)
+        case .filmAerochrome:
+            reversal = true; toe = -4.2; shoulder = 1.5; bend = 1.4; maxDensity = 3.4
         case .filmCrossProcess, .filmGold200, .filmCineStill800T, .filmPolaroidSX70:
             break
         }
 
-        sensitivity = Self.normalizeChannels(Self.wavelengths.map { lambda in
-            SIMD3<Double>(Self.gaussian(lambda, 625, 30 * sensitivityWidth),
-                          Self.gaussian(lambda, 540, 27 * sensitivityWidth),
-                          Self.gaussian(lambda, 450, 26 * sensitivityWidth))
-        })
-        if monochrome {
-            sensitivity = sensitivity.map { .init(repeating: simd_dot($0, monoWeights)) }
+        let measured = PhotoFilmSensitivityData.measured(stock)
+        let layers = measured.map { data in data.red.indices.map { SIMD3(data.red[$0], data.green[$0], data.blue[$0]) } }
+            ?? Self.normalizeChannels(Self.wavelengths.map { lambda in
+                SIMD3<Double>(Self.gaussian(lambda, 625, 30 * sensitivityWidth),
+                              Self.gaussian(lambda, 540, 27 * sensitivityWidth),
+                              Self.gaussian(lambda, 450, 26 * sensitivityWidth))
+            })
+        let correction = measured?.calibration ?? PhotoFilmSensitivityData.genericCalibration
+        let mono = monochrome
+        func finished(_ bands: [SIMD3<Double>]) -> [SIMD3<Double>] {
+            if mono { return bands.map { .init(repeating: simd_dot($0, monoWeights)) } }
+            return measured.map { Self.normalizeChannels($0.inhibited(bands)) } ?? bands
+        }
+        sensitivity = finished(layers)
+        let corrected = finished(layers.map { layer in SIMD3((0..<3).map { simd_dot(correction[$0], layer) }) })
+        if stock == .filmInfrared400 {
+            // 以可見光模擬的紅外意象，沒有可供校正的感光資料。
+            calibratedSensitivity = sensitivity
+        } else if mono {
+            // 單一乳劑沒有層間抑制，感度不會是負值；正色片在紅色端需要下限，否則加上紅濾鏡後總感度會歸零。
+            let bands = PhotoFilmSensitivityData.monochrome(stock)?.map { SIMD3<Double>(repeating: $0) } ?? corrected
+            calibratedSensitivity = Self.normalizeChannels(zip(bands, sensitivity).map { simd_max($0, $1 * 0.1) })
+        } else {
+            calibratedSensitivity = corrected
         }
         negativeDyes = Self.wavelengths.map { lambda in
             Self.normalizedDyes(lambda, centers: .init(635 + dyeShift, 540, 445 - dyeShift),
@@ -326,23 +371,16 @@ struct PhotoFilmSpectralProfile: Sendable {
         let rgb = SIMD3<Double>((0..<3).map { input[$0].isFinite ? min(65536, max(0, input[$0])) : 0 })
         let filterAmount = monochrome ? effects.monochromeFilterStrength / 100 * (strength.isFinite ? min(1, max(0, strength)) : 0) : 0
         let radiance = PhotoFilmSpectralReconstruction.spectrum(rgb)
+        let calibration = (effects.layerCalibration ?? 0) / 100
         var h = SIMD3<Double>.zero, norm = SIMD3<Double>.zero
         for i in Self.wavelengths.indices {
             let filter = 1 + filterAmount * (Self.filterTransmission(effects.monochromeFilter, wavelength: Self.wavelengths[i]) - 1)
-            let sensor = sensitivity[i] * filter
+            let sensor = (sensitivity[i] + (calibratedSensitivity[i] - sensitivity[i]) * calibration) * filter
             h += sensor * radiance[i]
             norm += sensor
         }
         h /= norm
-        if stock == .filmLomoPurple {
-            // 原廠描述保留紅色；在顯影前連續混合正常與轉色感光量。
-            // 這是 RGB 藝術近似，不是原廠光譜量測。
-            let dominance = (rgb.x - max(rgb.y, rgb.z)) / max(1e-7, rgb.x)
-            let t = min(1, max(0, (dominance - 0.15) / 0.5))
-            let preserve = t * t * (3 - 2 * t)
-            let shifted = SIMD3<Double>(0.45 * h.x + 0.55 * h.y, h.z, h.y)
-            h = shifted * (1 - preserve) + h * preserve
-        }
+        h = PhotoFilmLayerMapping(stock).apply(h, rgb: rgb)
         let curves = PhotoFilmMaterialProcessor.layerCurves(self, amount: effects.layerResponse)
         let loss = PhotoFilmMaterialProcessor.reciprocityLoss(self, effects: effects)
         let paper = PhotoFilmMaterialProcessor.paper(self, effects: effects)

@@ -8,7 +8,7 @@ FilmDevelop 的[原始碼公開・禁止商業販售授權](LICENSE.md) 適用�
 | stable-diffusion.cpp | MIT | [隨附 LICENSE](aiTest/ThirdParty/stable-diffusion.cpp/LICENSE)；[上游](https://github.com/leejet/stable-diffusion.cpp) |
 | MoltenVK | Apache-2.0 | macOS Vulkan 後端；建置時將完整授權加入 App 的 `PhotoCompute/Licenses/MoltenVK.txt` |
 | nlohmann/json | MIT | [隨附 LICENSE](experiments/PhotoCoreCpp/third_party/nlohmann/LICENSE)；App 另附 `PhotoCompute/Licenses/nlohmann-json.txt` |
-| LibRaw 0.22.2 | CDDL-1.0（上游另提供 LGPL-2.1 選項） | [上游固定版本](https://github.com/LibRaw/LibRaw/tree/0.22.2)；建置時附上 COPYRIGHT、LICENSE.CDDL、LICENSE.LGPL 及來源網址至 App 的 RAWLicenses |
+| LibRaw 0.22.2 | CDDL-1.0（上游另提供 LGPL-2.1 選項） | [上游固定版本](https://github.com/LibRaw/LibRaw/tree/0.22.2)；建置時附上 COPYRIGHT、LICENSE.CDDL、LICENSE.LGPL 及來源網址至 App 的 RAWLicenses。新機型資料與 Nikon HE／HE* 解碼器（Copyright 2024 Alexey Danilchenko、2024-2026 Alex Tutubalin, LibRaw LLC）移植自 0.23 開發版 202611，授權相同；所有修改以修補檔隨附 |
 | zlib 1.3.2 | zlib License | [固定來源](https://zlib.net/fossils/zlib-1.3.2.tar.gz)，RAW 後端靜態連結；授權與 SHA-256 隨 RAWLicenses／Windows Licenses/RAW 附上 |
 | libjpeg-turbo 3.1.4.1 | IJG、BSD-3-Clause | [上游版本](https://github.com/libjpeg-turbo/libjpeg-turbo/releases/tag/3.1.4.1)，支援有損 JPEG DNG；隨附 LICENSE.md、README.ijg。本軟體部分基於 Independent JPEG Group 的工作。 |
 | X3F tools（LibRaw 0.22.2 隨附） | BSD-3-Clause | 來源為 LibRaw 的 `src/x3f/x3f_utils_patched.cpp`；完整授權另存 `X3F-LICENSE.txt` 隨原生 RAW 模組附上 |

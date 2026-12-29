@@ -46,7 +46,9 @@ subprocess.run(['cmake','-S',str(root/'engine/cpp'),'-B',str(root/'build/engine-
 subprocess.run(['cmake','--build',str(root/'build/engine-contract-macos')],check=True,stdout=subprocess.DEVNULL)
 fixture=run/'recipe-fixture.json';fixture.write_text(json.dumps(recipes['filmPortra400']))
 response=subprocess.check_output([str(cli),'-native','-engine',str(root/'build/engine-contract-macos/filmdevelop-contract-smoke'),'-method','normalizeRecipe','-request',str(fixture)],text=True)
-assert json.loads(response)==recipes['filmPortra400']
+# 選用欄位寫成 null 與省略同義；C++ 一律輸出 null，Go 則省略。
+drop_null=lambda recipe:{k:v for k,v in recipe.items() if v is not None}
+assert drop_null(json.loads(response))==drop_null(recipes['filmPortra400'])
 results.append({'case':'實際配方 Go／C++ 契約往返','passed':True})
 
 # 非對稱、非正方形來源可暴露方向、裁切及通道錯誤。

@@ -16,10 +16,11 @@ inline V lab_color(V rgb,double vibrance,double saturation) {
     double gain=std::max(0.,1+saturation)*std::max(0.,1+vibrance*muted);
     double a=lab[1]*gain,b=lab[2]*gain;
     auto result=lab_color_rgb(fy,a,b);
-    double lower=std::min({0.,rgb.x,rgb.y,rgb.z}),upper=std::max({1.,rgb.x,rgb.y,rgb.z});
+    // 由原色往外找邊界並保留餘裕，理由見 PhotoLabAdjustmentProcessor.swift。
+    double lower=std::min({0.,rgb.x,rgb.y,rgb.z}),upper=std::max({1.,rgb.x,rgb.y,rgb.z})+.035;
     auto fits=[&](V v){return std::min({v.x,v.y,v.z})>=lower && std::max({v.x,v.y,v.z})<=upper;};
-    if(!fits(result)) {
-        double lo=0,hi=1;
+    if(gain>1 && !fits(result)) {
+        double lo=1/gain,hi=1;
         for(int i=0;i<12;++i){double mid=(lo+hi)*.5;if(fits(lab_color_rgb(fy,a*mid,b*mid)))lo=mid;else hi=mid;}
         result=lab_color_rgb(fy,a*lo,b*lo);
     }

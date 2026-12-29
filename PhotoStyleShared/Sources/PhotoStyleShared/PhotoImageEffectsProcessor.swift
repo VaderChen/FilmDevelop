@@ -21,6 +21,27 @@ public enum PhotoImageEffectsProcessor {
         ])
     }
 
+    // CIColorControls 在線性光以 0.5 為軸調整反差，暗部會整段變成負值。
+    // 位移改為由零逐漸加入：中間調以上相同，黑位附近保留階調且單調。
+    private static let toeContrastKernel = PhotoGPUColorKernel.make("toeContrast",
+        parameters: "__sample source, float contrast, float offset, float toe", body: """
+        if(source.a<=0.0) return vec4(0.0);
+        vec3 rgb=source.rgb/source.a;
+        vec3 above=contrast*rgb-offset*(vec3(1.0)-exp(-max(rgb,vec3(0.0))/toe));
+        vec3 below=rgb*(contrast-offset/toe);
+        return vec4(mix(below,above,step(vec3(0.0),rgb))*source.a,source.a);
+        """)
+
+    /// 線性光反差。toe 為暗部過渡的寬度，需大於 offset / contrast 才會單調。
+    public static func toeContrast(_ image: CIImage, contrast: Double, brightness: Double, toe: Double) -> CIImage {
+        let offset = 0.5 * (contrast - 1) - brightness
+        guard offset > 0, toe > offset / contrast, let toeContrastKernel,
+              let output = toeContrastKernel.apply(extent: image.extent, arguments: [image, contrast, offset, toe]) else {
+            return colorControls(image, brightness: brightness, contrast: contrast)
+        }
+        return output
+    }
+
     public static func monochrome(_ image: CIImage, profile: PhotoMonochromeProfile) -> CIImage {
         switch profile {
         case .noir:

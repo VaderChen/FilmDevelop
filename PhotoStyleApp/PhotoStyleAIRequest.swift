@@ -77,7 +77,7 @@ enum PhotoStyleAIRequest {
         }
         let filmBaseline: String
         if let stock = style.filmStock,
-           let data = try? JSONEncoder().encode(stock.defaultEffects),
+           let data = try? JSONEncoder().encode(stock.defaultEffects.withoutOptionalEffects),
            let effects = String(data: data, encoding: .utf8) {
             filmBaseline = "This selected film explicitly requests post_processing.grain = \(stock.defaultGrain) and film_effects = \(effects). These baseline values describe film texture and printing, NOT the photograph's exposure correction: the density kernel itself does not supply grain. Keep all tonal-zone grain at zero unless needed; it adds to the global baseline. Use editor_controls.exposure and tone_zones to correct the photograph independently of these film defaults. Do not copy neutral film exposure into every image correction."
         } else {

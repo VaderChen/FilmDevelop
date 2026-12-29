@@ -36,7 +36,7 @@ session = subprocess.Popen([str(worker),'--preview-session'], stdin=subprocess.P
 signal.alarm(240)
 results=[]
 try:
-    for name in ['cold','tone-brightness','tone-color','tone-hdr','tone-vignette','prefix-white-balance','prefix-grain','prefix-default','low-strength','low-strength-tone','monochrome','monochrome-tone','exposure','live','settled-again','live-again','crop','crop-rotation',
+    for name in ['cold','tone-brightness','tone-color','tone-hdr','tone-vignette','prefix-white-balance','prefix-default','prefix-grain','low-strength','low-strength-tone','monochrome','monochrome-tone','exposure','live','settled-again','live-again','crop','crop-rotation',
                  'crop-exposure','crop-exposure-warm','crop-policy','crop-backend','crop-full',
                  'crop-repair','crop-repair-warm','crop-repair-changed',
                  'mask','mask-warm','crop-saved-mask','crop-saved-mask-warm','crop-saved-mask-changed',
@@ -105,7 +105,7 @@ try:
         if name in ('cold','prefix-white-balance','prefix-grain','monochrome','exposure','live','crop-policy','crop-backend','crop-full','crop-repair','crop-repair-changed','crop-saved-mask-changed','same-path-changed','lens-setting'):
             assert timing['stageCacheHits'] == 0, (name,timing)
         if name=='low-strength-tone': assert timing['stageCacheHits'] == 2, (name,timing)
-        # 改回預設配方時，底片成像前的快取點仍在，不必重算。
+        # 只改一項就改回預設時，先前的快取點仍在，不必重算；快取最多 4 份，連改兩項後會被擠掉。
         if name=='prefix-default': assert timing['stageCacheHits'] == 1, (name,timing)
         if name=='exposure': assert timing['comparisonCacheHit']
         # 拖曳用的小圖在開啟照片時一併備妥。

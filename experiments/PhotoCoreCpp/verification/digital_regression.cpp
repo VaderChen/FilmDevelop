@@ -81,9 +81,17 @@ int main() {try {
     for(double vibrance:{-1.,0.,1.})for(double saturation:{-1.,0.,1.}) {
         auto output=lab_color(color,vibrance,saturation);
         require(std::abs(dot(output,exact_w)-dot(color,exact_w))<1e-8,"Lab 色彩調整改變亮度");
-        for(int c=0;c<3;++c)require(output[c]>=std::min({0.,color.x,color.y,color.z})-1e-8 && output[c]<=std::max({1.,color.x,color.y,color.z})+1e-8,"Lab 色域約束失效");
+        for(int c=0;c<3;++c)require(output[c]>=std::min({0.,color.x,color.y,color.z})-1e-8 && output[c]<=std::max({1.,color.x,color.y,color.z})+.035+1e-8,"Lab 色域約束失效");
         if(saturation==-1)require(std::abs(output.x-output.y)<1e-8 && std::abs(output.y-output.z)<1e-8,"去飽和未成為中性色");
         ++colorCases;
+    }
+    // 鮮黃與鮮青相差一階時，成品不可有一方退回灰色（曾出現孤立亮點）。
+    auto decode=[](double x){x/=255;return x<=.04045?x/12.92:std::pow((x+.055)/1.055,2.4);};
+    auto encode=[](double x){x=std::clamp(x,0.,1.);return 255*(x<=.0031308?12.92*x:1.055*std::pow(x,1/2.4)-.055);};
+    for(double saturation:{-.4,-.1,.1})for(int major=200;major<256;++major)for(int minor=0;minor<120;++minor)for(int swapped=0;swapped<2;++swapped) {
+        auto adjusted=[&](int blue){V color(decode(swapped?blue:major),1,decode(swapped?major:blue));return lab_color(color,0,saturation);};
+        const V a=adjusted(minor),b=adjusted(minor+1);
+        for(int c=0;c<3;++c)require(std::abs(encode(a[c])-encode(b[c]))<8,"提高飽和度後相鄰顏色跳階");
     }
     for(double contrast:{-1.,0.,1.})for(double highlights:{-1.,0.,1.})for(double shadows:{-1.,0.,1.}) {
         double previous=-1e9;

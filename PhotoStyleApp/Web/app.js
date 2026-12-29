@@ -521,6 +521,7 @@
       couplerAmount: 0,
       couplerRadius: 0.1,
       interimageAmount: 0,
+      layerCalibration: 0,
       filmWidthMM: 36,
       grainDistribution: 0,
       grainLayering: 0,
@@ -1642,6 +1643,7 @@
     sections.push(renderRange(L.text("乳劑解析力衰減"), "emulsionMTF", value("emulsionMTF", 0), 0, 100, 1, "", L.text("模擬片種與色層的光學細節衰減；0 保留原始解析力。"), false));
     sections.push('</div><div class="film-section">');
     sections.push(renderRange(L.text("色層感光差異"), "layerResponse", value("layerResponse", 0), 0, 100, 1, "", L.text("各感色層使用獨立暗部、斜率與高光曲線；0 保留原曲線。"), !filmStock || monochrome));
+    sections.push(renderRange(L.text("感光層校正"), "layerCalibration", value("layerCalibration", 0), 0, 100, 1, "", L.text("依 24 色卡的實測反射率修正各感光層的曝光，讓紅色不偏橘、膚色更準；中性灰不變，0 為校正前的色彩。"), !filmStock || selected.id === "filmInfrared400"));
     sections.push(renderRange(L.text("色層抑制"), "couplerAmount", value("couplerAmount", 0), 0, 100, 1, "", L.text("模擬色層間的密度依賴顯影抑制；0 關閉，並非一般彩度。"), !filmStock));
     sections.push(renderRange(L.text("層間效應"), "interimageAmount", value("interimageAmount", 0), 0, 100, 1, "", L.text("已顯影的色層抑制相鄰色層，提高色彩分離與邊緣反差；均勻灰階維持不變，0 關閉。"), !filmStock || monochrome));
     sections.push(renderRange(L.text("抑制擴散範圍"), "couplerRadius", value("couplerRadius", 0.1), 0, 1, 0.01, "%", L.text("抑制劑影響鄰近區域的範圍，以畫面長邊百分比表示；需啟用色層抑制或層間效應。"), !filmStock));
@@ -2776,7 +2778,7 @@
         var defaults = state.adjustmentDefaults || {};
         var key = row.dataset.resetAdjustment;
         // 選用欄位不寫入配方，宿主的預設值因此沒有它們。
-        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, halationRing: 0, tonerAmount: 100 }[key] : defaults[key];
+        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, halationRing: 0, tonerAmount: 100 }[key] : defaults[key];
         if (key === 'vignetteBalance') value = vignetteBalance(defaults);
         var plan = /^(highlight|midtone|shadow)Plan(.+)$/.exec(key);
         if (plan) {

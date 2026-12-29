@@ -393,23 +393,24 @@
     },
     {
       "affine": [
-        1.2169208526611328,
-        -0.14092087745666504,
-        -0.013833988457918167,
-        -0.039953041821718216,
-        -0.03582891449332237,
-        1.1476444005966187,
-        -0.012130554765462875,
-        -0.04136430099606514,
-        -0.03693477436900139,
-        -0.12507741153240204,
-        1.2522467374801636,
-        -0.04100882634520531
+        1.1164411306381226,
+        -0.12928518652915955,
+        -0.012691731564700603,
+        0,
+        -0.03287056088447571,
+        1.052884817123413,
+        -0.011128947138786316,
+        0,
+        -0.03388511389493942,
+        -0.11474990099668503,
+        1.1488500833511353,
+        0
       ],
       "casts": [],
       "dimension": 65,
       "file": "fujiProvia.rgba32f",
       "id": "fujiProvia",
+      "outputCurve": "fujiProvia.output.f32",
       "spatial": [
         {
           "filter": "CISharpenLuminance",
@@ -433,7 +434,8 @@
           }
         }
       ],
-      "sha256": "378c366db708057250c35f298b9c9b64936e5e348573f65ccdb67723c44b54a9"
+      "sha256": "3ebbc68ccf1a7b03ae4ea7939d6eb40b76115d0593a9f34310fc7d4993efb2db",
+      "outputCurveSHA256": "e3356f14c399c2f0b3f0b1d2a03dd9e39263b4e3e4fa3426e23fcc71c6d38e98"
     },
     {
       "axis": [
@@ -911,7 +913,8 @@
     }
   ],
   "sources": {
-    "PhotoStyleApp/PhotoStyleProcessor.swift": "ebf804e4851b8c7a753cdef46e6c1f746c9a290e707f504a15e085f067716ec7",
-    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoCameraProcessor.swift": "0488a90519168ceb12e9cd924b04c9ebc45457993dbd9a96e9cef5d56d4c45e3"
+    "PhotoStyleApp/PhotoStyleProcessor.swift": "94e0336bfd88fbdceb60dfbd8004a6f42244d173440624ce207026c95f19e859",
+    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoCameraProcessor.swift": "0488a90519168ceb12e9cd924b04c9ebc45457993dbd9a96e9cef5d56d4c45e3",
+    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoImageEffectsProcessor.swift": "cb251a8c821ed752c3cf5be94bc8e275cc7587c319ad322edfe1fe1264e678bc"
   }
 }

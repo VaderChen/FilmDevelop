@@ -192,6 +192,8 @@ Database::Database(const std::string &folder) {
         p.ev = vec(j.at("ev"));
         p.reference = vec(j.at("referencePrintExposure"));
         p.sensitivity = v13(j.at("sensitivity"));
+        p.calibrated = v13(j.at("calibratedSensitivity"));
+        p.mapping = j.at("layerMapping");
         p.negative = v13(j.at("negativeDyes"));
         p.print_sensitivity = v13(j.at("printSensitivity"));
         p.print_dyes = v13(j.at("printDyes"));

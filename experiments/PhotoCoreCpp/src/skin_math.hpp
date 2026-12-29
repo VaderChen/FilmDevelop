@@ -147,7 +147,7 @@ inline V skin_luminance(V color,double targetY) {
     auto lab=rgb_to_lab({color.x,color.y,color.z});
     const double fy=targetY>216./24389?std::cbrt(targetY):(24389./27*targetY+16)/116;
     auto result=lab_color_rgb(fy,lab[1],lab[2]);
-    const double lower=std::min({0.,color.x,color.y,color.z}),upper=std::max({1.,color.x,color.y,color.z});
+    const double lower=std::min({0.,color.x,color.y,color.z}),upper=std::max({1.,color.x,color.y,color.z})+.035;
     auto fits=[&](V value){return std::min({value.x,value.y,value.z})>=lower && std::max({value.x,value.y,value.z})<=upper;};
     if(!fits(result)) {
         double lo=0,hi=1;

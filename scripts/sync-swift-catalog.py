@@ -59,14 +59,32 @@ for raw in reference:
     prompts['styles'][style['id']] = prompt
     chemistry = style['adjustment']['filmEffects']['developer_chemistry']
     migration['developerDefaults'][style['id']] = chemistry
-    if style['id'] not in old:
+    # 隱藏的相容配方另存擷取資料；一般底片由 --check 與 Swift 直接比對。
+    if style['id'] not in old and style.get('isHiddenFromCatalog'):
         fixture = ROOT/'desktop/internal/recipes/testdata'/f"swift-{style['id']}.json"
         if not args.check:
             fixture.write_text(json.dumps(style,ensure_ascii=False,indent=2)+'\n')
 catalog['styles'] = styles
+known = {style['id'] for style in styles}
+for table in (prompts['styles'], migration['developerDefaults']):
+    for name in set(table) - known:
+        del table[name]
+
+def keep_order(value, before):
+    """沿用檔案原有的欄位順序，差異只顯示真正改變的內容。"""
+    if isinstance(value, dict) and isinstance(before, dict):
+        keys = [k for k in before if k in value] + [k for k in value if k not in before]
+        return {k: keep_order(value[k], before.get(k)) for k in keys}
+    if isinstance(value, list) and isinstance(before, list) and value and isinstance(value[0], dict) and 'id' in value[0]:
+        named = {item.get('id'): item for item in before if isinstance(item, dict)}
+        return [keep_order(item, named.get(item['id'])) for item in value]
+    return value
+
 for path, value in [(catalog_path,catalog),(prompts_path,prompts),(migration_path,migration)]:
     if args.check:
         assert json.loads(path.read_text()) == value, f'靜態資料與 Swift 不一致：{path.name}'
     else:
-        path.write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n')
+        before = path.read_text()
+        separators = (',', ' : ') if '" : ' in before else None
+        path.write_text(json.dumps(keep_order(value, json.loads(before)),ensure_ascii=False,indent=2,separators=separators)+'\n')
 print(f'Swift／Go 目錄同步完成：{len(styles)} 個識別（包含隱藏相容配方）')

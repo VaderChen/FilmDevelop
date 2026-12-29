@@ -28,6 +28,13 @@ extension PhotoFilmStock {
         case .filmCineStill800T: return .init(contrast: 0.94, speedEV: 0.10, compensation: 48, grain: 15, acutance: 8, red: 2, green: 0.5, blue: -2)
         case .filmPolaroidSX70: return .init(contrast: 0.90, speedEV: 0.03, compensation: 38, grain: 4, acutance: 0, red: 1.5, green: 0.5, blue: -1)
         case .filmLomoPurple: return .init(contrast: 1.02, compensation: 26, grain: 9, acutance: 12, red: -1, green: 2, blue: 1)
+        case .filmKodachrome64: return .init(contrast: 1.04, compensation: 18, grain: 4, acutance: 30)
+        case .filmPro400H: return .init(contrast: 0.92, speedEV: 0.06, compensation: 38, grain: 6, acutance: 14)
+        case .filmSuperia400: return .init(contrast: 1.02, speedEV: 0.03, compensation: 26, grain: 8, acutance: 16)
+        case .filmTriX400: return .init(contrast: 1.06, compensation: 26, grain: 18, acutance: 22)
+        case .filmAcros100: return .init(contrast: 1.04, compensation: 20, grain: 3, acutance: 30)
+        case .filmPhoenix200: return .init(contrast: 1.08, compensation: 14, grain: 16, acutance: 14)
+        case .filmAerochrome: return .init(contrast: 1.04, compensation: 16, grain: 12, acutance: 14)
         }
     }
 }

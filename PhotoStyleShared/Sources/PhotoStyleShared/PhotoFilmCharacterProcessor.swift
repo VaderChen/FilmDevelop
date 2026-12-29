@@ -26,6 +26,13 @@ public enum PhotoFilmCharacterProcessor {
         case .filmDelta3200: return (.init(0.92, 0), .init(1, 1, 0, 0))
         case .filmBleachBypass: return (.init(1.08, 0), .init(0.80, 0.80, 0, 0))
         case .filmLomoPurple: return (.init(1.04, 0), .init(1.08, 1.16, 0, 0))
+        case .filmKodachrome64: return (.init(1.04, 0.03), .init(1.14, 1.00, 0, 0.03))
+        case .filmPro400H: return (.init(0.94, 0), .init(0.92, 0.96, -0.05, 0.02))
+        case .filmSuperia400: return (.init(1.04, 0.02), .init(1.08, 1.06, -0.06, 0.03))
+        case .filmTriX400: return (.init(1.12, 0), .init(1, 1, 0, 0))
+        case .filmAcros100: return (.init(1.04, 0), .init(1, 1, 0, 0))
+        case .filmPhoenix200: return (.init(1.06, 0.04), .init(1.12, 1.06, -0.08, 0.06))
+        case .filmAerochrome: return (.init(1, 0), .init(1.15, 1.30, 0, 0))
         case .filmCrossProcess, .filmGold200, .filmCineStill800T, .filmPolaroidSX70: return nil
         }
     }

@@ -233,7 +233,18 @@ func emptyTone() object {
 	return result
 }
 
+// 未使用時不寫入配方，也不在 AI 契約內的底片欄位。
+var optionalFilmEffects = object{
+	"grain_layering": float64(0), "interimage_amount": float64(0), "layer_calibration": float64(0),
+	"halation_ring": float64(0), "toner_amount": float64(0), "print_toner": "",
+}
+
 func optionalShape(path string) (any, bool) {
+	if key, film := strings.CutPrefix(path, "adjustment.filmEffects."); film {
+		if sample, exists := optionalFilmEffects[key]; exists {
+			return sample, true
+		}
+	}
 	switch path {
 	case "adjustment.sourceToneZones":
 		return object{"shadows": emptyTone(), "midtones": emptyTone(), "highlights": emptyTone()}, true
@@ -241,12 +252,8 @@ func optionalShape(path string) (any, bool) {
 		return object{"black": float64(0), "shadows": float64(0), "midtones": float64(0), "highlights": float64(0), "white": float64(0), "detail": float64(0)}, true
 	case "adjustment.colorCalibration":
 		return object{"version": float64(1), "name": "", "provenance": "", "workingSpace": "", "stage": "", "rows": []any{}}, true
-	case "adjustment.filmEffects.print_exposure_highlights", "adjustment.filmEffects.print_exposure_midtones", "adjustment.filmEffects.print_exposure_shadows",
-		"adjustment.filmEffects.grain_layering", "adjustment.filmEffects.interimage_amount",
-		"adjustment.filmEffects.halation_ring", "adjustment.filmEffects.toner_amount":
+	case "adjustment.filmEffects.print_exposure_highlights", "adjustment.filmEffects.print_exposure_midtones", "adjustment.filmEffects.print_exposure_shadows":
 		return float64(0), true
-	case "adjustment.filmEffects.print_toner":
-		return "", true
 	}
 	return nil, false
 }
@@ -258,7 +265,11 @@ func validateShape(value, sample any, path string) error {
 	if source, ok := value.(object); ok {
 		template := sample.(object)
 		for key := range template {
-			if _, exists := source[key]; !exists {
+			if _, exists := source[key]; exists {
+				continue
+			}
+			// 選用欄位可能只有新版的底片預設才有；既有配方省略時等同未使用。
+			if _, optional := optionalShape(path + "." + key); !optional {
 				return fmt.Errorf("配方缺少欄位：%s.%s", path, key)
 			}
 		}
@@ -366,7 +377,7 @@ func (l *Library) Project(recipe contract.Recipe) (object, error) {
 		if !exists && strings.HasPrefix(key, "printExposure") {
 			value, _ = get(document, l.paths["printExposure"])
 		}
-		if !exists && (key == "grainLayering" || key == "interimageAmount" || key == "halationRing" || key == "printToner" || key == "tonerAmount") {
+		if _, optional := optionalFilmEffects[path[len(path)-1]]; optional && !exists {
 			continue // 未使用時由介面採用預設值。
 		}
 		result[key] = value

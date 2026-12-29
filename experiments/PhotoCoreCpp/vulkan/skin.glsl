@@ -75,7 +75,7 @@ vec3 skinLuminance(vec3 color,float targetY) {
     float z=dot(color,vec3(.01933081871559185,.11919477979462599,.9505321522496607));
     vec2 ab=vec2(500*(labf(x/.9504559270516716)-fy),200*(fy-labf(z/1.0890577507598784)));
     float targetF=labf(targetY);vec3 result=labColorRGB(targetF,ab);
-    float lower=min(0,min(color.r,min(color.g,color.b))),upper=max(1,max(color.r,max(color.g,color.b)));
+    float lower=min(0,min(color.r,min(color.g,color.b))),upper=max(1,max(color.r,max(color.g,color.b)))+.035;
     if(min(result.r,min(result.g,result.b))<lower || max(result.r,max(result.g,result.b))>upper) {
         float lo=0,hi=1;
         for(int k=0;k<16;++k){float mid=(lo+hi)*.5;vec3 q=labColorRGB(targetF,ab*mid);

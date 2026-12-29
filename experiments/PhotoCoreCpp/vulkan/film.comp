@@ -279,7 +279,12 @@ vec4 spectral(vec4 px, uint i) {
     for (int k = 0; k < 13; ++k)
         h += pv(24 + k * 3) * band(color, k);
     h /= pv(280);
-    if (p[3] != 0) {
+    // 感光層的重新分配，與 film_sensitivity.hpp 同步。
+    if (p[3] > 1.5) {
+        float leaf = smoothGate(-.05, .2, (color.g - color.r) / max(1e-7, color.g)),
+              sky = pow(min(1, max(color.r, 1e-7) / max(color.b, 1e-7)), .6);
+        h.r = h.r * sky + 6 * leaf * max(0, color.g - color.b);
+    } else if (p[3] > .5) {
         float dom = (color.r - max(color.g, color.b)) / max(1e-7, color.r);
         vec3 alternate = vec3(.45 * h.x + .55 * h.y, h.z, h.y);
         h = alternate + (h - alternate) * smoothGate(.15, .65, dom);

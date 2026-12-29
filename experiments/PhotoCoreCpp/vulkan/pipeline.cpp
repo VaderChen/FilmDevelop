@@ -1,5 +1,6 @@
 #include "pipeline.hpp"
 #include "film_interimage.hpp"
+#include "film_sensitivity.hpp"
 #include <filesystem>
 #include <optional>
 namespace photocore::vk {
@@ -268,7 +269,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     q[0] = float(p.mono);
     q[1] = float(p.reversal);
     q[2] = float(scanning);
-    q[3] = float(p.id == "filmLomoPurple");
+    q[3] = float(p.mapping);
     for (int j = 0; j < 4; ++j) {
         q[4 + j] = float(p.curve[j]);
         q[8 + j] = float(paper[j]);
@@ -281,7 +282,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     q[23] = float(p.chroma);
     V norm;
     for (int k = 0; k < 13; ++k) {
-        V sens = p.sensitivity[k] * (1 + (filter[k] - 1) * filterAmount);
+        V sens = layer_sensitivity(e, p, k) * (1 + (filter[k] - 1) * filterAmount);
         norm += sens;
         put(q, 24 + k * 3, sens);
         put(q, 63 + k * 3, p.negative[k]);

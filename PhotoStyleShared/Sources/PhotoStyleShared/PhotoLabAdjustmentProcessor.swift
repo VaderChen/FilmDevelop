@@ -24,13 +24,16 @@ public enum PhotoLabAdjustmentProcessor {
         vec2 ab=vec2(500.0*(exposureLabF(x/0.9504559270516716)-fy),
             200.0*(fy-exposureLabF(z/1.0890577507598784)));
         float muted=1.0-smoothstep(0.0,100.0,length(ab));
-        ab*=max(0.0,1.0+saturation)*max(0.0,1.0+vibrance*muted);
+        float gain=max(0.0,1.0+saturation)*max(0.0,1.0+vibrance*muted);
+        ab*=gain;
         vec3 result=labColorRGB(fy,ab);
-        // Fit only out-of-gamut colors along the Lab hue, retaining L and HDR headroom.
+        // 增加彩度才可能超出色域；沿同一色相由原色往外找邊界，保留 L 與 HDR 亮度。
+        // 由中性灰找起會先遇到純黃、純青途中略微超界的區間而退回灰色，形成孤立亮點；
+        // 上限的餘裕則避免最亮通道剛好在邊界的顏色在「不動」與「全加」之間跳動。
         float lower=min(0.0,min(rgb.r,min(rgb.g,rgb.b)));
-        float upper=max(1.0,max(rgb.r,max(rgb.g,rgb.b)));
-        if(min(result.r,min(result.g,result.b))<lower || max(result.r,max(result.g,result.b))>upper) {
-            float lo=0.0,hi=1.0;
+        float upper=max(1.0,max(rgb.r,max(rgb.g,rgb.b)))+0.035;
+        if(gain>1.0 && (min(result.r,min(result.g,result.b))<lower || max(result.r,max(result.g,result.b))>upper)) {
+            float lo=1.0/gain,hi=1.0;
             for(int i=0;i<12;++i) {
                 float mid=(lo+hi)*0.5;
                 vec3 candidate=labColorRGB(fy,ab*mid);
@@ -49,8 +52,13 @@ public enum PhotoLabAdjustmentProcessor {
         vec3 target=adjusted.rgb/max(adjusted.a,1.0e-20);
         vec3 weights=vec3(0.21263900587151027,0.7151686787677559,0.07219231536073371);
         float y=dot(rgb,weights), targetY=max(0.0,dot(target,weights));
-        if(y<=1.0e-20) return vec4(vec3(targetY)*source.a,source.a);
-        return vec4(exposureLabLuminance(rgb,y,targetY/y,0.0)*source.a,source.a);
+        // 亮度趨近零時，保留 a/b 等於各通道加上相同的亮度差。超出色域的暗色
+        // 以此銜接到零與負亮度，否則亮度剛好跨過零的像素會變成孤立黑點。
+        vec3 shifted=rgb+vec3(targetY-max(y,0.0));
+        if(y<=1.0e-20) return vec4(shifted*source.a,source.a);
+        vec3 result=exposureLabLuminance(rgb,y,targetY/y,0.0);
+        if(min(rgb.r,min(rgb.g,rgb.b))<0.0) result=mix(shifted,result,smoothstep(0.0,0.002,y));
+        return vec4(result*source.a,source.a);
         """, helpers: PhotoExposureColor.kernel)
 
     public static func apply(to image: CIImage, vibrance: Double, saturation: Double) -> CIImage {

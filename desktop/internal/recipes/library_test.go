@@ -56,6 +56,7 @@ func TestSwiftCompatibility(t *testing.T) {
 		}
 	}
 	current["styles"] = entries
+	restoreOriginalDefaults(t, entries)
 	baseline, _ := json.Marshal(current)
 	assertJSON(t, baseline, fixture.Catalog)
 	for _, test := range fixture.Cases {
@@ -96,6 +97,41 @@ func TestSwiftCompatibility(t *testing.T) {
 			}
 			assertJSON(t, actual, test.Value)
 		})
+	}
+}
+
+// 移植後刻意改變的底片預設：感光層校正，以及依原廠顆粒度換算的顆粒量。
+// 確認目前的數值後換回移植前的數值，其餘欄位仍須與參考答案完全相同。
+func restoreOriginalDefaults(t *testing.T, styles []any) {
+	t.Helper()
+	grain := map[string][2]float64{
+		"filmPortra160": {14, 10}, "filmPortra800": {17, 24}, "filmEktar100": {12, 8}, "filmGold200": {17, 20},
+		"filmEktachrome100": {27, 10}, "filmVelvia50": {15, 9}, "filmProvia100F": {26, 8},
+		"filmHP5": {45, 28}, "filmFP4": {34, 15}, "filmOrtho80": {30, 12},
+	}
+	for _, raw := range styles {
+		style := raw.(object)
+		id, family := style["id"].(string), style["filmFamily"].(string)
+		adjustment, projected := style["adjustment"].(object), style["uiAdjustment"].(object)
+		effects := adjustment["filmEffects"].(object)
+		var expected any
+		if family != "" && family != "camera" && id != "filmInfrared400" {
+			expected = float64(100)
+			if family == "reversal" {
+				expected = float64(60)
+			}
+		}
+		if effects["layer_calibration"] != expected || projected["layerCalibration"] != expected {
+			t.Errorf("%s 的感光層校正為 %v，應為 %v", id, effects["layer_calibration"], expected)
+		}
+		delete(effects, "layer_calibration")
+		delete(projected, "layerCalibration")
+		if amount, changed := grain[id]; changed {
+			if adjustment["grain"] != amount[0] || projected["grain"] != amount[0] {
+				t.Errorf("%s 的顆粒量為 %v，應為 %v", id, adjustment["grain"], amount[0])
+			}
+			adjustment["grain"], projected["grain"] = amount[1], amount[1]
+		}
 	}
 }
 

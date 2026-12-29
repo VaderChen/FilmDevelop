@@ -239,6 +239,10 @@
       "filmEffects",
       "interimage_amount"
     ],
+    "layerCalibration" : [
+      "filmEffects",
+      "layer_calibration"
+    ],
     "layerResponse" : [
       "filmEffects",
       "layer_response"
@@ -789,6 +793,12 @@
     },
     "interimageAmount" : {
       "description" : "已顯影的色層抑制相鄰色層，提高色彩分離與邊緣反差；均勻灰階維持不變，0 關閉。",
+      "maximum" : 100,
+      "minimum" : 0,
+      "type" : "number"
+    },
+    "layerCalibration" : {
+      "description" : "依 24 色卡的實測反射率修正各感光層的曝光，讓紅色不偏橘、膚色更準；中性灰不變，0 為校正前的色彩。",
       "maximum" : 100,
       "minimum" : 0,
       "type" : "number"

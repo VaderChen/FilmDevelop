@@ -50,7 +50,9 @@ struct Profile {
     Curve curve{}, paper{};
     double shift = 0, middle = 0, chroma = 1;
     V gain, ev, reference;
-    std::array<V, 13> sensitivity{}, negative{}, print_sensitivity{}, print_dyes{};
+    // 感光層的重新分配：0 無、1 LomoChrome Purple、2 紅外假色。
+    int mapping = 0;
+    std::array<V, 13> sensitivity{}, calibrated{}, negative{}, print_sensitivity{}, print_dyes{};
     std::array<double, 13> base{};
     std::vector<double> character;
     std::map<std::string, CalibrationData> calibrations;

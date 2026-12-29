@@ -69,7 +69,12 @@ Image convolution(Image input, const std::vector<double> &kernel) {
 // 只採用調整後的亮度；色度沿用原像素。
 Pixel restore(Pixel source,Pixel adjusted) {
     V c=straight(source);double y=dot(c,exact_w),target=std::max(dot(straight(adjusted),exact_w),0.);
-    return pixel((y>1e-20?lab_luminance(c,y,target/y):V(target))*source.a,source.a);
+    // 超出色域的暗色在亮度趨近零時銜接到等量位移，避免跨過零的像素變成孤立黑點。
+    V shifted=c+V(target-std::max(y,0.));
+    if(y<=1e-20)return pixel(shifted*source.a,source.a);
+    V result=lab_luminance(c,y,target/y);
+    if(std::min({c.x,c.y,c.z})<0) {double t=std::clamp(y/.002,0.,1.);result=mix(shifted,result,t*t*(3-2*t));}
+    return pixel(result*source.a,source.a);
 }
 }
 RowStage print_stage(const Effects &e,const Database &data) {

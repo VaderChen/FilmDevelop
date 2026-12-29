@@ -13,7 +13,8 @@ enum PhotoSkinRetouchProcessor {
         float targetF=exposureLabF(targetY);
         vec3 result=labColorRGB(targetF,ab);
         float lower=min(0.0,min(rgb.r,min(rgb.g,rgb.b)));
-        float upper=max(1.0,max(rgb.r,max(rgb.g,rgb.b)));
+        // 純黃、純青由灰色增加彩度的途中會超出 1 最多約 0.03；餘裕需高於此值，否則搜尋會停在幾乎無彩的位置。
+        float upper=max(1.0,max(rgb.r,max(rgb.g,rgb.b)))+0.035;
         if(min(result.r,min(result.g,result.b))<lower || max(result.r,max(result.g,result.b))>upper) {
             float lo=0.0,hi=1.0;
             for(int i=0;i<16;++i) {

@@ -1,4 +1,5 @@
 #include "film_interimage.hpp"
+#include "film_sensitivity.hpp"
 #include <optional>
 
 namespace photocore::film_cpu {
@@ -192,7 +193,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     std::array<V, 13> sensitivity;
     V norm;
     for (std::size_t k = 0; k < 13; ++k) {
-        sensitivity[k] = p.sensitivity[k] * (1 + (filter[k] - 1) * filterAmount);
+        sensitivity[k] = layer_sensitivity(e, p, k) * (1 + (filter[k] - 1) * filterAmount);
         norm += sensitivity[k];
     }
     // 感光元件與光源的乘積、白點都與像素無關，只算一次。
@@ -207,7 +208,6 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     V layerDensity;
     for (int c = 0; c < 3; ++c)
         layerDensity[c] = density(p.shift, curves[std::size_t(c)]);
-    const bool purple = p.id == "filmLomoPurple";
     auto valid_color = [](const Pixel &px, double alpha) {
         V color = rgb(px) / alpha;
         for (int c = 0; c < 3; ++c)
@@ -221,12 +221,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
         for (std::size_t k = 0; k < 13; ++k) {
             h += sensitivity[k] * bands[k];
         }
-        h /= norm;
-        if (purple) {
-            const double dominance = (color.x - std::max(color.y, color.z)) / std::max(1e-7, color.x);
-            h = mix(V(.45 * h.x + .55 * h.y, h.z, h.y), h, smooth(.15, .65, dominance));
-        }
-        return h;
+        return map_layers(p.mapping, h / norm, color);
     };
     auto develop = [&](const V &ev) {
         V d;

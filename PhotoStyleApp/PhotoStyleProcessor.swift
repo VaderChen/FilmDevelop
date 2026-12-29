@@ -557,11 +557,12 @@ enum PhotoStyleProcessor {
                     "inputPoint4": CIVector(x: 1.00, y: 0.982)
                 ])
         case .fujiProvia:
-            filtered = applyColorControls(to: correctedBaseImage, saturation: 1.16, brightness: 0.004, contrast: 1.09)
+            let toned = applyColorControls(to: correctedBaseImage, saturation: 1.16, brightness: 0, contrast: 1)
                 .applyingFilter("CITemperatureAndTint", parameters: [
                     "inputNeutral": CIVector(x: 6500, y: 0),
                     "inputTargetNeutral": CIVector(x: 6600, y: 4)
                 ])
+            filtered = PhotoImageEffectsProcessor.toeContrast(toned, contrast: 1.09, brightness: 0.004, toe: 0.06)
                 .applyingFilter("CISharpenLuminance", parameters: [kCIInputSharpnessKey: 0.24])
         case .fujiClassicChrome:
             filtered = applyFujiClassicChromeSignature(to: correctedBaseImage, renderContext: renderContext)

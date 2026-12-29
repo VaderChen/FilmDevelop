@@ -483,6 +483,76 @@
       "green": 0,
       "red": 0,
       "speedEV": 0
+    },
+    "filmKodachrome64": {
+      "acutance": 30,
+      "blue": 0,
+      "compensation": 18,
+      "contrast": 1.04,
+      "grain": 4,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
+    },
+    "filmPro400H": {
+      "acutance": 14,
+      "blue": 0,
+      "compensation": 38,
+      "contrast": 0.92,
+      "grain": 6,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0.06
+    },
+    "filmSuperia400": {
+      "acutance": 16,
+      "blue": 0,
+      "compensation": 26,
+      "contrast": 1.02,
+      "grain": 8,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0.03
+    },
+    "filmTriX400": {
+      "acutance": 22,
+      "blue": 0,
+      "compensation": 26,
+      "contrast": 1.06,
+      "grain": 18,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
+    },
+    "filmAcros100": {
+      "acutance": 30,
+      "blue": 0,
+      "compensation": 20,
+      "contrast": 1.04,
+      "grain": 3,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
+    },
+    "filmPhoenix200": {
+      "acutance": 14,
+      "blue": 0,
+      "compensation": 14,
+      "contrast": 1.08,
+      "grain": 16,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
+    },
+    "filmAerochrome": {
+      "acutance": 14,
+      "blue": 0,
+      "compensation": 16,
+      "contrast": 1.04,
+      "grain": 12,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
     }
   }
 }

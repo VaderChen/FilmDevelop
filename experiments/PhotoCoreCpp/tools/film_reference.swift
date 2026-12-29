@@ -23,7 +23,7 @@ import simd
             var item: [String:Any] = ["monochrome":p.monochrome,"reversal":p.reversal,"family":p.stock.family,
                 "curve":[p.toe,p.shoulder,p.bend,p.maxDensity],"paper":[p.printSlope,p.printMaxDensity,p.printBias,p.retainedSilver],
                 "shift":p.reversalShift,"middleDensity":p.density(0),"scannerChroma":p.scannerChroma,
-                "gain":v(p.layerGain),"ev":v(p.layerEV),"sensitivity":p.sensitivity.map(v),"negativeDyes":p.negativeDyes.map(v),
+                "gain":v(p.layerGain),"ev":v(p.layerEV),"sensitivity":p.sensitivity.map(v),"calibratedSensitivity":p.calibratedSensitivity.map(v),"layerMapping":PhotoFilmLayerMapping(p.stock).rawValue,"negativeDyes":p.negativeDyes.map(v),
                 "printSensitivity":p.printSensitivity.map(v),"printDyes":p.printDyes.map(v),"baseDensity":p.baseDensity,
                 "referencePrintExposure":v(p.referencePrintExposure),"defaults":try object(p.stock.defaultEffects)]
             var calibrations:[String:Any] = [:]
