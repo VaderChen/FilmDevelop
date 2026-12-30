@@ -29,12 +29,16 @@ public struct PhotoFilmGrain {
         case .filmVelvia50, .filmVelvia100, .filmProvia100F, .filmAstia100F, .filmKodachrome64, .filmAerochrome, .filmPolaroidSX70, .filmEktachrome7239:
             return layers(.filmEktachrome100)
         case .filmPortra160, .filmEktar100, .filmReala100, .filmEternaVivid160, .filmUltra100: return layers(.filmVision50D)
-        case .filmPortra400, .filmPro400H, .filmSuperia400, .filmGold200, .filmPhoenix200, .filmLomoPurple, .filmRedscale: return layers(.filmVision250D)
+        case .filmPortra400, .filmPro400H, .filmSuperia400, .filmGold200, .filmPhoenix200, .filmLomoPurple, .filmRedscale, .filmVista200: return layers(.filmVision250D)
         case .filmPortra800, .filmSuperia1600: return layers(.filmVision500T)
         // 特藝彩色以各自獨立的黑白底片記錄分色，每條底片的顆粒相同。
         case .filmTechnicolor, .filmTechnicolorTwoColor: return .init(1, 1, 1)
+        // 加色法只有一層黑白乳劑，但每個濾色片只管一種顏色，三色的顆粒因此互不相關。
+        case .filmDufaycolor: return .init(1, 1, 1)
         case .filmHP5, .filmFP4, .filmOrtho80, .filmSFX200, .filmInfrared400, .filmDelta3200, .filmTriX400, .filmAcros100,
              .filmCollodion, .filmDoubleX, .filmTMax400, .filmTMax100, .filmScala200: return nil
+        // 彩色斑點由濾色粒鑲嵌計算，見 PhotoFilmMosaic；乳劑本身的銀粒維持中性。
+        case .filmAutochrome: return nil
         }
     }
 

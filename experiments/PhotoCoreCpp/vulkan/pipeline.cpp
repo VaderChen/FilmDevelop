@@ -1,5 +1,6 @@
 #include "pipeline.hpp"
 #include "film_interimage.hpp"
+#include "film_mosaic.hpp"
 #include "film_sensitivity.hpp"
 #include <filesystem>
 #include <optional>
@@ -242,9 +243,9 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     Surface guide = source;
     if (coupler > 0 && radius > 0)
         guide = gaussian(unary(15, source, {1, 1, 1}, "coupler-copy"), radius, "coupler-gaussian");
-    std::vector<float> q(338);
+    std::vector<float> q(340);
     q[0] = float(p.mono);
-    q[1] = float(p.reversal);
+    q[1] = p.additive ? 2.f : float(p.reversal);
     q[2] = float(scanning);
     q[3] = float(p.mapping);
     for (int j = 0; j < 4; ++j) {
@@ -297,6 +298,9 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     put(q, 333, papers.tail);
     q[336] = float(red_lift(e, p));
     q[337] = float(leaf_cut(e, p));
+    const film_cpu::Mosaic mosaic(e, p, source.width, source.height);
+    q[338] = mosaic.scale;
+    q[339] = mosaic.amount;
     auto out = context.create(source.width, source.height);
     const V interimage = interimage_strength(e, p, film.curve);
     Surface released = source;

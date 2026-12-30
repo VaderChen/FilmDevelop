@@ -1,4 +1,5 @@
 #include "film_interimage.hpp"
+#include "film_mosaic.hpp"
 #include "film_sensitivity.hpp"
 #include <optional>
 
@@ -222,6 +223,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     };
     auto film_exposure = [&](const V &h) { return log2(max(h, 1e-7) / .18) * film.gain + p.ev - loss; };
     const V interimage = interimage_strength(e, p, film.curve);
+    const Mosaic mosaic(e, p, source.width, source.height);
     const bool interacting = interimage.x > 0;
     // 各層的釋放量為密度比例；先求整張，擴散後才套用，與 GPU 的兩段處理相同。
     std::vector<std::array<float, 3>> released;
@@ -288,7 +290,12 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
             for (std::size_t k = 0; k < 13; ++k)
                 exponent[k] = -2.302585092994046 * ((p.reversal ? 0 : p.base[k]) +
                                                    (p.mono ? material.x : dot(dyes[k], material)) + retained);
-            const Bands transmitted = transmittance(exponent);
+            Bands transmitted = transmittance(exponent);
+            if (p.additive) {
+                const V open = mosaic.light(exp(material * -2.302585092994046), x, y) * std::exp(-2.302585092994046 * retained);
+                for (std::size_t k = 0; k < 13; ++k)
+                    transmitted[k] = dot(dyes[k], open);
+            }
             V measured;
             for (std::size_t k = 0; k < 13; ++k)
                 measured += scanSensor[k] * transmitted[k];
@@ -342,7 +349,12 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                 Bands exponent;
                 for (std::size_t k = 0; k < 13; ++k)
                     exponent[k] = -2.302585092994046 * dot(p.reversal ? dyes[k] : printing.dyes(p)[k], d);
-                const Bands transmitted = transmittance(exponent);
+                Bands transmitted = transmittance(exponent);
+                if (p.additive) {
+                    const V open = mosaic.light(exp(d * -2.302585092994046), x, y);
+                    for (std::size_t k = 0; k < 13; ++k)
+                        transmitted[k] = dot(dyes[k], open);
+                }
                 V signal;
                 for (std::size_t k = 0; k < 13; ++k)
                     signal += viewSensor[k] * transmitted[k];

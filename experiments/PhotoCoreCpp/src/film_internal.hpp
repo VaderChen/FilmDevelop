@@ -57,6 +57,10 @@ struct Sharpness {
 };
 struct Profile {
     bool mono = false, reversal = false;
+    // 加色法：染料表為三種濾色片的比例，透光量相加。
+    bool additive = false;
+    // 隨機鑲嵌的濾色粒直徑（mm）；0 為沒有鑲嵌。
+    double mosaic_grain = 0;
     std::string id, family;
     Curve curve{}, paper{};
     // 由原廠特性曲線圖擬合；沒有資料的片種為全零。

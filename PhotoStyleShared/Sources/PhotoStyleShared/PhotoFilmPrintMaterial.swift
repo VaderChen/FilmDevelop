@@ -43,6 +43,7 @@ struct PhotoFilmPrintMaterial: Sendable {
         case .filmTMax100: 0.601
         case .filmVerita200D: 0.510
         case .filmUltra100: 0.644
+        case .filmVista200: 0.702
         case .filmOrtho80: 0.704
         case .filmSFX200: 0.643
         case .filmDelta3200: 0.628

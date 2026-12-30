@@ -20,7 +20,7 @@ import simd
         let lights = PhotoFilmEffects.Illuminant.allCases
         var profiles: [String:Any] = [:]
         for p in PhotoFilmSpectralProfile.all {
-            var item: [String:Any] = ["monochrome":p.monochrome,"reversal":p.reversal,"family":p.stock.family,
+            var item: [String:Any] = ["monochrome":p.monochrome,"reversal":p.reversal,"additive":p.additive,"mosaicGrain":PhotoFilmMosaic.grain(p.stock),"family":p.stock.family,
                 "curve":[p.toe,p.shoulder,p.bend,p.maxDensity],"paper":[p.printSlope,p.printMaxDensity,p.printBias,p.retainedSilver],
                 "shift":p.reversalShift,"middleDensity":p.density(0),"scannerChroma":p.scannerChroma,
                 "gain":v(p.layerGain),"ev":v(p.layerEV),"sensitivity":p.sensitivity.map(v),"calibratedSensitivity":p.calibratedSensitivity.map(v),"layerMapping":PhotoFilmLayerMapping(p.stock).rawValue,"negativeDyes":p.negativeDyes.map(v),"leafCut":p.leafCut,"redLift":p.redLift,"calibratedDyes":p.calibratedDyes.map(v),

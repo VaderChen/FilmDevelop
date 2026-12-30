@@ -1584,7 +1584,7 @@
     var disabled = !!(selected && selected.filmFamily === "camera");
     var value = function (key, fallback) { return adjustment[key] == null ? fallback : adjustment[key]; };
     var sections = ['<div class="film-section">'];
-    sections.push(renderRange(L.text("增感／減感沖洗"), "pushProcessing", value("pushProcessing", 0), -1, 3, 0.5, L.text(" 級"), L.text("以較高（正）或較低（負）的感光度拍攝，再延長或縮短顯影。增感使反差與顆粒增加、暗部細節減少，減感相反；中灰亮度不變。負片依 Kodak Portra 800、Tri-X 400 與 T-MAX 400 的原廠曲線，黑白幻燈片依 Agfa Scala；彩色反轉片沒有公布曲線，為估計值。即影即有、濕版、特藝彩色與反裝底片不適用。"), !(selected && selected.supportsPushProcessing)));
+    sections.push(renderRange(L.text("增感／減感沖洗"), "pushProcessing", value("pushProcessing", 0), -1, 3, 0.5, L.text(" 級"), L.text("以較高（正）或較低（負）的感光度拍攝，再延長或縮短顯影。增感使反差與顆粒增加、暗部細節減少，減感相反；中灰亮度不變。負片依 Kodak Portra 800、Tri-X 400 與 T-MAX 400 的原廠曲線，黑白幻燈片依 Agfa Scala；彩色反轉片沒有公布曲線，為估計值。即影即有、濕版、特藝彩色、加色網屏與反裝底片不適用。"), !(selected && selected.supportsPushProcessing)));
     sections.push(renderRange(L.text("顯影反差"), "developerContrast", value("developerContrast", 1), 0.6, 1.5, 0.01, "\u00d7", L.text("調整顯影後的整體階調；1 保留原本反差。"), disabled));
     sections.push(renderRange(L.text("感度補償"), "developerSpeed", value("developerSpeed", 0), -1, 1, 0.05, " EV", L.text("微調感度位置；正值提亮，負值壓暗，與全區曝光分開保存。"), disabled));
     sections.push(renderRange(L.text("高光補償"), "developerCompensation", value("developerCompensation", 0), 0, 100, 1, "", L.text("逐漸壓縮高光，保留較亮區域的層次；0 關閉。"), disabled));
@@ -1641,7 +1641,7 @@
     sections.push(renderRange(L.text("顆粒尺寸"), "grainSize", value("grainSize", 1), 0.5, 4, 0.05, " px"));
     sections.push(renderRange(L.text("聚集程度"), "grainClumping", value("grainClumping", 0)));
     sections.push(renderRange(L.text("彩色比例"), "grainChroma", value("grainChroma", 0), 0, 100, 1, "", null, monochrome));
-    sections.push(renderRange(L.text("底片顆粒特性"), "filmGrain", value("filmGrain", 0), 0, 100, 1, "", L.text("彩色底片的三個感光層各有獨立的顆粒，依 Kodak 的分層顆粒曲線，沒有公布資料的片種取相近底片；黑白底片的顆粒隨銀密度增加，亮部比暗部明顯。0 為原本的顆粒，需啟用顆粒。"), !filmStock));
+    sections.push(renderRange(L.text("底片顆粒特性"), "filmGrain", value("filmGrain", 0), 0, 100, 1, "", L.text("彩色底片的三個感光層各有獨立的顆粒，依 Kodak 的分層顆粒曲線，沒有公布資料的片種取相近底片；黑白底片的顆粒隨銀密度增加，亮部比暗部明顯。Autochrome 的彩色斑點來自染色澱粉粒，也由這裡調整，0 為關閉。其他底片 0 為原本的顆粒，需啟用顆粒。"), !filmStock));
     sections.push(renderRange(L.text("片幅長邊"), "filmWidthMM", value("filmWidthMM", 36), 8, 120, 1, " mm", L.text("以毫米指定曝光片幅長邊；同樣輸出尺寸下，片幅越大，顆粒及光學散射尺度越小。"), false));
     sections.push(renderRange(L.text("粒徑分布"), "grainDistribution", value("grainDistribution", 0), 0, 100, 1, "", L.text("增加大小晶體的分布寬度，並校正平均覆蓋面積；需啟用顆粒。"), false));
     sections.push(renderRange(L.text("乳劑分層"), "grainLayering", value("grainLayering", 0), 0, 100, 1, "", L.text("讓暗部由粗晶體、亮部由細晶體構成，平均亮度不變；0 為各階調粒徑相同，需啟用顆粒。"), false));

@@ -62,7 +62,7 @@ enum PhotoFilmScanner {
                 var scan = SIMD3<Double>.zero, white = SIMD3<Double>.zero
                 for k in 0..<13 {
                     let sensor = PhotoFilmSpectralProfile.scanner[k] * light[k]
-                    scan += sensor * pow(10, -(simd_dot(p.negativeDyes[k], density) + silver)); white += sensor
+                    scan += sensor * p.transmittance(k, density: density + silver, dyes: p.negativeDyes); white += sensor
                 }
                 rgb = simd_max(.zero, PhotoFilmSpectralProfile.scannerToRGB * ((scan / white + flare) / (1 + flare)))
             }

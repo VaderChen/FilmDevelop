@@ -47,6 +47,7 @@ struct PhotoFilmSharpness {
         case .filmEktachrome7239: return .init(0.159, 60.0, (0.506, 5.13, 20.00))
         case .filmUltra100: return .init(0.346, 60.0, (0.200, 2.01, 4.99))
         case .filmScala200: return .init(0.047, 60.0, (0.495, 3.59, 10.11))
+        case .filmVista200: return .init(0.146, 60.0, (0.741, 3.22, 11.04))
         case .filmTriX400: return .init(0.163, 52.5, (0.873, 3.86, 3.86))
         case .filmTMax400: return .init(0.350, 27.7, (0.526, 1.59, 5.92))
         case .filmDoubleX: return .init(0.283, 60.0, (0.429, 2.68, 8.36))
@@ -59,7 +60,8 @@ struct PhotoFilmSharpness {
         case .filmPhoenix200: return measured(.filmPortra800)
         case .filmBleachBypass: return measured(.filmVision500T)
         case .filmCrossProcess: return measured(.filmEktachrome100)
-        case .filmInfrared400, .filmPolaroidSX70, .filmTechnicolor, .filmTechnicolorTwoColor, .filmCollodion: return nil
+        case .filmInfrared400, .filmPolaroidSX70, .filmTechnicolor, .filmTechnicolorTwoColor, .filmCollodion,
+             .filmAutochrome, .filmDufaycolor: return nil
         }
     }
 

@@ -713,6 +713,36 @@
       "green": 0,
       "red": 0,
       "speedEV": 0
+    },
+    "filmVista200": {
+      "acutance": 16,
+      "blue": 0,
+      "compensation": 22,
+      "contrast": 1.04,
+      "grain": 6,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
+    },
+    "filmAutochrome": {
+      "acutance": 0,
+      "blue": 0,
+      "compensation": 20,
+      "contrast": 1,
+      "grain": 8,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
+    },
+    "filmDufaycolor": {
+      "acutance": 4,
+      "blue": 0,
+      "compensation": 18,
+      "contrast": 1,
+      "grain": 6,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
     }
   }
 }

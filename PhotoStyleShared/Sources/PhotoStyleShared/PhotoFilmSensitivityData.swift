@@ -11,12 +11,15 @@ import simd
 /// - Velvia 100、Superia 1600：Fujifilm Professional Data Guide AF3-207U
 /// - ETERNA Vivid 160：Fujifilm KB-0701E
 /// - VERITA 200D：Kodak H-1-5206；Ektachrome 7239：Kodak H-1-5239
-/// - Agfa Ultra 100：Agfa F-AF-E6；Agfa Scala 200x：Agfa F-PF-D4
+/// - Agfa Ultra 100、Vista 200：Agfa F-AF-E6；Agfa Scala 200x：Agfa F-PF-D4
 /// - PRO 400H、Superia X-TRA 400：Fujifilm Professional Film Data Guide
 /// - Portra 160／400／800：Kodak E-4051、E-4050、E-4040；Ektar 100：E-4046；Gold 200：E-7022；Ektachrome E100：E-4000
 /// - VISION3 50D／250D／200T／500T：Kodak H-1-5203、5207、5213、5219（CineStill 800T 為去除抗光暈層的 500T）
 /// - Velvia 50：Fujifilm AF3-0221E2；Provia 100F：AF3-036E
 /// - Phoenix 200：HARMAN 技術資料的楔形光譜圖沒有刻度數值，只採用峰值與肩部位置
+/// - Autochrome：未褪色澱粉粒的光學密度（Lavédrine 與 Gandolfo 量測，載於 Ciortan 等，Eur. Phys. J. Plus 140:384，2025）；
+///   Dufaycolor：網屏透光率（Cornwell-Clyne 1951，載於 Hubička 等，arXiv 2501.06216）。兩者都乘上設計的全色乳劑：
+///   約 425 nm 以下由攝影用黃濾光片擋掉，655 nm 以上不感光
 /// - Aerochrome：Kodak TI-2323（EIR）；紅外線層只剩可見光端，見 PhotoFilmLayerMapping
 /// - 黑白片（Tri-X 400：Kodak F-4017；Neopan 100 ACROS：Fujifilm AF3-083E）化為三層權重，
 ///   寫在 PhotoFilmSpectralProfile。
@@ -150,6 +153,24 @@ struct PhotoFilmSensitivityData: Sendable {
                 green: [0, 0, 0.0005, 0.0054, 0.0822, 0.2165, 0.5534, 0.1415, 0.0004, 0, 0, 0, 0],
                 blue: [0.1477, 0.2199, 0.279, 0.3393, 0.0124, 0.0017, 0.0001, 0, 0, 0, 0, 0, 0],
                 calibration: [.init(0.739, 0.218, 0.043), .init(-0.303, 1.337, -0.033), .init(0.024, -0.016, 0.992)])
+        case .filmVista200:
+            return .init(
+                red: [0, 0, 0, 0.001, 0.0028, 0.0064, 0.0121, 0.0474, 0.2931, 0.4531, 0.1818, 0.0023, 0],
+                green: [0.0158, 0.0119, 0.009, 0.0188, 0.0891, 0.1899, 0.5049, 0.1602, 0.0005, 0, 0, 0, 0],
+                blue: [0.1198, 0.1888, 0.2839, 0.3968, 0.0099, 0.0008, 0, 0, 0, 0, 0, 0, 0],
+                calibration: [.init(0.717, 0.257, 0.026), .init(-0.316, 1.381, -0.065), .init(0.024, -0.020, 0.995)])
+        case .filmAutochrome:
+            return .init(
+                red: [0.0004, 0.0017, 0.0039, 0.0047, 0.0044, 0.0038, 0.004, 0.0873, 0.3077, 0.3401, 0.2206, 0.0212, 0.0003],
+                green: [0.0004, 0.0017, 0.0055, 0.0223, 0.1633, 0.3511, 0.2836, 0.1216, 0.0338, 0.0101, 0.0047, 0.0017, 0.0002],
+                blue: [0.0114, 0.0766, 0.236, 0.2854, 0.1849, 0.058, 0.0116, 0.0058, 0.0061, 0.0248, 0.0813, 0.0177, 0.0004],
+                calibration: [.init(0.716, 0.253, 0.031), .init(-0.255, 1.368, -0.114), .init(-0.021, 0.015, 1.006)])
+        case .filmDufaycolor:
+            return .init(
+                red: [0.0003, 0.0016, 0.0037, 0.0065, 0.0049, 0.0048, 0.0046, 0.0703, 0.3176, 0.3439, 0.2202, 0.0213, 0.0003],
+                green: [0, 0, 0, 0.0092, 0.1611, 0.3168, 0.284, 0.1555, 0.0555, 0.0151, 0.0025, 0.0002, 0],
+                blue: [0.0286, 0.1356, 0.2977, 0.2902, 0.1702, 0.0455, 0.0063, 0.0051, 0.0048, 0.0046, 0.0077, 0.0035, 0.0002],
+                calibration: [.init(0.713, 0.253, 0.034), .init(-0.309, 1.392, -0.082), .init(-0.018, 0.032, 0.986)])
         case .filmSuperia400:
             return .init(
                 red: [0, 0, 0, 0, 0, 0.0001, 0.0046, 0.0803, 0.317, 0.4156, 0.1721, 0.0099, 0.0003],

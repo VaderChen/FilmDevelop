@@ -50,6 +50,7 @@ public enum PhotoFilmSpectralProcessor {
         let warmth = deferScannerRendering ? SIMD2<Double>.zero : e.scannerProfile.warmth
         let style = deferScannerRendering ? SIMD4<Double>(1, 1, 0, 0) : e.scannerProfile.rendering
         let interimage = PhotoFilmInterimage.strength(profile, effects: e)
+        let mosaic = PhotoFilmMosaic.settings(stock, effects: e, size: image.extent.size)
         let settings: [Any] = [Double(index),
             CIVector(x: Double(PhotoFilmEffects.Illuminant.allCases.firstIndex(of: e.printIlluminant)!),
                      y: Double(PhotoFilmEffects.Illuminant.allCases.firstIndex(of: e.viewIlluminant)!), z: e.highlightProtectionEnabled ? 1 : 0),
@@ -71,7 +72,9 @@ public enum PhotoFilmSpectralProcessor {
             CIVector(x:profile.layerGain.x,y:profile.layerGain.y,z:profile.layerGain.z,w:shift),
             vector(profile.referencePrintExposure), CIVector(x:profile.density(0),y:calibration.black,z:profile.printGamma,w:Double(printMaterial * 13)),
             vector(profile.printBlack(light: PhotoFilmIllumination.spectrum(e.printIlluminant, wavelengths: PhotoFilmSpectralProfile.wavelengths))),
-            vector(PhotoFilmMaterialProcessor.paperTail(profile, effects: e))
+            vector(PhotoFilmMaterialProcessor.paperTail(profile, effects: e)),
+            // 鑲嵌以影像左上角為原點，與其他平台相同。
+            CIVector(x:mosaic.x,y:mosaic.y,z:image.extent.minX,w:image.extent.maxY)
         ]
         let sources: [Any] = [linear] + PhotoFilmSpectralReconstruction.planes
         func render(_ kernel: CIKernel, _ arguments: [Any]) -> CIImage? {
@@ -165,7 +168,7 @@ public enum PhotoFilmSpectralProcessor {
         tables += array("float", "spBase", profiles.flatMap(\.baseDensity).map(f))
         tables += array("float4", "spPaper", profiles.map { v4($0.printSlope, $0.printMaxDensity, $0.printBias, $0.retainedSilver) })
         tables += array("float", "spScanChroma", profiles.map { f($0.scannerChroma) })
-        tables += array("float4", "spMode", profiles.map { v4($0.monochrome ? 1 : 0, $0.reversal ? 1 : 0, 0, Double(PhotoFilmLayerMapping($0.stock).rawValue)) })
+        tables += array("float4", "spMode", profiles.map { v4($0.monochrome ? 1 : 0, $0.additive ? 2 : ($0.reversal ? 1 : 0), 0, Double(PhotoFilmLayerMapping($0.stock).rawValue)) })
         tables += array("float3", "spEV", profiles.map { v3($0.layerEV) })
         tables += array("float", "spFilters", PhotoFilmEffects.MonochromeFilter.allCases.flatMap { filter in
             PhotoFilmSpectralProfile.wavelengths.map { f(PhotoFilmSpectralProfile.filterTransmission(filter, wavelength: $0)) }
@@ -206,6 +209,7 @@ public enum PhotoFilmSpectralProcessor {
         \(tables)\(variant == .interimage ? PhotoFilmInterimage.metal : "")
         \(PhotoFilmScanner.metal)
         \(PhotoFilmScanner.inversionMetal)
+        \(PhotoFilmMosaic.metal)
         float3 spOutputTone(float3 rgb, float4 controls, float protection) {
             rgb = 0.18f * pow(max(rgb, float3(0)) / 0.18f, float3(controls.y));
             return rgb;
@@ -230,7 +234,7 @@ public enum PhotoFilmSpectralProcessor {
             float4 scanSettings, float4 scanTone, float4 scanLook, float4 scanStyle,
             float3 scanBase, float3 scanMiddle, float3 scanRow0, float3 scanRow1, float3 scanRow2,
             float4 layerR, float4 layerG, float4 layerB, float4 paperControl,
-            float3 reciprocity, float coupler, float retainedSilver, float4 filmCurve, float4 filmGain, float3 printReference, float4 scanDensity, float3 printBlack, float3 paperTail, \(variant == .interimage ? "coreimage::sampler release, float3 interimage, " : "")destination dest) {
+            float3 reciprocity, float coupler, float retainedSilver, float4 filmCurve, float4 filmGain, float3 printReference, float4 scanDensity, float3 printBlack, float3 paperTail, float4 mosaic, \(variant == .interimage ? "coreimage::sampler release, float3 interimage, " : "")destination dest) {
             float4 image = input.sample(input.transform(dest.coord()));
             float alpha = isfinite(image.a) ? clamp(image.a, 0.0, 1.0) : 0.0;
             if (alpha <= 0.0) { return float4(0.0); }
@@ -295,13 +299,20 @@ public enum PhotoFilmSpectralProcessor {
             if (scanSettings.x > 0.5) {
                 int scanLight=clamp(int(scanSettings.y),0,\(PhotoFilmEffects.Illuminant.allCases.count - 1))*13;
                 float3 measured=float3(0), white=float3(0);
-                float3 material=mode.y>0.5 ? curve.w-density : density;
+                float3 material=mode.y>0.5 ? curve.w-density : density, open=float3(0);
+                // 加色網屏：三種濾色片的透光量相加。
+                if(mode.y>1.5) {
+                    open=exp(-2.302585092994046f*material);
+                    if(mosaic.y>0.0f) open=mosaicLight(open,float2(dest.coord().x-mosaic.z,mosaic.w-dest.coord().y),mosaic.xy);
+                    open*=exp(-2.302585092994046f*retainedSilver*dot(material,float3(0.2126f,0.7152f,0.0722f)));
+                }
                 for(int k=0;k<13;++k) {
                     float optical=(mode.y>0.5 ? 0.0f : spBase[base+k])
                         +(mode.x>0.5 ? material.x : dot(mix(spNegativeDyes[base+k],spCalibratedDyes[base+k],scanLook.w),material))
                         +retainedSilver*dot(material,float3(0.2126f,0.7152f,0.0722f));
                     float3 sensor=spScanner[k]*spLights[scanLight+k];
-                    measured+=sensor*exp(-2.302585092994046f*optical);
+                    if(mode.y>1.5) measured+=sensor*dot(spCalibratedDyes[base+k],open);
+                    else measured+=sensor*exp(-2.302585092994046f*optical);
                     white+=sensor;
                 }
                 float3 positive;
@@ -352,10 +363,15 @@ public enum PhotoFilmSpectralProcessor {
                 float silverTransmission = exp(-2.302585092994046 * density.x);
                 return float4(spOutputTone(float3(silverTransmission),controls,lights.z) * alpha, alpha);
             }
-            float3 scan = float3(0.0);
+            float3 scan = float3(0.0), open = float3(0.0);
+            if (mode.y > 1.5) {
+                open = exp(-2.302585092994046f * density);
+                if (mosaic.y > 0.0f) open = mosaicLight(open, float2(dest.coord().x-mosaic.z, mosaic.w-dest.coord().y), mosaic.xy);
+            }
             for (int k = 0; k < 13; ++k) {
                 float3 dyes = mode.y > 0.5 ? mix(spNegativeDyes[base + k], spCalibratedDyes[base + k], scanLook.w) : spPrintDyes[int(scanDensity.w) + k];
-                scan += spScanner[k] * spLights[viewLight + k] * exp(-2.302585092994046 * dot(dyes, density));
+                float transmitted = mode.y > 1.5 ? dot(dyes, open) : exp(-2.302585092994046 * dot(dyes, density));
+                scan += spScanner[k] * spLights[viewLight + k] * transmitted;
             }
             float3 result = float3(dot(scan, spScanRows[0]), dot(scan, spScanRows[1]), dot(scan, spScanRows[2]));
             result = max(result, float3(0.0));

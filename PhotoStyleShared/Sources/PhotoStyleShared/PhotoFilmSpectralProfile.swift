@@ -13,6 +13,8 @@ struct PhotoFilmSpectralProfile: Sendable {
 
     let stock: PhotoFilmStock
     var reversal = false
+    /// 加色法：每個微小濾色片各自調節透光量，三色的光再相加；染料表改存各波段三種濾色片的比例。
+    var additive = false
     var monochrome: Bool { stock.isMonochrome }
     var toe = -7.0
     var shoulder = 4.5
@@ -160,9 +162,11 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmRedscale: break
         case .filmPro400H, .filmSuperia400, .filmPhoenix200, .filmTriX400, .filmAcros100,
              .filmReala100, .filmDoubleX, .filmTMax400, .filmVelvia100, .filmEternaVivid160,
-             .filmSuperia1600, .filmTMax100, .filmVerita200D, .filmUltra100, .filmScala200:
+             .filmSuperia1600, .filmTMax100, .filmVerita200D, .filmUltra100, .filmScala200,
+             .filmVista200:
             break
         case .filmEktachrome7239: dyeWidth = 1.06
+        case .filmAutochrome, .filmDufaycolor: additive = true
         }
         scannerChroma = 1 / (dyeWidth * dyeWidth)
         // Kodak 2018 原廠比較圖：Portra 160 < 400 < 800 < Ektar 彩度。
@@ -299,6 +303,13 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmScala200:
             reversal = true; toe = -2.74; shoulder = 0.54; bend = 1.27; maxDensity = 2.95
             monoWeights = .init(0.02, 0.56, 0.42)
+        case .filmVista200:
+            toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 1.14; scannerChroma = 1.20
+        // 沒有公布的特性曲線；形狀取黑白幻燈片 Scala，最大密度與斜率為設計值。乾版的乳劑薄，黑色較淺。
+        case .filmAutochrome:
+            reversal = true; toe = -2.9; shoulder = 0.7; bend = 1.2; maxDensity = 2.4
+        case .filmDufaycolor:
+            reversal = true; toe = -2.9; shoulder = 0.75; bend = 1.2; maxDensity = 2.8
         case .filmAerochrome:
             reversal = true; toe = -4.2; shoulder = 1.5; bend = 1.4; maxDensity = 3.4
         case .filmCrossProcess, .filmGold200, .filmCineStill800T, .filmPolaroidSX70:
@@ -327,6 +338,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         // Kodak H-1-5206；相機級數 0 即 18% 灰。亮部 +5 級起收緊，比 VISION3 早。
         case .filmVerita200D: measuredCurve = .init(-5.85, 5.22, 2.05, 3.00)
         case .filmUltra100: measuredCurve = .init(-4.83, 5.27, 1.50, 2.74)
+        case .filmVista200: measuredCurve = .init(-4.51, 5.04, 1.16, 2.61)
         // 中灰取原廠公布的 18% 灰卡紅濾鏡濃度 1.02～1.20 的中點，落在 log H −1.03。
         case .filmReala100: measuredCurve = .init(-4.55, 7.10, 0.82, 3.07)
         // HARMAN 沒有標示中灰位置，以 ISO 感度點推算；寬容度明顯較窄，亮部很快到頂。
@@ -393,6 +405,8 @@ struct PhotoFilmSpectralProfile: Sendable {
                                 widths: .init(46, 38, 35) * dyeWidth)
         }
         calibratedDyes = PhotoFilmDyeData.measured(stock) ?? negativeDyes
+        // 濾色片就是底片本身，沒有可退回的近似染料。
+        if additive { negativeDyes = calibratedDyes }
         // Independent print material, deliberately not the negative's dyes or
         // sensitivity. Equal-dye density is neutral because each row sums to 1.
         printSensitivity = Self.normalizeChannels(Self.wavelengths.map { lambda in
@@ -402,6 +416,12 @@ struct PhotoFilmSpectralProfile: Sendable {
         baseDensity = Self.wavelengths.map { lambda in
             reversal ? 0 : (monochrome ? 0.04 : 0.04 + 0.18 * Self.gaussian(lambda, 435, 52) + 0.06 * Self.gaussian(lambda, 540, 48))
         }
+    }
+
+    /// 各波段的透光率。三層染料重疊時密度相加；加色網屏則是三種濾色片透過的光相加。
+    func transmittance(_ band: Int, density: SIMD3<Double>, dyes: [SIMD3<Double>]) -> Double {
+        additive ? simd_dot(dyes[band], .init(pow(10, -density.x), pow(10, -density.y), pow(10, -density.z)))
+            : pow(10, -simd_dot(dyes[band], density))
     }
 
     var printBias: Double {
@@ -648,7 +668,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         let dyes = reversal ? negativeDyes : printDyes
         var scan = SIMD3<Double>.zero
         for i in Self.wavelengths.indices {
-            scan += Self.scanner[i] * viewLight[i] * pow(10, -simd_dot(dyes[i], d))
+            scan += Self.scanner[i] * viewLight[i] * transmittance(i, density: d, dyes: dyes)
         }
         let projected = Self.scannerToRGB * scan * (reversal ? pow(2, effects.printExposure) : 1)
         // A virtual scanner can leave the RGB gamut. This model clips only

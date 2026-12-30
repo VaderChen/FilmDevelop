@@ -14,6 +14,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     case filmReala100, filmDoubleX, filmTMax400
     case filmVelvia100, filmEternaVivid160, filmSuperia1600, filmTMax100
     case filmVerita200D, filmEktachrome7239, filmUltra100, filmScala200
+    case filmVista200, filmAutochrome, filmDufaycolor
 
     public var title: String { descriptor.title }
     public var subtitle: String { descriptor.subtitle }
@@ -21,7 +22,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         switch self {
         case .filmPortra160, .filmPortra400, .filmPortra800, .filmEktar100, .filmGold200,
              .filmPro400H, .filmSuperia400, .filmPhoenix200, .filmReala100, .filmSuperia1600,
-             .filmUltra100: return "negative"
+             .filmUltra100, .filmVista200: return "negative"
         case .filmVision50D, .filmVision250D, .filmVision200T, .filmVision500T, .filmCineStill800T,
              .filmEternaVivid160, .filmVerita200D: return "cinema"
         case .filmEktachrome100, .filmVelvia50, .filmVelvia100, .filmProvia100F, .filmKodachrome64, .filmAerochrome,
@@ -30,7 +31,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
              .filmTriX400, .filmAcros100, .filmCollodion, .filmDoubleX, .filmTMax400, .filmTMax100,
              .filmScala200: return "monochrome"
         case .filmBleachBypass, .filmCrossProcess, .filmLomoPurple,
-             .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale: return "creative"
+             .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmAutochrome, .filmDufaycolor: return "creative"
         case .filmPolaroidSX70: return "instant"
         }
     }
@@ -48,11 +49,14 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     /// 直接沖成正片的黑白底片：銀留在暗部，與負片相反。
     var isMonochromeReversal: Bool { self == .filmScala200 }
     /// 成品就是正片：不經印相，也沒有負片片基可反解。
-    public var isReversal: Bool { family == "reversal" || isMonochromeReversal }
+    /// 加色法：單一黑白乳劑隔著彩色濾色片網屏拍攝，沖成正片後再隔著同一片網屏觀看。
+    var isAdditive: Bool { self == .filmAutochrome || self == .filmDufaycolor }
+    public var isReversal: Bool { family == "reversal" || isMonochromeReversal || isAdditive }
     /// 能否以增感或減感沖洗。即影即有、濕版、特藝彩色與反裝底片沒有對應的沖洗方式。
     public var supportsPushProcessing: Bool {
         switch self {
-        case .filmPolaroidSX70, .filmCollodion, .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale: return false
+        case .filmPolaroidSX70, .filmCollodion, .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale,
+             .filmAutochrome, .filmDufaycolor: return false
         default: return true
         }
     }
@@ -61,7 +65,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     /// 假色、歷史製程與原片各半會兩者皆非，因此以完整底片為起點；其餘沿用 50（底片與原片各半）。
     public var defaultStrength: Double {
         switch self {
-        case .filmAerochrome, .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmCollodion: return 100
+        case .filmAerochrome, .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmCollodion,
+             .filmAutochrome, .filmDufaycolor: return 100
         default: return 50
         }
     }
@@ -100,6 +105,10 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmKodachrome64: effects.interimageAmount = 40
         case .filmVerita200D: effects.interimageAmount = 45
         case .filmUltra100: effects.interimageAmount = 50
+        case .filmVista200: effects.interimageAmount = 40
+        // 9×12 公分玻璃版與 6×9 公分片幅；單一乳劑沒有層間效應。
+        case .filmAutochrome: effects.filmWidthMM = 120
+        case .filmDufaycolor: effects.filmWidthMM = 84
         case .filmSuperia400: effects.interimageAmount = 45
         case .filmRedscale: effects.interimageAmount = 20
         case .filmCollodion:
@@ -188,6 +197,9 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmEktachrome7239: return (26, 5, 2, 0)
         case .filmUltra100: return (12, 2, 4, 0)
         case .filmScala200: return (24, 4, 0, 0)
+        case .filmVista200: return (16, 3, 5, 2)
+        case .filmAutochrome: return (20, 14, 0, 0)
+        case .filmDufaycolor: return (16, 10, 0, 0)
         }
     }
 
@@ -221,6 +233,9 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmEktachrome7239: return "依原廠資料重建的電視新聞用反轉片；三層感光重疊較多，色彩樸素而略帶舊時代氣息，亮部收得緩、顆粒明顯。"
         case .filmUltra100: return "依原廠資料重建的高彩度日用負片；三層感光分得很開，紅與綠鮮豔飽滿，中頻清晰度高、顆粒極細。"
         case .filmScala200: return "依原廠資料重建的黑白幻燈片；直接沖成正片，黑色深、反差強，紅色偏暗，銀粒在暗部較明顯。"
+        case .filmVista200: return "依原廠資料重建的 Agfa 日用負片；反差扎實，紅色偏暖、綠色濃，帶有明亮假日快照的感覺。"
+        case .filmAutochrome: return "依實測光譜重建的 1907 年彩色乾版；光穿過橘紅、綠、藍紫三色澱粉粒後相加成色，黃色偏淡、紅色帶玫瑰味，整體柔和。沒有公布特性曲線，反差為設計值。"
+        case .filmDufaycolor: return "依實測光譜重建的 1935 年加色彩色片；紅、綠、藍細網屏讓光相加成色，黃色收斂、紅色鮮而偏橘，暗部厚實。不畫出規則網格，反差為設計值。"
         case .filmOrtho80: return "藍綠感光、抑制紅色響應，再經銀鹽與印相雙曲線。"
         case .filmSFX200: return "加重紅色感光的黑白雙曲線，讓紅色物體呈現較亮階調。"
         case .filmInfrared400: return "提亮綠葉、壓暗藍天，強調明暗分離。"
@@ -263,6 +278,9 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmEktachrome7239: method = "television-news reversal film with published layer sensitivities and curve; broad overlapping layers give plain, slightly dated color, gradual highlights and visible grain"
         case .filmUltra100: method = "very saturated consumer negative with published layer sensitivities and curve; well separated layers, bold reds and greens, crisp mid-frequency detail and very fine grain"
         case .filmScala200: method = "black-and-white slide film with published sensitivity and curve; processed directly to a positive, deep blacks, strong contrast, darker reds and grain that shows most in the shadows"
+        case .filmVista200: method = "everyday consumer negative with published layer sensitivities and curve; firm contrast, warm reds, dense greens and a bright holiday-snapshot look"
+        case .filmAutochrome: method = "1907 additive color plate rebuilt from measured filter spectra; dyed starch grains add their light, giving pale yellows, rosy reds, muted greens and visible color speckle"
+        case .filmDufaycolor: method = "1935 additive color film rebuilt from measured filter spectra; a fine red, green and blue screen adds its light, giving restrained yellows, vivid orange-leaning reds and deep shadows"
         case .filmOrtho80: method = "orthochromatic monochrome, blue/green sensitive, dark red objects"
         case .filmSFX200: method = "extended-red monochrome RGB approximation"
         case .filmInfrared400: method = "creative infrared-like monochrome RGB approximation; no recovered infrared data"
@@ -341,6 +359,9 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmEktachrome7239: return .init("Ektachrome VNF 7239", "電視新聞・樸素舊色", ["C2A27C", "7F8468", "4F7390"], 18, 1.15, 18)
         case .filmUltra100: return .init("Agfa Ultra 100", "極豔負片・飽滿紅綠", ["D23B34", "3F9A4B", "2F62A8"], 20, 0.65, 8)
         case .filmScala200: return .init("Agfa Scala 200x", "黑白幻燈・深黑強反差", ["EDEBE6", "7F7D79", "141416"], 12, 0.9, 14)
+        case .filmVista200: return .init("Agfa Vista 200", "假日負片・暖紅濃綠", ["CF6A3C", "6A8E4C", "3D6C95"], 18, 0.9, 12)
+        case .filmAutochrome: return .init("Autochrome", "澱粉彩粒・淡黃玫紅", ["B9736B", "7F8A63", "4C5A86"], 12, 1.0, 10)
+        case .filmDufaycolor: return .init("Dufaycolor", "網屏加色・三〇年代", ["C5673F", "6F9A5C", "3F5FA0"], 24, 1.4, 10)
         }
     }
 }
