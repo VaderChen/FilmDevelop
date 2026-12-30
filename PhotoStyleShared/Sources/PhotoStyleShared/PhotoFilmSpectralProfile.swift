@@ -166,7 +166,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmPro400H, .filmSuperia400, .filmPhoenix200, .filmTriX400, .filmAcros100,
              .filmReala100, .filmDoubleX, .filmTMax400, .filmVelvia100, .filmEternaVivid160,
              .filmSuperia1600, .filmTMax100, .filmVerita200D, .filmUltra100, .filmScala200,
-             .filmVista200, .filmTechnicalPan, .filmCyanotype:
+             .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen:
             break
         case .filmEktachrome7239: dyeWidth = 1.06
         // 只在不使用原廠感光資料時採用；平時的染料見 PhotoFilmDyeData。
@@ -337,6 +337,13 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmCyanotype:
             reversal = true; toe = -1.767; shoulder = -0.319; bend = 1.046; maxDensity = 2.865
             layerCurves = [.init(-1.543, 1.588, 1.947, 1.471), .init(-1.767, -0.319, 1.046, 2.865), .init(0.300, 3.212, 0.660, 0.997)]
+        // 蛋白相紙：濕版負片接觸印相。相紙曲線取自 Reilly 等（IIC 1982，圖 1，扣除紙白 0.16），跨 3 個 log 單位，亮部反差很低。
+        // 負片沒有公布曲線，取直線；密度範圍依 Reilly 專書第 7 章「約等於相紙的刻度長度，實務上略短」，斜率為 1.18，
+        // 使景物的 160:1 用滿相紙，全白的景物落在相紙剛有影調處（log H 0.45）。負片斜率與曝光位置為設計值。
+        // 第三條是固定的泛黃底色，不隨曝光改變。
+        case .filmAlbumen:
+            reversal = true; toe = -4.45; shoulder = 0.768; bend = 1.051; maxDensity = 3.5
+            layerCurves = [.init(-4.45, 0.768, 1.051, 3.5), .init(-5.469, 2.789, 4, 2.206), .init(-1, 1, 1, 0.01)]
         case .filmAerochrome:
             reversal = true; toe = -4.2; shoulder = 1.5; bend = 1.4; maxDensity = 3.4
         case .filmCrossProcess, .filmGold200, .filmCineStill800T, .filmPolaroidSX70:
@@ -434,8 +441,8 @@ struct PhotoFilmSpectralProfile: Sendable {
                                 widths: .init(46, 38, 35) * dyeWidth)
         }
         calibratedDyes = PhotoFilmDyeData.measured(stock) ?? negativeDyes
-        // 濾色片與普魯士藍就是成品本身，沒有可退回的近似染料。
-        if additive || stock == .filmCyanotype { negativeDyes = calibratedDyes }
+        // 濾色片與接觸印相的色料就是成品本身，沒有可退回的近似染料。
+        if additive || stock.isContactPrint { negativeDyes = calibratedDyes }
         // Independent print material, deliberately not the negative's dyes or
         // sensitivity. Equal-dye density is neutral because each row sums to 1.
         printSensitivity = Self.normalizeChannels(Self.wavelengths.map { lambda in

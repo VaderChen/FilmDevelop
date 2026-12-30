@@ -155,6 +155,8 @@ extension PhotoStyleWebCoordinator {
             "supportsReciprocityData": style.filmStock?.supportsReciprocityData ?? false,
             "supportsFilmGrain": style.filmStock?.supportsFilmGrain ?? false,
             "supportsDyeFading": style.filmStock?.supportsDyeFading ?? false,
+            "supportsLayerCalibration": style.filmStock?.supportsLayerCalibration ?? false,
+            "respondsToTemperature": style.filmStock?.respondsToTemperature ?? false,
             "filmFamilyTitle": style == .original ? "原始影像" : (style.libraryFamilyTitle),
             "filmAlgorithm": style.libraryAlgorithm,
             "prompt": stylePromptStore.prompt(for: style, language: promptLanguage),

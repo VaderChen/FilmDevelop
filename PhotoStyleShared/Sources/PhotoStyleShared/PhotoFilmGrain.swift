@@ -37,7 +37,7 @@ public struct PhotoFilmGrain {
         case .filmDufaycolor: return .init(1, 1, 1)
         case .filmHP5, .filmFP4, .filmOrtho80, .filmSFX200, .filmInfrared400, .filmDelta3200, .filmTriX400, .filmAcros100,
              .filmCollodion, .filmDoubleX, .filmTMax400, .filmTMax100, .filmScala200,
-             .filmTechnicalPan, .filmCyanotype: return nil
+             .filmTechnicalPan, .filmCyanotype, .filmAlbumen: return nil
         // 彩色斑點由濾色粒鑲嵌計算，見 PhotoFilmMosaic；乳劑本身的銀粒維持中性。
         case .filmAutochrome: return nil
         }

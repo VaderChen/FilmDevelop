@@ -176,6 +176,9 @@ struct PhotoFilmSensitivityData: Sendable {
         case .filmCyanotype: // 三層都是同一張 FP4 PLUS 黑白底片
             let film = monochrome(.filmFP4)!
             return .init(red: film, green: film, blue: film, calibration: [.init(1, 0, 0), .init(0, 1, 0), .init(0, 0, 1)])
+        case .filmAlbumen: // 三層都是同一張濕版火棉膠負片
+            let film = monochrome(.filmCollodion)!
+            return .init(red: film, green: film, blue: film, calibration: [.init(1, 0, 0), .init(0, 1, 0), .init(0, 0, 1)])
         case .filmInstax: // AF3-077E
             return .init(
                 red: [0, 0, 0, 0, 0, 0, 0.0005, 0.014, 0.1152, 0.4051, 0.4401, 0.0244, 0.0005],
