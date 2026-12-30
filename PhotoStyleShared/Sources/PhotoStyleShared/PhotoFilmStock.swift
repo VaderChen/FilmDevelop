@@ -130,14 +130,16 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmPro400H: effects.interimageAmount = 35
         case .filmReala100: effects.interimageAmount = 35
         case .filmSuperia1600: effects.interimageAmount = 40
-        case .filmEternaVivid160: effects.interimageAmount = 45
+        // 富士自述比一般電影負片更鮮豔：印在 2383 上的平均彩度須高於 VISION3。
+        case .filmEternaVivid160: effects.interimageAmount = 75
         // E-6 反轉片：原廠曲線與染料單獨算出的彩度已接近或高於 US5576158 量測 18 款市售片的平均（紅 0.83、膚 0.85），
         // Astia、E100、Velvia 100 與 64T（紅 0.91、膚 0.87）不再加；Provia 與 7239 取 25，落在平均與上限（1.02、1.08）之間。
         // Velvia 50 取 25，維持 Fujifilm 自述「極高彩度」、高於 Provia 與 Astia 的順序；紅色略高於量測上限。
         case .filmProvia100F, .filmEktachrome7239, .filmVelvia50: effects.interimageAmount = 25
         // K-14 沖洗沒有可用的量測；估計值，讓平均彩度落在 Provia 100F 與 Velvia 50 之間。
         case .filmKodachrome64: effects.interimageAmount = 40
-        case .filmVerita200D: effects.interimageAmount = 45
+        // 柯達自述飽和度高於 VISION3：印在 2383 上須高於同為日光片的 250D。
+        case .filmVerita200D: effects.interimageAmount = 90
         // 設計值：以量測的 VISION2、VISION3 印在 2383 上的彩度比對，柯達電影負片的層間效應約需 75；5247 早了一個世代，取 60。
         case .filmEastman5247: effects.interimageAmount = 60
         case .filmEastman5248, .filmVision50D, .filmVision250D, .filmVision200T, .filmVision500T: effects.interimageAmount = 75
@@ -187,6 +189,10 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         // 與量測的「負片印在 2383 上」比較，六款都以 25～50 最接近。
         switch self {
         case .filmVision50D, .filmVision250D, .filmVision200T, .filmVision500T, .filmEastman5247, .filmEastman5248: effects.scanDensityCorrection = 35
+        // 其餘染料重疊明顯、綠葉過濃的負片取 60：掃描與同一張負片的印片在色度上的平均差距降 1～5（24 色卡），膚色偏黃仍在可接受範圍。
+        case .filmSuperia400, .filmSuperia1600, .filmUltra100, .filmEktar100, .filmReala100, .filmEternaVivid160, .filmVerita200D:
+            effects.scanDensityCorrection = 60
+        case .filmVista200: effects.scanDensityCorrection = 70 // 再低會與 VISION3 50D 太接近。
         default: break
         }
         effects.developerChemistry = developerDefaults

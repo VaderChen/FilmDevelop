@@ -23,6 +23,7 @@ enum PhotoFilmColorRevision {
     /// VISION3 以量測的「負片印在 2383 上」為準，搭配層間效應 75 與分色校正 35（見 PhotoFilmStock.defaultEffects）：
     /// 平均 ΔE 由 500T 17.9、200T 10.2、250D 13.7、50D 9.8 降到約 9～10。最佳倍率為 1.30、1.05、1.25、1.00，
     /// 再微調到讓四款與鄰近片種仍分得出來的組合。
+    /// Reala 100 搭配分色校正 60：膚色原本偏紅約 9°，修訂後與原景相差 2° 以內；彩度提高兩成，補回分色降低的部分並靠近印片。
     static func values(_ p: PhotoFilmSpectralProfile) -> Values? {
         switch p.stock {
         case .filmPortra160: return .init(chroma: 1.25, layerEV: p.layerEV)
@@ -34,6 +35,7 @@ enum PhotoFilmColorRevision {
         case .filmVision250D: return .init(chroma: 1.25, layerEV: p.layerEV)
         case .filmVision200T: return .init(chroma: 1.00, layerEV: p.layerEV)
         case .filmVision500T: return .init(chroma: 1.25, layerEV: p.layerEV)
+        case .filmReala100: return .init(chroma: 1.22, layerEV: p.layerEV)
         default: return nil
         }
     }
