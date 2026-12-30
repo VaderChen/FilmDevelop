@@ -234,10 +234,6 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     const PaperCurve papers = paper_curve(e, p, db, printing, densities.print_gamma);
     const Curve &paper = papers.first;
     std::string paperProfile = e.text("paper_profile", "reference");
-    double seconds = e.get("exposure_seconds", 1, .0001, 3600),
-           baseLoss = e.get("reciprocity_amount") / 100 *
-                      (.12 * std::max(0., std::log2(std::max(1., seconds))) +
-                       .05 * std::max(0., std::log2(.001 / std::max(seconds, .0001))));
     double radius = std::max(source.width, source.height) * e.get("coupler_radius", .1, 0, 1) / 100;
     // Gaussian 會重用輸入配置，因此先產生獨立副本（乘白色），保留主來源。
     Surface guide = source;
@@ -256,7 +252,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     q[15] = float(film.shift);
     put(q, 16, p.ev);
     q[19] = float(densities.middle);
-    put(q, 20, p.mono ? V(baseLoss) : V(1.12, 1, 1.28) * baseLoss);
+    put(q, 20, reciprocity(e, p).offset());
     q[23] = float(p.chroma);
     V norm;
     for (int k = 0; k < 13; ++k) {

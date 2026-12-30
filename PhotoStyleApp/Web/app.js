@@ -525,6 +525,7 @@
       filmSharpness: 0,
       filmGrain: 0,
       pushProcessing: 0,
+      reciprocityData: 0,
       filmWidthMM: 36,
       grainDistribution: 0,
       grainLayering: 0,
@@ -1645,7 +1646,7 @@
     sections.push(renderRange(L.text("片幅長邊"), "filmWidthMM", value("filmWidthMM", 36), 8, 120, 1, " mm", L.text("以毫米指定曝光片幅長邊；同樣輸出尺寸下，片幅越大，顆粒及光學散射尺度越小。"), false));
     sections.push(renderRange(L.text("粒徑分布"), "grainDistribution", value("grainDistribution", 0), 0, 100, 1, "", L.text("增加大小晶體的分布寬度，並校正平均覆蓋面積；需啟用顆粒。"), false));
     sections.push(renderRange(L.text("乳劑分層"), "grainLayering", value("grainLayering", 0), 0, 100, 1, "", L.text("讓暗部由粗晶體、亮部由細晶體構成，平均亮度不變；0 為各階調粒徑相同，需啟用顆粒。"), false));
-    sections.push(renderRange(L.text("底片清晰度"), "filmSharpness", value("filmSharpness", 0), 0, 100, 1, "", L.text("依原廠資料表的 MTF 曲線重現底片的細節衰減與顯影邊緣效應；沒有公布資料的片種取同級底片。0 關閉。"), !filmStock || ["filmInfrared400", "filmPolaroidSX70", "filmTechnicolor", "filmTechnicolorTwoColor", "filmCollodion"].indexOf(selected.id) >= 0));
+    sections.push(renderRange(L.text("底片清晰度"), "filmSharpness", value("filmSharpness", 0), 0, 100, 1, "", L.text("依原廠資料表的 MTF 曲線重現底片的細節衰減與顯影邊緣效應；沒有公布資料的片種取同級底片。0 關閉。"), !filmStock || ["filmInfrared400", "filmPolaroidSX70", "filmTechnicolor", "filmTechnicolorTwoColor", "filmCollodion", "filmAutochrome", "filmDufaycolor"].indexOf(selected.id) >= 0));
     sections.push(renderRange(L.text("乳劑解析力衰減"), "emulsionMTF", value("emulsionMTF", 0), 0, 100, 1, "", L.text("模擬片種與色層的光學細節衰減；0 保留原始解析力。"), false));
     sections.push('</div><div class="film-section">');
     sections.push(renderRange(L.text("色層感光差異"), "layerResponse", value("layerResponse", 0), 0, 100, 1, "", L.text("各感色層使用獨立暗部、斜率與高光曲線；0 保留原曲線。"), !filmStock || monochrome));
@@ -1654,7 +1655,8 @@
     sections.push(renderRange(L.text("層間效應"), "interimageAmount", value("interimageAmount", 0), 0, 100, 1, "", L.text("已顯影的色層抑制相鄰色層，提高色彩分離與邊緣反差；均勻灰階維持不變，0 關閉。"), !filmStock || monochrome));
     sections.push(renderRange(L.text("抑制擴散範圍"), "couplerRadius", value("couplerRadius", 0.1), 0, 1, 0.01, "%", L.text("抑制劑影響鄰近區域的範圍，以畫面長邊百分比表示；需啟用色層抑制或層間效應。"), !filmStock));
     sections.push(renderRange(L.text("互易律失效"), "reciprocityAmount", value("reciprocityAmount", 0), 0, 100, 1, "", L.text("依虛擬曝光時間調整感度與色層響應；0 關閉。"), !filmStock));
-    sections.push(renderRange(L.text("虛擬曝光秒數"), "exposureSeconds", value("exposureSeconds", 1), 0.0001, 3600, 0.0001, " s", L.text("需先提高互易律失效。此模型在 0.001～1 秒不增加失效；短於 0.001 秒或長於 1 秒才會改變感度與色層響應，不改動原圖 EXIF。"), !filmStock));
+    sections.push(renderRange(L.text("虛擬曝光秒數"), "exposureSeconds", value("exposureSeconds", 1), 0.0001, 3600, 0.0001, " s", L.text("需先提高互易律失效。曝光越久，底片感度下降越多；採用原廠補償資料時，開始下降的時間依底片而定，多數為 1 秒。不改動原圖 EXIF。"), !filmStock));
+    sections.push(renderRange(L.text("原廠補償資料"), "reciprocityData", value("reciprocityData", 0), 0, 100, 1, "", L.text("依各款底片公布的長時間曝光補償表，計算感度下降、偏色與反差。沒有公布的片種取同類底片的平均；特藝彩色、濕版、Autochrome 與 Dufaycolor 沿用共用公式。0 為全部使用共用公式；需先提高互易律失效。"), !filmStock || ["filmTechnicolor", "filmTechnicolorTwoColor", "filmCollodion", "filmAutochrome", "filmDufaycolor"].indexOf(selected.id) >= 0));
     var bloomHelp = L.text('讓明亮邊緣泛出中性的柔和光暈。強度設為 0 時關閉，提高強度即可啟用。範圍為原圖長邊的百分比，提高範圍會擴大光暈；降低亮部門檻可涵蓋更多亮部，提高門檻則集中於最亮區域。');
     sections.push('</div><div class="film-section">');
     sections.push(renderRange(L.text("柔光強度"), "bloomAmount", value("bloomAmount", 0), 0, 100, 1, "", bloomHelp));
@@ -1751,7 +1753,26 @@
     ].join(""));
   }
 
+  // 曝光秒數橫跨一秒的萬分之一到一小時，拉桿改以快門刻度排列，每格約 1/3 級。
+  var exposureTimes = [10000, 8000, 6400, 5000, 4000, 3200, 2500, 2000, 1600, 1250, 1000, 800, 640, 500, 400, 320, 250, 200, 160,
+    125, 100, 80, 60, 50, 40, 30, 25, 20, 15, 13, 10, 8, 6, 5, 4].map(function (part) { return Number((1 / part).toFixed(6)); }).concat(
+    [0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.3, 1.6, 2, 2.5, 3.2, 4, 5, 6, 8, 10, 13, 16, 20, 25, 32, 40, 50, 64, 80, 100, 120, 160, 200, 240,
+      320, 400, 480, 640, 800, 1000, 1300, 1600, 2000, 2500, 3000, 3600]);
+
+  // 不在刻度上的數值（例如由工具設定）落在兩格之間，不改動原值。
+  function exposureTimePosition(seconds) {
+    var index = exposureTimes.findIndex(function (time) { return time >= seconds; });
+    if (index <= 0) return index < 0 ? exposureTimes.length - 1 : 0;
+    var low = exposureTimes[index - 1], high = exposureTimes[index];
+    return index - 1 + Math.log(seconds / low) / Math.log(high / low);
+  }
+
+  function exposureTimeText(seconds) {
+    return seconds < 0.28 ? "1/" + Math.round(1 / seconds) : String(Number(Number(seconds).toFixed(2)));
+  }
+
   function rangeValueText(value, low, high, step, unit, key) {
+    if (key === "exposureSeconds") return exposureTimeText(clamp(value, low, high)) + (unit || "");
     if (key === "silverRetention" && Number(value) === 0) return L.text("底片預設");
     var decimals = step < 1 ? String(step).split(".")[1].length : 0;
     // Keep native/MCP decimals rather than rounding them to a slider step.
@@ -1811,7 +1832,7 @@
   // Match processor dependencies without resetting the user's stored child values.
   function rangeDependencyDisabled(key, adjustment) {
     var parents = {
-      exposureSeconds: "reciprocityAmount",
+      exposureSeconds: "reciprocityAmount", reciprocityData: "reciprocityAmount",
       developmentTime: "developmentAmount", developmentDiffusion: "developmentAmount",
       developmentAgitation: "developmentAmount", developerTemperature: "developmentAmount",
       developerActivity: "developmentAmount",
@@ -1848,9 +1869,14 @@
     var increment = step == null ? 1 : step;
     var numeric = clamp(value, low, high);
     var signed = low < 0 && high > 0;
+    var valueText = rangeValueText(numeric, low, high, increment, unit, key);
+    if (key === "exposureSeconds") {
+      low = 0; high = exposureTimes.length - 1; increment = 1;
+      numeric = exposureTimePosition(numeric);
+    }
     return [
       '<div class="control-row" data-reset-adjustment="' + key + '">',
-      '<div class="control-label"><label class="help-label" for="adjustment-' + key + '">' + renderHelp(help, label) + '</label><span data-value-label="' + key + '">' + rangeValueText(numeric, low, high, increment, unit, key) + "</span></div>",
+      '<div class="control-label"><label class="help-label" for="adjustment-' + key + '">' + renderHelp(help, label) + '</label><span data-value-label="' + key + '">' + valueText + "</span></div>",
       '<input class="range-slider ' + (signed ? "signed-range" : "positive-range") + '" type="range" id="adjustment-' + key + '" aria-label="' + label + '" min="' + low + '" max="' + high + '" step="any" value="' + numeric + '" data-range-step="' + increment + '" data-range-unit="' + (unit || '') + '" data-range-min="' + low + '" data-range-max="' + high + '" data-adjustment="' + key + '" data-range-static-disabled="' + staticDisabled + '"' + (disabled ? ' disabled' : '') + '>',
       "</div>"
     ].join("");
@@ -2786,7 +2812,7 @@
         var defaults = state.adjustmentDefaults || {};
         var key = row.dataset.resetAdjustment;
         // 選用欄位不寫入配方，宿主的預設值因此沒有它們。
-        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, filmSharpness: 0, filmGrain: 0, pushProcessing: 0, halationRing: 0, tonerAmount: 100 }[key] : defaults[key];
+        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, filmSharpness: 0, filmGrain: 0, pushProcessing: 0, reciprocityData: 0, halationRing: 0, tonerAmount: 100 }[key] : defaults[key];
         if (key === 'vignetteBalance') value = vignetteBalance(defaults);
         var plan = /^(highlight|midtone|shadow)Plan(.+)$/.exec(key);
         if (plan) {
@@ -2800,7 +2826,7 @@
         hideTooltip();
         flushLiveAdjustment();
         endLiveAdjustment();
-        input.value = value;
+        input.value = key === 'exposureSeconds' ? exposureTimePosition(value) : value;
         input.dispatchEvent(new Event('input', { bubbles: true }));
         input.dispatchEvent(new Event('change', { bubbles: true }));
       });
@@ -4143,10 +4169,11 @@
     var step = Number(input.dataset.rangeStep || 1);
     var value = Number(clamp(Math.round((Number(input.value) - low) / step) * step + low, low, high).toFixed(6));
     input.value = value;
-    return value;
+    return input.dataset.adjustment === "exposureSeconds" ? exposureTimes[value] : value;
   }
 
   function formatRangeValue(input, value) {
+    if (input.dataset.adjustment === "exposureSeconds") return exposureTimeText(value) + (input.dataset.rangeUnit || "");
     var low = Number(input.dataset.rangeMin || input.min || 0);
     var high = Number(input.dataset.rangeMax || input.max || 100);
     return rangeValueText(value, low, high, Number(input.dataset.rangeStep || 1), input.dataset.rangeUnit || "", input.dataset.adjustment);

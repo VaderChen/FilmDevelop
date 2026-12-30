@@ -113,13 +113,4 @@ public enum PhotoFilmMaterialProcessor {
         return (.init(curve.first.x*ratio,maximum,curve.first.x*(shift-curve.first.y),p.retainedSilver),
                 .init(curve.second.x*ratio,curve.second.x*(shift-curve.second.y),1-curve.share))
     }
-
-    static func reciprocityLoss(_ p: PhotoFilmSpectralProfile, effects e: PhotoFilmEffects) -> SIMD3<Double> {
-        let t=e.exposureSeconds
-        let long=max(0,log2(max(1,t))), short=max(0,log2(0.001/max(t,0.0001)))
-        let amount=e.reciprocityAmount/100
-        let base=amount*(0.12*long+0.05*short)
-        // 分層失效係數是明示的藝術先驗；沒有從數位照片快門反推底片。
-        return p.monochrome ? .init(repeating:base) : .init(base*1.12,base,base*1.28)
-    }
 }

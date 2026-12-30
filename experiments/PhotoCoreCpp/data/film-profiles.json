@@ -1328,6 +1328,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -1595,6 +1596,29 @@
           1.5,
           1.4199999999999999,
           1.25
+        ]
+      ],
+      "reciprocity" : [
+        [
+          60,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          120,
+          0.25,
+          0.25,
+          0.25,
+          1
+        ],
+        [
+          1000,
+          0.75,
+          0.75,
+          0.75,
+          1
         ]
       ],
       "redLift" : 0,
@@ -2181,6 +2205,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -2447,6 +2472,22 @@
           0.10000000000000001,
           1.3,
           0.97999999999999998
+        ]
+      ],
+      "reciprocity" : [
+        [
+          0.01,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          0.10000000000000001,
+          1,
+          0.3356143810225275,
+          0.3356143810225275,
+          1
         ]
       ],
       "redLift" : 0,
@@ -3033,6 +3074,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -3299,6 +3341,36 @@
           0.10000000000000001,
           1.3,
           0.97999999999999998
+        ]
+      ],
+      "reciprocity" : [
+        [
+          60,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          120,
+          0.16723692858896519,
+          0.16723692858896519,
+          0.33333333333333331,
+          1
+        ],
+        [
+          240,
+          0.33390359525563185,
+          0.33390359525563185,
+          0.5,
+          1
+        ],
+        [
+          480,
+          0.50057026192229848,
+          0.50057026192229848,
+          0.66666666666666663,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -3884,6 +3956,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -4686,6 +4759,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -4964,6 +5038,29 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.80000000000000004,
+          0.80000000000000004,
+          0.80000000000000004,
+          1
+        ],
+        [
+          100,
+          1.7,
+          1.7,
+          1.7,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -5541,6 +5638,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -5825,6 +5923,29 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.80000000000000004,
+          0.80000000000000004,
+          0.80000000000000004,
+          1
+        ],
+        [
+          100,
+          1.7,
+          1.7,
+          1.7,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -6411,6 +6532,7 @@
         "print_illuminant" : "reference",
         "print_toner" : "sepia",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -7205,6 +7327,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -7483,6 +7606,29 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.5,
+          0.5,
+          0.5,
+          1
+        ],
+        [
+          100,
+          1,
+          1,
+          1,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -8069,6 +8215,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -8336,6 +8483,22 @@
           1.5,
           1.4199999999999999,
           1.25
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.8242377979795712,
+          0.8242377979795712,
+          0.8242377979795712,
+          1
         ]
       ],
       "redLift" : 0,
@@ -8922,6 +9085,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -9189,6 +9353,29 @@
           1.5,
           1.4199999999999999,
           1.25
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          1,
+          1,
+          1,
+          1.0700000000000001
+        ],
+        [
+          100,
+          2,
+          2,
+          2,
+          1.1399999999999999
         ]
       ],
       "redLift" : 0,
@@ -9774,6 +9961,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -10581,6 +10769,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -10853,6 +11042,22 @@
           0.10000000000000001,
           1.3,
           0.97999999999999998
+        ]
+      ],
+      "reciprocity" : [
+        [
+          10,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          120,
+          0.33333333333333331,
+          0.0011405238445970634,
+          0.0011405238445970634,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -11440,6 +11645,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -11706,6 +11912,29 @@
           0.10000000000000001,
           1.3,
           0.97999999999999998
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.5,
+          0.5,
+          0.5,
+          1
+        ],
+        [
+          100,
+          1,
+          1,
+          1,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -12292,6 +12521,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -12576,6 +12806,29 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.80000000000000004,
+          0.80000000000000004,
+          0.80000000000000004,
+          1
+        ],
+        [
+          100,
+          1.7,
+          1.7,
+          1.7,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -13163,6 +13416,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -13447,6 +13701,22 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          0.10000000000000001,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          1,
+          0.33333333333333331,
+          0.33333333333333331,
+          0.33333333333333331,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -14033,6 +14303,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -14300,6 +14571,22 @@
           1.5,
           1.4199999999999999,
           1.25
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.6854772259291384,
+          0.6854772259291384,
+          0.6854772259291384,
+          1
         ]
       ],
       "redLift" : 0,
@@ -14877,6 +15164,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -15161,6 +15449,29 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.80000000000000004,
+          0.80000000000000004,
+          0.80000000000000004,
+          1
+        ],
+        [
+          100,
+          1.7,
+          1.7,
+          1.7,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -15747,6 +16058,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -16014,6 +16326,22 @@
           1.5,
           1.4199999999999999,
           1.25
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.78610512169090274,
+          0.78610512169090274,
+          0.78610512169090274,
+          1
         ]
       ],
       "redLift" : 0,
@@ -16598,6 +16926,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -16859,6 +17188,36 @@
           1.5,
           1.4199999999999999,
           1.25
+        ]
+      ],
+      "reciprocity" : [
+        [
+          0.10000000000000001,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          1,
+          1,
+          1.05
+        ],
+        [
+          10,
+          2,
+          2,
+          2,
+          1.1200000000000001
+        ],
+        [
+          100,
+          3,
+          3,
+          3,
+          1.1899999999999999
         ]
       ],
       "redLift" : 0,
@@ -17427,6 +17786,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -17693,6 +18053,22 @@
           0.10000000000000001,
           1.3,
           0.97999999999999998
+        ]
+      ],
+      "reciprocity" : [
+        [
+          0.01,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          0.10000000000000001,
+          0.33333333333333331,
+          0.16723692858896519,
+          0.16723692858896519,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -18279,6 +18655,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -18557,6 +18934,29 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.80000000000000004,
+          0.80000000000000004,
+          0.80000000000000004,
+          1
+        ],
+        [
+          100,
+          1.7,
+          1.7,
+          1.7,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -19143,6 +19543,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -19410,6 +19811,22 @@
           1.5,
           1.4199999999999999,
           1.25
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.66438561897747228,
+          0.66438561897747228,
+          0.66438561897747228,
+          1
         ]
       ],
       "redLift" : 0,
@@ -19998,6 +20415,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -20282,6 +20700,22 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.78610512169090274,
+          0.78610512169090274,
+          0.78610512169090274,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -20858,6 +21292,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -21110,6 +21545,85 @@
           0.012910146900548574,
           3.2130938855859115e-08,
           1.6011587067495679e-20
+        ]
+      ],
+      "reciprocity" : [
+        [
+          0.00029999999999999997,
+          0.28999999999999998,
+          0.23000000000000001,
+          0.20999999999999999,
+          1
+        ],
+        [
+          0.001,
+          0.20999999999999999,
+          0.19,
+          0.17999999999999999,
+          1
+        ],
+        [
+          0.02,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          0.10000000000000001,
+          0.16,
+          0.14999999999999999,
+          0.17999999999999999,
+          1
+        ],
+        [
+          0.29999999999999999,
+          0.31,
+          0.28999999999999998,
+          0.41999999999999998,
+          1
+        ],
+        [
+          1,
+          0.39000000000000001,
+          0.34000000000000002,
+          0.73999999999999999,
+          1
+        ],
+        [
+          3,
+          0.42999999999999999,
+          0.41999999999999998,
+          1.1499999999999999,
+          1
+        ],
+        [
+          10,
+          0.5,
+          0.45000000000000001,
+          1.26,
+          1
+        ],
+        [
+          30,
+          0.58999999999999997,
+          0.55000000000000004,
+          1.29,
+          1
+        ],
+        [
+          100,
+          0.98999999999999999,
+          0.92000000000000004,
+          1.8100000000000001,
+          1
+        ],
+        [
+          300,
+          1.3300000000000001,
+          1.29,
+          2.3100000000000001,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -21677,6 +22191,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -21961,6 +22476,29 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.80000000000000004,
+          0.80000000000000004,
+          0.80000000000000004,
+          1
+        ],
+        [
+          100,
+          1.7,
+          1.7,
+          1.7,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -22547,6 +23085,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -22831,6 +23370,29 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.80000000000000004,
+          0.80000000000000004,
+          0.80000000000000004,
+          1
+        ],
+        [
+          100,
+          1.7,
+          1.7,
+          1.7,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -23417,6 +23979,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -23701,6 +24264,29 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.80000000000000004,
+          0.80000000000000004,
+          0.80000000000000004,
+          1
+        ],
+        [
+          100,
+          1.7,
+          1.7,
+          1.7,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -24288,6 +24874,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -24572,6 +25159,29 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          4,
+          0.5,
+          0.5,
+          0.5,
+          1
+        ],
+        [
+          16,
+          1,
+          1,
+          1,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -25159,6 +25769,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -25431,6 +26042,22 @@
           0.10000000000000001,
           1.3,
           0.97999999999999998
+        ]
+      ],
+      "reciprocity" : [
+        [
+          128,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          240,
+          0.25028513096114924,
+          0.33333333333333331,
+          0.25028513096114924,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -26018,6 +26645,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -26302,6 +26930,29 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          4,
+          0.33333333333333331,
+          0.33333333333333331,
+          0.33333333333333331,
+          1
+        ],
+        [
+          16,
+          1,
+          1,
+          1,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -26889,6 +27540,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -27141,6 +27793,29 @@
           0.012910146900548574,
           3.2130938855859115e-08,
           1.6011587067495679e-20
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.80000000000000004,
+          0.80000000000000004,
+          0.80000000000000004,
+          1
+        ],
+        [
+          100,
+          1.7,
+          1.7,
+          1.7,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -27727,6 +28402,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -27988,6 +28664,36 @@
           0.44,
           2.2000000000000002,
           0.81999999999999995
+        ]
+      ],
+      "reciprocity" : [
+        [
+          0.5,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          1,
+          0.5,
+          0.5,
+          0.5,
+          1
+        ],
+        [
+          10,
+          1,
+          1,
+          1,
+          1
+        ],
+        [
+          100,
+          2,
+          2,
+          2,
+          1
         ]
       ],
       "redLift" : 0,
@@ -28574,6 +29280,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -28841,6 +29548,22 @@
           1.5,
           1.4199999999999999,
           1.25
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.99890145510598971,
+          0.99890145510598971,
+          0.99890145510598971,
+          1
         ]
       ],
       "redLift" : 0,
@@ -29428,6 +30151,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -29712,6 +30436,36 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          2,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          4,
+          0.33333333333333331,
+          0.33333333333333331,
+          0.33333333333333331,
+          1
+        ],
+        [
+          16,
+          0.66666666666666663,
+          0.66666666666666663,
+          0.66666666666666663,
+          1
+        ],
+        [
+          64,
+          1,
+          1,
+          1,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -30299,6 +31053,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -30583,6 +31338,36 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          2,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          4,
+          0.66666666666666663,
+          0.66666666666666663,
+          0.66666666666666663,
+          1
+        ],
+        [
+          16,
+          1.5,
+          1.5,
+          1.5,
+          1
+        ],
+        [
+          64,
+          2,
+          2,
+          2,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -31168,6 +31953,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -31986,6 +32772,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -32805,6 +33592,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -33072,6 +33860,50 @@
           1.5,
           1.4199999999999999,
           1.25
+        ]
+      ],
+      "reciprocity" : [
+        [
+          0.0001,
+          0.33333333333333331,
+          0.33333333333333331,
+          0.33333333333333331,
+          1
+        ],
+        [
+          0.001,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          0.10000000000000001,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          1,
+          0.33333333333333331,
+          0.33333333333333331,
+          0.33333333333333331,
+          1
+        ],
+        [
+          10,
+          0.5,
+          0.5,
+          0.5,
+          1
+        ],
+        [
+          100,
+          1,
+          1,
+          1,
+          1
         ]
       ],
       "redLift" : 0,
@@ -33658,6 +34490,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -33925,6 +34758,29 @@
           1.5,
           1.4199999999999999,
           1.25
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.33333333333333331,
+          0.33333333333333331,
+          0.33333333333333331,
+          1
+        ],
+        [
+          100,
+          1.5,
+          1.5,
+          1.5,
+          1
         ]
       ],
       "redLift" : 0,
@@ -34511,6 +35367,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -34778,6 +35635,57 @@
           1.5,
           1.4199999999999999,
           1.25
+        ]
+      ],
+      "reciprocity" : [
+        [
+          0.0001,
+          0.5,
+          0.5,
+          0.5,
+          0.93000000000000005
+        ],
+        [
+          0.001,
+          0,
+          0,
+          0,
+          0.94999999999999996
+        ],
+        [
+          0.01,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          0.10000000000000001,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          1,
+          1,
+          1.05
+        ],
+        [
+          10,
+          2,
+          2,
+          2,
+          1.1200000000000001
+        ],
+        [
+          100,
+          3,
+          3,
+          3,
+          1.1899999999999999
         ]
       ],
       "redLift" : 0,
@@ -35365,6 +36273,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -35649,6 +36558,22 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.5,
+          0.5,
+          0.5,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -36236,6 +37161,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -36508,6 +37434,43 @@
           0.10000000000000001,
           1.3,
           0.97999999999999998
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          4,
+          0.33333333333333331,
+          0.16723692858896519,
+          0.33333333333333331,
+          1
+        ],
+        [
+          8,
+          0.5,
+          0.25085539288344783,
+          0.5,
+          1
+        ],
+        [
+          16,
+          0.66666666666666663,
+          0.33447385717793038,
+          0.66666666666666663,
+          1
+        ],
+        [
+          32,
+          1,
+          0.58475898813907978,
+          1,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -37094,6 +38057,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -37366,6 +38330,36 @@
           0.10000000000000001,
           1.3,
           0.97999999999999998
+        ]
+      ],
+      "reciprocity" : [
+        [
+          60,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          120,
+          0.33333333333333331,
+          0.25028513096114924,
+          0.33333333333333331,
+          1
+        ],
+        [
+          240,
+          0.5,
+          0.41695179762781592,
+          0.5,
+          1
+        ],
+        [
+          480,
+          0.66666666666666663,
+          0.58361846429448261,
+          0.66666666666666663,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -37953,6 +38947,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -38237,6 +39232,29 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.80000000000000004,
+          0.80000000000000004,
+          0.80000000000000004,
+          1
+        ],
+        [
+          100,
+          1.7,
+          1.7,
+          1.7,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -38823,6 +39841,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -39107,6 +40126,29 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.80000000000000004,
+          0.80000000000000004,
+          0.80000000000000004,
+          1
+        ],
+        [
+          100,
+          1.7,
+          1.7,
+          1.7,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -39693,6 +40735,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -39977,6 +41020,29 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.80000000000000004,
+          0.80000000000000004,
+          0.80000000000000004,
+          1
+        ],
+        [
+          100,
+          1.7,
+          1.7,
+          1.7,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -40563,6 +41629,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -40847,6 +41914,29 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.80000000000000004,
+          0.80000000000000004,
+          0.80000000000000004,
+          1
+        ],
+        [
+          100,
+          1.7,
+          1.7,
+          1.7,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -41433,6 +42523,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -41717,6 +42808,29 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          0.80000000000000004,
+          0.80000000000000004,
+          0.80000000000000004,
+          1
+        ],
+        [
+          100,
+          1.7,
+          1.7,
+          1.7,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,
@@ -42304,6 +43418,7 @@
         "print_exposure" : 0,
         "print_illuminant" : "reference",
         "reciprocity_amount" : 0,
+        "reciprocity_data" : 100,
         "scan_contrast" : 50,
         "scan_density_correction" : 100,
         "scan_exposure" : 0,
@@ -42588,6 +43703,22 @@
           1.5,
           0.84999999999999998,
           1.3600000000000001
+        ]
+      ],
+      "reciprocity" : [
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          1,
+          1,
+          1,
+          1
         ]
       ],
       "redLift" : 0.29999999999999999,

@@ -463,6 +463,15 @@ struct PhotoFilmSpectralProfile: Sendable {
         return result
     }
 
+    /// 長時間曝光的反差，見 PhotoFilmReciprocity；感度的下降在感光時另外扣除。
+    func timed(_ effects: PhotoFilmEffects) -> Self {
+        let contrast = PhotoFilmReciprocity.response(self, effects: effects).contrast
+        guard contrast != 1 else { return self }
+        var result = self
+        result.layerGain *= contrast
+        return result
+    }
+
     /// 掃描器與相紙依據的中灰斜率（每級密度）。
     var slope: Double { normalSlope ?? max(1e-4, (density(0.001) - density(-0.001)) / 0.002) }
 
@@ -574,7 +583,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         var baseline = effects
         baseline.clearPrintExposure()
         baseline.printContrast = 50
-        let rgb = calibrated(effects.layerCalibration ?? 0).pushed(effects.pushProcessing ?? 0).printed(on: effects).referenceBaselineRGB(exposed, effects: baseline, strength: strength, neighboringExposure: neighboringExposure, neighboringRelease: neighboringRelease)
+        let rgb = calibrated(effects.layerCalibration ?? 0).pushed(effects.pushProcessing ?? 0).printed(on: effects).timed(effects).referenceBaselineRGB(exposed, effects: baseline, strength: strength, neighboringExposure: neighboringExposure, neighboringRelease: neighboringRelease)
         let contrast = pow(2, (effects.printContrast - 50) / 50)
         let contrasted = SIMD3<Double>((0..<3).map { 0.18 * pow(max(rgb[$0], 0) / 0.18, contrast) })
         // 單像素參考涵蓋紙白；紙基散射與乳劑 PSF 需用影像測試驗證。
@@ -604,7 +613,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         h.x = PhotoFilmSensitivityData.refineRed(h, lift: redLift * calibration, leaf: leafCut * calibration)
         h = PhotoFilmLayerMapping(stock).apply(h, rgb: rgb)
         let curves = PhotoFilmMaterialProcessor.layerCurves(self, amount: effects.layerResponse)
-        let loss = PhotoFilmMaterialProcessor.reciprocityLoss(self, effects: effects)
+        let loss = PhotoFilmReciprocity.offset(self, effects: effects)
         let paper = PhotoFilmMaterialProcessor.paper(self, effects: effects), tail = PhotoFilmMaterialProcessor.paperTail(self, effects: effects)
         let weights = SIMD3<Double>(0.2126, 0.7152, 0.0722)
         let extraSilver = effects.silverRetention / 100

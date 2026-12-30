@@ -147,11 +147,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     const PaperCurve papers = paper_curve(e, p, db, printing, densities.print_gamma);
     const Curve &paper = papers.first;
     const std::string paperProfile = e.text("paper_profile", "reference");
-    const double seconds = e.get("exposure_seconds", 1, .0001, 3600);
-    const double baseLoss = e.get("reciprocity_amount") / 100 *
-                            (.12 * std::max(0., std::log2(std::max(1., seconds))) +
-                             .05 * std::max(0., std::log2(.001 / std::max(seconds, .0001))));
-    V loss = p.mono ? V(baseLoss) : V(1.12, 1, 1.28) * baseLoss;
+    const V loss = reciprocity(e, p).offset();
     const double radius = std::max(source.width, source.height) * e.get("coupler_radius", .1, 0, 1) / 100;
     // 曝光只作用於一列暫存，原像素留到混合完成才覆寫。
     auto exposed_row = [&](std::size_t y) {

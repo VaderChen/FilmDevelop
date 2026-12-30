@@ -68,7 +68,7 @@ func TestPrintToner(t *testing.T) {
 	}
 }
 
-// 新版底片預設含有感光層校正、原廠清晰度與底片顆粒特性；既有配方沒有這些欄位，必須照常開啟且維持未使用。
+// 新版底片預設含有感光層校正、原廠清晰度、底片顆粒特性與原廠的長時間曝光資料；既有配方沒有這些欄位，必須照常開啟且維持未使用。
 func TestLayerCalibrationKeepsSavedRecipes(t *testing.T) {
 	library, err := New()
 	if err != nil {
@@ -85,7 +85,7 @@ func TestLayerCalibrationKeepsSavedRecipes(t *testing.T) {
 	if err := json.Unmarshal(recipe.Adjustment, &document); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"layer_calibration", "film_sharpness", "film_grain"} {
+	for _, key := range []string{"layer_calibration", "film_sharpness", "film_grain", "reciprocity_data"} {
 		delete(document["filmEffects"].(map[string]any), key)
 	}
 	recipe.Adjustment, _ = json.Marshal(document)
@@ -99,7 +99,7 @@ func TestLayerCalibrationKeepsSavedRecipes(t *testing.T) {
 		if err != nil {
 			t.Fatal(name, "既有配方失敗：", err)
 		}
-		for _, key := range []string{"layer_calibration", "film_sharpness", "film_grain"} {
+		for _, key := range []string{"layer_calibration", "film_sharpness", "film_grain", "reciprocity_data"} {
 			if strings.Contains(string(opened.Adjustment), key) {
 				t.Fatal(name, "既有配方不應自動加上 ", key)
 			}

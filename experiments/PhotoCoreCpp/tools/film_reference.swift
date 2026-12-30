@@ -31,6 +31,7 @@ import simd
                 item["sharpness"]=["edge":s.edge,"edgeReach":s.edgeReach,"share":v(s.share),"core":v(s.core),"spread":v(s.spread)] as [String:Any]
             }
             if let grain=PhotoFilmGrain.layers(p.stock) { item["layerGrain"]=v(grain) }
+            if let nodes=PhotoFilmReciprocity.nodes(p.stock) { item["reciprocity"]=nodes.map { [$0.seconds,$0.loss.x,$0.loss.y,$0.loss.z,$0.contrast] } }
             if let push=PhotoFilmPush.table(p.stock) { item["push"]=push.map { [$0.x,$0.y,$0.z,$0.w] } }
             if !p.reversal && !p.monochrome {
                 // 未使用原廠曲線時的印相基準；校正後由執行期重算。

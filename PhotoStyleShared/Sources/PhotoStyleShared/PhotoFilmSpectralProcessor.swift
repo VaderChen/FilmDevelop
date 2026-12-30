@@ -32,14 +32,14 @@ public enum PhotoFilmSpectralProcessor {
         let compensatesPrintLight = (e.scannerProfile != .off || stock.isReversal) && e.printIlluminant != .reference
         let amount = strength.isFinite ? min(1, max(0, strength)) : 0
         let filterIndex = PhotoFilmEffects.MonochromeFilter.allCases.firstIndex(of: e.monochromeFilter) ?? 0
-        let profile = PhotoFilmSpectralProfile.all[index].calibrated(e.layerCalibration ?? 0).pushed(e.pushProcessing ?? 0).printed(on: e)
+        let profile = PhotoFilmSpectralProfile.all[index].calibrated(e.layerCalibration ?? 0).pushed(e.pushProcessing ?? 0).printed(on: e).timed(e)
         let shift = profile.reversalShift
         let curves = PhotoFilmMaterialProcessor.layerCurves(profile, amount: e.layerResponse)
         let paper = PhotoFilmMaterialProcessor.paper(profile, effects: e)
         // 黑白片的專業沖印只換曲線，感光層仍取底片自己的表。
         let measuredPaper = profile.printCurve != nil && (e.paperProfile == .cinema || !profile.monochrome)
         let printMaterial = measuredPaper ? PhotoFilmStock.allCases.count + (e.paperProfile == .cinema ? 1 : 0) : index
-        let reciprocity = PhotoFilmMaterialProcessor.reciprocityLoss(profile, effects: e)
+        let reciprocity = PhotoFilmReciprocity.offset(profile, effects: e)
         let radius = max(image.extent.width,image.extent.height) * e.couplerRadius / 100
         let guide = e.couplerAmount > 0 && radius > 0
             ? linear.clampedToExtent().applyingFilter("CIGaussianBlur",parameters:[kCIInputRadiusKey:radius]).cropped(to:image.extent) : linear

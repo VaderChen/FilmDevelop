@@ -1343,7 +1343,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "hdrAmount": 0,
         "schemaVersion": 12,
@@ -1464,7 +1465,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "hdrAmount": 0,
         "highlightIntensity": 0,
@@ -1584,7 +1586,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -1705,7 +1708,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -1827,7 +1831,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "hdrAmount": 0,
         "shadowIntensity": 0,
@@ -1948,7 +1953,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "hdrAmount": 0,
         "schemaVersion": 12,
@@ -2068,7 +2074,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -2189,7 +2196,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -2311,7 +2319,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "hdrAmount": 0,
         "shadowIntensity": 0,
@@ -2434,7 +2443,8 @@
           "layer_calibration": 100,
           "film_sharpness": 100,
           "film_grain": 100,
-          "interimage_amount": 25
+          "interimage_amount": 25,
+          "reciprocity_data": 100
         },
         "hdrAmount": 0,
         "shadowIntensity": 0,
@@ -2556,7 +2566,8 @@
           "layer_calibration": 100,
           "film_sharpness": 100,
           "film_grain": 100,
-          "interimage_amount": 25
+          "interimage_amount": 25,
+          "reciprocity_data": 100
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -2679,7 +2690,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "hdrAmount": 0,
         "schemaVersion": 12,
@@ -2800,7 +2812,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "hdrAmount": 0,
         "schemaVersion": 12,
@@ -2921,7 +2934,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "hdrAmount": 0,
         "schemaVersion": 12,
@@ -3042,7 +3056,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "hdrAmount": 0,
         "schemaVersion": 12,
@@ -3160,7 +3175,8 @@
           "scanner_profile": "neutral",
           "scan_saturation": 50,
           "film_width_mm": 36,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -3282,7 +3298,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 50
+          "film_grain": 50,
+          "reciprocity_data": 100
         },
         "hdrAmount": 0,
         "highlightIntensity": 0,
@@ -3402,7 +3419,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -3523,7 +3541,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -3645,7 +3664,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "hdrAmount": 0,
         "schemaVersion": 12,
@@ -3765,7 +3785,8 @@
           "scan_saturation": 50,
           "film_width_mm": 36,
           "layer_calibration": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "hdrAmount": 0,
         "highlightIntensity": 0,
@@ -3885,7 +3906,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "hdrAmount": 0,
         "shadowIntensity": 0,
@@ -4592,7 +4614,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 0
+          "film_grain": 0,
+          "reciprocity_data": 100
         },
         "hdrAmount": 0,
         "schemaVersion": 12,
@@ -4717,7 +4740,8 @@
           "layer_calibration": 100,
           "film_sharpness": 100,
           "film_grain": 100,
-          "interimage_amount": 40
+          "interimage_amount": 40,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -4840,7 +4864,8 @@
           "view_illuminant": "reference",
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -4962,7 +4987,8 @@
           "view_illuminant": "reference",
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -5083,7 +5109,8 @@
           "view_illuminant": "reference",
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -5204,7 +5231,8 @@
           "view_illuminant": "reference",
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -5327,7 +5355,8 @@
           "view_illuminant": "reference",
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -5448,7 +5477,8 @@
           "view_illuminant": "reference",
           "layer_calibration": 100,
           "film_sharpness": 100,
-          "film_grain": 0
+          "film_grain": 0,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -5570,7 +5600,8 @@
           "silver_retention": 0,
           "view_illuminant": "reference",
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -5691,7 +5722,8 @@
           "scanner_source": "film",
           "silver_retention": 0,
           "view_illuminant": "reference",
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -5810,7 +5842,8 @@
           "scanner_source": "film",
           "silver_retention": 0,
           "view_illuminant": "reference",
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -5931,7 +5964,8 @@
           "silver_retention": 0,
           "view_illuminant": "reference",
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -6052,7 +6086,8 @@
           "silver_retention": 0,
           "toner_amount": 35,
           "view_illuminant": "reference",
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -6173,7 +6208,8 @@
           "silver_retention": 0,
           "view_illuminant": "reference",
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -6294,7 +6330,8 @@
           "silver_retention": 0,
           "view_illuminant": "reference",
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -6415,7 +6452,8 @@
           "silver_retention": 0,
           "view_illuminant": "reference",
           "film_sharpness": 100,
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -6536,7 +6574,8 @@
           "scanner_source": "film",
           "silver_retention": 0,
           "view_illuminant": "reference",
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -6659,7 +6698,8 @@
           "scanner_source": "film",
           "silver_retention": 0,
           "view_illuminant": "reference",
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -6781,7 +6821,8 @@
           "scanner_source": "film",
           "silver_retention": 0,
           "view_illuminant": "reference",
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -6902,7 +6943,8 @@
           "scanner_source": "film",
           "silver_retention": 0,
           "view_illuminant": "reference",
-          "film_grain": 100
+          "film_grain": 100,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -7024,7 +7066,8 @@
           "scanner_profile": "neutral",
           "scanner_source": "film",
           "silver_retention": 0,
-          "view_illuminant": "reference"
+          "view_illuminant": "reference",
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -7146,7 +7189,8 @@
           "scanner_source": "film",
           "silver_retention": 0,
           "view_illuminant": "reference",
-          "interimage_amount": 25
+          "interimage_amount": 25,
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -7269,7 +7313,8 @@
           "scanner_profile": "neutral",
           "scanner_source": "film",
           "silver_retention": 0,
-          "view_illuminant": "reference"
+          "view_illuminant": "reference",
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -7390,7 +7435,8 @@
           "scanner_profile": "neutral",
           "scanner_source": "film",
           "silver_retention": 0,
-          "view_illuminant": "reference"
+          "view_illuminant": "reference",
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -7513,7 +7559,8 @@
           "scanner_profile": "neutral",
           "scanner_source": "film",
           "silver_retention": 0,
-          "view_illuminant": "reference"
+          "view_illuminant": "reference",
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -7633,7 +7680,8 @@
           "scanner_profile": "neutral",
           "scanner_source": "film",
           "silver_retention": 0,
-          "view_illuminant": "reference"
+          "view_illuminant": "reference",
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",
@@ -7753,7 +7801,8 @@
           "scanner_profile": "neutral",
           "scanner_source": "film",
           "silver_retention": 0,
-          "view_illuminant": "reference"
+          "view_illuminant": "reference",
+          "reciprocity_data": 100
         },
         "frameEnabled": false,
         "frameStyle": "whitePaperThin",

@@ -236,7 +236,7 @@ func emptyTone() object {
 // 未使用時不寫入配方，也不在 AI 契約內的底片欄位。
 var optionalFilmEffects = object{
 	"grain_layering": float64(0), "interimage_amount": float64(0), "layer_calibration": float64(0),
-	"film_sharpness": float64(0), "film_grain": float64(0), "push_processing": float64(0),
+	"film_sharpness": float64(0), "film_grain": float64(0), "push_processing": float64(0), "reciprocity_data": float64(0),
 	"halation_ring": float64(0), "toner_amount": float64(0), "print_toner": "",
 }
 

@@ -100,7 +100,7 @@ func TestSwiftCompatibility(t *testing.T) {
 	}
 }
 
-// 移植後刻意改變的底片預設：感光層校正、以原廠清晰度取代藝術柔化、底片顆粒特性，以及依原廠顆粒度換算的顆粒量。
+// 移植後刻意改變的底片預設：感光層校正、原廠的長時間曝光資料、以原廠清晰度取代藝術柔化、底片顆粒特性，以及依原廠顆粒度換算的顆粒量。
 // 確認目前的數值後換回移植前的數值，其餘欄位仍須與參考答案完全相同。
 func restoreOriginalDefaults(t *testing.T, styles []any) {
 	t.Helper()
@@ -143,6 +143,15 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		}
 		delete(effects, "layer_calibration")
 		delete(projected, "layerCalibration")
+		var reciprocity any
+		if family != "" && family != "camera" {
+			reciprocity = float64(100)
+		}
+		if effects["reciprocity_data"] != reciprocity || projected["reciprocityData"] != reciprocity || effects["reciprocity_amount"] != float64(0) {
+			t.Errorf("%s 的長時間曝光資料為 %v，應為 %v，且預設關閉", id, effects["reciprocity_data"], reciprocity)
+		}
+		delete(effects, "reciprocity_data")
+		delete(projected, "reciprocityData")
 		// 移植前的片種只有 Provia 與 Velvia 50 預設帶層間效應。
 		var coupling any
 		if id == "filmProvia100F" || id == "filmVelvia50" {

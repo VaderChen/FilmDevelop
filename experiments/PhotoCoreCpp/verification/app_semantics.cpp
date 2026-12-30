@@ -1,6 +1,7 @@
 // 主體、景深及多影像 ABI 的 GPU／CPU 對照：含 HDR、alpha、焦平面與無效輸入。
 #include "PhotoCompute.h"
 #include "render_pipeline.hpp"
+#include "film_curve.hpp"
 #include <fstream>
 #include <cstring>
 #include <iostream>
@@ -158,6 +159,27 @@ int main(int argc,char **argv){try{
   }
   std::cout<<"sharpness "<<stock<<" max="<<maximum<<" change="<<change<<std::endl;
   require(maximum<.001,"清晰度 CPU／GPU 不一致");require((change>.1)==(profile!=data.profiles.end() && profile->second.sharpness.has_value()),"清晰度的作用範圍不符");
+ }
+ // 長時間曝光：損失與原廠補償表相同；關閉或沒有資料時與共用公式逐位元相同；CPU 與 GPU 一致。
+ {const auto lost=[&](const char *stock,double seconds,double share=100){const Json e{{"reciprocity_amount",100},{"reciprocity_data",share},{"exposure_seconds",seconds}};return film_cpu::reciprocity(film_cpu::Effects{e},data.profiles.at(stock));};
+  const auto near=[](double a,double b){return std::abs(a-b)<2e-3;};
+  require(near(lost("filmTriX400",10).loss[0],2)&&near(lost("filmTriX400",100).loss[1],3)&&near(lost("filmTriX400",100).contrast,1.19),"Tri-X 長曝");
+  require(near(lost("filmTMax100",100).loss[0],1)&&near(lost("filmTMax400",100).loss[0],1.5)&&near(lost("filmHP5",10).loss[0],.786),"黑白片長曝");
+  const auto provia=lost("filmProvia100F",240).loss;require(near(provia[1],1./3)&&near(provia[0],.2503)&&near(provia[2],.2503),"Provia 長曝");
+  for(double seconds:{.0002,.01,1.,120.})for(double c:{0,1,2})require(lost("filmProvia100F",seconds).loss[size_t(c)]==0,"Provia 兩分鐘內不應失效");
+  require(near(lost("filmVelvia50",16).loss[1],2./3-.1/std::log10(2.))&&near(lost("filmAerochrome",.1).loss[0],1),"偏色方向");
+  double previous=-1;for(double seconds=.1;seconds<3600;seconds*=1.3){const double now=lost("filmPortra400",seconds).loss[1];require(now>=previous,"損失應隨時間增加");previous=now;}
+  Image ramp(9,2);for(size_t y=0;y<ramp.height;++y)for(size_t x=0;x<ramp.width;++x)ramp.pixels[y*ramp.width+x]=film_cpu::pixel(film_cpu::V(.18*std::pow(2.,double(x)-5),.18*std::pow(2.,(double(x)-5)*.9),.15*std::pow(2.,double(x)-5)),1);
+  for(const char *stock:{"filmPortra400","filmTriX400","filmVelvia50","filmPolaroidSX70","filmAutochrome"})for(double seconds:{.0001,.5,30.,3600.}) {
+   const auto &profile=data.profiles.at(stock);
+   const auto run=[&](double amount,double share){Json effects=profile.defaults;effects["reciprocity_amount"]=amount;effects["reciprocity_data"]=share;effects["exposure_seconds"]=seconds;auto request=operation("spectral",Json::object());request["effects"]=effects;request["stock"]=stock;request["monochrome"]=profile.mono;
+    const auto cpu=film_cpu::spectral(ramp,film_cpu::Effects{effects},1,profile,data),gpu=compute(ramp,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+    for(size_t k=0;k<ramp.pixels.size();++k)for(int c=0;c<3;++c)require(std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(gpu.pixels[k])[c])<2e-4,"長曝 CPU／GPU 不一致");
+    return cpu;};
+   const auto same=[](const Image &a,const Image &b){for(size_t k=0;k<a.pixels.size();++k)for(int c=0;c<3;++c)if(film_cpu::rgb(a.pixels[k])[c]!=film_cpu::rgb(b.pixels[k])[c])return false;return true;};
+   require(same(run(0,0),run(0,100)),"未啟用時不應改變影像");
+   if(profile.reciprocity.empty())require(same(run(100,0),run(100,100)),"沒有資料的底片應沿用共用公式");
+  }
  }
  // 增感／減感：CPU 與 GPU 一致；中灰不變、反差逐級增加；0 級與沒有欄位相同，不適用的底片不受影響。
  Image grays(15,2);for(size_t y=0;y<grays.height;++y)for(size_t x=0;x<grays.width;++x)grays.pixels[y*grays.width+x]=film_cpu::pixel(film_cpu::V(.18*std::pow(2.,(double(x)-9)*.5)),1);

@@ -131,6 +131,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         effects.layerResponse = material.layers
         effects.couplerAmount = material.coupler
         if self != .filmInfrared400 { effects.layerCalibration = 100 }
+        // 互易律失效預設關閉；提高後直接採用這款底片的補償表。
+        effects.reciprocityData = 100
         // 這是新增選用時的藝術預設；舊配方解碼不補套片種預設。
         // 保留銀 0 表示不額外疊加，Bleach Bypass 自帶的印片銀密度仍保留。
         // 紙材 reference 保留 SX-70 的低密度；拍攝／沖洗條件沿用中性基準。

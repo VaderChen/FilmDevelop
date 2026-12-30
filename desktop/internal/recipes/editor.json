@@ -323,6 +323,10 @@
       "filmEffects",
       "reciprocity_amount"
     ],
+    "reciprocityData" : [
+      "filmEffects",
+      "reciprocity_data"
+    ],
     "saturation" : [
       "saturation"
     ],
@@ -998,6 +1002,12 @@
     },
     "reciprocityAmount" : {
       "description" : "依虛擬曝光時間模擬感度與色層響應下降；0 關閉，並非數位照片 EXIF 的自動還原。",
+      "maximum" : 100,
+      "minimum" : 0,
+      "type" : "number"
+    },
+    "reciprocityData" : {
+      "description" : "依各款底片公布的長時間曝光補償表，計算感度下降、偏色與反差。沒有公布的片種取同類底片的平均；特藝彩色、濕版、Autochrome 與 Dufaycolor 沿用共用公式。0 為全部使用共用公式；需先提高互易律失效。",
       "maximum" : 100,
       "minimum" : 0,
       "type" : "number"

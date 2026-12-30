@@ -17,8 +17,38 @@ struct FilmCurve {
     double normal_slope = 0;
 };
 inline double middle_slope(const Curve &c) { return std::max(1e-4, (density(.001, c) - density(-.001, c)) / .002); }
+// 互易律失效的三層損失（級）與反差倍率；與 PhotoFilmReciprocity.swift 同步。
+struct Reciprocity {
+    V loss;
+    double contrast = 1;
+    // 各層曝光要扣除的級數：反差的支點在補償後的正確曝光。
+    V offset() const { return loss * contrast; }
+};
+inline Reciprocity reciprocity(const Effects &e, const Profile &p) {
+    const double seconds = e.get("exposure_seconds", 1, .0001, 3600), amount = e.get("reciprocity_amount") / 100,
+                 base = amount * (.12 * std::max(0., std::log2(std::max(1., seconds))) +
+                                  .05 * std::max(0., std::log2(.001 / std::max(seconds, .0001))));
+    const V shared = p.mono ? V(base) : V(1.12, 1, 1.28) * base;
+    const double share = e.get("reciprocity_data") / 100;
+    const auto &nodes = p.reciprocity;
+    if (!(share > 0) || !(amount > 0) || nodes.empty())
+        return {shared, 1};
+    const auto loss = [](const std::array<double, 5> &n) { return V(n[1], n[2], n[3]); };
+    V measured = loss(nodes[0]);
+    double contrast = nodes[0][4];
+    if (!(seconds <= nodes[0][0] && nodes[0][1] == 0 && nodes[0][2] == 0 && nodes[0][3] == 0)) {
+        std::size_t upper = 1;
+        while (upper + 1 < nodes.size() && !(seconds < nodes[upper][0]))
+            ++upper;
+        const auto &a = nodes[upper - 1], &b = nodes[upper];
+        const double t = std::log(seconds / a[0]) / std::log(b[0] / a[0]);
+        measured = max(loss(a) + (loss(b) - loss(a)) * t, 0);
+        contrast = a[4] + (b[4] - a[4]) * t;
+    }
+    return {shared + (measured * amount - shared) * share, 1 + (contrast - 1) * amount * share};
+}
 // 感光層校正同時由藝術曲線內插到原廠曲線；0 或沒有原廠資料時與校正前完全相同。
-inline FilmCurve film_curve(const Effects &e, const Profile &p) {
+inline FilmCurve developed_curve(const Effects &e, const Profile &p) {
     const double amount = std::min(1., e.get("layer_calibration") / 100);
     FilmCurve result{p.curve, p.gain, p.shift};
     const double stops = p.push.empty() ? 0 : e.get("push_processing", 0, -1, 3);
@@ -58,6 +88,11 @@ inline FilmCurve film_curve(const Effects &e, const Profile &p) {
         }
         result.shift = (low + high) / 2;
     }
+    return result;
+}
+inline FilmCurve film_curve(const Effects &e, const Profile &p) {
+    FilmCurve result = developed_curve(e, p);
+    result.gain = result.gain * reciprocity(e, p).contrast;
     return result;
 }
 // 原廠相紙的設定；沒有使用時 active 為 false，彩色材料才有感光層與染料。

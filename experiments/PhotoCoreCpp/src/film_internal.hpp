@@ -85,6 +85,8 @@ struct Profile {
     std::optional<V> layer_grain;
     // 增感／減感 −1、+1、+2、+3 級的曲線變化；不適用的底片為空。見 PhotoFilmPush.swift。
     std::vector<Curve> push;
+    // 長時間曝光的補償表：秒數、三層損失（級）、反差倍率；空的沿用共用公式。
+    std::vector<std::array<double, 5>> reciprocity;
     std::vector<double> character;
     std::map<std::string, CalibrationData> calibrations;
     Json defaults;

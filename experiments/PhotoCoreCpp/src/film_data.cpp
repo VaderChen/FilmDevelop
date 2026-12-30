@@ -237,6 +237,10 @@ Database::Database(const std::string &folder) {
             for (int c = 0; c < 3; ++c)
                 if (!((*p.layer_grain)[c] > 0)) throw std::runtime_error("底片分層顆粒資料不合法");
         }
+        if (j.contains("reciprocity")) {
+            p.reciprocity = j.at("reciprocity").get<std::vector<std::array<double, 5>>>();
+            if (p.reciprocity.size() < 2) throw std::runtime_error("長時間曝光資料不合法");
+        }
         if (j.contains("push")) {
             p.push = j.at("push").get<std::vector<Curve>>();
             if (p.push.size() != 4) throw std::runtime_error("增感資料不合法");

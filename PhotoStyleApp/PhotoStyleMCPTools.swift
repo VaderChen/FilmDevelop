@@ -35,6 +35,7 @@ enum PhotoStyleMCPTools {
         ranges["filmSharpness"] = 0...100
         ranges["filmGrain"] = 0...100
         ranges["pushProcessing"] = -1...3
+        ranges["reciprocityData"] = 0...100
         ranges["filmWidthMM"] = 8...120
         ranges["grainDistribution"] = 0...100
         ranges["grainLayering"] = 0...100
@@ -114,6 +115,7 @@ enum PhotoStyleMCPTools {
             "paperDensityOffset": "調整印相材料最大密度；正值使紙黑更深，相片掃描亦保留。",
             "reciprocityAmount": "依虛擬曝光時間模擬感度與色層響應下降；0 關閉，並非數位照片 EXIF 的自動還原。",
             "exposureSeconds": "底片模擬的曝光時間；只用於互易律失效，不改動原圖 EXIF。",
+            "reciprocityData": "依各款底片公布的長時間曝光補償表，計算感度下降、偏色與反差。沒有公布的片種取同類底片的平均；特藝彩色、濕版、Autochrome 與 Dufaycolor 沿用共用公式。0 為全部使用共用公式；需先提高互易律失效。",
             "halationBase": "增加吸收並減弱基底返照；50 保留既有返照比例，需啟用紅暈。",
             "halationRing": "依片基厚度與全反射計算返照落點，在強光周圍形成光環；0 為一般柔和紅暈，需啟用紅暈。",
             "printToner": "模擬黑白相片的化學調色，只影響黑白風格：硫化轉為棕褐並變淡，硒偏紫褐並加深最暗處，金偏藍黑，鐵藍轉為藍色並變濃。none 為關閉。",
