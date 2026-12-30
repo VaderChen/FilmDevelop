@@ -129,7 +129,11 @@ Image digital_look(Image source,const DigitalLook &look,const RowBlend &blend) {
             if(radius>0)gaussian_mix(output,radius,false,[&](double value,double blurred){return value+std::max(blurred-value,0.)*intensity;});
         } else if(name=="CISharpenLuminance") {
             auto blurred=convolution(output,stage.at("kernel").get<std::vector<double>>());double sharpness=params.at("inputSharpness");
-            update_pixels(output,[&](Pixel &p,size_t i){p=pixel(rgb(p)+(rgb(p)-rgb(blurred.pixels[i]))*sharpness,p.a);});
+            // 只取亮度的變化並等比例套回三個通道；逐通道銳化會使飽和邊緣旁的灰色染上互補色。
+            update_pixels(output,[&](Pixel &p,size_t i) {
+                const double y=dot(rgb(p),w),change=(y-dot(rgb(blurred.pixels[i]),w))*sharpness;
+                p=pixel(rgb(p)*(1+std::clamp(change/std::max(y,1e-4),-.5,.5)),p.a);
+            });
         } else throw std::invalid_argument("未支援的風格空間效果");
     }
     return finish([&](size_t y,std::vector<Pixel> &result){std::copy_n(output.pixels.data()+y*output.width,output.width,result.data());});

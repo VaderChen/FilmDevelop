@@ -200,7 +200,10 @@ bool digital(uint i) {
     else if(work.op==36) result=vec4(colorLookup(straight(px))*px.a,px.a);
     else if(work.op==37) result=vec4(px.rgb+(pv(0)*b[i].r+pv(3)*b[i].g+pv(6)*b[i].b)*px.a,px.a);
     else if(work.op==38) result=vec4(px.rgb+max(b[i].rgb-px.rgb,vec3(0))*p[0],px.a);
-    else if(work.op==39) result=vec4(px.rgb+(px.rgb-b[i].rgb)*p[0],px.a);
+    else if(work.op==39) {
+        float y=dot(px.rgb,W);
+        result=vec4(px.rgb*(1+clamp((y-dot(b[i].rgb,W))*p[0]/max(y,.0001),-.5,.5)),px.a);
+    }
     else if(work.op==85) result=vec4(vec3(log2(max(dot(straight(px),W),0)+.00001)),1);
     else if(work.op==40) result=vec4(vec3(log2(max(dot(straight(px),W),p[0]))),1);
     else if(work.op==41) result=reconstructHDR(px,b[i],c[i]);

@@ -42,6 +42,25 @@ public enum PhotoImageEffectsProcessor {
         return output
     }
 
+    private static let luminanceKernel = PhotoGPUColorKernel.make("sharpenSource",
+        parameters: "__sample source", body: """
+        return vec4(vec3(dot(source.rgb,vec3(0.2126,0.7152,0.0722))),source.a);
+        """)
+    private static let sharpenKernel = PhotoGPUColorKernel.make("sharpenLuminance",
+        parameters: "__sample source, __sample sharpened", body: """
+        float y=dot(source.rgb,vec3(0.2126,0.7152,0.0722));
+        return vec4(source.rgb*(1.0+clamp((sharpened.r-y)/max(y,0.0001),-0.5,0.5)),source.a);
+        """)
+
+    /// CISharpenLuminance 實際上逐通道銳化，飽和邊緣旁的灰色會染上互補色。
+    /// 這裡只取亮度的變化，等比例套回三個通道；增減限制在一半以內，暗部緊鄰亮部時不會變成黑線。
+    public static func sharpenLuminance(_ image: CIImage, sharpness: Double) -> CIImage {
+        guard let luminance = luminanceKernel?.apply(extent: image.extent, arguments: [image]),
+              let output = sharpenKernel?.apply(extent: image.extent, arguments: [image,
+                luminance.applyingFilter("CISharpenLuminance", parameters: [kCIInputSharpnessKey: sharpness])]) else { return image }
+        return output
+    }
+
     public static func monochrome(_ image: CIImage, profile: PhotoMonochromeProfile) -> CIImage {
         switch profile {
         case .noir:

@@ -40,6 +40,9 @@ func recordToe(_ image:CIImage,contrast:Double,brightness:Double,toe:Double)->CI
  toeCurve={SharedEffects.toeContrast($0,contrast:contrast,brightness:brightness,toe:toe)}
  return splitToneCurve ? image:toeCurve!(image)
 }
+func recordSharpen(_ image:CIImage,sharpness:Double)->CIImage {
+ image.recordSpatial("CISharpenLuminance",parameters:[kCIInputSharpnessKey:sharpness])
+}
 extension CIImage {
  func recordCurve(_ name:String, parameters:[String:Any]) -> CIImage {
   if !splitToneCurve {return self.applyingFilter(name,parameters:parameters)}
@@ -62,7 +65,7 @@ enum Reference {
  let styleBaseImage = style == "japaneseBWStrong" ? correctedBaseImage.applyingFilter("CIPhotoEffectNoir") : correctedBaseImage.applyingFilter("CIColorControls",parameters:[kCIInputSaturationKey:0])
  let filtered:CIImage
 '''+look+'\n}\n'+functions+'\n}\n'
-code=code.replace('PhotoImageEffectsProcessor.toeContrast(','recordToe(').replace('.applyingFilter("CIToneCurve"','.recordCurve("CIToneCurve"').replace('.applyingFilter("CIBloom"','.recordSpatial("CIBloom"').replace('.applyingFilter("CISharpenLuminance"','.recordSpatial("CISharpenLuminance"')
+code=code.replace('PhotoImageEffectsProcessor.toeContrast(','recordToe(').replace('.applyingFilter("CIToneCurve"','.recordCurve("CIToneCurve"').replace('.applyingFilter("CIBloom"','.recordSpatial("CIBloom"').replace('PhotoImageEffectsProcessor.sharpenLuminance(','recordSharpen(')
 code+='''
 @main enum Export {
  static func main() throws {

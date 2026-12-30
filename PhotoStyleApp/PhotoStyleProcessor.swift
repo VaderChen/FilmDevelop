@@ -568,8 +568,8 @@ enum PhotoStyleProcessor {
                     "inputNeutral": CIVector(x: 6500, y: 0),
                     "inputTargetNeutral": CIVector(x: 6600, y: 4)
                 ])
-            filtered = PhotoImageEffectsProcessor.toeContrast(toned, contrast: 1.09, brightness: 0.004, toe: 0.06)
-                .applyingFilter("CISharpenLuminance", parameters: [kCIInputSharpnessKey: 0.24])
+            let contrasted = PhotoImageEffectsProcessor.toeContrast(toned, contrast: 1.09, brightness: 0.004, toe: 0.06)
+            filtered = PhotoImageEffectsProcessor.sharpenLuminance(contrasted, sharpness: 0.24)
         case .fujiClassicChrome:
             filtered = applyFujiClassicChromeSignature(to: correctedBaseImage, renderContext: renderContext)
         case .fujiClassicNeg:

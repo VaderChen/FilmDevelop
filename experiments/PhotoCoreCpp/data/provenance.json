@@ -57,7 +57,7 @@
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoGuidedChannelFilter.swift": "05d0fa8ebbe35a7bf5b59d8fa88add58425e9bd88b646dd6ace5e922d3b44625",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoGuidedMaskRefiner.swift": "4d98dfc1a3cbcd6aa0198e2c20ce1d757ac70295f3482d84abfc58868d38001a",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoHDRProcessor.swift": "0b81c3a7fc0e05b1f7e5485fc1d1308fda775f3c71231e3e8deb22254f826fad",
-    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoImageEffectsProcessor.swift": "cb251a8c821ed752c3cf5be94bc8e275cc7587c319ad322edfe1fe1264e678bc",
+    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoImageEffectsProcessor.swift": "00f2e303a9533eedea340c7612b8f8bc6d4d98782901fb84d108102c8d455d4a",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoLabAdjustmentProcessor.swift": "3ff21b69d1c56235720292a2c7718fb80ea8389ce6218dd4097afda33aae3d0a",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoLocalToneProcessor.swift": "4efb5344f1a59bc4532f7d02ce832df40015eb7bc063806b2be34296a88d2843",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoMaskedAverage.swift": "a98e9a2f014f61e1c37bec889a498c93fe5f92120c9a191edbc913503c2c34f4",
