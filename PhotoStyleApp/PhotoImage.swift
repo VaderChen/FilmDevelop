@@ -126,13 +126,15 @@ struct PhotoImage: Sendable {
     private static let context = PhotoImageRenderPrecision.makeContext()
 
     init(cgImage: CGImage, scale: CGFloat = 1, orientation: CGImagePropertyOrientation = .up,
-         requiresRAWDisplayMapping: Bool = false, usesEmbeddedRAWPreview: Bool = false) {
+         requiresRAWDisplayMapping: Bool = false, usesEmbeddedRAWPreview: Bool = false, exactTransfer: Bool = false) {
         self.requiresRAWDisplayMapping = requiresRAWDisplayMapping
         self.usesEmbeddedRAWPreview = usesEmbeddedRAWPreview
         // Materialize integer/decoder-backed images into a stable FP32 bitmap.
         // This also avoids Core Image's direct JPEG-provider → RGBAf conversion,
         // which can produce invalid samples on macOS for some decoded layouts.
-        guard let bitmap = Self.floatingBitmap(cgImage) else {
+        // 早先儲存的照片沿用系統轉換；新版計算的 8 位元圖檔改用精確對照表。
+        let exact = exactTransfer ? PhotoTransferTable(for: cgImage)?.linearized(cgImage) : nil
+        guard let bitmap = exact ?? Self.floatingBitmap(cgImage) else {
             self.cgImage = nil
             return
         }
@@ -168,13 +170,13 @@ struct PhotoImage: Sendable {
         return CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
     }
 
-    init?(data: Data) {
+    init?(data: Data, exactTransfer: Bool = false) {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldAllowFloat: true] as CFDictionary) else { return nil }
         let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
         let orientation = (properties?[kCGImagePropertyOrientation] as? UInt32)
             .flatMap(CGImagePropertyOrientation.init(rawValue:)) ?? .up
-        self.init(cgImage: image, orientation: orientation)
+        self.init(cgImage: image, orientation: orientation, exactTransfer: exactTransfer)
         guard cgImage != nil else { return nil }
     }
 

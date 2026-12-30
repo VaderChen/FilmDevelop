@@ -319,7 +319,7 @@ struct WorkerFailure: Error {
     }
 
     static func decodeSource(_ input: ImageInput, data: Data, url: URL, purpose: PhotoRAWDecodePurpose,
-                             rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = []) throws -> PhotoImage {
+                             rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = [], exactTransfer: Bool = false) throws -> PhotoImage {
         guard let backend = PhotoRAWBackend(rawValue: input.rawDecoder) else {
             throw WorkerFailure(code: "invalidRequest", message: "RAW 解析設定不符")
         }
@@ -331,7 +331,7 @@ struct WorkerFailure: Error {
         }
         guard let image = PhotoBackendRouter.decode(data: data, url: url, backend: backend,
                                                    lensCorrection: input.lensCorrection, purpose: purpose, rendition: rendition,
-                                                   processingSizes: processingSizes, softwareRendering: rendering) else {
+                                                   processingSizes: processingSizes, softwareRendering: rendering, exactTransfer: exactTransfer) else {
             if PhotoSoftwareRAWDecoder.probe(data: data)["supported"] as? Bool == false {
                 throw WorkerFailure(code: "rawConversionRequired", message: "此 RAW 壓縮方式需要補充解碼器")
             }
@@ -477,7 +477,9 @@ struct WorkerFailure: Error {
         let decodePurpose: PhotoRAWDecodePurpose = usesProcessing ? .preview
             : (job.preview && job.recipe.detectSubject && job.subjectMask == nil ? .completeWithPreview : .complete)
         let bytes = try Data(contentsOf: inputURL, options: .mappedIfSafe)
-        let key = useCache ? sourceHash(bytes, url: inputURL) + ":" + raw.rawValue + ":" + String(job.input.lensCorrection) + ":" + String(job.input.rawRendering ?? 0) + ":" + inputURL.pathExtension.lowercased() : ""
+        // RAW 不經過 8 位元轉換；切換計算版本時不必重新解碼。
+        let exactTransfer = adjustment.filmEffects.revised && !PhotoImageDecoder.hasRAWExtension(inputURL)
+        let key = useCache ? sourceHash(bytes, url: inputURL) + ":" + raw.rawValue + ":" + String(job.input.lensCorrection) + ":" + String(job.input.rawRendering ?? 0) + ":" + inputURL.pathExtension.lowercased() + (exactTransfer ? ":exact" : "") : ""
         let cache: PreviewCache
         if useCache {
             if previewCache.key != key { previewCache = PreviewCache(); previewCache.key = key }
@@ -495,7 +497,7 @@ struct WorkerFailure: Error {
             sourceCacheHit = false
             if style.filmStock != nil { DispatchQueue.global(qos: .userInitiated).async { PhotoFilmSpectralProcessor.prepare() } }
             let decoded = try decodeSource(job.input, data: bytes, url: inputURL, purpose: decodePurpose,
-                rendition: rendition, processingSizes: sizes)
+                rendition: rendition, processingSizes: sizes, exactTransfer: exactTransfer)
             cache.info = PreviewCache.SourceInfo(decoded)
             return decoded
         }

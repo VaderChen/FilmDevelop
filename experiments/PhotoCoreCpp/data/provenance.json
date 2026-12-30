@@ -91,6 +91,7 @@
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoToneProcessor.swift": "adb41054f3f217bbf95a09b3a838e704ff464edd9d42c82681a855e4b0204c65",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoToneZoneBalancer.swift": "42328cad761c94b689378f2f2ac22008eed5f8d2dbaf65d389bbaafb1a8dc758",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoToneZoneProcessor.swift": "1d500dd81d7dcc14d2778790712e325fe3a1fcc2fc11ff0872f4279c9b8a8ae9",
+    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoTransferTable.swift": "42691f3842da17b1a56adaddecc25111f040613da6a6ec77b4e32ac677d72a4b",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoVignetteProcessor.swift": "d400d1ae702f29db5d6521624e17035fd3fe278a894565a4ba9d821f509a902a",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoWhiteBalance.swift": "4950775ff851ba8a49f58fef2d46c49623865b1ba4f607709cba6823fd974f43",
     "experiments/PhotoCoreCpp/tools/film_reference.swift": "e79c3bff43c18077a676c72ee6fd0e1ab1e1e44e9371faa823c106c7eb92375e"

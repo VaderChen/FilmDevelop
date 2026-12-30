@@ -52,8 +52,8 @@ extension PhotoBackendRouter {
         fallback.softwareRAWFallback = backend == .software
         return fallback
     }
-    static func decode(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = [], softwareRendering: Int = 0) -> PhotoImage? {
-        PhotoImageDecoder.decode(data: data, url: url, backend: backend, lensCorrection: lensCorrection, purpose: purpose, rendition: rendition, processingSizes: processingSizes, softwareRendering: softwareRendering)
+    static func decode(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = [], softwareRendering: Int = 0, exactTransfer: Bool = false) -> PhotoImage? {
+        PhotoImageDecoder.decode(data: data, url: url, backend: backend, lensCorrection: lensCorrection, purpose: purpose, rendition: rendition, processingSizes: processingSizes, softwareRendering: softwareRendering, exactTransfer: exactTransfer)
     }
 }
 
@@ -61,18 +61,21 @@ extension PhotoBackendRouter {
 enum PhotoImageDecoder {
     // UTI 登錄受系統版本及其他 App 影響，已知 RAW 副檔名仍須走感光資料解碼。
     private static let rawExtensions = Set("3fr arw cr2 cr3 crw dng erf fff gpr iiq kdc mef mos mrw nef nrw orf pef raf raw rw2 rwl sr2 srf srw x3f".split(separator: " ").map(String.init))
-    static func decode(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = [], softwareRendering: Int = 0) -> PhotoImage? {
+    static func hasRAWExtension(_ url: URL) -> Bool {
+        rawExtensions.contains(url.pathExtension.lowercased())
+            || UTType(filenameExtension: url.pathExtension)?.conforms(to: .rawImage) == true
+    }
+    static func decode(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = [], softwareRendering: Int = 0, exactTransfer: Bool = false) -> PhotoImage? {
         let correctLens = lensCorrection
         let selectedBackend = backend
-        let isRAWFile = rawExtensions.contains(url.pathExtension.lowercased())
-            || UTType(filenameExtension: url.pathExtension)?.conforms(to: .rawImage) == true
+        let isRAWFile = hasRAWExtension(url)
         if let source = CGImageSourceCreateWithData(data as CFData, nil) {
             // Nikon NEF can be reported as public.tiff with a tiny embedded JPEG
             // at index zero. Decode camera RAW before accepting that raster image.
             if sourceContainsRAWData(source) || isRAWFile {
                 return PhotoBackendRouter.decodeRAW(data: data, url: url, backend: selectedBackend, lensCorrection: correctLens, purpose: purpose, rendition: rendition, processingSizes: processingSizes, softwareRendering: softwareRendering)
             }
-            if let image = decodeImageSource(source) {
+            if let image = decodeImageSource(source, exactTransfer: exactTransfer) {
                 return image
             }
         }
@@ -80,7 +83,7 @@ enum PhotoImageDecoder {
         if let image = PhotoBackendRouter.decodeRAW(data: data, url: url, backend: selectedBackend, lensCorrection: correctLens, purpose: purpose, rendition: rendition, processingSizes: processingSizes, softwareRendering: softwareRendering) { return image }
         if isRAWFile { return nil }
 
-        if let image = PhotoImage(data: data) {
+        if let image = PhotoImage(data: data, exactTransfer: exactTransfer) {
             return image
         }
 
@@ -323,7 +326,7 @@ enum PhotoImageDecoder {
         return maximum > 0.05 && maximum - minimum > 0.02
     }
 
-    static func decodeImageSource(_ source: CGImageSource) -> PhotoImage? {
+    static func decodeImageSource(_ source: CGImageSource, exactTransfer: Bool = false) -> PhotoImage? {
         guard CGImageSourceGetCount(source) > 0,
               let cgImage = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldAllowFloat: true] as CFDictionary) else {
             return nil
@@ -333,7 +336,7 @@ enum PhotoImageDecoder {
         let rawOrientation = properties?[kCGImagePropertyOrientation] as? UInt32
         let orientation = rawOrientation
             .flatMap(CGImagePropertyOrientation.init(rawValue:)) ?? .up
-        return PhotoImage(cgImage: cgImage, scale: 1, orientation: orientation)
+        return PhotoImage(cgImage: cgImage, scale: 1, orientation: orientation, exactTransfer: exactTransfer)
     }
 }
 
