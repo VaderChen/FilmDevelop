@@ -866,10 +866,36 @@
     "filmPolaroidSpectra" : {
       "guidance" : "The selected film density model already provides the characteristic curve and color response. Strength 75...100. Keep extra contrast, fade, warmth, tint and mapping close to zero unless requested. Preserve explicit user values; never recreate the stock by adding another strong global look.",
       "prompts" : {
-        "english" : "Polaroid Spectra: integral instant print with published layer sensitivities, curve and sharpness; strong contrast with a narrow exposure range, highlights that reach white quickly, shallow blacks and soft detail. This independently designed, uncalibrated stock density profile is already rendered before your adjustments. Do not recreate its film curve, color cast or monochrome conversion. Grain, development and print/viewing controls are separate from the stock profile; follow the supplied baseline and the user's explicit requests.",
+        "english" : "Polaroid Spectra: integral instant print with published layer sensitivities, curves and sharpness and measured dye spectra; strong contrast with a narrow exposure range, highlights that reach white quickly, shallow blacks with a faint violet tint and soft detail. This independently designed, uncalibrated stock density profile is already rendered before your adjustments. Do not recreate its film curve, color cast or monochrome conversion. Grain, development and print/viewing controls are separate from the stock profile; follow the supplied baseline and the user's explicit requests.",
         "japanese" : "Polaroid Spectra。フィルムの感色性・濃度曲線は既に適用済みです。必要な露出と局所階調だけを補正し、コントラストや色かぶりを重ねすぎないでください。",
         "korean" : "Polaroid Spectra. 필름 감색성과 농도 곡선은 이미 적용되어 있습니다. 필요한 노출과 국부 톤만 보정하고 대비나 색조를 중복해서 과하게 적용하지 마세요.",
         "traditionalChinese" : "Polaroid Spectra：即影即有・強反差窄寬容。底片模型已套用感色、密度與顯影響應，AI 僅調整必要的曝光及局部影調，避免重複加重反差或偏色。"
+      },
+      "strength" : [
+        75,
+        100
+      ]
+    },
+    "filmInstax" : {
+      "guidance" : "The selected film density model already provides the characteristic curve and color response. Strength 75...100. Keep extra contrast, fade, warmth, tint and mapping close to zero unless requested. Preserve explicit user values; never recreate the stock by adding another strong global look.",
+      "prompts" : {
+        "english" : "Fujifilm Instax: integral instant print rebuilt from the published layer sensitivities, curves and dye spectra; clean color, fairly deep blacks with a faint violet tint, highlights that reach white quickly and soft detail. This independently designed, uncalibrated stock density profile is already rendered before your adjustments. Do not recreate its film curve, color cast or monochrome conversion. Grain, development and print/viewing controls are separate from the stock profile; follow the supplied baseline and the user's explicit requests.",
+        "japanese" : "Fujifilm Instax。フィルムの感色性・濃度曲線は既に適用済みです。必要な露出と局所階調だけを補正し、コントラストや色かぶりを重ねすぎないでください。",
+        "korean" : "Fujifilm Instax. 필름 감색성과 농도 곡선은 이미 적용되어 있습니다. 필요한 노출과 국부 톤만 보정하고 대비나 색조를 중복해서 과하게 적용하지 마세요.",
+        "traditionalChinese" : "Fujifilm Instax：即影即有・乾淨色彩微紫暗部。底片模型已套用感色、密度與顯影響應，AI 僅調整必要的曝光及局部影調，避免重複加重反差或偏色。"
+      },
+      "strength" : [
+        75,
+        100
+      ]
+    },
+    "filmPolaroid669" : {
+      "guidance" : "The selected film density model already provides the characteristic curve and color response. Strength 75...100. Keep extra contrast, fade, warmth, tint and mapping close to zero unless requested. Preserve explicit user values; never recreate the stock by adding another strong global look.",
+      "prompts" : {
+        "english" : "Polaroid 669: peel-apart instant print rebuilt from published layer curves and measured dye spectra; gentle contrast, creamy yellow highlights, violet shadows and shallow blacks, strongly affected by processing temperature. This independently designed, uncalibrated stock density profile is already rendered before your adjustments. Do not recreate its film curve, color cast or monochrome conversion. Grain, development and print/viewing controls are separate from the stock profile; follow the supplied baseline and the user's explicit requests.",
+        "japanese" : "Polaroid 669。フィルムの感色性・濃度曲線は既に適用済みです。必要な露出と局所階調だけを補正し、コントラストや色かぶりを重ねすぎないでください。",
+        "korean" : "Polaroid 669. 필름 감색성과 농도 곡선은 이미 적용되어 있습니다. 필요한 노출과 국부 톤만 보정하고 대비나 색조를 중복해서 과하게 적용하지 마세요.",
+        "traditionalChinese" : "Polaroid 669：撕拉片・奶油亮部紫暗部。底片模型已套用感色、密度與顯影響應，AI 僅調整必要的曝光及局部影調，避免重複加重反差或偏色。"
       },
       "strength" : [
         75,

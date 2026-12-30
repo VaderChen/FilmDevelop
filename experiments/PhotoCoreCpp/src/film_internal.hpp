@@ -89,6 +89,8 @@ struct Profile {
     std::vector<std::array<double, 5>> reciprocity;
     // 沖洗溫度：攝氏度、三層損失（級）、三層斜率倍率；只有即影即有。見 PhotoFilmTemperature.swift。
     std::vector<std::array<double, 7>> temperature;
+    // 各感光層自己的特性曲線；空的為三層共用。見 PhotoFilmSpectralProfile.layerCurves。
+    std::vector<Curve> layer_curves;
     std::vector<double> character;
     std::map<std::string, CalibrationData> calibrations;
     Json defaults;

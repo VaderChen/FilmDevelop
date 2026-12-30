@@ -20,6 +20,9 @@ struct PhotoFilmSpectralProfile: Sendable {
     var shoulder = 4.5
     var bend = 1.1
     var maxDensity = 3.0
+    /// 各感光層自己的特性曲線（起點、終點、彎曲、最大密度），以各層的中灰為 0 級；沒有時三層共用上面的曲線。
+    /// 即影即有的三層最大密度與斜率差很多，黑色與亮部的色調由此而來。共用曲線取最大密度最高的一層。
+    var layerCurves: [SIMD4<Double>]?
     var printSlope = 1.0
     var printMaxDensity = 2.6
     var retainedSilver = 0.0
@@ -166,8 +169,8 @@ struct PhotoFilmSpectralProfile: Sendable {
              .filmVista200:
             break
         case .filmEktachrome7239: dyeWidth = 1.06
-        // 沒有公布的染料光譜；加寬的通用染料讓青與洋紅在藍光的雜吸收、黃在綠光的雜吸收接近即影即有的量級，為設計值。
-        case .filmPolaroidSpectra: dyeWidth = 1.2
+        // 只在不使用原廠感光資料時採用；平時的染料見 PhotoFilmDyeData。
+        case .filmPolaroidSpectra, .filmInstax, .filmPolaroid669: dyeWidth = 1.2
         case .filmAutochrome, .filmDufaycolor: additive = true
         }
         scannerChroma = 1 / (dyeWidth * dyeWidth)
@@ -312,10 +315,19 @@ struct PhotoFilmSpectralProfile: Sendable {
             reversal = true; toe = -2.9; shoulder = 0.7; bend = 1.2; maxDensity = 2.4
         case .filmDufaycolor:
             reversal = true; toe = -2.9; shoulder = 0.75; bend = 1.2; maxDensity = 2.8
-        // Polaroid T-990，21°C 三層平均，扣除白底 0.13；擬合誤差為密度 0.003。藍層較陡，增益取中灰上下一級的密度差。
+        // 即影即有：扣除白底後，以實測染料把儀器讀到的反射密度反算成各層的染料量，再逐層擬合；加權誤差為 0.003～0.015。
+        // 擬合強制通過中灰（染料量 0.745），否則引擎把中灰平移成中性時，偏差會留在亮部成為多餘的偏色。
+        // Polaroid T-990（21°C）、Fujifilm AF3-077E（25°C）、Polaroid T-88（21°C）。
         case .filmPolaroidSpectra:
-            reversal = true; toe = -1.16; shoulder = 0.68; bend = 1.76; maxDensity = 1.78
-            layerGain = .init(0.99, 0.98, 1.03)
+            reversal = true; toe = -1.575; shoulder = 0.868; bend = 1.778; maxDensity = 1.904
+            layerCurves = [.init(-1.322, 0.880, 2.164, 1.757), .init(-1.575, 0.868, 1.778, 1.904), .init(-0.390, 0.110, 1.605, 1.675)]
+            layerGain = .init(repeating: 1)
+        case .filmInstax:
+            reversal = true; toe = -1.546; shoulder = 0.438; bend = 1.506; maxDensity = 2.288
+            layerCurves = [.init(-1.277, 0.387, 1.478, 2.108), .init(-1.546, 0.438, 1.506, 2.288), .init(-1.051, 0.342, 1.523, 1.988)]
+        case .filmPolaroid669:
+            reversal = true; toe = -0.894; shoulder = -0.394; bend = 0.939; maxDensity = 2.157
+            layerCurves = [.init(-0.304, 0.196, 1.054, 1.551), .init(-0.894, -0.394, 0.939, 2.157), .init(-2.268, 2.205, 1.134, 1.546)]
         case .filmAerochrome:
             reversal = true; toe = -4.2; shoulder = 1.5; bend = 1.4; maxDensity = 3.4
         case .filmCrossProcess, .filmGold200, .filmCineStill800T, .filmPolaroidSX70:

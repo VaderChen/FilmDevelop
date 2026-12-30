@@ -137,13 +137,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     const CalibrationData &cal = densities.scan;
     const double signature = p.reversal ? 1.35 : (p.family == "cinema" ? .65 : 1);
     const double layerAmount = p.mono ? 0 : e.get("layer_response") / 100;
-    std::array<Curve, 3> curves;
-    for (std::size_t c = 0; c < 3; ++c) {
-        const std::array<double, 3> toe{-.20, .04, .24}, shoulder{-.25, .08, .32}, bend{-.07, .025, .09};
-        curves[c] = {film.curve[0] + toe[c] * signature * layerAmount,
-                     film.curve[1] + shoulder[c] * signature * layerAmount,
-                     film.curve[2] * (1 + bend[c] * signature * layerAmount), film.curve[3]};
-    }
+    const std::array<Curve, 3> curves = layer_curves(film, p, signature, layerAmount);
     const PaperCurve papers = paper_curve(e, p, db, printing, densities.print_gamma);
     const Curve &paper = papers.first;
     const std::string paperProfile = e.text("paper_profile", "reference");

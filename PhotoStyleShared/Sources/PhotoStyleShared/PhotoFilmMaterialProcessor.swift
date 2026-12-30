@@ -73,7 +73,8 @@ public enum PhotoFilmMaterialProcessor {
             let toe=[-0.20,0.04,0.24][c]*signature*a
             let shoulder=[-0.25,0.08,0.32][c]*signature*a
             let bend=[-0.07,0.025,0.09][c]*signature*a
-            return .init(p.toe+toe,p.shoulder+shoulder,p.bend*(1+bend),p.maxDensity)
+            let curve=p.layerCurves?[c] ?? .init(p.toe,p.shoulder,p.bend,p.maxDensity)
+            return .init(curve.x+toe,curve.y+shoulder,curve.z*(1+bend),curve.w)
         }
     }
 

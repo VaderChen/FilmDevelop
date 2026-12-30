@@ -125,11 +125,11 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		id, family := style["id"].(string), style["filmFamily"].(string)
 		adjustment, projected := style["adjustment"].(object), style["uiAdjustment"].(object)
 		effects := adjustment["filmEffects"].(object)
-		if reversal := style["isReversal"] == true; reversal != (family == "reversal" || id == "filmScala200" || id == "filmAutochrome" || id == "filmDufaycolor" || id == "filmPolaroidSpectra") {
+		if reversal := style["isReversal"] == true; reversal != (family == "reversal" || id == "filmScala200" || id == "filmAutochrome" || id == "filmDufaycolor" || id == "filmPolaroidSpectra" || id == "filmInstax" || id == "filmPolaroid669") {
 			t.Errorf("%s 的正片標記為 %v", id, reversal)
 		}
 		delete(style, "isReversal")
-		unsupported := map[string]bool{"filmPolaroidSX70": true, "filmPolaroidSpectra": true, "filmCollodion": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmRedscale": true, "filmAutochrome": true, "filmDufaycolor": true}
+		unsupported := map[string]bool{"filmPolaroidSX70": true, "filmPolaroidSpectra": true, "filmInstax": true, "filmPolaroid669": true, "filmCollodion": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmRedscale": true, "filmAutochrome": true, "filmDufaycolor": true}
 		if push := style["supportsPushProcessing"] == true; push != (family != "" && family != "camera" && !unsupported[id]) {
 			t.Errorf("%s 的增感標記為 %v", id, push)
 		}

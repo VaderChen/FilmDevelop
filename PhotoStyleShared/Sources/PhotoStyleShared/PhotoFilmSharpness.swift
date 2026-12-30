@@ -49,7 +49,8 @@ struct PhotoFilmSharpness {
         case .filmScala200: return .init(0.047, 60.0, (0.495, 3.59, 10.11))
         case .filmVista200: return .init(0.146, 60.0, (0.741, 3.22, 11.04))
         // T-990 在相片上量到每 mm 3.1 線對，沒有鄰接效應；寬度為相片上的實際尺寸。
-        case .filmPolaroidSpectra: return .init(0, 60.0, (0.746, 61.0, 196.6))
+        // instax 與 669 只公布解析力（10 與 9 線對），和 T-990 的 7～10 線對同級，沿用同一組。
+        case .filmPolaroidSpectra, .filmInstax, .filmPolaroid669: return .init(0, 60.0, (0.746, 61.0, 196.6))
         case .filmTriX400: return .init(0.163, 52.5, (0.873, 3.86, 3.86))
         case .filmTMax400: return .init(0.350, 27.7, (0.526, 1.59, 5.92))
         case .filmDoubleX: return .init(0.283, 60.0, (0.429, 2.68, 8.36))

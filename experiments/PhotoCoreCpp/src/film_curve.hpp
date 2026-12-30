@@ -123,6 +123,17 @@ inline FilmCurve film_curve(const Effects &e, const Profile &p) {
         result.gain = result.gain * heat(e, p).gain;
     return result;
 }
+// 三層的特性曲線；layer 為分層響應的強度。與 PhotoFilmMaterialProcessor.layerCurves 同步。
+inline std::array<Curve, 3> layer_curves(const FilmCurve &film, const Profile &p, double signature, double layer) {
+    constexpr std::array<double, 3> toe{-.20, .04, .24}, shoulder{-.25, .08, .32}, bend{-.07, .025, .09};
+    std::array<Curve, 3> result;
+    for (std::size_t c = 0; c < 3; ++c) {
+        const Curve &base = p.layer_curves.empty() ? film.curve : p.layer_curves[c];
+        result[c] = {base[0] + toe[c] * signature * layer, base[1] + shoulder[c] * signature * layer,
+                     base[2] * (1 + bend[c] * signature * layer), base[3]};
+    }
+    return result;
+}
 // 原廠相紙的設定；沒有使用時 active 為 false，彩色材料才有感光層與染料。
 struct PrintPaper {
     bool active = false;

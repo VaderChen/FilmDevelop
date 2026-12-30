@@ -245,6 +245,12 @@ Database::Database(const std::string &folder) {
             p.temperature = j.at("temperature").get<std::vector<std::array<double, 7>>>();
             if (p.temperature.size() != 3) throw std::runtime_error("沖洗溫度資料不合法");
         }
+        if (j.contains("layerCurves")) {
+            p.layer_curves = j.at("layerCurves").get<std::vector<Curve>>();
+            if (p.layer_curves.size() != 3) throw std::runtime_error("分層曲線資料不合法");
+            for (const Curve &c : p.layer_curves)
+                if (!(c[1] > c[0]) || !(c[2] > 0) || !(c[3] > 0) || c[3] > p.curve[3]) throw std::runtime_error("分層曲線資料不合法");
+        }
         if (j.contains("push")) {
             p.push = j.at("push").get<std::vector<Curve>>();
             if (p.push.size() != 4) throw std::runtime_error("增感資料不合法");

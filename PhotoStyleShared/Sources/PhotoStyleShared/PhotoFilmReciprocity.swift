@@ -97,6 +97,14 @@ enum PhotoFilmReciprocity {
                     .init(1, layers: .init(0.39, 0.34, 0.74)), .init(3, layers: .init(0.43, 0.42, 1.15)),
                     .init(10, layers: .init(0.50, 0.45, 1.26)), .init(30, layers: .init(0.59, 0.55, 1.29)),
                     .init(100, layers: .init(0.99, 0.92, 1.81)), .init(300, layers: .init(1.33, 1.29, 2.31))]
+        // Polaroid T-88 的分層曲線，以最靈敏的 1/30 秒為準；時間越長，紅層損失最多，成品越偏青。
+        case .filmPolaroid669:
+            return [.init(0.0003, layers: .init(0, 0.17, 0.23)), .init(0.001, layers: .init(0, 0.23, 0.37)), .init(0.003, layers: .init(0, 0.23, 0.33)),
+                    .init(0.01, layers: .init(0, 0.10, 0.17)), .init(0.03, 0), .init(0.1, layers: .init(0.03, 0.03, 0)),
+                    .init(0.3, layers: .init(0.37, 0.17, 0)), .init(1, layers: .init(0.73, 0.43, 0.17)), .init(3, layers: .init(0.97, 0.60, 0.30)),
+                    .init(10, layers: .init(1.17, 0.90, 0.40)), .init(30, layers: .init(1.50, 1.20, 0.67)), .init(100, layers: .init(1.83, 1.60, 0.93))]
+        // instax 沒有公布；取同廠即影即有 FP-100C（2005 年資料指南）：1/10 秒加 1/3 級與 5Y，1 秒加 1 又 1/3 級與 20Y。
+        case .filmInstax: return [.init(0.01, 0), .init(0.1, layers: .init(0.33, 0.33, 0.17)), .init(1, layers: .init(1.33, 1.33, 0.67))]
         case .filmTechnicolor, .filmTechnicolorTwoColor, .filmCollodion, .filmAutochrome, .filmDufaycolor: return nil
         }
     }

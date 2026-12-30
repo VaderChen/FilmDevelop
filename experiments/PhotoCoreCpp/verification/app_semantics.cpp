@@ -187,10 +187,13 @@ int main(int argc,char **argv){try{
   require(cold.loss[1]>cold.loss[0]&&cold.loss[0]>cold.loss[2]&&cold.loss[2]>0&&hot.loss[1]<hot.loss[0]&&hot.loss[0]<hot.loss[2]&&hot.loss[2]<0,"沖洗溫度的方向");
   for(int c=0;c<3;++c)require(normal.loss[c]==0&&normal.gain[c]==1&&heat("filmPolaroidSX70",35).loss[c]==0&&heat("filmPortra400",10).gain[c]==1,"沒有溫度資料時不應改變");
   Image steps(9,2);for(size_t y=0;y<steps.height;++y)for(size_t x=0;x<steps.width;++x)steps.pixels[y*steps.width+x]=film_cpu::pixel(film_cpu::V(.18*std::pow(2.,double(x)-5),.18*std::pow(2.,(double(x)-5)*.9),.15*std::pow(2.,double(x)-5)),1);
-  const auto &profile=data.profiles.at("filmPolaroidSpectra");
-  for(double celsius:{10.,13.,20.,31.,40.}) {Json effects=profile.defaults;effects["developer_temperature"]=celsius;effects["reciprocity_amount"]=60;effects["exposure_seconds"]=20;auto request=operation("spectral",Json::object());request["effects"]=effects;request["stock"]="filmPolaroidSpectra";request["monochrome"]=false;
+  // 三款即影即有各層有自己的曲線：最大密度不同、中灰仍為中性，其他底片沒有這項資料。
+  require(data.profiles.at("filmProvia100F").layer_curves.empty()&&data.profiles.at("filmPolaroidSX70").layer_curves.empty(),"分層曲線只屬於有資料的片種");
+  for(const char *stock:{"filmPolaroidSpectra","filmInstax","filmPolaroid669"}) {const auto &profile=data.profiles.at(stock);
+  require(profile.layer_curves.size()==3&&profile.layer_curves[1][3]==profile.curve[3]&&profile.layer_curves[0][3]<profile.curve[3]&&profile.layer_curves[2][3]<profile.curve[3],"分層曲線的最大密度");
+  for(double celsius:{10.,13.,20.,31.,40.}) {Json effects=profile.defaults;effects["developer_temperature"]=celsius;effects["reciprocity_amount"]=60;effects["exposure_seconds"]=20;effects["layer_response"]=celsius>30?50:0;auto request=operation("spectral",Json::object());request["effects"]=effects;request["stock"]=stock;request["monochrome"]=false;
    const auto cpu=film_cpu::spectral(steps,film_cpu::Effects{effects},1,profile,data),gpu=compute(steps,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
-   for(size_t k=0;k<steps.pixels.size();++k)for(int c=0;c<3;++c)require(std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(gpu.pixels[k])[c])<2e-4,"沖洗溫度 CPU／GPU 不一致");}
+   for(size_t k=0;k<steps.pixels.size();++k)for(int c=0;c<3;++c)require(std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(gpu.pixels[k])[c])<2e-4,"即影即有 CPU／GPU 不一致");}}
  }
  // 增感／減感：CPU 與 GPU 一致；中灰不變、反差逐級增加；0 級與沒有欄位相同，不適用的底片不受影響。
  Image grays(15,2);for(size_t y=0;y<grays.height;++y)for(size_t x=0;x<grays.width;++x)grays.pixels[y*grays.width+x]=film_cpu::pixel(film_cpu::V(.18*std::pow(2.,(double(x)-9)*.5)),1);

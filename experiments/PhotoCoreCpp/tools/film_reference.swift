@@ -27,6 +27,7 @@ import simd
                 "printSensitivity":p.printSensitivity.map(v),"printDyes":p.printDyes.map(v),"baseDensity":p.baseDensity,
                 "referencePrintExposure":v(p.referencePrintExposure),"negativeGamma":PhotoFilmPrintMaterial.negativeGamma(p.stock),"defaults":try object(p.stock.defaultEffects)]
             if let c=p.measuredCurve { item["measuredCurve"]=[c.x,c.y,c.z,c.w] }
+            if let curves=p.layerCurves { item["layerCurves"]=curves.map { [$0.x,$0.y,$0.z,$0.w] } }
             if let s=PhotoFilmSharpness.measured(p.stock) {
                 item["sharpness"]=["edge":s.edge,"edgeReach":s.edgeReach,"share":v(s.share),"core":v(s.core),"spread":v(s.spread)] as [String:Any]
             }

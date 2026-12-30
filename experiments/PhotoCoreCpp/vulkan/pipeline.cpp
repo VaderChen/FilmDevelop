@@ -268,10 +268,9 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     }
     put(q, 271, db.scanner_rows);
     put(q, 280, norm);
-    std::array<double, 3> toe{-.20, .04, .24}, shoulder{-.25, .08, .32}, bend{-.07, .025, .09};
+    const auto curves = layer_curves(film, p, signature, layer);
     for (int j = 0; j < 3; ++j) {
-        Curve c{film.curve[0] + toe[j] * signature * layer, film.curve[1] + shoulder[j] * signature * layer,
-                film.curve[2] * (1 + bend[j] * signature * layer), film.curve[3]};
+        const Curve &c = curves[std::size_t(j)];
         q[283 + j] = float(density(film.shift, c));
         for (int k = 0; k < 4; ++k)
             q[286 + j * 4 + k] = float(c[k]);

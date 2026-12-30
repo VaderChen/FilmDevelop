@@ -129,6 +129,9 @@ struct Runtime::State {
                                                   const VkDebugUtilsMessengerCallbackDataEXT *data,
                                                   void *user) {
         auto &state = *static_cast<State *>(user);
+        // MoltenVK 要求啟用這個延伸功能，驗證層卻不認得它的名稱；只略過這一句，其他警告照常計入。
+        if (data->pMessage && std::strstr(data->pMessage, "VK_KHR_portability_subset is not a known extension string"))
+            return VK_FALSE;
         if (severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT)
             ++state.errors;
         if (severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT)

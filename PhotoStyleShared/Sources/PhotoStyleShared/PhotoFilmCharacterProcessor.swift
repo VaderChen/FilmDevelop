@@ -62,7 +62,7 @@ public enum PhotoFilmCharacterProcessor {
         case .filmScala200: return (.init(1.06, 0), .init(1, 1, 0, 0))
         case .filmVista200: return (.init(1.05, 0), .init(1.12, 1.06, 0, 0))
         // 顏色完全由濾色片光譜或原廠曲線決定，不另外調色。
-        case .filmAutochrome, .filmDufaycolor, .filmPolaroidSpectra: return (.init(1, 0), .init(1, 1, 0, 0))
+        case .filmAutochrome, .filmDufaycolor, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669: return (.init(1, 0), .init(1, 1, 0, 0))
         case .filmCrossProcess, .filmGold200, .filmCineStill800T, .filmPolaroidSX70: return nil
         }
     }
