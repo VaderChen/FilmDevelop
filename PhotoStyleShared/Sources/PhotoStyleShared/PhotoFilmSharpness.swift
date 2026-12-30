@@ -48,6 +48,8 @@ struct PhotoFilmSharpness {
         case .filmUltra100: return .init(0.346, 60.0, (0.200, 2.01, 4.99))
         case .filmScala200: return .init(0.047, 60.0, (0.495, 3.59, 10.11))
         case .filmVista200: return .init(0.146, 60.0, (0.741, 3.22, 11.04))
+        // T-990 在相片上量到每 mm 3.1 線對，沒有鄰接效應；寬度為相片上的實際尺寸。
+        case .filmPolaroidSpectra: return .init(0, 60.0, (0.746, 61.0, 196.6))
         case .filmTriX400: return .init(0.163, 52.5, (0.873, 3.86, 3.86))
         case .filmTMax400: return .init(0.350, 27.7, (0.526, 1.59, 5.92))
         case .filmDoubleX: return .init(0.283, 60.0, (0.429, 2.68, 8.36))

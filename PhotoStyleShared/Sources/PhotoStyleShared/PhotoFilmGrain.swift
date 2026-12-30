@@ -26,7 +26,7 @@ public struct PhotoFilmGrain {
         // Kodak 5294 電影反轉片，與 135 的 E100 為同一種乳劑。反轉片以紅、藍兩層較粗。
         case .filmEktachrome100, .filmCrossProcess: return .init(1.59, 1, 1.76)
         // 以下沒有公布分層資料，取同類且感度相近的底片。
-        case .filmVelvia50, .filmVelvia100, .filmProvia100F, .filmAstia100F, .filmKodachrome64, .filmAerochrome, .filmPolaroidSX70, .filmEktachrome7239:
+        case .filmVelvia50, .filmVelvia100, .filmProvia100F, .filmAstia100F, .filmKodachrome64, .filmAerochrome, .filmPolaroidSX70, .filmPolaroidSpectra, .filmEktachrome7239:
             return layers(.filmEktachrome100)
         case .filmPortra160, .filmEktar100, .filmReala100, .filmEternaVivid160, .filmUltra100: return layers(.filmVision50D)
         case .filmPortra400, .filmPro400H, .filmSuperia400, .filmGold200, .filmPhoenix200, .filmLomoPurple, .filmRedscale, .filmVista200: return layers(.filmVision250D)

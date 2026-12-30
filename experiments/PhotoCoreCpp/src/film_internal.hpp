@@ -87,6 +87,8 @@ struct Profile {
     std::vector<Curve> push;
     // 長時間曝光的補償表：秒數、三層損失（級）、反差倍率；空的沿用共用公式。
     std::vector<std::array<double, 5>> reciprocity;
+    // 沖洗溫度：攝氏度、三層損失（級）、三層斜率倍率；只有即影即有。見 PhotoFilmTemperature.swift。
+    std::vector<std::array<double, 7>> temperature;
     std::vector<double> character;
     std::map<std::string, CalibrationData> calibrations;
     Json defaults;

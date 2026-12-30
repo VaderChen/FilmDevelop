@@ -91,7 +91,7 @@ enum PhotoFilmReciprocity {
         // Fujifilm AF3-083E：120 秒以內不需補償，120～1,000 秒加開 1/2 級。
         case .filmAcros100: return [.init(60, 0), .init(120, 0.25), .init(1000, 0.75)]
         // Polaroid T-990 的分層曲線，以最靈敏的 1/50 秒為準。
-        case .filmPolaroidSX70:
+        case .filmPolaroidSX70, .filmPolaroidSpectra:
             return [.init(0.0003, layers: .init(0.29, 0.23, 0.21)), .init(0.001, layers: .init(0.21, 0.19, 0.18)), .init(0.02, 0),
                     .init(0.1, layers: .init(0.16, 0.15, 0.18)), .init(0.3, layers: .init(0.31, 0.29, 0.42)),
                     .init(1, layers: .init(0.39, 0.34, 0.74)), .init(3, layers: .init(0.43, 0.42, 1.15)),
@@ -112,10 +112,11 @@ enum PhotoFilmReciprocity {
         return (simd_max(.zero, a.loss + (b.loss - a.loss) * t), a.contrast + (b.contrast - a.contrast) * t)
     }
 
-    /// 各層曝光要扣除的級數；已含反差的倍率。
+    /// 各層曝光要扣除的級數；已含反差的倍率，以及沖洗溫度的影響（見 PhotoFilmTemperature）。
     static func offset(_ p: PhotoFilmSpectralProfile, effects: PhotoFilmEffects) -> SIMD3<Double> {
         let result = response(p, effects: effects)
-        return result.loss * result.contrast
+        guard let heat = PhotoFilmTemperature.response(p.stock, celsius: effects.developerTemperature) else { return result.loss * result.contrast }
+        return (result.loss + heat.loss) * result.contrast * heat.gain
     }
 
     /// 片種的補償資料在配方中的損失與反差；`reciprocityData` 為 0 時與原本的共用公式相同。

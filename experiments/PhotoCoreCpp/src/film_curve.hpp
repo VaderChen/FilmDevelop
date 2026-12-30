@@ -47,6 +47,32 @@ inline Reciprocity reciprocity(const Effects &e, const Profile &p) {
     }
     return {shared + (measured * amount - shared) * share, 1 + (contrast - 1) * amount * share};
 }
+// 沖洗溫度的三層損失（級）與斜率倍率；與 PhotoFilmTemperature.swift 同步，沒有資料的片種不變。
+struct Heat {
+    V loss = V(0), gain = V(1);
+};
+inline Heat heat(const Effects &e, const Profile &p) {
+    const auto &nodes = p.temperature;
+    if (nodes.empty())
+        return {};
+    const double celsius = e.get("developer_temperature", 20, 10, 40);
+    const std::size_t upper = celsius < nodes[1][0] ? 1 : 2;
+    const auto &a = nodes[upper - 1], &b = nodes[upper];
+    const double t = (celsius - a[0]) / (b[0] - a[0]);
+    const auto part = [&](std::size_t k) {
+        const V from(a[k], a[k + 1], a[k + 2]), to(b[k], b[k + 1], b[k + 2]);
+        return from + (to - from) * t;
+    };
+    return {part(1), part(4)};
+}
+// 各層曝光要扣除的級數：長時間曝光與沖洗溫度。
+inline V layer_loss(const Effects &e, const Profile &p) {
+    const Reciprocity r = reciprocity(e, p);
+    if (p.temperature.empty())
+        return r.offset();
+    const Heat h = heat(e, p);
+    return (r.loss + h.loss) * r.contrast * h.gain;
+}
 // 感光層校正同時由藝術曲線內插到原廠曲線；0 或沒有原廠資料時與校正前完全相同。
 inline FilmCurve developed_curve(const Effects &e, const Profile &p) {
     const double amount = std::min(1., e.get("layer_calibration") / 100);
@@ -93,6 +119,8 @@ inline FilmCurve developed_curve(const Effects &e, const Profile &p) {
 inline FilmCurve film_curve(const Effects &e, const Profile &p) {
     FilmCurve result = developed_curve(e, p);
     result.gain = result.gain * reciprocity(e, p).contrast;
+    if (!p.temperature.empty())
+        result.gain = result.gain * heat(e, p).gain;
     return result;
 }
 // 原廠相紙的設定；沒有使用時 active 為 false，彩色材料才有感光層與染料。

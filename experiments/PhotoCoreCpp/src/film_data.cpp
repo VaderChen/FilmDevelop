@@ -241,6 +241,10 @@ Database::Database(const std::string &folder) {
             p.reciprocity = j.at("reciprocity").get<std::vector<std::array<double, 5>>>();
             if (p.reciprocity.size() < 2) throw std::runtime_error("長時間曝光資料不合法");
         }
+        if (j.contains("temperature")) {
+            p.temperature = j.at("temperature").get<std::vector<std::array<double, 7>>>();
+            if (p.temperature.size() != 3) throw std::runtime_error("沖洗溫度資料不合法");
+        }
         if (j.contains("push")) {
             p.push = j.at("push").get<std::vector<Curve>>();
             if (p.push.size() != 4) throw std::runtime_error("增感資料不合法");

@@ -166,6 +166,8 @@ struct PhotoFilmSpectralProfile: Sendable {
              .filmVista200:
             break
         case .filmEktachrome7239: dyeWidth = 1.06
+        // 沒有公布的染料光譜；加寬的通用染料讓青與洋紅在藍光的雜吸收、黃在綠光的雜吸收接近即影即有的量級，為設計值。
+        case .filmPolaroidSpectra: dyeWidth = 1.2
         case .filmAutochrome, .filmDufaycolor: additive = true
         }
         scannerChroma = 1 / (dyeWidth * dyeWidth)
@@ -310,6 +312,10 @@ struct PhotoFilmSpectralProfile: Sendable {
             reversal = true; toe = -2.9; shoulder = 0.7; bend = 1.2; maxDensity = 2.4
         case .filmDufaycolor:
             reversal = true; toe = -2.9; shoulder = 0.75; bend = 1.2; maxDensity = 2.8
+        // Polaroid T-990，21°C 三層平均，扣除白底 0.13；擬合誤差為密度 0.003。藍層較陡，增益取中灰上下一級的密度差。
+        case .filmPolaroidSpectra:
+            reversal = true; toe = -1.16; shoulder = 0.68; bend = 1.76; maxDensity = 1.78
+            layerGain = .init(0.99, 0.98, 1.03)
         case .filmAerochrome:
             reversal = true; toe = -4.2; shoulder = 1.5; bend = 1.4; maxDensity = 3.4
         case .filmCrossProcess, .filmGold200, .filmCineStill800T, .filmPolaroidSX70:
@@ -463,12 +469,14 @@ struct PhotoFilmSpectralProfile: Sendable {
         return result
     }
 
-    /// 長時間曝光的反差，見 PhotoFilmReciprocity；感度的下降在感光時另外扣除。
+    /// 長時間曝光與沖洗溫度的反差，見 PhotoFilmReciprocity 與 PhotoFilmTemperature；感度的變化在感光時另外扣除。
     func timed(_ effects: PhotoFilmEffects) -> Self {
         let contrast = PhotoFilmReciprocity.response(self, effects: effects).contrast
-        guard contrast != 1 else { return self }
+        let heat = PhotoFilmTemperature.response(stock, celsius: effects.developerTemperature)
+        guard contrast != 1 || heat != nil else { return self }
         var result = self
         result.layerGain *= contrast
+        if let heat { result.layerGain *= heat.gain }
         return result
     }
 

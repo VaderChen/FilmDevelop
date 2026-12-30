@@ -181,6 +181,17 @@ int main(int argc,char **argv){try{
    if(profile.reciprocity.empty())require(same(run(100,0),run(100,100)),"沒有資料的底片應沿用共用公式");
   }
  }
+ // 沖洗溫度：只有即影即有受影響；低溫三層變慢、藍層最少，高溫相反；20°C 不變；CPU 與 GPU 一致。
+ {const auto heat=[&](const char *stock,double celsius){const Json e{{"developer_temperature",celsius}};return film_cpu::heat(film_cpu::Effects{e},data.profiles.at(stock));};
+  const auto cold=heat("filmPolaroidSpectra",13),hot=heat("filmPolaroidSpectra",35),normal=heat("filmPolaroidSpectra",20);
+  require(cold.loss[1]>cold.loss[0]&&cold.loss[0]>cold.loss[2]&&cold.loss[2]>0&&hot.loss[1]<hot.loss[0]&&hot.loss[0]<hot.loss[2]&&hot.loss[2]<0,"沖洗溫度的方向");
+  for(int c=0;c<3;++c)require(normal.loss[c]==0&&normal.gain[c]==1&&heat("filmPolaroidSX70",35).loss[c]==0&&heat("filmPortra400",10).gain[c]==1,"沒有溫度資料時不應改變");
+  Image steps(9,2);for(size_t y=0;y<steps.height;++y)for(size_t x=0;x<steps.width;++x)steps.pixels[y*steps.width+x]=film_cpu::pixel(film_cpu::V(.18*std::pow(2.,double(x)-5),.18*std::pow(2.,(double(x)-5)*.9),.15*std::pow(2.,double(x)-5)),1);
+  const auto &profile=data.profiles.at("filmPolaroidSpectra");
+  for(double celsius:{10.,13.,20.,31.,40.}) {Json effects=profile.defaults;effects["developer_temperature"]=celsius;effects["reciprocity_amount"]=60;effects["exposure_seconds"]=20;auto request=operation("spectral",Json::object());request["effects"]=effects;request["stock"]="filmPolaroidSpectra";request["monochrome"]=false;
+   const auto cpu=film_cpu::spectral(steps,film_cpu::Effects{effects},1,profile,data),gpu=compute(steps,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   for(size_t k=0;k<steps.pixels.size();++k)for(int c=0;c<3;++c)require(std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(gpu.pixels[k])[c])<2e-4,"沖洗溫度 CPU／GPU 不一致");}
+ }
  // 增感／減感：CPU 與 GPU 一致；中灰不變、反差逐級增加；0 級與沒有欄位相同，不適用的底片不受影響。
  Image grays(15,2);for(size_t y=0;y<grays.height;++y)for(size_t x=0;x<grays.width;++x)grays.pixels[y*grays.width+x]=film_cpu::pixel(film_cpu::V(.18*std::pow(2.,(double(x)-9)*.5)),1);
  for(const char *stock:{"filmPortra800","filmTriX400","filmVelvia50","filmScala200","filmRedscale"})for(const char *scanner:{"off","neutral"})for(int calibration:{0,100}) {

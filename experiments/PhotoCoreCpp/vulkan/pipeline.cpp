@@ -252,7 +252,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     q[15] = float(film.shift);
     put(q, 16, p.ev);
     q[19] = float(densities.middle);
-    put(q, 20, reciprocity(e, p).offset());
+    put(q, 20, layer_loss(e, p));
     q[23] = float(p.chroma);
     V norm;
     for (int k = 0; k < 13; ++k) {
