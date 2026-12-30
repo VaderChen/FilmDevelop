@@ -230,6 +230,24 @@ int main(int argc,char **argv){try{
    if(!profile.reversal&&!paper)for(int c=0;c<3;++c)require(std::abs(change(9)[c]-1)<.02,"褪色負片的中灰改變");
   }
  }
+ // 底片過期：CPU 與 GPU 一致；0 年與不適用的底片相同；暗部抬高、中灰不變（幻燈片為抬高）、亮部幾乎不變。
+ for(const char *stock:{"filmPortra400","filmProvia100F","filmTriX400","filmPolaroidSX70","original"}) {
+  const auto found=data.profiles.find(stock);const film_cpu::Profile *profile=found==data.profiles.end()?nullptr:&found->second;const bool mono=profile&&profile->mono;
+  for(double years:{0.,2.,30.}) {
+   const Json effects={{"expired_years",years}};auto request=operation("emulsion",Json::object());request["effects"]=effects;request["stock"]=stock;request["monochrome"]=mono;
+   const auto cpu=film_cpu::emulsion(grays,film_cpu::Effects{effects},Json::object(),1,mono,false,false,profile);
+   const auto gpu=compute(grays,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   double difference=0;
+   for(size_t k=0;k<grays.pixels.size();++k)for(int c=0;c<3;++c){const double x=film_cpu::rgb(cpu.pixels[k])[c],o=film_cpu::rgb(grays.pixels[k])[c];difference=std::max(difference,std::abs(x-o));require(std::abs(x-film_cpu::rgb(gpu.pixels[k])[c])<=1e-6*std::max(1.,x),"過期底片 CPU／GPU 不一致");}
+   if(years==0||!profile||!profile->storage_fog){require(difference==0,"新片或不適用的底片被改變");continue;}
+   for(int c=0;c<3;++c) {
+    const auto ratio=[&](size_t k){return film_cpu::rgb(cpu.pixels[k])[c]/film_cpu::rgb(grays.pixels[k])[c];};
+    require(ratio(4)>1.05*ratio(9),"過期底片的暗部沒有抬高");
+    const double middle=film_cpu::rgb(grays.pixels[9])[c];
+    if(!profile->reversal&&std::abs(middle-.18)<1e-3)require(std::abs(ratio(9)-1)<2e-3,"過期底片的中灰改變");
+   }
+  }
+ }
  // 底片顆粒特性：CPU 與 GPU 一致；彩色片三層獨立但亮度顆粒與平均不變，黑白片的顆粒移向亮部，數位風格不變。
  for(const char *stock:{"filmVision500T","filmEktachrome100","filmTriX400","original"}) {
   const auto found=data.profiles.find(stock);const film_cpu::Profile *profile=found==data.profiles.end()?nullptr:&found->second;const bool mono=profile && profile->mono;

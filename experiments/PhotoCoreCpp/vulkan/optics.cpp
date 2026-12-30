@@ -1,4 +1,5 @@
 #include "pipeline.hpp"
+#include "film_expiry.hpp"
 #include "film_optics.hpp"
 
 namespace photocore::vk {
@@ -85,6 +86,13 @@ Surface Pipeline::guided(Surface masks, double epsilon) {
     return out;
 }
 Surface Pipeline::emulsion(Surface source, const Effects &e, const Json &adjustment, double strength, bool mono, bool preview, bool live, const Profile *profile) {
+    const film_cpu::StorageFog fog(e, strength, profile);
+    if (fog.active) source = unary(96, std::move(source), {1, 1, 1, float(fog.light.x), float(fog.light.y), float(fog.light.z)}, "storage-fog");
+    source = capture_grain(std::move(source), e, adjustment, strength, mono, preview, live, profile);
+    if (fog.balances()) source = unary(96, std::move(source), {float(fog.gain.x), float(fog.gain.y), float(fog.gain.z), float(fog.offset.x), float(fog.offset.y), float(fog.offset.z)}, "storage-fog-balance");
+    return source;
+}
+Surface Pipeline::capture_grain(Surface source, const Effects &e, const Json &adjustment, double strength, bool mono, bool preview, bool live, const Profile *profile) {
     EmulsionSettings s(source.width, source.height, e, adjustment, strength, mono, preview, live, profile);
     if (!s.active) return source;
     auto captured = context.create(s.width, s.height);

@@ -1393,7 +1393,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "",
@@ -1520,7 +1521,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "filmPortra400",
@@ -1647,7 +1649,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "",
@@ -1774,7 +1777,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "",
@@ -1901,7 +1905,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "filmVision50D",
@@ -2028,7 +2033,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "filmVision500T",
@@ -2155,7 +2161,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "",
@@ -2282,7 +2289,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "",
@@ -2410,7 +2418,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "",
@@ -2539,7 +2548,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "",
@@ -2668,7 +2678,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "",
@@ -2794,7 +2805,8 @@
       "supportsFilmSharpness": true,
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "filmHP5",
@@ -2920,7 +2932,8 @@
       "supportsFilmSharpness": true,
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "",
@@ -3046,7 +3059,8 @@
       "supportsFilmSharpness": true,
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "",
@@ -3172,7 +3186,8 @@
       "supportsFilmSharpness": true,
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "",
@@ -3294,7 +3309,8 @@
       "subtitle": "紅外線意象・亮葉深空",
       "supportsPushProcessing": true,
       "supportsReciprocityData": true,
-      "supportsFilmGrain": true
+      "supportsFilmGrain": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "",
@@ -3421,7 +3437,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "",
@@ -3548,7 +3565,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "",
@@ -3675,7 +3693,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "",
@@ -3802,7 +3821,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "",
@@ -4051,7 +4071,8 @@
       "supportsFilmSharpness": true,
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "mergedInto": "",
@@ -4764,7 +4785,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -4893,7 +4915,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -5021,7 +5044,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -5149,7 +5173,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -5275,7 +5300,8 @@
       "supportsFilmSharpness": true,
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -5401,7 +5427,8 @@
       "supportsFilmSharpness": true,
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -5530,7 +5557,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -5658,7 +5686,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -5786,7 +5815,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -6157,7 +6187,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -6409,7 +6440,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -6535,7 +6567,8 @@
       "supportsFilmSharpness": true,
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -6661,7 +6694,8 @@
       "supportsFilmSharpness": true,
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -6789,7 +6823,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -6917,7 +6952,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -7045,7 +7081,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -7171,7 +7208,8 @@
       "supportsFilmSharpness": true,
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -7299,7 +7337,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -7428,7 +7467,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -7556,7 +7596,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -7682,7 +7723,8 @@
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
       "supportsReciprocityData": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -7810,7 +7852,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {
@@ -8562,7 +8605,8 @@
       "supportsFilmSharpness": true,
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsExpiry": true
     },
     {
       "adjustment": {

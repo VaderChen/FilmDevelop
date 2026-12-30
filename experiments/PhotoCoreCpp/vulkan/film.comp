@@ -576,6 +576,8 @@ void main() {
         }
     } else if (work.op == 15) {
         result.rgb *= pv(0);
+    } else if (work.op == 96) {
+        result.rgb = px.rgb * pv(0) + pv(3) * px.a;
     } else if (work.op == 16) {
         if (px.a <= 0)
             result = vec4(0);

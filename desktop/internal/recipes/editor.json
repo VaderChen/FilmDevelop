@@ -331,6 +331,10 @@
       "filmEffects",
       "dye_fading"
     ],
+    "expiredYears" : [
+      "filmEffects",
+      "expired_years"
+    ],
     "saturation" : [
       "saturation"
     ],
@@ -1007,6 +1011,12 @@
     "reciprocityAmount" : {
       "description" : "依虛擬曝光時間模擬感度與色層響應下降；0 關閉，並非數位照片 EXIF 的自動還原。",
       "maximum" : 100,
+      "minimum" : 0,
+      "type" : "number"
+    },
+    "expiredYears" : {
+      "description" : "模擬沒拍過的底片放了多年才使用。天然輻射會讓底片在拍照前就先受一點光：暗部變灰、反差與感度下降、暗部顆粒變粗並帶偏色，亮部幾乎不變；感度越高越明顯，冷藏也擋不住。數值依 NASA 兩次太空任務量測十款底片的結果求得，天然背景取每年 0.1 rad；高溫與潮濕造成的變質沒有數據，未計入。掃描來源為「底片」時先扣掉一半灰霧（設計值，模擬沖印店的修正），「相片」則不扣。即影即有、特藝彩色與歷史製程不適用。",
+      "maximum" : 60,
       "minimum" : 0,
       "type" : "number"
     },

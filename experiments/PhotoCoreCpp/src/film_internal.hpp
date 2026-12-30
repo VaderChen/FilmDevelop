@@ -91,6 +91,8 @@ struct Profile {
     std::vector<std::array<double, 7>> temperature;
     // 青、洋紅、黃染料每年損失的比例；沒有生色染料的片種沒有。見 PhotoFilmFading.swift。
     std::optional<V> fading;
+    // 1 rad 的霧化曝光，以中灰曝光為 1；不適用的片種沒有。見 PhotoFilmExpiry.swift。
+    std::optional<V> storage_fog;
     // 各感光層自己的特性曲線；空的為三層共用。見 PhotoFilmSpectralProfile.layerCurves。
     std::vector<Curve> layer_curves;
     std::vector<double> character;

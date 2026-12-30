@@ -52,6 +52,7 @@ class Pipeline {
     Surface lens_shading(Surface, const film_cpu::Json &, double);
     Surface light_scatter(Surface, const film_cpu::Effects &, double, const film_cpu::Profile * = nullptr);
     Surface emulsion(Surface, const film_cpu::Effects &, const film_cpu::Json &, double, bool, bool, bool, const film_cpu::Profile * = nullptr);
+    Surface capture_grain(Surface, const film_cpu::Effects &, const film_cpu::Json &, double, bool, bool, bool, const film_cpu::Profile * = nullptr);
     Surface develop(Surface, const film_cpu::Effects &, double);
     Surface chemistry(Surface, const film_cpu::Effects &, double, bool);
     Surface spectral(Surface, const film_cpu::Effects &, double, const film_cpu::Profile &);

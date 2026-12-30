@@ -343,6 +343,9 @@ enum PhotoStyleProcessor {
                             PhotoFilmEffectsProcessor.applyBloom(to: $0, effects: effects, strength: strength)
                         }
                     }
+                    try pipeline.process("storage-fog", local: true) {
+                        PhotoFilmExpiry.expose($0, effects: effects, strength: strength, stock: style.filmStock)
+                    }
                     let sampling: PhotoEmulsionExposureProcessor.Sampling = isPreview ? (isLive ? .live : .preview) : .reference
                     if try !pipeline.process("emulsion", metal: PhotoFilmMetalStage.emulsion(effects: effects, amounts: amounts,
                         strength: strength, monochrome: style.isMonochrome, stock: style.filmStock, sampling: sampling, context: pipeline.context)) {
@@ -350,6 +353,9 @@ enum PhotoStyleProcessor {
                             PhotoEmulsionExposureProcessor.apply(to: $0, effects: effects, amounts: amounts,
                                 strength: strength, monochrome: style.isMonochrome, renderContext: pipeline.context, sampling: sampling, stock: style.filmStock)
                         }
+                    }
+                    try pipeline.process("storage-fog-balance", local: true) {
+                        PhotoFilmExpiry.balance($0, effects: effects, strength: strength, stock: style.filmStock)
                     }
                     if compute.supportsResidentPlan {
                         try pipeline.process("development") { input in

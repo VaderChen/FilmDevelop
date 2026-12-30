@@ -60,6 +60,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     public var supportsFilmSharpness: Bool { PhotoFilmSharpness.measured(self) != nil }
     public var supportsReciprocityData: Bool { PhotoFilmReciprocity.nodes(self) != nil }
     public var supportsDyeFading: Bool { PhotoFilmFading.applies(to: self) }
+    public var supportsExpiry: Bool { PhotoFilmExpiry.applies(to: self) }
     /// 感光層校正：紅外線意象片的感色是刻意設計的，沒有可校正的資料；藍曬與蛋白相紙的三層是同一張負片，沒有層間差異。
     public var supportsLayerCalibration: Bool { self != .filmInfrared400 && !isContactPrint }
     /// 成品顏色直接隨沖洗溫度改變，不需要另外開啟顯影效果。

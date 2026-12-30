@@ -37,6 +37,7 @@ enum PhotoStyleMCPTools {
         ranges["pushProcessing"] = -1...3
         ranges["reciprocityData"] = 0...100
         ranges["dyeFading"] = PhotoFilmFading.range
+        ranges["expiredYears"] = PhotoFilmExpiry.range
         ranges["filmWidthMM"] = 8...120
         ranges["grainDistribution"] = 0...100
         ranges["grainLayering"] = 0...100
@@ -116,6 +117,7 @@ enum PhotoStyleMCPTools {
             "paperDensityOffset": "調整印相材料最大密度；正值使紙黑更深，相片掃描亦保留。",
             "reciprocityAmount": "依虛擬曝光時間模擬感度與色層響應下降；0 關閉，並非數位照片 EXIF 的自動還原。",
             "exposureSeconds": "底片模擬的曝光時間；只用於互易律失效，不改動原圖 EXIF。",
+            "expiredYears": "模擬沒拍過的底片放了多年才使用。天然輻射會讓底片在拍照前就先受一點光：暗部變灰、反差與感度下降、暗部顆粒變粗並帶偏色，亮部幾乎不變；感度越高越明顯，冷藏也擋不住。數值依 NASA 兩次太空任務量測十款底片的結果求得，天然背景取每年 0.1 rad；高溫與潮濕造成的變質沒有數據，未計入。掃描來源為「底片」時先扣掉一半灰霧（設計值，模擬沖印店的修正），「相片」則不扣。即影即有、特藝彩色與歷史製程不適用。",
             "dyeFading": "模擬彩色照片在暗處存放多年後的褪色。幻燈片依 1964 年 Ektachrome 的實測，青染料最先消失，畫面轉紅；掃描來源選「相片」時依 Kodak Ektacolor 37 相紙的實測，白底也逐漸泛黃；選「底片」時掃描的是負片，依 Vericolor III，變化很小。較新的底片與相紙穩定得多，請視為等效年數。黑白、加色、特藝彩色與即影即有不適用。",
             "reciprocityData": "依各款底片公布的長時間曝光補償表，計算感度下降、偏色與反差。沒有公布的片種取同類底片的平均；特藝彩色、濕版、蛋白相紙、Autochrome 與 Dufaycolor 沿用共用公式。0 為全部使用共用公式；需先提高互易律失效。",
             "halationBase": "增加吸收並減弱基底返照；50 保留既有返照比例，需啟用紅暈。",

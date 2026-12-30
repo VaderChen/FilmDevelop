@@ -298,6 +298,7 @@ enum PhotoAdjustmentWebPayload {
             "pushProcessing": adjustment.filmEffects.pushProcessing ?? 0,
             "reciprocityData": adjustment.filmEffects.reciprocityData ?? 0,
             "dyeFading": adjustment.filmEffects.dyeFading ?? 0,
+            "expiredYears": adjustment.filmEffects.expiredYears ?? 0,
             "filmWidthMM": adjustment.filmEffects.filmWidthMM,
             "grainDistribution": adjustment.filmEffects.grainDistribution,
             "grainLayering": adjustment.filmEffects.grainLayering ?? 0,

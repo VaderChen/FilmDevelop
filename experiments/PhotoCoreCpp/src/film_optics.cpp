@@ -1,3 +1,4 @@
+#include "film_expiry.hpp"
 #include "film_optics.hpp"
 #include "tone_field.hpp"
 #include <optional>
@@ -147,7 +148,7 @@ static void spread_halation(Image &reflected, const EmulsionSettings &s) {
         for (std::size_t i = 0; i < total.size(); ++i) reflected.pixels[i].*channel = total[i];
     }
 }
-Image emulsion(Image source, const Effects &e, const Json &adjustment, double strength, bool mono, bool preview, bool live, const Profile *profile) {
+static Image capture_grain(Image source, const Effects &e, const Json &adjustment, double strength, bool mono, bool preview, bool live, const Profile *profile) {
     EmulsionSettings s(source.width, source.height, e, adjustment, strength, mono, preview, live, profile);
     if (!s.active) return source;
     // 沒有背向散射時不配置反射光影像，合成時以零計。
@@ -316,6 +317,13 @@ Image emulsion(Image source, const Effects &e, const Json &adjustment, double st
             }
         });
     }
+    return source;
+}
+Image emulsion(Image source, const Effects &e, const Json &adjustment, double strength, bool mono, bool preview, bool live, const Profile *profile) {
+    const StorageFog fog(e, strength, profile);
+    if (fog.active) update_pixels(source, [&](Pixel &p, std::size_t) { p = pixel(rgb(p) + fog.light * p.a, p.a); });
+    source = capture_grain(std::move(source), e, adjustment, strength, mono, preview, live, profile);
+    if (fog.balances()) update_pixels(source, [&](Pixel &p, std::size_t) { p = pixel(rgb(p) * fog.gain + fog.offset * p.a, p.a); });
     return source;
 }
 } // namespace photocore::film_cpu

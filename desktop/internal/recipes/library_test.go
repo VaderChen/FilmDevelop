@@ -154,6 +154,11 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 			t.Errorf("%s 的染料褪色標記為 %v（%s）", id, fading, family)
 		}
 		delete(style, "supportsDyeFading")
+		noExpiry := map[string]bool{"filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmAutochrome": true, "filmDufaycolor": true, "filmCyanotype": true, "filmAlbumen": true, "filmCollodion": true, "filmPolaroidSX70": true, "filmPolaroidSpectra": true, "filmInstax": true, "filmPolaroid669": true}
+		if expiry := style["supportsExpiry"] == true; expiry != (film && !noExpiry[id]) {
+			t.Errorf("%s 的底片過期標記為 %v", id, expiry)
+		}
+		delete(style, "supportsExpiry")
 		noLayers := map[string]bool{"filmInfrared400": true, "filmCyanotype": true, "filmAlbumen": true}
 		if layers := style["supportsLayerCalibration"] == true; layers != (film && !noLayers[id]) {
 			t.Errorf("%s 的感光層校正標記為 %v", id, layers)
