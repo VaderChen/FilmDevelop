@@ -171,7 +171,7 @@ struct PhotoFilmSpectralProfile: Sendable {
              .filmReala100, .filmDoubleX, .filmTMax400, .filmVelvia100, .filmEternaVivid160,
              .filmSuperia1600, .filmTMax100, .filmVerita200D, .filmUltra100, .filmScala200,
              .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmAgfacolor, .filmHighSpeedInfrared, .filmEktachrome64T,
-             .filmEastman5247, .filmEastman5248, .filmEktachrome100VS, .filmPortra400BW:
+             .filmEastman5247, .filmEastman5248, .filmEktachrome100VS, .filmPortra400BW, .filmTMaxP3200:
             break
         case .filmEktachrome7239: dyeWidth = 1.06
         // 只在不使用原廠感光資料時採用；平時的染料見 PhotoFilmDyeData。
@@ -300,6 +300,9 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmTMax100:
             toe = -7.4; shoulder = 5.2; bend = 1.1; printSlope = 1.16
             monoWeights = .init(0.04, 0.46, 0.50)
+        case .filmTMaxP3200:
+            toe = -7.0; shoulder = 4.6; bend = 1.2; printSlope = 1.30
+            monoWeights = .init(0.02, 0.52, 0.46)
         case .filmTechnicalPan:
             toe = -7.3; shoulder = 4.8; bend = 1.15; printSlope = 1.20
             monoWeights = .init(0.38, 0.28, 0.34)
@@ -426,6 +429,8 @@ struct PhotoFilmSpectralProfile: Sendable {
         // Double-X 為 D-96 6.5 分鐘（gamma 0.66），T-MAX 400 為 D-76 8 分鐘；由曲線推得的感度為 ISO 254 與 350。
         // T-MAX 100 為 D-76 6.5 分鐘，由 6 與 7.5 分鐘兩條曲線內插；推得 ISO 91。
         case .filmTMax100: measuredCurve = .init(-4.43, 5.30, 2.31, 2.31)
+        // Kodak F-4001，T-MAX 顯影劑 20°C 12 分鐘（EI 3200），由 11 與 13 分鐘內插；中灰為 14.5／3200，擬合誤差為密度 0.008。
+        case .filmTMaxP3200: measuredCurve = .init(-3.39, 4.63, 2.55, 2.18)
         // Kodak F-13 的 D-76 曲線（20°C，CI 約 0.63）；擬合誤差為密度 0.005，中灰斜率 0.85。
         case .filmHighSpeedInfrared: measuredCurve = .init(-2.84, 2.93, 0.92, 1.70)
         // Technidol 9 分鐘；曲線推得 ISO 26 與斜率 0.655，原廠標示 EI 25 與 0.65。

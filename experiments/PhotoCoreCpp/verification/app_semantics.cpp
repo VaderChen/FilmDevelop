@@ -374,11 +374,11 @@ int main(int argc,char **argv){try{
   }
  }
  // 色彩修訂：CPU 與 GPU 一致；0 與沒有修訂的片種完全不變，Gold 200 的中灰不再那麼黃，Portra 160 的掃描彩度提高。
- for(const char *stock:{"filmPortra160","filmPortra800","filmGold200","filmPolaroidSX70","filmVision500T","filmEktar100"}) {
+ for(const char *stock:{"filmPortra160","filmPortra800","filmGold200","filmPolaroidSX70","filmVision500T","filmEktar100","filmFP4","filmDelta3200","filmHP5"}) {
   const auto &profile=data.profiles.at(stock);
   auto colors=grays;colors.pixels[4]={.40f,.12f,.06f,1};colors.pixels[5]={.10f,.20f,.45f,1};
   const auto render=[&](double revision,double interimage,bool device) {
-   auto request=operation("spectral",Json::object());request["stock"]=stock;request["monochrome"]=false;request["effects"]={{"scanner_profile","reference"},{"layer_calibration",100}};
+   auto request=operation("spectral",Json::object());request["stock"]=stock;request["monochrome"]=profile.mono;request["effects"]={{"scanner_profile","reference"},{"layer_calibration",100}};
    if(interimage>0)request["effects"]["interimage_amount"]=interimage;
    if(revision>=0)request["effects"]["color_revision"]=revision;
    return device?compute(colors,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{}):film_cpu::spectral(colors,film_cpu::Effects{request["effects"]},1,profile,data);

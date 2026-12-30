@@ -200,8 +200,8 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		}
 		delete(effects, "layer_calibration")
 		delete(projected, "layerCalibration")
-		// 修訂過彩度與灰階偏色的片種預設採用修訂後的樣貌，其他片種不寫入這個欄位。
-		revisedFilms := map[string]bool{"filmPortra160": true, "filmPortra400": true, "filmPortra800": true, "filmGold200": true, "filmPolaroidSX70": true, "filmVision50D": true, "filmVision250D": true, "filmVision200T": true, "filmVision500T": true, "filmReala100": true}
+		// 修訂過彩度、灰階偏色或印相反差的片種預設採用修訂後的樣貌，其他片種不寫入這個欄位。
+		revisedFilms := map[string]bool{"filmPortra160": true, "filmPortra400": true, "filmPortra800": true, "filmGold200": true, "filmPolaroidSX70": true, "filmVision50D": true, "filmVision250D": true, "filmVision200T": true, "filmVision500T": true, "filmReala100": true, "filmFP4": true, "filmDelta3200": true, "filmOrtho80": true}
 		var revision any
 		if revisedFilms[id] {
 			revision = float64(100)

@@ -873,6 +873,16 @@
       "green": 0,
       "red": 0,
       "speedEV": 0
+    },
+    "filmTMaxP3200": {
+      "acutance": 18,
+      "blue": 0,
+      "compensation": 24,
+      "contrast": 1,
+      "grain": 24,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
     }
   }
 }

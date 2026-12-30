@@ -58,6 +58,7 @@ struct PhotoFilmSharpness {
         case .filmPolaroidSpectra, .filmInstax, .filmPolaroid669: return .init(0, 60.0, (0.746, 61.0, 196.6))
         case .filmTriX400: return .init(0.163, 52.5, (0.873, 3.86, 3.86))
         case .filmTMax400: return .init(0.350, 27.7, (0.526, 1.59, 5.92))
+        case .filmTMaxP3200: return .init(0.131, 60.0, (0.723, 1.83, 8.11))
         case .filmDoubleX: return .init(0.283, 60.0, (0.429, 2.68, 8.36))
         case .filmTMax100: return .init(0.161, 41.8, (1.000, 1.74, 3.00))
         // F-13，D-76 10 分鐘。原廠曲線在低頻只到 75～79%，是光線在片基中散開所致，已由紅暈計算；這裡以低頻為 100% 擬合。

@@ -101,6 +101,8 @@ struct Profile {
     std::optional<std::array<V, 2>> taking_light;
     // 修訂後的掃描彩度與三層曝光偏移；沒有修訂的片種為空。見 PhotoFilmColorRevision.swift。
     std::optional<std::pair<double, V>> revision;
+    // 修訂後的印相反差與最大密度；只有三款黑白片，其餘為空。
+    std::optional<std::pair<double, double>> paper_revision;
     // 紅外線底片在乳劑捕光之前換算的曝光；見 PhotoFilmInfraredExposure.swift。
     struct Infrared {
         double infrared = 0, metering = 1;

@@ -260,6 +260,7 @@ Database::Database(const std::string &folder) {
             if (p.temperature.size() != 3) throw std::runtime_error("沖洗溫度資料不合法");
         }
         if (j.contains("colorRevision")) p.revision = {j.at("colorRevision").at("chroma"), vec(j.at("colorRevision").at("ev"))};
+        if (j.contains("paperRevision")) p.paper_revision = {j.at("paperRevision").at(0), j.at("paperRevision").at(1)};
         if (j.contains("takingLight")) p.taking_light = {vec(j.at("takingLight").at(0)), vec(j.at("takingLight").at(1))};
         if (j.contains("storageFog"))
             p.storage_fog = vec(j.at("storageFog"));

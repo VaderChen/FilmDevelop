@@ -65,7 +65,7 @@ inline Heat heat(const Effects &e, const Profile &p) {
     };
     return {part(1), part(4)};
 }
-// 色彩修訂：在原本與修訂後的掃描彩度、三層曝光之間內插，0 時完全不變；與 PhotoFilmColorRevision.swift 同步。
+// 色彩修訂：在原本與修訂後的掃描彩度、三層曝光與印相反差之間內插，0 時完全不變；與 PhotoFilmColorRevision.swift 同步。
 inline double color_revision(const Effects &e, const Profile &p) { return p.revision ? std::min(1., e.get("color_revision") / 100) : 0; }
 inline double scan_chroma(const Effects &e, const Profile &p) {
     const double mix = color_revision(e, p);
@@ -265,6 +265,10 @@ inline PaperCurve paper_curve(const Effects &e, const Profile &p, const Database
     PaperCurve result;
     result.first = p.paper;
     Curve &paper = result.first;
+    if (const double mix = color_revision(e, p); mix > 0 && p.paper_revision) {
+        paper[0] += (p.paper_revision->first - paper[0]) * mix;
+        paper[1] += (p.paper_revision->second - paper[1]) * mix;
+    }
     const double offset = e.get("paper_density_offset", 0, -1, 1);
     if (printing.active) {
         const auto &c = printing.material ? printing.material->curve : db.monochrome_paper;

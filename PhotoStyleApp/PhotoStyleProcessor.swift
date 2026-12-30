@@ -268,7 +268,7 @@ enum PhotoStyleProcessor {
         var resolvedSubjectMask: CIImage?
         func resolveDepth(_ depth: DepthSource) throws -> (depth: CIImage?, mask: CIImage?) {
             try depth.resolve { image, bitmap in
-                let repaired = PhotoRepairPatch.applying(repairPatches, to: image)
+                let repaired = PhotoRepairPatch.applying(repairPatches, to: image, exactTransfer: effects.revised)
                 return try depthInput(for: source.requiresRAWDisplayMapping
                         ? PhotoRAWDynamicRangeProcessor.prepareForDisplayAdjustments(repaired) : repaired,
                     sourceImage: bitmap, subjectMask: resolvedSubjectMask, allowSubjectDetection: shouldDetectSubjectMask,
@@ -290,7 +290,7 @@ enum PhotoStyleProcessor {
                     try pipeline.process("physical-input", tileEdge: PhotoProcessingPipeline.geometryTileEdge) {
                         // Patches stay in their saved original-image coordinates. Composite
                         // first, then crop/rotate the whole image once; never remap patches.
-                        let repaired = PhotoRepairPatch.applying(repairPatches, to: $0)
+                        let repaired = PhotoRepairPatch.applying(repairPatches, to: $0, exactTransfer: effects.revised)
                         // 鏡頭的暗角以原片中心為準；修訂後在裁切、變形與底片階調之前補回。
                         let lens = effects.revised ? PhotoVignetteProcessor.applyDevignette(to: repaired, amount: adjustment.devignette / 100 * correction, profile: .app) : repaired
                         let warped = try liquify?.applying(to: lens) ?? lens
