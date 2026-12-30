@@ -1123,3 +1123,25 @@ PhotoStyleShared 的 Swift 測試仍有 3 個測試共 16 項既有失敗，與�
 - **預先曝光**：百分比是補光占中灰曝光的比例，與業界沒有共同定義的「幾 % flash」不能換算。
 - **舊照片**：以 build 0845 正式 DMG 內的引擎比較 61 款既有風格各 3 組設定。Vulkan 183 組逐位元相同；macOS 180 組逐位元相同，兩款日系黑白共 3 組有最多 1／255 的捨入差。
 - **隨機設定測試**：600 組隨機但合法的設定，macOS 與 Vulkan 沒有算圖錯誤，平均差最大 0.09／255。其中 2 組極端反差有 0.1～0.5% 的像素差到 21～53 階，是微小的運算誤差被放大，沒有跳階。預覽與完整輸出另比對 136 組，低頻平均差最大 1.61／255。
+
+正式成品驗證（**Windows 未在實機執行**）：
+
+| 驗證項目 | 結果 |
+| --- | --- |
+| macOS 正式 DMG | 標準與舊 Swift 升級相容包均通過 Developer ID 簽章、Apple 公證、票證與 Gatekeeper；所有執行檔的最低系統版本均不高於 macOS 14。標準 DMG 掛載後可用隔離資料啟動。 |
+| DMG 內的引擎 | 12 組 2,400 萬像素匯出（含新底片、染色、補光、過期、褪色與長時間曝光）與建置目錄內的引擎逐位元相同。66 張 RAW 測試原檔以系統與內建 LibRaw 兩種解碼都能開啟。 |
+| macOS 實際介面 | 真實 Wails 一般操作 58 項、滑桿 58 項、移植與預覽快取 Smoke 通過。使用同一份原始碼與原生引擎，不是直接操作 DMG 內的 App。液化沒有修改，本輪未重跑其介面測試。 |
+| Go 與封裝 | 12 個 internal 套件 race 與 vet、Windows 封裝 11 項通過；Windows 176 個檔案通過私密資料稽核。 |
+| Swift 共用模組 | 475 項測試，4 項略過，沒有失敗；前一版列出的 16 項既有失敗已修正。 |
+| Windows 正式 ZIP | 完整引擎交叉編譯與連結成功，176 個檔案的雜湊、x64 相依與解壓內容核對通過。**沒有在 Windows 啟動，也沒有執行 CPU、Vulkan、RAW、WebView2 或更新測試。** |
+| CPU／Vulkan 替代檢查 | 同一份 C++ 在 Mac（MoltenVK）執行 19 項測試全部通過。這不能取代 Windows 實機。 |
+
+| 正式附件 | 大小 | SHA-256 |
+| --- | ---: | --- |
+| `FilmDevelop-1.26.1230-build1827-macos-arm64.dmg` | 88,477,609 bytes | `4b6856ed302503a6ee163b9acdf61bea70df772ff7d0c01b36b510d5d15d0714` |
+| `FilmYourPhoto-1.26.1230-build-1827-arm64.dmg` | 93,435,775 bytes | `1d23aa72060964fe47e0665254b586eadec60f8a96b7f79129d5db709d61720e` |
+| `FilmDevelop-1.26.1230-build1827-windows-x64-portable.zip` | 316,542,044 bytes | `b9bb81ab6e57f42993532a327c13d42239e5d4366e3ea4db522248afb760a040` |
+
+兩個平台的成品來源均為 `459505d`；封裝後僅更新本驗證文件。Release 隨附 `SHA256SUMS.txt` 與 `release-validation.json`。
+
+Windows 仍為未簽 Authenticode 的 Beta。本輪沒有在 macOS 14–26 實機測試，也沒有執行 MLX／GGUF 模型推論。
