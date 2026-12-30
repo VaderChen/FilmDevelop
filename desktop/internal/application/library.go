@@ -289,6 +289,15 @@ func (a *App) recipeForLook(id string) (contract.Recipe, bool) {
 	}
 	return r, true
 }
+
+// 忽略 imageScoped：它只標示配方屬於照片，不影響成品。
+func sameRecipe(x, y contract.Recipe) bool {
+	fx, fy := recipeFields(x), recipeFields(y)
+	delete(fx, "imageScoped")
+	delete(fy, "imageScoped")
+	x.Adjustment, y.Adjustment = nil, nil
+	return reflect.DeepEqual(fx, fy) && reflect.DeepEqual(x, y)
+}
 func (a *App) selectStyle(id string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -301,8 +310,16 @@ func (a *App) selectStyle(id string) error {
 			return nil
 		}
 	}
-	a.pushHistory()
 	current := clone(a.recipes[a.selected])
+	// 再點一次同一款會恢復預設值；已經是預設值時不留空的復原紀錄，也不清除重做。
+	look := a.selected
+	if a.selectedCustom != "" {
+		look = a.selectedCustom
+	}
+	if id == look && sameRecipe(preserveGeometry(next, current), current) {
+		return nil
+	}
+	a.pushHistory()
 	if a.customBase != nil {
 		a.recipes[a.customBase.Style] = clone(*a.customBase)
 	}

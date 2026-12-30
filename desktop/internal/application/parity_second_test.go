@@ -55,6 +55,47 @@ func TestSwiftSecondParityPresetReselection(t *testing.T) {
 	}
 }
 
+// 重選沒有變化的底片不留空的復原紀錄，也不清除重做；有變化時仍可復原。
+func TestReselectingUnchangedFilmKeepsHistory(t *testing.T) {
+	a := testApp(t)
+	if err := a.selectStyle("filmPortra400"); err != nil {
+		t.Fatal(err)
+	}
+	a.redo = append(a.redo, a.snapshot())
+	undo := len(a.undo)
+	if err := a.selectStyle("filmPortra400"); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.undo) != undo || len(a.redo) != 1 {
+		t.Fatal("沒有變化的重選不應改動復原紀錄", len(a.undo), undo, len(a.redo))
+	}
+	r := a.recipes[a.selected]
+	f := recipeFields(r)
+	f["contrast"] = float64(71)
+	a.recipes[a.selected] = withFields(r, f)
+	if err := a.selectStyle("filmPortra400"); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.undo) != undo+1 || len(a.redo) != 0 || recipeFields(a.recipes[a.selected])["contrast"] == float64(71) {
+		t.Fatal("恢復預設值應可復原")
+	}
+	if err := a.saveFilm("自訂", withFields(r, f), ""); err != nil {
+		t.Fatal(err)
+	}
+	id := a.customFilms[0].ID
+	if err := a.selectStyle(id); err != nil {
+		t.Fatal(err)
+	}
+	undo = len(a.undo)
+	if err := a.selectStyle(id); err != nil || len(a.undo) != undo {
+		t.Fatal("重選沒有變化的自訂底片不應改動復原紀錄", err)
+	}
+	// 自訂底片與它的原底片是不同的選取，即使配方相同也要能切換。
+	if err := a.selectStyle("filmPortra400"); err != nil || len(a.undo) != undo+1 || a.selectedCustom != "" {
+		t.Fatal("由自訂底片切回原底片應留下復原紀錄", err)
+	}
+}
+
 func TestSwiftSecondParityResetHistoryAndStaleStyle(t *testing.T) {
 	a, _ := restoredParityApp(t)
 	a.selected = "filmPortra400"
