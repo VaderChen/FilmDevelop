@@ -145,6 +145,10 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		}
 		delete(style, "supportsFilmSharpness")
 		delete(style, "supportsReciprocityData")
+		if grain := style["supportsFilmGrain"] == true; grain != (film && id != "filmScala200" && id != "filmCyanotype") {
+			t.Errorf("%s 的底片顆粒特性標記為 %v", id, grain)
+		}
+		delete(style, "supportsFilmGrain")
 		var expected any
 		if family != "" && family != "camera" && id != "filmInfrared400" {
 			expected = float64(100)

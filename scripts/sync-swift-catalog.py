@@ -28,6 +28,7 @@ import PhotoStyleShared
     "supportsPushProcessing":style.filmStock?.supportsPushProcessing ?? false,
     "supportsFilmSharpness":style.filmStock?.supportsFilmSharpness ?? false,
     "supportsReciprocityData":style.filmStock?.supportsReciprocityData ?? false,
+    "supportsFilmGrain":style.filmStock?.supportsFilmGrain ?? false,
     "filmAlgorithm":style.libraryAlgorithm,
     "adjustment":try JSONSerialization.jsonObject(with:JSONEncoder().encode(adjustment)),
     "developerDefaults":try JSONSerialization.jsonObject(with:JSONEncoder().encode(style.filmStock?.developerDefaults ?? .neutral)),
@@ -62,7 +63,7 @@ for raw in reference:
     # 省略預設 false，維持移植前的金樣本形狀；隱藏項目仍完整保存。
     if not style['isHiddenFromCatalog']:
         del style['isHiddenFromCatalog']
-    for flag in ('isReversal', 'supportsPushProcessing', 'supportsFilmSharpness', 'supportsReciprocityData'):
+    for flag in ('isReversal', 'supportsPushProcessing', 'supportsFilmSharpness', 'supportsReciprocityData', 'supportsFilmGrain'):
         if not style[flag]:
             del style[flag]
     styles.append(style)

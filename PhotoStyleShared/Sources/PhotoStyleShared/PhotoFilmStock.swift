@@ -57,6 +57,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     /// 有沒有自己或同級底片的清晰度與長時間曝光資料；沒有時對應的調整不起作用，介面依此停用。
     public var supportsFilmSharpness: Bool { PhotoFilmSharpness.measured(self) != nil }
     public var supportsReciprocityData: Bool { PhotoFilmReciprocity.nodes(self) != nil }
+    /// 黑白幻燈片與藍曬沿用原本的顆粒分配，「底片顆粒特性」不起作用；Autochrome 由它控制澱粉粒的色斑。
+    public var supportsFilmGrain: Bool { PhotoFilmGrain.layers(self) != nil || self == .filmAutochrome || (isMonochrome && !isMonochromeReversal) }
     /// 能否以增感或減感沖洗。即影即有、濕版、特藝彩色、反裝底片與藍曬沒有對應的沖洗方式。
     public var supportsPushProcessing: Bool {
         switch self {
@@ -78,7 +80,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     public var defaultEffects: PhotoFilmEffects {
         var effects = PhotoFilmEffects(
             grainMode: .emulsion, grainSize: descriptor.size,
-            grainClumping: descriptor.clumping, grainChroma: isMonochrome ? 0 : 22,
+            grainClumping: descriptor.clumping, grainChroma: isMonochrome || self == .filmAutochrome || self == .filmCyanotype ? 0 : 22, // 只有一層黑白乳劑的彩色片也是中性銀粒
             bloomAmount: 0, halationAmount: 0, colorModel: .spectral,
             developmentAmount: family == "cinema" ? 16 : (isMonochrome ? 12 : 8)
         )

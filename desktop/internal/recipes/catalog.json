@@ -1390,7 +1390,8 @@
       "subtitle": "柔和膚色・細緻日光負片",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "",
@@ -1514,7 +1515,8 @@
       "filmFamily": "negative",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "filmPortra400",
@@ -1638,7 +1640,8 @@
       "subtitle": "低光氛圍・柔暖顆粒",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "",
@@ -1762,7 +1765,8 @@
       "filmFamily": "negative",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "",
@@ -1886,7 +1890,8 @@
       "subtitle": "日光電影・細膩高光",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "filmVision50D",
@@ -2010,7 +2015,8 @@
       "subtitle": "日光電影・寬容層次",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "filmVision500T",
@@ -2134,7 +2140,8 @@
       "subtitle": "鎢光電影・冷暖分離",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "",
@@ -2258,7 +2265,8 @@
       "subtitle": "鎢光夜景・豐富暗部",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "",
@@ -2383,7 +2391,8 @@
       "isReversal": true,
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "",
@@ -2509,7 +2518,8 @@
       "isReversal": true,
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "",
@@ -2635,7 +2645,8 @@
       "isReversal": true,
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "",
@@ -2759,7 +2770,8 @@
       "supportsScanner": true,
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "filmHP5",
@@ -2883,7 +2895,8 @@
       "subtitle": "全色黑白・精細層次",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "",
@@ -3007,7 +3020,8 @@
       "subtitle": "正色黑白・紅色深沉",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "",
@@ -3131,7 +3145,8 @@
       "subtitle": "延伸紅感・明亮紅色",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "",
@@ -3252,7 +3267,8 @@
       "filmFamily": "monochrome",
       "subtitle": "紅外線意象・亮葉深空",
       "supportsPushProcessing": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "",
@@ -3376,7 +3392,8 @@
       "subtitle": "保留銀・深黑強反差",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "",
@@ -3500,7 +3517,8 @@
       "subtitle": "交叉沖洗・色彩交錯",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "",
@@ -3624,7 +3642,8 @@
       "subtitle": "暖金日常・鮮明懷舊",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "",
@@ -3748,7 +3767,8 @@
       "subtitle": "鎢光夜景・亮部紅暈",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "",
@@ -3869,7 +3889,8 @@
       "supportsScanner": true,
       "filmFamily": "instant",
       "subtitle": "即影即有・暖色柔階",
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "",
@@ -3993,7 +4014,8 @@
       "subtitle": "高感黑白・粗顆粒柔階",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "mergedInto": "",
@@ -4703,7 +4725,8 @@
       "subtitle": "綠轉紫・超現實變色",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -4829,7 +4852,8 @@
       "isReversal": true,
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -4954,7 +4978,8 @@
       "title": "PRO 400H",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -5079,7 +5104,8 @@
       "title": "Superia X-TRA 400",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -5203,7 +5229,8 @@
       "title": "Tri-X 400",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -5327,7 +5354,8 @@
       "title": "Neopan ACROS 100",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -5453,7 +5481,8 @@
       "title": "HARMAN Phoenix 200",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -5578,7 +5607,8 @@
       "isReversal": true,
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -5703,7 +5733,8 @@
       "isReversal": true,
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -5823,7 +5854,8 @@
       "mergedInto": "",
       "subtitle": "三色染印・濃郁電影",
       "supportsScanner": true,
-      "title": "Technicolor"
+      "title": "Technicolor",
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -5943,7 +5975,8 @@
       "mergedInto": "",
       "subtitle": "雙色染印・橘紅青綠",
       "supportsScanner": true,
-      "title": "Technicolor 2-Color"
+      "title": "Technicolor 2-Color",
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -6067,7 +6100,8 @@
       "supportsScanner": true,
       "title": "Redscale",
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -6189,7 +6223,8 @@
       "mergedInto": "",
       "subtitle": "濕版感藍・暖褐影調",
       "supportsScanner": true,
-      "title": "Wet Plate Collodion"
+      "title": "Wet Plate Collodion",
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -6314,7 +6349,8 @@
       "title": "Reala 100",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -6438,7 +6474,8 @@
       "title": "Double-X 5222",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -6562,7 +6599,8 @@
       "title": "T-MAX 400",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -6687,7 +6725,8 @@
       "isReversal": true,
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -6812,7 +6851,8 @@
       "title": "ETERNA Vivid 160",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -6937,7 +6977,8 @@
       "title": "Superia 1600",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -7061,7 +7102,8 @@
       "title": "T-MAX 100",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -7186,7 +7228,8 @@
       "title": "VERITA 200D",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -7312,7 +7355,8 @@
       "isReversal": true,
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -7437,7 +7481,8 @@
       "title": "Agfa Ultra 100",
       "supportsPushProcessing": true,
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -7687,7 +7732,8 @@
       "supportsScanner": true,
       "title": "Agfa Vista 200",
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -7734,7 +7780,7 @@
           "exposure_seconds": 1,
           "film_grain": 100,
           "film_width_mm": 120,
-          "grain_chroma": 22,
+          "grain_chroma": 0,
           "grain_clumping": 10,
           "grain_distribution": 20,
           "grain_mode": "emulsion",
@@ -7808,7 +7854,8 @@
       "mergedInto": "",
       "subtitle": "澱粉彩粒・淡黃玫紅",
       "supportsScanner": true,
-      "title": "Autochrome"
+      "title": "Autochrome",
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -7929,7 +7976,8 @@
       "mergedInto": "",
       "subtitle": "網屏加色・三〇年代",
       "supportsScanner": true,
-      "title": "Dufaycolor"
+      "title": "Dufaycolor",
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -8053,7 +8101,8 @@
       "supportsScanner": true,
       "title": "Polaroid Spectra",
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -8177,7 +8226,8 @@
       "supportsScanner": true,
       "title": "Fujifilm Instax",
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -8301,7 +8351,8 @@
       "supportsScanner": true,
       "title": "Polaroid 669",
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -8425,7 +8476,8 @@
       "supportsScanner": true,
       "title": "Technical Pan",
       "supportsFilmSharpness": true,
-      "supportsReciprocityData": true
+      "supportsReciprocityData": true,
+      "supportsFilmGrain": true
     },
     {
       "adjustment": {
@@ -8472,7 +8524,7 @@
           "exposure_seconds": 1,
           "film_grain": 100,
           "film_width_mm": 120,
-          "grain_chroma": 22,
+          "grain_chroma": 0,
           "grain_clumping": 6,
           "grain_distribution": 4,
           "grain_mode": "emulsion",

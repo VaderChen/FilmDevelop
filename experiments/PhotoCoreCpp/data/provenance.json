@@ -52,7 +52,7 @@
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmSpectralProfile.swift": "dfc32c3274d306623f8c5653061555583a1b9666d795b3a297eb7f45e1b3a232",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmSpectralReconstruction.swift": "a535ec2074ad3f3e160130b09b85b5dd728e0700e8dee93702a1add76728cd71",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmSpectralTable.swift": "f1ba66a2bf2ceee73cef699064b84457923e2d4c3d538fb75dd8da1625b7e651",
-    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmStock.swift": "c9749a05f212dcd9ddb4428b522dd623fc59d525a3a2bb161e98b0c2b9243e4b",
+    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmStock.swift": "71979d20a332fdfe4ef66170318649380a08245da8f7cbf6d99f44a0ddf8f4c5",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmStockProcessor.swift": "36218df70d6f733d2b443406c7bc9789ba06d380e044d23f13ddfac4a7fdc49b",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmTemperature.swift": "13080c3db9d36d5f9e54b09643eea4a984e400fe6e94af6c8eeb1e8be46e63d8",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilterSampling.swift": "148234e89bd251b828a6a8711af3f1d890c00a4d262844aa15679fd916e81bd1",
@@ -89,6 +89,6 @@
   "swift_version": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)\nTarget: arm64-apple-macosx27.2.0",
   "assets_sha256": {
     "spectral-table.f32": "450cf86eebf4d514d659a125dca35e869df1e9df3ea0e31b56f48255471fb780",
-    "film-profiles.json": "5981919ca7a08ec68d042d1ca084ca060d19b6cd6e6c82319059b905ed89b5ab"
+    "film-profiles.json": "7536fdb3785d74e9e7323f371437d136860a3acdabf4add45d4e0511e423620b"
   }
 }
