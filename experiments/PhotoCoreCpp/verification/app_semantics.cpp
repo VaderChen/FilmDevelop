@@ -262,6 +262,21 @@ int main(int argc,char **argv){try{
    }
   }
  }
+ // 預先曝光：CPU 與 GPU 一致；暗部抬高，負片的中灰亮度不變，黑白片不分補光顏色，數位風格不受影響。
+ for(const char *stock:{"filmPortra400","filmAgfacolor","filmCyanotype","filmProvia100F","filmTriX400","filmPolaroidSX70","original"}) {
+  const auto found=data.profiles.find(stock);const film_cpu::Profile *profile=found==data.profiles.end()?nullptr:&found->second;const bool mono=profile&&profile->mono;
+  for(double color:{-100.,0.,70.})for(double years:{0.,20.}) {
+   const Json effects={{"flash_exposure",25},{"flash_color",color},{"expired_years",years}};auto request=operation("emulsion",Json::object());request["effects"]=effects;request["stock"]=stock;request["monochrome"]=mono;
+   const auto cpu=film_cpu::emulsion(grays,film_cpu::Effects{effects},Json::object(),1,mono,false,false,profile);
+   const auto gpu=compute(grays,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   const auto luminance=[](const Pixel &p){return .2126729*p.r+.7151522*p.g+.0721750*p.b;};
+   for(size_t k=0;k<grays.pixels.size();++k)for(int c=0;c<3;++c)require(std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(gpu.pixels[k])[c])<=1e-6*std::max(1.,film_cpu::rgb(cpu.pixels[k])[c]),"預先曝光 CPU／GPU 不一致");
+   if(!profile){require(cpu.pixels[4].r==grays.pixels[4].r,"數位風格受預先曝光影響");continue;}
+   require(luminance(cpu.pixels[4])>1.5*luminance(grays.pixels[4]),"預先曝光的暗部沒有抬高");
+   if(mono)require(cpu.pixels[4].r==cpu.pixels[4].b,"黑白片的補光有顏色");
+   if(years==0&&std::abs(luminance(grays.pixels[9])-.18)<1e-3)require(std::abs(luminance(cpu.pixels[9])/luminance(grays.pixels[9])-(profile->viewed_directly?1.25:1))<2e-3,"預先曝光後的中灰不符");
+  }
+ }
  // 底片顆粒特性：CPU 與 GPU 一致；彩色片三層獨立但亮度顆粒與平均不變，黑白片的顆粒移向亮部，數位風格不變。
  for(const char *stock:{"filmVision500T","filmEktachrome100","filmTriX400","original"}) {
   const auto found=data.profiles.find(stock);const film_cpu::Profile *profile=found==data.profiles.end()?nullptr:&found->second;const bool mono=profile && profile->mono;

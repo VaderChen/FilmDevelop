@@ -343,6 +343,14 @@
       "filmEffects",
       "expired_years"
     ],
+    "flashExposure" : [
+      "filmEffects",
+      "flash_exposure"
+    ],
+    "flashColor" : [
+      "filmEffects",
+      "flash_color"
+    ],
     "saturation" : [
       "saturation"
     ],
@@ -1049,6 +1057,18 @@
       "description" : "依虛擬曝光時間模擬感度與色層響應下降；0 關閉，並非數位照片 EXIF 的自動還原。",
       "maximum" : 100,
       "minimum" : 0,
+      "type" : "number"
+    },
+    "flashExposure" : {
+      "description" : "拍攝前後讓整張底片均勻多受一點弱光，電影攝影常用來柔化反差、帶出暗部細節：暗部抬高、反差降低、色彩變淡。數值是補光占中灰曝光的百分比，12 約低三級、25 約低兩級，與業界各自定義的「幾 % flash」不能直接換算。負片會調回中灰亮度，亮部因此略暗；幻燈片與即影即有則整體變亮。",
+      "maximum" : 100,
+      "minimum" : 0,
+      "type" : "number"
+    },
+    "flashColor" : {
+      "description" : "補光的顏色，主要留在暗部。正值偏暖，負值偏藍；±100 相當於 Kodak 85B 與 80A 濾鏡。需先提高預先曝光，黑白底片不適用。",
+      "maximum" : 100,
+      "minimum" : -100,
       "type" : "number"
     },
     "expiredYears" : {

@@ -2599,7 +2599,8 @@
         0.10000000000000001,
         0.10000000000000001,
         0.10000000000000001
-      ]
+      ],
+      "viewedDirectly" : true
     },
     "filmAgfacolor" : {
       "additive" : false,
@@ -5153,7 +5154,8 @@
         0.054336743126302905,
         0.054336743126302905,
         0.054336743126302905
-      ]
+      ],
+      "viewedDirectly" : true
     },
     "filmAutochrome" : {
       "additive" : true,
@@ -5955,7 +5957,8 @@
           0.00039999999999999991
         ]
       ],
-      "shift" : -0.20770273379378756
+      "shift" : -0.20770273379378756,
+      "viewedDirectly" : true
     },
     "filmBleachBypass" : {
       "additive" : false,
@@ -12842,7 +12845,8 @@
           0.00020000000000000001
         ]
       ],
-      "shift" : 0.056600158752293295
+      "shift" : 0.056600158752293295,
+      "viewedDirectly" : true
     },
     "filmEktachrome100" : {
       "additive" : false,
@@ -13727,7 +13731,8 @@
         0.054336743126302905,
         0.054336743126302905,
         0.054336743126302905
-      ]
+      ],
+      "viewedDirectly" : true
     },
     "filmEktachrome7239" : {
       "additive" : false,
@@ -14614,7 +14619,8 @@
         0.066819988442469863,
         0.066819988442469863,
         0.066819988442469863
-      ]
+      ],
+      "viewedDirectly" : true
     },
     "filmEktar100" : {
       "additive" : false,
@@ -20793,7 +20799,8 @@
           196.59999999999999
         ]
       },
-      "shift" : 0.012660233283270926
+      "shift" : 0.012660233283270926,
+      "viewedDirectly" : true
     },
     "filmKodachrome64" : {
       "additive" : false,
@@ -21673,7 +21680,8 @@
         0.044649108554518056,
         0.044649108554518056,
         0.044649108554518056
-      ]
+      ],
+      "viewedDirectly" : true
     },
     "filmLomoPurple" : {
       "additive" : false,
@@ -25307,7 +25315,8 @@
           0.90900000000000003,
           0.74299999999999999
         ]
-      ]
+      ],
+      "viewedDirectly" : true
     },
     "filmPolaroidSpectra" : {
       "additive" : false,
@@ -26262,7 +26271,8 @@
           0.85499999999999998,
           0.99199999999999999
         ]
-      ]
+      ],
+      "viewedDirectly" : true
     },
     "filmPolaroidSX70" : {
       "additive" : false,
@@ -27151,7 +27161,8 @@
           1.2626850948791486e-15
         ]
       ],
-      "shift" : 0
+      "shift" : 0,
+      "viewedDirectly" : true
     },
     "filmPortra160" : {
       "additive" : false,
@@ -31654,7 +31665,8 @@
         0.054336743126302905,
         0.054336743126302905,
         0.054336743126302905
-      ]
+      ],
+      "viewedDirectly" : true
     },
     "filmReala100" : {
       "additive" : false,
@@ -34315,7 +34327,8 @@
         0.061919307126226251,
         0.061919307126226251,
         0.061919307126226251
-      ]
+      ],
+      "viewedDirectly" : true
     },
     "filmSFX200" : {
       "additive" : false,
@@ -44062,7 +44075,8 @@
         0.040053493879481109,
         0.040053493879481109,
         0.040053493879481109
-      ]
+      ],
+      "viewedDirectly" : true
     },
     "filmVelvia100" : {
       "additive" : false,
@@ -44961,7 +44975,8 @@
         0.054336743126302905,
         0.054336743126302905,
         0.054336743126302905
-      ]
+      ],
+      "viewedDirectly" : true
     },
     "filmVerita200D" : {
       "additive" : false,

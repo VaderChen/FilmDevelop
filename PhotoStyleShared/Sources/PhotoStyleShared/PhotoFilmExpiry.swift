@@ -73,7 +73,19 @@ public enum PhotoFilmExpiry {
         /// 乳劑捕光之前加上的曝光；之後乘上 gain 再加 offset，重新平衡中灰並扣掉部分灰霧。
         var light: SIMD3<Double>, gain = SIMD3<Double>.one, offset = SIMD3<Double>.zero
     }
+    /// 灰霧與預先曝光都是拍攝之外多受的光，合併成一次計算。補光是刻意的，因此只把中灰的亮度調回來，不扣除，也不校正顏色。
     static func fog(effects: PhotoFilmEffects, strength: Double, stock: PhotoFilmStock?) -> Fog? {
+        let aged = agedFog(effects: effects, strength: strength, stock: stock), amount = strength.isFinite ? min(1, max(0, strength)) : 0
+        guard amount > 0, let stock, let flash = PhotoFilmPreflash.light(effects, monochrome: stock.isMonochrome) else { return aged }
+        var fog = aged ?? Fog(light: .zero)
+        let lifted = flash * amount * fog.gain
+        fog.light += flash * amount
+        if stock.isViewedDirectly { return fog }
+        let gain = 0.18 / (0.18 + (lifted * PhotoFilmPreflash.luminance).sum())
+        fog.gain *= gain; fog.offset *= gain
+        return fog
+    }
+    private static func agedFog(effects: PhotoFilmEffects, strength: Double, stock: PhotoFilmStock?) -> Fog? {
         let years = min(range.upperBound, effects.expiredYears ?? 0), amount = strength.isFinite ? min(1, max(0, strength)) : 0
         guard years > 0, amount > 0, let stock, let sensitivity = sensitivity(stock) else { return nil }
         let light = sensitivity * (0.18 * amount * growth(dose: years * annualDose))

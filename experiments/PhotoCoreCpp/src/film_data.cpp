@@ -247,6 +247,7 @@ Database::Database(const std::string &folder) {
         }
         if (j.contains("storageFog"))
             p.storage_fog = vec(j.at("storageFog"));
+        p.viewed_directly = j.value("viewedDirectly", false);
         if (j.contains("fading"))
             p.fading = vec(j.at("fading"));
         if (j.contains("layerCurves")) {

@@ -93,6 +93,8 @@ struct Profile {
     std::optional<V> fading;
     // 1 rad 的霧化曝光，以中灰曝光為 1；不適用的片種沒有。見 PhotoFilmExpiry.swift。
     std::optional<V> storage_fog;
+    // 成品就是拍攝的那張底片，預先曝光後不重新平衡中灰。見 PhotoFilmStock.isViewedDirectly。
+    bool viewed_directly = false;
     // 各感光層自己的特性曲線；空的為三層共用。見 PhotoFilmSpectralProfile.layerCurves。
     std::vector<Curve> layer_curves;
     std::vector<double> character;
