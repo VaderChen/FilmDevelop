@@ -71,7 +71,7 @@ Image FilmProcessor::process(Image source, const std::string &path,
     if (origin != "film" && origin != "paper")
         throw std::invalid_argument("未知掃描來源");
     if (paper != "reference" && paper != "glossy" && paper != "matte" && paper != "warmFiber" &&
-        paper != "professional" && paper != "cinema" && paper != "ilfochrome")
+        paper != "ilfochrome" && !is_measured_paper(paper))
         throw std::invalid_argument("未知紙材");
     const double strength = number(recipe, "strength", 1, 0, 1);
     auto image = develop(std::move(source), e, strength, stage);

@@ -422,12 +422,13 @@
       const original=await outputPixels();
       const reference=await pick('scannerSource','paper');edits++;
       const names=Array.from(control('paperProfile').options).map(option=>option.textContent);
-      if(names.length!==6||!names[4].includes(brand)||!names[5].includes('Kodak 2383'))throw new Error('相片材料選單不符：'+names.join('、'));
+      if(names.length!==8||!names[4].includes(brand)||!names[5].includes('Kodak 2383')||!names[6].includes('Kodak 2393')||!names[7].includes('Fujifilm 3513DI'))throw new Error('相片材料選單不符：'+names.join('、'));
       const professional=await pick('paperProfile','professional');edits++;
       const cinema=await pick('paperProfile','cinema');edits++;
-      for(const [name,value] of [['相紙',difference(reference,professional)],['電影拷貝',difference(reference,cinema)],['兩種材料',difference(professional,cinema)]])
+      const eterna=await pick('paperProfile','cinemaEterna');edits++;
+      for(const [name,value] of [['相紙',difference(reference,professional)],['電影拷貝',difference(reference,cinema)],['兩種材料',difference(professional,cinema)],['富士拷貝',difference(cinema,eterna)]])
         if(value<0.5)throw new Error(style+' 換成'+name+'後成品沒有改變：'+value);
-      for(let i=0;i<3;i++){const revision=latest.previewRevision;command('undoEdit');await idle(s=>s.previewRevision!==revision);edits--;}
+      for(let i=0;i<4;i++){const revision=latest.previewRevision;command('undoEdit');await idle(s=>s.previewRevision!==revision);edits--;}
       const restored=difference(original,await outputPixels());
       if((latest.adjustments[style].paperProfile||'reference')!=='reference'||restored>0.01)throw new Error('相片材料未復原：'+restored);
     }
@@ -442,7 +443,7 @@
     while(edits-->0)command('undoEdit');
     await idle(s=>s.selectedStyle==='filmPortra400');
     open(panel);await nextFrame();
-    completed.push('相片材料：彩色與黑白選單、Endura／ILFORD／2383 成品與復原，幻燈片的 Ilfochrome');
+    completed.push('相片材料：彩色與黑白選單、Endura／ILFORD／2383／3513DI 成品與復原，幻燈片的 Ilfochrome');
   }
   async function menu(action,fields,choice) {hostMenu=null;command(action,fields);await until(()=>hostMenu,'操作選單');if(document.querySelector('dialog[open]'))throw new Error('操作選單仍然使用對話框');if(choice)await choose(choice)}
   async function choose(label) {

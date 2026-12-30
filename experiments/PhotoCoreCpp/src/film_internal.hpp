@@ -49,6 +49,8 @@ struct CalibrationData {
 struct PrintMaterial {
     std::array<double, 6> curve{};
     std::array<V, 13> sensitivity{}, dyes{};
+    // 紅、藍感光層相對綠層的曝光換算（x＋y·tanh 各兩個）；全為 0 表示三層共用綠層的曲線。
+    std::array<double, 4> layers{};
 };
 // 由原廠 MTF 曲線擬合的乳劑清晰度，各值意義見 PhotoFilmSharpness.swift；長度為 µm。
 struct Sharpness {
@@ -119,6 +121,10 @@ struct Profile {
 // 幻燈片以 Ilfochrome 印成相片；其他情況下反轉片直接觀看。與 PhotoFilmEffects.printsTransparency 同步。
 inline bool prints_transparency(const Effects &e, const Profile &p) {
     return p.transparency && e.text("paper_profile", "reference") == "ilfochrome";
+}
+// 依原廠資料表印相、只用於負片的材料：彩色相紙與三種電影拷貝片。
+inline bool is_measured_paper(const std::string &id) {
+    return id == "professional" || id == "cinema" || id == "cinemaPremier" || id == "cinemaEterna";
 }
 struct DigitalLook {
     int dimension = 0;

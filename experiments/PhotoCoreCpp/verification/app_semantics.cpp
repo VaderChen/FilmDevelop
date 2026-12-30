@@ -272,6 +272,36 @@ int main(int argc,char **argv){try{
   require(light(print,0)>std::pow(10,-2.45)&&light(print,0)<.02,"相片的黑位不符");
   for(size_t k=0;k<grays.pixels.size();++k){const auto x=film_cpu::rgb(print.pixels[k]),y=film_cpu::rgb(slide.pixels[k]);const double spread=std::max({x.x,x.y,x.z})/std::min({x.x,x.y,x.z}),before=std::max({y.x,y.y,y.z})/std::max(1e-9,std::min({y.x,y.y,y.z}));require(spread<1.01||spread<before*1.05,"灰階印相後偏色");if(k%grays.width)require(light(print,k)>=light(print,k-1)-1e-9,"相片的階調沒有遞增");}
  }
+ // 電影拷貝片：CPU 與 GPU 一致，灰階遞增；2393 與 3513DI 的中灰不變、亮部偏黃綠，3513DI 的暗部偏青；黑白與反轉片沒有色偏或不受影響。
+ for(const char *stock:{"filmVision500T","filmVision250D","filmEternaVivid160","filmPortra400","filmCineStill800T","filmRedscale","filmDoubleX","filmVelvia50"}) {
+  const auto &profile=data.profiles.at(stock);
+  for(const char *paper:{"cinema","cinemaPremier","cinemaEterna"})for(const char *scanner:{"off","neutral"})for(double extra:{0.,1.})for(const Image *source:{&grays,&colorPatches}) {
+   Json effects=profile.defaults;effects["scanner_profile"]=scanner;effects["scanner_source"]="paper";const Image normal=film_cpu::spectral(*source,film_cpu::Effects{effects},1,profile,data);effects["paper_profile"]=paper;
+   if(extra>0){effects["interimage_amount"]=60;effects["silver_retention"]=20;effects["dye_fading"]=20;effects["paper_density_offset"]=.6;effects["print_illuminant"]="tungsten2856";effects["push_processing"]=1;}
+   auto request=operation("spectral",Json::object());request["effects"]=effects;request["stock"]=stock;request["monochrome"]=profile.mono;
+   const auto cpu=film_cpu::spectral(*source,film_cpu::Effects{effects},1,profile,data),gpu=compute(*source,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   double difference=0;
+   for(size_t k=0;k<cpu.pixels.size();++k)for(int c=0;c<3;++c){const double x=film_cpu::rgb(cpu.pixels[k])[c];require(std::isfinite(x),"拷貝片含非有限值");require(std::abs(x-film_cpu::rgb(gpu.pixels[k])[c])<2e-4*std::max(1.,x),"電影拷貝片 CPU／GPU 不一致");if(!(extra>0))difference=std::max(difference,std::abs(x-film_cpu::rgb(normal.pixels[k])[c]));}
+   if(!(extra>0))require(profile.reversal?difference==0:difference>.005,"拷貝片的適用範圍不符");
+  }
+  if(profile.reversal)continue;
+  // 三層偏移歸零後只剩拷貝片自己的差異。
+  auto even=profile;even.ev=film_cpu::V();even.gain=film_cpu::V(1);even.layer_curves.clear();
+  Json effects=profile.defaults;effects["scanner_profile"]="off";effects["interimage_amount"]=0;effects["coupler_amount"]=0;effects["layer_response"]=0;effects["print_contrast"]=50;
+  const bool balanced=std::string(stock)!="filmRedscale";
+  for(const char *paper:{"cinema","cinemaPremier","cinemaEterna"}) {
+   effects["paper_profile"]=paper;const Image print=film_cpu::spectral(grays,film_cpu::Effects{effects},1,even,data);const bool layered=std::string(paper)!="cinema"&&!profile.mono;
+   for(size_t k=1;k<grays.width;++k)require(film_cpu::rgb(print.pixels[k]).y>=film_cpu::rgb(print.pixels[k-1]).y-1e-9,"拷貝片的階調沒有遞增");
+   if(!balanced)continue;
+   for(size_t k=0;k<grays.pixels.size();++k) {
+    const auto x=film_cpu::rgb(print.pixels[k]);const double scene=film_cpu::rgb(grays.pixels[k]).y;
+    if(std::abs(scene-.18)<1e-6)for(int c=0;c<3;++c)require(std::abs(x[c]/.18-1)<.02,"拷貝片的中灰改變");
+    if(!layered)require(std::max({x.x,x.y,x.z})-std::min({x.x,x.y,x.z})<.012,"2383 或黑白片印出偏色");
+    else if(scene>.5&&scene<.9)require(x.x<x.y&&x.z<x.y,"拷貝片的亮部沒有偏黃綠");
+    else if(scene>.02&&scene<.06&&std::string(paper)=="cinemaEterna")require(x.x<x.y&&x.x<x.z,"3513DI 的暗部沒有偏青");
+   }
+  }
+ }
  // 紅外線底片：CPU 與 GPU 一致；中性灰只依原廠建議感度少曝光，紅濾鏡下綠葉變亮、藍天變暗、膚色略亮；其他底片不受影響，強度與濾鏡濃度連續。
  for(const char *stock:{"filmHighSpeedInfrared","filmInfrared400","filmTriX400","original"}) {
   const auto found=data.profiles.find(stock);const film_cpu::Profile *profile=found==data.profiles.end()?nullptr:&found->second;const bool mono=profile&&profile->mono;

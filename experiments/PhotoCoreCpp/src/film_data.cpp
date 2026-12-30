@@ -174,9 +174,15 @@ Database::Database(const std::string &folder) {
         return c;
     };
     const auto &materials = json.at("printMaterials");
-    for (const char *id : {"professional", "cinema", "ilfochrome"}) {
+    for (const char *id : {"professional", "cinema", "ilfochrome", "cinemaPremier", "cinemaEterna"}) {
         const auto &m = materials.at(id);
-        print_materials[id] = {paper_curve(m.at("curve")), v13(m.at("sensitivity")), v13(m.at("dyes"))};
+        print_materials[id] = {paper_curve(m.at("curve")), v13(m.at("sensitivity")), v13(m.at("dyes")), {}};
+        if (m.contains("layers")) {
+            auto &layers = print_materials[id].layers = m.at("layers").get<std::array<double, 4>>();
+            // 換算後的曝光必須隨場景遞增，極亮處的斜率為 x−y。
+            if (!(layers[0] > layers[1]) || !(layers[2] > layers[3]) || layers[1] < 0 || layers[3] < 0)
+                throw std::runtime_error("電影拷貝片的感光層不合法");
+        }
     }
     paper_mask = vec(materials.at("ilfochrome").at("mask"));
     monochrome_paper = paper_curve(materials.at("monochromeCurve"));

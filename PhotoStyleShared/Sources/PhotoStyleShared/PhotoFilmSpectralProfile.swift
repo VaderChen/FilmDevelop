@@ -53,6 +53,8 @@ struct PhotoFilmSpectralProfile: Sendable {
     var printDyes: [SIMD3<Double>] = []
     /// 原廠相紙的特性曲線；nil 為藝術相紙。
     var printCurve: PhotoFilmPrintMaterial.Curve?
+    /// 拷貝片紅、藍感光層的曝光換算，見 PhotoFilmPrintMaterial.layers。
+    var printLayers: SIMD4<Double>?
     var baseDensity: [Double] = []
 
     /// A partition of unity supplies a nonnegative radiance shape. Its amplitude
@@ -543,11 +545,12 @@ struct PhotoFilmSpectralProfile: Sendable {
             result.printCurve = PhotoFilmPrintMaterial.ilfochrome.curve
         case .professional where monochrome:
             result.printCurve = PhotoFilmPrintMaterial.multigradeCurve
-        case .professional, .cinema:
-            let material = effects.paperProfile == .cinema ? PhotoFilmPrintMaterial.print2383 : .endura
+        case .professional, .cinema, .cinemaPremier, .cinemaEterna:
+            let material = PhotoFilmPrintMaterial.cinema(effects.paperProfile)?.material ?? .endura
             result.printSensitivity = material.sensitivity
             result.printDyes = material.dyes
             result.printCurve = material.curve
+            result.printLayers = monochrome ? nil : material.layers
         }
         return result
     }
@@ -743,6 +746,10 @@ struct PhotoFilmSpectralProfile: Sendable {
             for c in 0..<3 {
                 var ev = log2(max(printH[c] / reference[c], 1e-12))
                 if black[c] > 0 { ev = -gamma * log2(max((pow(2, -ev / gamma) - black[c]) / (1 - black[c]), 1e-4)) }
+                if let layers = printLayers, c != 1 {
+                    let blue = c == 2
+                    ev *= (blue ? layers.z : layers.x) + (blue ? layers.w : layers.y) * tanh(ev * PhotoFilmMaterialProcessor.printScale(self))
+                }
                 // Output compensation has the opposite sign to physical paper exposure.
                 ev -= effects.printExposure
                 d[c] = paper.y / (1 + exp(-(ev * paper.x * contrast + paper.z)))

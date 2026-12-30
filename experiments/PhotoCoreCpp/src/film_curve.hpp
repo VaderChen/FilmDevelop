@@ -154,7 +154,7 @@ inline PrintPaper print_paper(const Effects &e, const Profile &p, const Database
     const std::string id = e.text("paper_profile", "reference");
     if (prints_transparency(e, p) && e.text("scanner_profile", "off") == "off")
         return {true, &db.print_materials.at(id), id};
-    if (p.reversal || e.text("scanner_profile", "off") != "off" || (id != "professional" && id != "cinema"))
+    if (p.reversal || e.text("scanner_profile", "off") != "off" || !is_measured_paper(id))
         return {};
     // 黑白片的專業沖印使用黑白相紙，只有曲線不同。
     return {true, p.mono && id == "professional" ? nullptr : &db.print_materials.at(id), id};
@@ -233,14 +233,25 @@ inline FilmDensities film_densities(const FilmCurve &film, const Profile &p, con
 struct PaperCurve {
     Curve first;
     V tail{};
+    // 電影拷貝片紅、藍感光層的曝光換算；scale 為 0 表示三層共用綠層的曲線，中灰不變。
+    std::array<double, 4> layers{};
+    double scale = 0;
+    V exposure(V ev) const {
+        if (scale > 0) {
+            ev.x *= layers[0] + layers[1] * std::tanh(ev.x * scale);
+            ev.z *= layers[2] + layers[3] * std::tanh(ev.z * scale);
+        }
+        return ev;
+    }
 };
 inline PaperCurve paper_curve(const Effects &e, const Profile &p, const Database &db, const PrintPaper &printing, double print_gamma) {
-    PaperCurve result{p.paper};
+    PaperCurve result;
+    result.first = p.paper;
     Curve &paper = result.first;
     const double offset = e.get("paper_density_offset", 0, -1, 1);
     if (printing.active) {
         const auto &c = printing.material ? printing.material->curve : db.monochrome_paper;
-        const double maximum = std::clamp(c[0] + offset, 1., 4.5), target = -std::log10(.18) * c[0] / maximum;
+        const double maximum = std::clamp(c[0] + offset, 1., std::max(4.5, c[0])), target = -std::log10(.18) * c[0] / maximum;
         const auto value = [&](double ev) {
             return c[0] * (c[1] / (1 + std::exp(-c[2] * (ev - c[3]))) + (1 - c[1]) / (1 + std::exp(-c[4] * (ev - c[5]))));
         };
@@ -253,6 +264,10 @@ inline PaperCurve paper_curve(const Effects &e, const Profile &p, const Database
                      ratio = p.reversal ? 1 / db.rendered_contrast : p.negative_gamma / (print_gamma * db.rendered_contrast);
         paper = {c[2] * ratio, maximum, c[2] * (shift - c[3]), p.paper[3]};
         result.tail = V(c[4] * ratio, c[4] * (shift - c[5]), 1 - c[1]);
+        if (printing.material && !p.mono && printing.material->layers[0] > 0) {
+            result.layers = printing.material->layers;
+            result.scale = ratio;
+        }
         return result;
     }
     if (e.text("scanner_profile", "off") == "off" && !p.reversal) {

@@ -14,7 +14,7 @@ struct PhotoFilmPrintMaterial: Sendable {
     }
 
     /// 供顯示卡取用的材料表，順序即索引。
-    static let all = [endura, print2383, ilfochrome]
+    static let all = [endura, print2383, ilfochrome, print2393, print3513]
 
     /// 印到原廠相紙時，負片要用真實反差：模型的負片密度為了藝術曲線放大過。數值為特性曲線圖在中灰的斜率。
     static func negativeGamma(_ stock: PhotoFilmStock) -> Double {
@@ -56,17 +56,33 @@ struct PhotoFilmPrintMaterial: Sendable {
     /// 輸入照片已含相機的色調曲線；換回場景反差時除以這個比例（設計值），避免反差重複計算。
     static let renderedContrast = 1.35
 
+    /// 電影拷貝片；其他材料傳回 nil。
+    static func cinema(_ paper: PhotoFilmEffects.PaperProfile) -> (material: Self, index: Int)? {
+        switch paper {
+        case .cinema: (print2383, 1)
+        case .cinemaPremier: (print2393, 3)
+        case .cinemaEterna: (print3513, 4)
+        default: nil
+        }
+    }
+
     let sensitivity: [SIMD3<Double>]
     let dyes: [SIMD3<Double>]
     let curve: Curve
+    /// 紅、藍感光層相對綠層的曝光換算（曲線的級數乘上 x＋y·tanh，藍層為 z、w）；nil 表示三層共用綠層的曲線。
+    ///
+    /// 由原廠三條 Status A 曲線換成各層染料量，並計入電影負片三層的斜率比：Vision3 四款的圖面判讀為紅／綠 0.841～0.856、
+    /// 藍／綠 0.958～0.966，取 0.851 與 0.963。中灰的配光使三層相等，偏移為零；暗部略偏青、亮部偏黃綠，是電影拷貝片的特徵。
+    let layers: SIMD4<Double>?
 
     /// 400–700 nm 每 25 nm；感度為線性值，染料見 PhotoFilmDyeData。
-    private init(red: [Double], green: [Double], blue: [Double], dyes: [SIMD3<Double>], curve: Curve) {
-        let layers = red.indices.map { SIMD3(red[$0], green[$0], blue[$0]) }
-        let sum = layers.reduce(SIMD3<Double>.zero, +)
-        sensitivity = layers.map { $0 / sum }
+    private init(red: [Double], green: [Double], blue: [Double], dyes: [SIMD3<Double>], curve: Curve, layers: SIMD4<Double>? = nil) {
+        let bands = red.indices.map { SIMD3(red[$0], green[$0], blue[$0]) }
+        let sum = bands.reduce(SIMD3<Double>.zero, +)
+        sensitivity = bands.map { $0 / sum }
         self.dyes = dyes
         self.curve = curve
+        self.layers = layers
     }
 
     /// KODAK PROFESSIONAL ENDURA Premier（E-4070，RA-4）；曲線取綠記錄，擬合誤差為密度 0.016。
@@ -84,6 +100,26 @@ struct PhotoFilmPrintMaterial: Sendable {
         blue: [0.4637, 0.9724, 2.5208, 2.3867, 0.0385, 0, 0, 0, 0, 0, 0, 0, 0],
         dyes: PhotoFilmDyeData.print2383,
         curve: .init(maximum: 4.0788, share: 0.05, first: .init(1.8943, -0.2765), second: .init(1.2828, 1.2977)))
+
+    /// KODAK VISION Premier Color Print Film 2393（H-1-2393t，1998，ECP-2）：綠記錄的中間調與 2383 相同，最高密度達 5.5，螢幕上看不出差別；
+    /// 個性在三層曲線的差異。擬合誤差為密度 0.006。
+    static let print2393 = Self(
+        red: [0, 0, 0, 0, 0, 0, 0, 0.001, 0.0052, 0.013, 0.0213, 0.0702, 0.0837],
+        green: [0, 0, 0.0125, 0.0511, 0.1259, 0.1571, 0.3983, 0.0369, 0.0001, 0, 0, 0, 0],
+        blue: [0.429, 1.0448, 2.8276, 2.098, 0.0275, 0, 0, 0, 0, 0, 0, 0, 0],
+        dyes: PhotoFilmDyeData.print2393,
+        curve: .init(maximum: 5.5119, share: 0.3115, first: .init(1.4156, 0.4671), second: .init(1.4, 2.2315)),
+        layers: .init(0.8915, 0.1215, 0.9663, 0.1325))
+
+    /// FUJICOLOR POSITIVE FILM ETERNA-CP 3513DI（KB-505E，2005，ECP-2B）：暗部反差比 2383 低；綠感光層取 428 nm 以上，以下是印片時由
+    /// SC-41 濾除的紫外感度。圖面的密度到 4.0 為止，上限由肩部外推。擬合誤差為密度 0.004。
+    static let print3513 = Self(
+        red: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5253, 2.4327, 4.7246, 5.1263],
+        green: [0, 0.4324, 2.3121, 6.5995, 14.6481, 21.9857, 48.2875, 1.6022, 0, 0, 0, 0, 0],
+        blue: [29.7222, 45.5824, 127.2296, 329.5665, 8.8568, 0, 0, 0, 0, 0, 0, 0, 0],
+        dyes: PhotoFilmDyeData.print3513,
+        curve: .init(maximum: 4.2902, share: 0.115, first: .init(1.9583, -0.3376), second: .init(1.2649, 1.6493)),
+        layers: .init(1.0042, 0.2243, 0.9556, 0.1696))
 
     /// ILFOCHROME（CIBACHROME，銀染料漂白法）：幻燈片直接放大成相片，曝光越多密度越低，所以曲線的斜率為負。
     ///

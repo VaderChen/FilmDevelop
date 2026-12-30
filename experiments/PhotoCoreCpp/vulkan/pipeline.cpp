@@ -240,7 +240,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     Surface guide = source;
     if (coupler > 0 && radius > 0)
         guide = gaussian(unary(15, source, {1, 1, 1}, "coupler-copy"), radius, "coupler-gaussian");
-    std::vector<float> q(350);
+    std::vector<float> q(355);
     q[0] = float(p.mono);
     q[1] = p.additive ? 2.f : float(p.reversal);
     q[2] = float(scanning);
@@ -303,6 +303,9 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     put(q, 343, fading.shift);
     q[346] = float(enlarging);
     put(q, 347, db.paper_mask * (db.rendered_contrast / paper[1]));
+    q[350] = float(papers.scale);
+    for (int j = 0; j < 4; ++j)
+        q[351 + j] = float(papers.layers[std::size_t(j)]);
     auto out = context.create(source.width, source.height);
     const V interimage = interimage_strength(e, p, film.curve);
     Surface released = source;

@@ -979,7 +979,7 @@
       "type" : "number"
     },
     "paperProfile" : {
-      "description" : "相片材料：reference 底片預設、glossy 亮面、matte 霧面、warmFiber 暖調纖維為藝術設定；professional 模擬 Kodak Endura 彩色相紙（黑白片為 ILFORD Multigrade 纖維紙 2 號），cinema 模擬 Kodak 2383 電影拷貝片，兩者依原廠曲線、感光層與染料，黑白點與反差隨材料改變；ilfochrome 模擬 Ilfochrome（Cibachrome），由彩色幻燈片直接放大，只用於彩色幻燈片，其餘材料只用於負片。",
+      "description" : "相片材料：reference 底片預設、glossy 亮面、matte 霧面、warmFiber 暖調纖維為藝術設定；professional 模擬 Kodak Endura 彩色相紙（黑白片為 ILFORD Multigrade 纖維紙 2 號），cinema、cinemaPremier、cinemaEterna 模擬 Kodak 2383、Kodak 2393 Premier（亮部略偏黃綠）與 Fujifilm ETERNA-CP 3513DI（彩度較低、暗部偏青、亮部偏黃綠）電影拷貝片，皆依原廠曲線、感光層與染料，黑白點與反差隨材料改變；ilfochrome 模擬 Ilfochrome（Cibachrome），由彩色幻燈片直接放大，只用於彩色幻燈片，其餘材料只用於負片。",
       "enum" : [
         "reference",
         "glossy",
@@ -987,7 +987,9 @@
         "warmFiber",
         "professional",
         "cinema",
-        "ilfochrome"
+        "ilfochrome",
+        "cinemaPremier",
+        "cinemaEterna"
       ],
       "type" : "string"
     },

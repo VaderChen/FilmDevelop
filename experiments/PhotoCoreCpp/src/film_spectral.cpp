@@ -337,6 +337,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                     printEV = -densities.print_gamma *
                               log2(max((exposure - densities.print_black) / (V(1) - densities.print_black), 1e-4));
                 }
+                printEV = papers.exposure(printEV);
                 d = paper[1] / (1 + exp(-(printEV * paper[0] + paper[2])));
                 // 原廠相紙由快、慢兩種乳劑相加而成。
                 if (papers.tail.z > 0)

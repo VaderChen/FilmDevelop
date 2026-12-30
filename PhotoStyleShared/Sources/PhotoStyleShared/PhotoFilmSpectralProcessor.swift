@@ -39,9 +39,11 @@ public enum PhotoFilmSpectralProcessor {
         let curves = PhotoFilmMaterialProcessor.layerCurves(profile, amount: e.layerResponse)
         let paper = PhotoFilmMaterialProcessor.paper(profile, effects: e)
         // 黑白片的專業沖印只換曲線，感光層仍取底片自己的表。
-        let measuredPaper = profile.printCurve != nil && (e.paperProfile == .cinema || !profile.monochrome)
-        let materialIndex = printsTransparency ? 2 : (e.paperProfile == .cinema ? 1 : 0)
+        let cinema = PhotoFilmPrintMaterial.cinema(e.paperProfile)
+        let measuredPaper = profile.printCurve != nil && (cinema != nil || !profile.monochrome)
+        let materialIndex = printsTransparency ? 2 : (cinema?.index ?? 0)
         let printMaterial = measuredPaper ? PhotoFilmStock.allCases.count + materialIndex : index
+        let layers = profile.printLayers ?? .zero
         let reciprocity = PhotoFilmReciprocity.offset(profile, effects: e)
         let radius = max(image.extent.width,image.extent.height) * e.couplerRadius / 100
         let guide = e.couplerAmount > 0 && radius > 0
@@ -77,6 +79,7 @@ public enum PhotoFilmSpectralProcessor {
             vector(profile.referencePrintExposure), CIVector(x:profile.density(0),y:calibration.black,z:profile.printGamma,w:Double(printMaterial * 13)),
             vector(profile.printBlack(light: PhotoFilmIllumination.spectrum(e.printIlluminant, wavelengths: PhotoFilmSpectralProfile.wavelengths))),
             vector(PhotoFilmMaterialProcessor.paperTail(profile, effects: e)),
+            CIVector(x:layers.x,y:layers.y,z:layers.z,w:layers.w), profile.printLayers == nil ? 0 : PhotoFilmMaterialProcessor.printScale(profile),
             // 鑲嵌以影像左上角為原點，與其他平台相同。
             CIVector(x:mosaic.x,y:mosaic.y,z:image.extent.minX,w:image.extent.maxY)
         ]
@@ -266,7 +269,7 @@ public enum PhotoFilmSpectralProcessor {
             float4 scanSettings, float4 scanTone, float4 scanLook, float4 scanStyle,
             float3 scanBase, float3 scanMiddle, float3 scanRow0, float3 scanRow1, float3 scanRow2,
             float4 layerR, float4 layerG, float4 layerB, float4 paperControl,
-            float3 reciprocity, float coupler, float retainedSilver, float4 filmCurve, float4 filmGain, float3 printReference, float4 scanDensity, float3 printBlack, float3 paperTail, float4 mosaic, \(fading ? "float3 remaining, float3 fadeShift, " : "")\(variant == .interimage ? "coreimage::sampler release, float3 interimage, " : "")destination dest) {
+            float3 reciprocity, float coupler, float retainedSilver, float4 filmCurve, float4 filmGain, float3 printReference, float4 scanDensity, float3 printBlack, float3 paperTail, float4 paperLayers, float paperScale, float4 mosaic, \(fading ? "float3 remaining, float3 fadeShift, " : "")\(variant == .interimage ? "coreimage::sampler release, float3 interimage, " : "")destination dest) {
             float4 image = input.sample(input.transform(dest.coord()));
             float alpha = isfinite(image.a) ? clamp(image.a, 0.0, 1.0) : 0.0;
             if (alpha <= 0.0) { return float4(0.0); }
@@ -388,6 +391,9 @@ public enum PhotoFilmSpectralProcessor {
                 float3 printEV = log2(max(printH / printReference, float3(1.0e-12)));
                 if (printBlack.x > 0.0f)
                     printEV = -scanDensity.z*log2(max((exp2(-printEV/scanDensity.z)-printBlack)/(1.0f-printBlack),float3(1e-4f)));
+                // 電影拷貝片的紅、藍感光層與綠層的反差不同，中灰不變。
+                if (paperScale > 0.0f)
+                    printEV.xz *= paperLayers.xz + paperLayers.yw * tanh(clamp(printEV.xz * paperScale, -10.0f, 10.0f));
                 density = paper.y / (1.0 + exp(-(printEV * paper.x + paper.z)));
                 // 原廠相紙由快、慢兩種乳劑相加而成。
                 if (paperTail.z > 0.0f)

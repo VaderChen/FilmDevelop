@@ -87,7 +87,7 @@ public enum PhotoFilmMaterialProcessor {
             case .glossy: slope=1.12; maximum=2.8
             case .matte: slope=0.88; maximum=2.05
             case .warmFiber: slope=0.96; maximum=2.3
-            case .professional, .cinema: return measuredPaper(p,effects:e).0
+            case .professional, .cinema, .cinemaPremier, .cinemaEterna: return measuredPaper(p,effects:e).0
             }
             maximum=min(4,max(1,maximum+e.paperDensityOffset))
         }
@@ -101,18 +101,22 @@ public enum PhotoFilmMaterialProcessor {
         return measuredPaper(p,effects:e).1
     }
 
+    /// 模型的印相級數換成原廠曲線級數的倍率。幻燈片的曲線已是真實反差，不需要換算負片的斜率。
+    static func printScale(_ p: PhotoFilmSpectralProfile) -> Double {
+        (p.reversal ? 1 : PhotoFilmPrintMaterial.negativeGamma(p.stock)/p.printGamma)/PhotoFilmPrintMaterial.renderedContrast
+    }
+
     /// 相紙曲線換成以模型的印相級數為單位；紙黑偏移只改上限，中灰密度固定。
     private static func measuredPaper(_ p: PhotoFilmSpectralProfile, effects e: PhotoFilmEffects) -> (SIMD4<Double>, SIMD3<Double>) {
         let curve=p.printCurve ?? PhotoFilmPrintMaterial.endura.curve
-        let maximum=min(4.5,max(1,curve.maximum+e.paperDensityOffset)), target = -log10(0.18)*curve.maximum/maximum
+        let maximum=min(max(4.5,curve.maximum),max(1,curve.maximum+e.paperDensityOffset)), target = -log10(0.18)*curve.maximum/maximum
         var low = -20.0, high = 20.0
         for _ in 0..<64 {
             let middle=(low+high)/2
             if (curve.density(middle)<target) == (curve.first.x>0) { low=middle } else { high=middle }
         }
         let shift=(low+high)/2
-        // 幻燈片的曲線已是真實反差，不需要換算負片的斜率。
-        let ratio=(p.reversal ? 1 : PhotoFilmPrintMaterial.negativeGamma(p.stock)/p.printGamma)/PhotoFilmPrintMaterial.renderedContrast
+        let ratio=printScale(p)
         return (.init(curve.first.x*ratio,maximum,curve.first.x*(shift-curve.first.y),p.retainedSilver),
                 .init(curve.second.x*ratio,curve.second.x*(shift-curve.second.y),1-curve.share))
     }

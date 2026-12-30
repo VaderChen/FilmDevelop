@@ -175,9 +175,9 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
     public var scanMidtoneWarmth: Double
     public var scanHighlightWarmth: Double
 
-    /// professional、cinema 與 ilfochrome 依原廠資料表的曲線、感光層與染料印相，見 PhotoFilmPrintMaterial；其餘為藝術設定。
+    /// professional、ilfochrome 與三種電影拷貝片（cinema 為 2383、cinemaPremier 為 2393、cinemaEterna 為 3513DI）依原廠資料表的曲線、感光層與染料印相，見 PhotoFilmPrintMaterial；其餘為藝術設定。
     /// ilfochrome 直接由幻燈片放大，只用於彩色幻燈片；其餘材料只用於負片。
-    public enum PaperProfile: String, Codable, CaseIterable, Sendable { case reference, glossy, matte, warmFiber, professional, cinema, ilfochrome }
+    public enum PaperProfile: String, Codable, CaseIterable, Sendable { case reference, glossy, matte, warmFiber, professional, cinema, ilfochrome, cinemaPremier, cinemaEterna }
     public var paperProfile: PaperProfile
     /// 幻燈片以 Ilfochrome 印成相片；其他情況下反轉片直接觀看，不經印相。
     public func printsTransparency(_ stock: PhotoFilmStock?) -> Bool { paperProfile == .ilfochrome && stock?.isTransparency == true }

@@ -155,7 +155,7 @@ func TestMeasuredPrintMaterials(t *testing.T) {
 		change := func(value string) (contract.Recipe, error) {
 			return library.Edit(contract.EditorRequest{Recipe: recipe, Changes: json.RawMessage(fmt.Sprintf(`[{"key":"scannerSource","value":"paper"},{"key":"paperProfile","value":%q}]`, value))})
 		}
-		for _, material := range []string{"professional", "cinema"} {
+		for _, material := range []string{"professional", "cinema", "cinemaPremier", "cinemaEterna"} {
 			edited, err := change(material)
 			if err != nil {
 				t.Fatal(style, material, err)

@@ -47,7 +47,7 @@ import simd
             if let push=PhotoFilmPush.table(p.stock) { item["push"]=push.map { [$0.x,$0.y,$0.z,$0.w] } }
             if !p.reversal && !p.monochrome {
                 // 未使用原廠曲線時的印相基準；校正後由執行期重算。
-                item["materialReferences"]=Dictionary(uniqueKeysWithValues:[PhotoFilmEffects.PaperProfile.professional,.cinema].map { paper in
+                item["materialReferences"]=Dictionary(uniqueKeysWithValues:[PhotoFilmEffects.PaperProfile.professional,.cinema,.cinemaPremier,.cinemaEterna].map { paper in
                     var e=PhotoFilmEffects.neutral; e.scannerProfile = .off; e.paperProfile=paper
                     return (paper.rawValue,v(p.printed(on:e).referencePrintExposure))
                 })
@@ -77,8 +77,12 @@ import simd
             matrices[light.rawValue]=["forward":rows(matrix),"inverse":rows(matrix.inverse)]
         }
         func curve(_ c: PhotoFilmPrintMaterial.Curve) -> [Double] { [c.maximum,c.share,c.first.x,c.first.y,c.second.x,c.second.y] }
-        func material(_ m: PhotoFilmPrintMaterial) -> [String:Any] { ["sensitivity":m.sensitivity.map(v),"dyes":m.dyes.map(v),"curve":curve(m.curve)] }
-        let materials:[String:Any]=["professional":material(.endura),"cinema":material(.print2383),"ilfochrome":material(.ilfochrome).merging(["mask":v(PhotoFilmPrintMaterial.ilfochromeMask)]) { $1 },"monochromeCurve":curve(PhotoFilmPrintMaterial.multigradeCurve),"renderedContrast":PhotoFilmPrintMaterial.renderedContrast]
+        func material(_ m: PhotoFilmPrintMaterial) -> [String:Any] {
+            var item:[String:Any]=["sensitivity":m.sensitivity.map(v),"dyes":m.dyes.map(v),"curve":curve(m.curve)]
+            if let l=m.layers { item["layers"]=[l.x,l.y,l.z,l.w] }
+            return item
+        }
+        let materials:[String:Any]=["professional":material(.endura),"cinema":material(.print2383),"cinemaPremier":material(.print2393),"cinemaEterna":material(.print3513),"ilfochrome":material(.ilfochrome).merging(["mask":v(PhotoFilmPrintMaterial.ilfochromeMask)]) { $1 },"monochromeCurve":curve(PhotoFilmPrintMaterial.multigradeCurve),"renderedContrast":PhotoFilmPrintMaterial.renderedContrast]
         var filters:[String:Any]=[:], scanners:[String:Any]=[:]
         for filter in PhotoFilmEffects.MonochromeFilter.allCases { filters[filter.rawValue]=PhotoFilmSpectralProfile.wavelengths.map { PhotoFilmSpectralProfile.filterTransmission(filter,wavelength:$0) } }
         for profile in PhotoFilmEffects.ScannerProfile.allCases {
