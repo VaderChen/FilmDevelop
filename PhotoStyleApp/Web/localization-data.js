@@ -4035,5 +4035,21 @@ window.PhotoLocalizationData = {
   "載入模型與更新設定": ["Loading models and update settings", "モデルと更新設定を読み込み中", "모델 및 업데이트 설정 불러오는 중"],
   "還原上次照片": ["Restoring the previous photo", "前回の写真を復元中", "이전 사진 복원 중"],
   "此階段已處理 {0} / {1} 項": ["This stage: {0} / {1} items processed", "この段階：{0} / {1} 件を処理済み", "현재 단계: {0} / {1}개 처리됨"],
-  "已經過 {0} 秒": ["Elapsed: {0} seconds", "経過時間：{0} 秒", "경과 시간: {0}초"]
+  "已經過 {0} 秒": ["Elapsed: {0} seconds", "経過時間：{0} 秒", "경과 시간: {0}초"],
+  "增減感與階調": ["Push, pull & tone", "増感・減感と階調", "증감·감감과 계조"],
+  "顆粒與邊緣": ["Grain & edges", "粒子と輪郭", "입자와 윤곽"],
+  "色層反差": ["Layer contrast", "色層コントラスト", "색층 대비"],
+  "顯影過程": ["Development process", "現像工程", "현상 과정"],
+  "印相與影調": ["Printing & tone", "プリントと階調", "인화와 톤"],
+  "底片顆粒": ["Film grain", "フィルム粒子", "필름 입자"],
+  "清晰度": ["Sharpness", "シャープネス", "선명도"],
+  "感光層與色彩": ["Emulsion layers & color", "感光層と色", "감광층과 색"],
+  "拍攝條件": ["Shooting conditions", "撮影条件", "촬영 조건"],
+  "過期與褪色": ["Expired & faded", "期限切れと退色", "유통기한 경과와 퇴색"],
+  "柔光與紅暈": ["Glow & halation", "グローとハレーション", "글로우와 할레이션"],
+  "黑白濾鏡": ["Black-and-white filter", "モノクロフィルター", "흑백 필터"],
+  "黑白調色與染色": ["Black-and-white toning & tinting", "モノクロの調色と染色", "흑백 조색과 염색"],
+  "掃描方式": ["Scanning method", "スキャン方式", "스캔 방식"],
+  "相片印製": ["Photo print", "写真プリント", "사진 인화"],
+  "掃描色彩與層次": ["Scan color & tone", "スキャンの色と階調", "스캔 색과 계조"]
 };
