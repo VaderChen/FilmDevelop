@@ -71,7 +71,7 @@ Image FilmProcessor::process(Image source, const std::string &path,
     if (origin != "film" && origin != "paper")
         throw std::invalid_argument("未知掃描來源");
     if (paper != "reference" && paper != "glossy" && paper != "matte" && paper != "warmFiber" &&
-        paper != "professional" && paper != "cinema")
+        paper != "professional" && paper != "cinema" && paper != "ilfochrome")
         throw std::invalid_argument("未知紙材");
     const double strength = number(recipe, "strength", 1, 0, 1);
     auto image = develop(std::move(source), e, strength, stage);
@@ -89,7 +89,7 @@ Image FilmProcessor::process(Image source, const std::string &path,
     Effects scan = e;
     if (scan.text("scanner_profile", "off") == "off")
         scan.json["scanner_profile"] = "neutral";
-    if (scan.text("scanner_source", "film") == "film" || p.reversal)
+    if (scan.text("scanner_source", "film") == "film" || (p.reversal && !film_cpu::prints_transparency(e, p)))
         scan.json["scan_flare"] = 0;
     image = scanner(std::move(image), scan, db, p.mono);
     if (stage)

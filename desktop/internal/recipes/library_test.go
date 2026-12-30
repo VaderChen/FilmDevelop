@@ -159,6 +159,11 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 			t.Errorf("%s 的底片過期標記為 %v", id, expiry)
 		}
 		delete(style, "supportsExpiry")
+		instant := map[string]bool{"filmPolaroidSpectra": true, "filmInstax": true, "filmPolaroid669": true, "filmCyanotype": true, "filmAlbumen": true}
+		if printable := style["supportsTransparencyPrint"] == true; printable != (style["isMonochrome"] != true && !instant[id] && (family == "reversal" || id == "filmAutochrome" || id == "filmDufaycolor" || id == "filmAgfacolor")) {
+			t.Errorf("%s 的幻燈片印相標記為 %v", id, printable)
+		}
+		delete(style, "supportsTransparencyPrint")
 		noLayers := map[string]bool{"filmInfrared400": true, "filmCyanotype": true, "filmAlbumen": true}
 		if layers := style["supportsLayerCalibration"] == true; layers != (film && !noLayers[id]) {
 			t.Errorf("%s 的感光層校正標記為 %v", id, layers)

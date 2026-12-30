@@ -1624,11 +1624,12 @@
       renderRange(L.text("顆粒量"), "grain", value("grain", 0), 0, 100, 1, "", grainHelp)
     ];
     var filmStock = !!(selected && selected.filmFamily && selected.filmFamily !== "camera");
-    var reversal = filmStock && selected.isReversal;
+    var enlarging = filmStock && printsTransparency(adjustment, selected);
+    var reversal = filmStock && selected.isReversal && !enlarging;
     var scanning = filmStock && value("scannerProfile", "off") !== "off";
     var directFilmScan = scanning && value("scannerSource", "film") === "film";
     var printHelp = filmStock
-      ? (reversal ? L.text('正片直接觀看，略過印相光源；曝光正值變亮、負值變暗。') : L.text('負片成像、印相與觀看分開計算；曝光正值變亮、負值變暗。'))
+      ? (reversal ? L.text('正片直接觀看，略過印相光源；曝光正值變亮、負值變暗。') : enlarging ? L.text('幻燈片成像、印相與觀看分開計算；曝光正值變亮、負值變暗。') : L.text('負片成像、印相與觀看分開計算；曝光正值變亮、負值變暗。'))
       : L.text('在目前風格上調整印相與觀看光源、曝光及反差；原始參考、0 EV 與反差 50 保留原有外觀。黑白風格維持灰階。');
     if (directFilmScan || reversal) printHelp = L.text("掃描或正片模式在成品上套用印相光源色彩補償；曝光正值變亮、負值變暗。原始參考不改變光源色調。");
     printHelp += " " + L.text("高光抑制開啟時，提高 EV 會柔和壓縮高光；降低 EV 依曝光倍率計算。0 EV 保留原有外觀。");
@@ -1713,12 +1714,18 @@
     return renderAdjustmentCard("film", null, sections.join(''));
   }
 
+  // 幻燈片只有放大到 Ilfochrome 相紙時才經過印相；其他相紙是給負片用的。
+  function printsTransparency(adjustment, selected) {
+    return !!(selected && selected.supportsTransparencyPrint) && adjustment.scannerSource === "paper" && adjustment.paperProfile === "ilfochrome";
+  }
+
   function renderPrintRecipeControls(adjustment, selected) {
     if (adjustment.scannerSource !== "paper") return "";
     var filmStock = !!(selected && selected.filmFamily && selected.filmFamily !== "camera" && !selected.isOriginal);
     var reversal = !!(selected && selected.isReversal);
     var value = function (key, fallback) { return adjustment[key] == null ? fallback : adjustment[key]; };
-    var disabled = !filmStock || reversal || value("scannerSource", "film") !== "paper";
+    var transparency = !!(selected && selected.supportsTransparencyPrint);
+    var disabled = !filmStock || (reversal && !printsTransparency(adjustment, selected)) || value("scannerSource", "film") !== "paper";
     var printRecipes = state.printRecipes || [];
     var matchedRecipe = filmStock && !reversal && printRecipes.find(function (recipe) {
       return ["paperScatter", "paperWhite", "paperDensityOffset"].every(function (key) {
@@ -1728,9 +1735,13 @@
     });
     var recipeOptions = [{id:"", disabled:true, title: L.text("自訂印相")}].concat(printRecipes);
     var printRecipeControls = [];
-    printRecipeControls.push(renderSelect(L.text("相片配方"), "printRecipe", matchedRecipe ? matchedRecipe.id : "", recipeOptions,
-      disabled, L.text("配方只套用散射、紙白與紙黑密度，保留目前相片材料，可自由搭配。掃描來源設為相片，保留底掃開關與風格；反轉片不適用。")));
-    printRecipeControls.push(renderSelect(L.text("相片材料"), "paperProfile", value("paperProfile", "reference"), [{id:"reference",title:L.text("底片預設")},{id:"glossy",title:L.text("亮面印相")},{id:"matte",title:L.text("霧面印相")},{id:"warmFiber",title:L.text("暖調纖維紙")},{id:"professional",title:L.text(selected && selected.isMonochrome ? "ILFORD Multigrade 纖維紙模擬" : "Kodak Endura 相紙模擬")},{id:"cinema",title:L.text("Kodak 2383 電影拷貝模擬")}], disabled, L.text("紙材可用於光學印相及相片掃描；直接掃描底片與正片不套用。標示廠牌的材料依原廠曲線、感光層與染料模擬。")));
+    if (transparency) {
+      printRecipeControls.push(renderSelect(L.text("相片材料"), "paperProfile", printsTransparency(adjustment, selected) ? "ilfochrome" : "reference", [{id:"reference",title:L.text("直接觀看，不印相")},{id:"ilfochrome",title:L.text("Ilfochrome 相紙模擬")}], !filmStock, L.text("Ilfochrome（Cibachrome）直接由幻燈片放大成相片：黑位比幻燈片淺，亮部與暗部收得較柔和，顏色再經過一次相紙染料。依原廠曲線、感光層與染料模擬。")));
+    } else {
+      printRecipeControls.push(renderSelect(L.text("相片配方"), "printRecipe", matchedRecipe ? matchedRecipe.id : "", recipeOptions,
+        disabled, L.text("配方只套用散射、紙白與紙黑密度，保留目前相片材料，可自由搭配。掃描來源設為相片，保留底掃開關與風格；反轉片不適用。")));
+      printRecipeControls.push(renderSelect(L.text("相片材料"), "paperProfile", value("paperProfile", "reference") === "ilfochrome" ? "reference" : value("paperProfile", "reference"), [{id:"reference",title:L.text("底片預設")},{id:"glossy",title:L.text("亮面印相")},{id:"matte",title:L.text("霧面印相")},{id:"warmFiber",title:L.text("暖調纖維紙")},{id:"professional",title:L.text(selected && selected.isMonochrome ? "ILFORD Multigrade 纖維紙模擬" : "Kodak Endura 相紙模擬")},{id:"cinema",title:L.text("Kodak 2383 電影拷貝模擬")}], disabled, L.text("紙材可用於光學印相及相片掃描；直接掃描底片與正片不套用。標示廠牌的材料依原廠曲線、感光層與染料模擬。")));
+    }
     printRecipeControls.push(renderRange(L.text("紙基散射"), "paperScatter", value("paperScatter", 0), 0, 100, 1, "", L.text("印相後的紙基散射會保留於相片掃描；直接掃描底片與正片不套用。"), disabled));
     printRecipeControls.push(renderRange(L.text("紙白反射率"), "paperWhite", value("paperWhite", 100), 80, 100, 1, "", L.text("光學印相紙白的相對反射率；100 不額外降低紙白。"), disabled));
     printRecipeControls.push(renderRange(L.text("紙黑密度偏移"), "paperDensityOffset", value("paperDensityOffset", 0), -1, 1, 0.01, "", L.text("調整相片材料最大密度；正值使紙黑更深，相片掃描也會保留此效果。"), disabled));
@@ -1753,7 +1764,9 @@
       ].filter(function (option) { return film ? option.id !== "off" : option.id === "off"; }), !film, film ? L.text("中性保留原色；暖調帶暖中調與冷亮部；柔和人像降低彩度與反差；鮮明增加色彩與反差；冷色清透偏冷；復古褪色提亮黑位。") : L.text("數位模擬不使用底片掃描；此區已關閉並停用。選擇底片或原片後可使用。")),
       renderSelect(L.text("掃描來源"), "scannerSource", value("scannerSource", "film"), [
         {id:"film",title:L.text("底片")}, {id:"paper",title:L.text("相片")}
-      ], !film || reversal || !!(selected && selected.isOriginal), L.text("直接掃描底片，或先完成印相再掃描相片。選用相片配方會切換為相片，保留掃描風格。")),
+      ], !film || (reversal && !selected.supportsTransparencyPrint) || !!(selected && selected.isOriginal), reversal && selected.supportsTransparencyPrint
+        ? L.text("直接掃描幻燈片，或先放大成 Ilfochrome 相片再掃描。")
+        : L.text("直接掃描底片，或先完成印相再掃描相片。選用相片配方會切換為相片，保留掃描風格。")),
       renderPrintRecipeControls(adjustment, selected),
       renderRange(L.text("色彩濃度"), "scanSaturation", value("scanSaturation", 50), 0, 100, 1, "", L.text("50 保留原色彩，0 轉為灰階。"), !enabled || monochrome),
       renderRange(L.text("色層分離"), "scanDensityCorrection", value("scanDensityCorrection", 100), 0, 100, 1, "", L.text("校正負片染料在掃描時互相混入的色彩；降低可保留較多混色。"), !enabled || monochrome || reversal || value("scannerSource", "film") === "paper" || !!(selected && selected.isOriginal)),
@@ -2921,6 +2934,10 @@
           post("updateAdjustment", { style: state.selectedStyle, key: key, value: recipe.id });
           render();
           return;
+        }
+        if (key === "scannerSource" && select.value === "paper") {
+          var transparency = state.styles.find(function (style) { return style.id === currentLookID(); });
+          if (transparency && transparency.supportsTransparencyPrint) updateLocalAdjustment("paperProfile", "ilfochrome");
         }
         if (key === "cropAspectRatio" && select.value === "original") {
           cancelCropEditing();

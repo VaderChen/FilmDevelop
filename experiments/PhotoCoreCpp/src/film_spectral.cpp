@@ -109,7 +109,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     Effects e = incoming;
     // 相片來源先光學印相，再由外層正像掃描器處理；與 deferScannerRendering:true 相同。
     if (e.text("scanner_source", "film") == "paper" && e.text("scanner_profile", "off") != "off" &&
-        !p.reversal)
+        (!p.reversal || prints_transparency(e, p)))
         e.json["scanner_profile"] = "off";
     if (e.json.value("modernFilmExposureEnabled", false) ||
         e.json.value("modern_film_exposure_enabled", false))
@@ -244,6 +244,11 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     }
     const std::vector<double> neutralGrade{1, 1, 0, 0};
     const PaperTone paperTone(paper);
+    // 幻燈片印成相片：正片的透光光譜直接曝光在相紙上。
+    const bool enlarging = p.reversal && printing.active;
+    if (enlarging)
+        dyes = p.enlarging_dyes;
+    const V paperMask = db.paper_mask * (db.rendered_contrast / paper[1]);
     auto develop_pixel = [&](Pixel px, std::size_t x, std::size_t y) {
         const double alpha = std::isfinite(px.a) ? std::clamp(double(px.a), 0., 1.) : 0;
         if (alpha <= 0)
@@ -340,14 +345,35 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                 d += paper[3] * dot(d, w);
             }
             d = d - lost;
+            if (enlarging) {
+                Bands exponent;
+                for (std::size_t k = 0; k < 13; ++k)
+                    exponent[k] = -2.302585092994046 * dot(dyes[k], d);
+                Bands transmitted = transmittance(exponent);
+                if (p.additive) {
+                    const V open = mosaic.light(exp(d * -2.302585092994046), x, y);
+                    for (std::size_t k = 0; k < 13; ++k)
+                        transmitted[k] = dot(dyes[k], open);
+                }
+                V projected;
+                for (std::size_t k = 0; k < 13; ++k)
+                    projected += printSensor[k] * transmitted[k];
+                const V printEV = log2(max(projected / densities.reference, 1e-12));
+                d = paper[1] / (1 + exp(-(printEV * paper[0] + paper[2])));
+                d += papers.tail.z * (paper[1] / (1 + exp(-(printEV * papers.tail.x + papers.tail.y))) - d);
+                // 自我遮色只改變黃染料，灰階的偏移為零。
+                const double masked = printEV.z + dot(paperMask, d);
+                const double first = 1 / (1 + std::exp(-(masked * paper[0] + paper[2])));
+                d.z = paper[1] * (first + papers.tail.z * (1 / (1 + std::exp(-(masked * papers.tail.x + papers.tail.y))) - first));
+            }
             if (p.mono)
                 positive = V(std::exp(-2.302585092994046 * d.x));
             else {
                 Bands exponent;
                 for (std::size_t k = 0; k < 13; ++k)
-                    exponent[k] = -2.302585092994046 * dot(p.reversal ? dyes[k] : printing.dyes(p)[k], d);
+                    exponent[k] = -2.302585092994046 * dot(p.reversal && !enlarging ? dyes[k] : printing.dyes(p)[k], d);
                 Bands transmitted = transmittance(exponent);
-                if (p.additive) {
+                if (p.additive && !enlarging) {
                     const V open = mosaic.light(exp(d * -2.302585092994046), x, y);
                     for (std::size_t k = 0; k < 13; ++k)
                         transmitted[k] = dot(dyes[k], open);
@@ -364,7 +390,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
         return pixel(positive * alpha, float(alpha));
     };
     // 負片掃描／正片略過光學負片印相，完成後另做光源補償。
-    const bool compensating = (scanning || p.reversal) && e.text("print_illuminant", "reference") != "reference";
+    const bool compensating = (scanning || p.reversal) && !enlarging && e.text("print_illuminant", "reference") != "reference";
     const auto &inverse = db.light_matrices.at(e.text("print_illuminant", "reference")).second;
     auto compensate = [&](Pixel px) {
         if (px.a <= 0)
@@ -374,7 +400,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
             color = V(dot(color, w));
         return pixel(color * px.a, px.a);
     };
-    const bool paperSurface = !scanning && !p.reversal &&
+    const bool paperSurface = !scanning && (!p.reversal || enlarging) &&
         (e.get("paper_scatter") > 0 || e.get("paper_white", 100, 80, 100) != 100 || paperProfile == "warmFiber");
     const V paperWhite = V(1, paperProfile == "warmFiber" ? .975 : 1, paperProfile == "warmFiber" ? .91 : 1) *
                     e.get("paper_white", 100, 80, 100) / 100;

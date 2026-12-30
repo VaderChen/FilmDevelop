@@ -205,7 +205,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     auto &db = database;
     Effects e = incoming;
     if (e.text("scanner_source", "film") == "paper" && e.text("scanner_profile", "off") != "off" &&
-        !p.reversal)
+        (!p.reversal || film_cpu::prints_transparency(e, p)))
         e.json["scanner_profile"] = "off";
     if (e.json.value("modernFilmExposureEnabled", false) ||
         e.json.value("modern_film_exposure_enabled", false))
@@ -240,7 +240,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     Surface guide = source;
     if (coupler > 0 && radius > 0)
         guide = gaussian(unary(15, source, {1, 1, 1}, "coupler-copy"), radius, "coupler-gaussian");
-    std::vector<float> q(346);
+    std::vector<float> q(350);
     q[0] = float(p.mono);
     q[1] = p.additive ? 2.f : float(p.reversal);
     q[2] = float(scanning);
@@ -255,12 +255,13 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     q[19] = float(densities.middle);
     put(q, 20, layer_loss(e, p));
     q[23] = float(p.chroma);
+    const bool enlarging = p.reversal && printing.active;
     V norm;
     for (int k = 0; k < 13; ++k) {
         V sens = layer_sensitivity(e, p, k) * (1 + (filter[k] - 1) * filterAmount);
         norm += sens;
         put(q, 24 + k * 3, sens);
-        put(q, 63 + k * 3, film_dyes(e, p, k));
+        put(q, 63 + k * 3, enlarging ? p.enlarging_dyes[k] : film_dyes(e, p, k));
         q[102 + k] = float(p.base[k]);
         put(q, 115 + k * 3, printing.sensitivity(p)[k] * printLight[k]);
         put(q, 154 + k * 3, printing.dyes(p)[k]);
@@ -300,6 +301,8 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     const film_cpu::Fading fading(e, p, db, densities.middle);
     put(q, 340, fading.remaining);
     put(q, 343, fading.shift);
+    q[346] = float(enlarging);
+    put(q, 347, db.paper_mask * (db.rendered_contrast / paper[1]));
     auto out = context.create(source.width, source.height);
     const V interimage = interimage_strength(e, p, film.curve);
     Surface released = source;
@@ -315,13 +318,13 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     released = {};
     source = {};
     guide = {};
-    if ((scanning || p.reversal) && e.text("print_illuminant", "reference") != "reference") {
+    if ((scanning || p.reversal) && !enlarging && e.text("print_illuminant", "reference") != "reference") {
         std::vector<float> matrix(10);
         put(matrix, 0, db.light_matrices.at(e.text("print_illuminant", "reference")).second);
         matrix[9] = float(p.mono);
         out = unary(14, out, matrix, "illuminant");
     }
-    if (!scanning && !p.reversal &&
+    if (!scanning && (!p.reversal || enlarging) &&
         (e.get("paper_scatter") > 0 || e.get("paper_white", 100, 80, 100) != 100 ||
          paperProfile == "warmFiber")) {
         out = gaussian(out, std::max(out.width, out.height) / 3000. * 2.5 * e.get("paper_scatter") / 100,
@@ -368,7 +371,7 @@ Image Pipeline::process(Image source, const std::string &path, const std::string
     Effects scan = e;
     if (scan.text("scanner_profile", "off") == "off")
         scan.json["scanner_profile"] = "neutral";
-    if (scan.text("scanner_source", "film") == "film" || p.reversal)
+    if (scan.text("scanner_source", "film") == "film" || (p.reversal && !film_cpu::prints_transparency(e, p)))
         scan.json["scan_flare"] = 0;
     auto &s = database.scanner_styles.at(scan.text("scanner_profile", "off"));
     image =

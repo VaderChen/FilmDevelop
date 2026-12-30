@@ -14,7 +14,7 @@ struct PhotoFilmPrintMaterial: Sendable {
     }
 
     /// 供顯示卡取用的材料表，順序即索引。
-    static let all = [endura, print2383]
+    static let all = [endura, print2383, ilfochrome]
 
     /// 印到原廠相紙時，負片要用真實反差：模型的負片密度為了藝術曲線放大過。數值為特性曲線圖在中灰的斜率。
     static func negativeGamma(_ stock: PhotoFilmStock) -> Double {
@@ -83,6 +83,25 @@ struct PhotoFilmPrintMaterial: Sendable {
         blue: [0.4637, 0.9724, 2.5208, 2.3867, 0.0385, 0, 0, 0, 0, 0, 0, 0, 0],
         dyes: PhotoFilmDyeData.print2383,
         curve: .init(maximum: 4.0788, share: 0.05, first: .init(1.8943, -0.2765), second: .init(1.2828, 1.2977)))
+
+    /// ILFOCHROME（CIBACHROME，銀染料漂白法）：幻燈片直接放大成相片，曝光越多密度越低，所以曲線的斜率為負。
+    ///
+    /// 感光層、染料與曲線形狀取自 Ilfochrome Micrographic 技術資料第 14、15 頁（Type P，P-5 沖洗）；感光圖以標準光源 A 量測，
+    /// 已含放大機的鎢絲燈。相紙的光譜沒有公布，兩者同為 Ilfochrome 染料，因此共用。青染料的 640 與 685 nm 雙峰是這種材料的特徵。
+    /// Ilfochrome Classic（TDS 305US，2003）只列出密度範圍 2.4、曝光範圍 2.2 log E 與中間調反差 1.3；把 Type P 的綠記錄縱向放大到 2.4、
+    /// 橫向拉長 1.2 倍後，曝光範圍為 2.21，反差與 Type P 的比例也和兩份資料相同（1.40／1.50 對 1.3／1.4）。擬合誤差為密度 0.013。
+    static let ilfochrome = Self(
+        red: [0, 0, 0, 0, 0, 0, 0, 0.4075, 3.4814, 11.6712, 47.8104, 8.9651, 0.0316],
+        green: [0, 0, 0.1382, 4.2053, 45.2291, 134.2627, 288.3124, 20.5389, 0.0261, 0, 0, 0, 0],
+        blue: [26.9176, 61.5203, 74.3504, 23.352, 2.4558, 0.1438, 0, 0, 0, 0, 0, 0, 0],
+        dyes: PhotoFilmDyeData.ilfochrome,
+        curve: .init(maximum: 2.3915, share: 0.6853, first: .init(-1.0331, -1.6925), second: .init(-1.7867, 0.3878)))
+
+    /// Ilfochrome 的自我遮色：綠、紅感光層顯影時釋放碘離子，抑制黃染料的漂白，抵銷洋紅與青染料在藍光的多餘吸收；灰階不變。
+    ///
+    /// 美國專利 4879203 以灰色與單獨藍光曝光比較黃層的感度，密度 0.4 處相差 0.13～0.31 log E，既有的膠態銀作法與最高的一例相同，取 0.31。
+    /// 三個數字為青、洋紅、黃密度佔上限的比例對黃層曝光的影響（級），總和為 0。青與洋紅的分配依兩種染料在藍光的吸收比例（設計值）。
+    static let ilfochromeMask = SIMD3<Double>(0.38, 1.29, -1.67)
 
     /// ILFORD MULTIGRADE IV FB Fiber，2 號濾鏡（MULTIGRADE 1+9，2 分鐘）；擬合誤差為密度 0.017。
     static let multigradeCurve = Curve(maximum: 2.0027, share: 0.5704, first: .init(1.7916, -0.2924), second: .init(3.3631, 1.017))

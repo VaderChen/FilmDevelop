@@ -95,12 +95,20 @@ struct Profile {
     std::optional<V> storage_fog;
     // 成品就是拍攝的那張底片，預先曝光後不重新平衡中灰。見 PhotoFilmStock.isViewedDirectly。
     bool viewed_directly = false;
+    // 能放進放大機的彩色幻燈片，見 PhotoFilmStock.isTransparency。
+    bool transparency = false;
+    // 放大時相紙看到的染料比例，只有 transparency 的片種有資料。
+    std::array<V, 13> enlarging_dyes{};
     // 各感光層自己的特性曲線；空的為三層共用。見 PhotoFilmSpectralProfile.layerCurves。
     std::vector<Curve> layer_curves;
     std::vector<double> character;
     std::map<std::string, CalibrationData> calibrations;
     Json defaults;
 };
+// 幻燈片以 Ilfochrome 印成相片；其他情況下反轉片直接觀看。與 PhotoFilmEffects.printsTransparency 同步。
+inline bool prints_transparency(const Effects &e, const Profile &p) {
+    return p.transparency && e.text("paper_profile", "reference") == "ilfochrome";
+}
 struct DigitalLook {
     int dimension = 0;
     Json casts, spatial;
@@ -129,6 +137,8 @@ struct Database {
     std::map<std::string, std::pair<Matrix, Matrix>> light_matrices;
     std::map<std::string, std::vector<double>> scanner_styles;
     std::map<std::string, PrintMaterial> print_materials;
+    // Ilfochrome 的自我遮色：青、洋紅、黃密度對黃層曝光的影響（級），總和為 0。
+    V paper_mask{};
     std::array<double, 6> monochrome_paper{};
     double rendered_contrast = 1;
     std::array<V, 13> scanner{};

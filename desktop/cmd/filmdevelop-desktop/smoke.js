@@ -431,10 +431,18 @@
       const restored=difference(original,await outputPixels());
       if((latest.adjustments[style].paperProfile||'reference')!=='reference'||restored>0.01)throw new Error('相片材料未復原：'+restored);
     }
+    command('setStyle',{style:'filmVelvia50'});await idle(s=>s.selectedStyle==='filmVelvia50');await nextFrame();edits++;
+    const slide=await outputPixels();
+    const print=await pick('scannerSource','paper');edits++;
+    if(latest.adjustments.filmVelvia50.paperProfile!=='ilfochrome'||control('paperProfile').value!=='ilfochrome')throw new Error('幻燈片切換為相片時沒有改用 Ilfochrome');
+    if(control('paperProfile').options.length!==2||document.querySelector('[data-select="printRecipe"]')||document.getElementById('adjustment-paperWhite').disabled)throw new Error('幻燈片的相片選單不符');
+    if(difference(slide,print)<0.5)throw new Error('幻燈片印相後成品沒有改變：'+difference(slide,print));
+    const direct=await pick('paperProfile','reference');edits++;
+    if(difference(slide,direct)>0.01||!document.getElementById('adjustment-paperWhite').disabled)throw new Error('直接觀看與原本的幻燈片不同：'+difference(slide,direct));
     while(edits-->0)command('undoEdit');
     await idle(s=>s.selectedStyle==='filmPortra400');
     open(panel);await nextFrame();
-    completed.push('相片材料：彩色與黑白選單、Endura／ILFORD／2383 成品與復原');
+    completed.push('相片材料：彩色與黑白選單、Endura／ILFORD／2383 成品與復原，幻燈片的 Ilfochrome');
   }
   async function menu(action,fields,choice) {hostMenu=null;command(action,fields);await until(()=>hostMenu,'操作選單');if(document.querySelector('dialog[open]'))throw new Error('操作選單仍然使用對話框');if(choice)await choose(choice)}
   async function choose(label) {

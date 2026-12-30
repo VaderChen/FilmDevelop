@@ -83,8 +83,8 @@ enum PhotoStyleMCPTools {
         for (key, options) in stringValues { values[key] = ["type": "string", "enum": options] }
         let illuminants = PhotoFilmEffects.Illuminant.allCases.map { "\($0.rawValue) \($0.title)" }.joined(separator: "、")
         let descriptions = [
-            "scannerSource": "film 直接掃描底片（相容預設）；paper 先印相再掃描紙本正像。相片掃描略過負片色層分離，保留紙白與紙基效果；反轉片維持直接掃描。",
-            "paperProfile": "相片材料：reference 底片預設、glossy 亮面、matte 霧面、warmFiber 暖調纖維為藝術設定；professional 模擬 Kodak Endura 彩色相紙（黑白片為 ILFORD Multigrade 纖維紙 2 號），cinema 模擬 Kodak 2383 電影拷貝片，兩者依原廠曲線、感光層與染料，黑白點與反差隨材料改變。反轉片不套用。",
+            "scannerSource": "film 直接掃描底片（相容預設）；paper 先印相再掃描紙本正像。相片掃描略過負片色層分離，保留紙白與紙基效果；彩色幻燈片切換為 paper 時改用 ilfochrome 相紙，其餘反轉片維持直接掃描。",
+            "paperProfile": "相片材料：reference 底片預設、glossy 亮面、matte 霧面、warmFiber 暖調纖維為藝術設定；professional 模擬 Kodak Endura 彩色相紙（黑白片為 ILFORD Multigrade 纖維紙 2 號），cinema 模擬 Kodak 2383 電影拷貝片，兩者依原廠曲線、感光層與染料，黑白點與反差隨材料改變；ilfochrome 模擬 Ilfochrome（Cibachrome），由彩色幻燈片直接放大，只用於彩色幻燈片，其餘材料只用於負片。",
             "printRecipe": "印相配方：reference 底片預設、glossy 亮面、matte 霧面柔階、warmFiber 暖調纖維。限非反轉片底片；保留目前紙材，只套用紙白、紙黑密度偏移與散射並將掃描來源設為相片，保留底掃開關及風格，保留曝光、反差及底片設定。同批個別參數會在配方後套用。",
             "scannerProfile": "off 關閉掃描；neutral 中性掃描（預設）；warmCool 暖中調冷亮部；softPortrait 柔和人像；vivid 鮮明掃描；coolClean 冷色清透；fadedVintage 復古褪色。底片與原片皆可使用；數位相機模擬強制 off 並停用底掃；原片僅套用掃描色彩調整。設備工作流程參考風格：frontierSP500、noritsuHS1800、flextightX5、coolscan9000、epsonV850。非實測商用掃描器。",
             "scannerIlluminant": "底掃穿透光源，片基自動平衡；與印相、觀看光源分開。",
@@ -116,7 +116,7 @@ enum PhotoStyleMCPTools {
             "pushProcessing": "以較高（正）或較低（負）的感光度拍攝，再延長或縮短顯影。增感使反差與顆粒增加、暗部細節減少，減感相反；中灰亮度不變。負片依 Kodak Portra 800、Tri-X 400 與 T-MAX 400 的原廠曲線，黑白幻燈片依 Agfa Scala；彩色反轉片沒有公布曲線，為估計值。即影即有、濕版、特藝彩色、加色網屏、反裝底片、藍曬、蛋白相紙與 Agfacolor 不適用。",
             "filmGrain": "彩色底片的三個感光層各有獨立的顆粒，依 Kodak 的分層顆粒曲線，沒有公布資料的片種取相近底片；黑白底片的顆粒隨銀密度增加，亮部比暗部明顯。0 為原本的顆粒，需啟用顆粒。",
             "emulsionMTF": "模擬片種與色層的光學細節衰減；0 保留原始解析力，數值不是實測 MTF。",
-            "paperScatter": "印相後的紙基散射，相片掃描亦保留；直接底片掃描與正片不套用。",
+            "paperScatter": "印相後的紙基散射，相片掃描亦保留；直接底片掃描與未印相的正片不套用。",
             "paperWhite": "光學印相紙白的相對反射率；100 不額外降低紙白。",
             "paperDensityOffset": "調整印相材料最大密度；正值使紙黑更深，相片掃描亦保留。",
             "reciprocityAmount": "依虛擬曝光時間模擬感度與色層響應下降；0 關閉，並非數位照片 EXIF 的自動還原。",

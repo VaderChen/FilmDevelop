@@ -144,6 +144,8 @@ struct PrintPaper {
 };
 inline PrintPaper print_paper(const Effects &e, const Profile &p, const Database &db) {
     const std::string id = e.text("paper_profile", "reference");
+    if (prints_transparency(e, p) && e.text("scanner_profile", "off") == "off")
+        return {true, &db.print_materials.at(id), id};
     if (p.reversal || e.text("scanner_profile", "off") != "off" || (id != "professional" && id != "cinema"))
         return {};
     // 黑白片的專業沖印使用黑白相紙，只有曲線不同。
@@ -165,6 +167,11 @@ inline FilmDensities film_densities(const FilmCurve &film, const Profile &p, con
     FilmDensities result{p.calibrations.at(illuminant), p.middle, p.reference};
     result.print_gamma = std::max(1e-4, result.scan.slope) * std::log2(10.);
     const auto &print_sensitivity = printing.sensitivity(p);
+    if (printing.material && p.reversal) {
+        // 幻燈片的中灰透光 18%；感光層與各波段的染料比例總和都是 1。
+        result.reference = V(.18);
+        return result;
+    }
     if (printing.material) {
         const auto found = p.material_references.find(printing.id);
         if (found != p.material_references.end()) {
@@ -232,9 +239,10 @@ inline PaperCurve paper_curve(const Effects &e, const Profile &p, const Database
         double low = -20, high = 20;
         for (int i = 0; i < 64; ++i) {
             const double middle = (low + high) / 2;
-            (value(middle) < target ? low : high) = middle;
+            ((value(middle) < target) == (c[2] > 0) ? low : high) = middle;
         }
-        const double shift = (low + high) / 2, ratio = p.negative_gamma / (print_gamma * db.rendered_contrast);
+        const double shift = (low + high) / 2,
+                     ratio = p.reversal ? 1 / db.rendered_contrast : p.negative_gamma / (print_gamma * db.rendered_contrast);
         paper = {c[2] * ratio, maximum, c[2] * (shift - c[3]), p.paper[3]};
         result.tail = V(c[4] * ratio, c[4] * (shift - c[5]), 1 - c[1]);
         return result;
@@ -250,7 +258,7 @@ inline PaperCurve paper_curve(const Effects &e, const Profile &p, const Database
         } else if (profile == "warmFiber") {
             paper[0] = .96;
             paper[1] = 2.3;
-        } else if (profile != "reference")
+        } else if (profile != "reference" && profile != "ilfochrome")
             throw std::invalid_argument("未知紙材");
         paper[1] = std::clamp(paper[1] + offset, 1., 4.);
     }

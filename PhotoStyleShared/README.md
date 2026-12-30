@@ -77,9 +77,9 @@ HDR、局部明暗與膚色判定先解除預乘 alpha，輸出仍保留原透�
 
 `PhotoFilmStock.defaultEffects` 提供全部 23 款核心片種的粒徑分布、乳劑解析衰減與色層預設；舊照片／配方的解碼不回填片種新值。`PhotoFilmMaterialProcessor` 負責乳劑 PSF、分層密度曲線、互易律、紙材曲線、紙白與紙基散射，數值為藝術近似。片幅預設 36 mm、虛擬曝光 1 秒、互易律 0、20°C／活性 100，不由片名猜測真實攝影或沖洗條件。
 
-`PhotoPrintRecipe` 包含 reference／glossy／matte／warmFiber，套用時寫入 paperProfile、paperScatter、paperWhite、paperDensityOffset，並將 scannerSource 設為 paper；保留 scannerProfile、曝光、底片與顯影參數。`PaperProfile` 另有 professional（Kodak Endura；黑白片為 ILFORD Multigrade 纖維紙 2 號）與 cinema（Kodak 2383），資料見 `PhotoFilmPrintMaterial.swift`：依原廠圖判讀的曲線、感光層與染料，並以負片的實測反差印相。reference 的使用者名稱為「底片預設」。配方 ID 不另存，儲存實際參數即可還原與辨識自訂狀態。
+`PhotoPrintRecipe` 包含 reference／glossy／matte／warmFiber，套用時寫入 paperProfile、paperScatter、paperWhite、paperDensityOffset，並將 scannerSource 設為 paper；保留 scannerProfile、曝光、底片與顯影參數。`PaperProfile` 另有 professional（Kodak Endura；黑白片為 ILFORD Multigrade 纖維紙 2 號）與 cinema（Kodak 2383），資料見 `PhotoFilmPrintMaterial.swift`：依原廠圖判讀的曲線、感光層與染料，並以負片的實測反差印相。ilfochrome（Ilfochrome／Cibachrome）由彩色幻燈片直接放大，只作用於 `PhotoFilmStock.isTransparency` 的片種；其餘材料只作用於負片。reference 的使用者名稱為「底片預設」。配方 ID 不另存，儲存實際參數即可還原與辨識自訂狀態。
 
-`ScannerSource.film` 維持原有底片透射／密度反解。`paper` 且掃描開啟時，`PhotoFilmSpectralProcessor` 先以 scannerProfile=off 完成光學印相，再由 `PhotoPositiveScannerProcessor` 套用正像掃描色彩與雜散光，不重複曝光、紙材或負片密度反解。掃描關閉則直接輸出印相；反轉片維持直接觀看／掃描。相片掃描不是反射式掃描器的量測模型，scannerIlluminant 與 scanDensityCorrection 的底片透射／分色用途不套用到此正像路徑。
+`ScannerSource.film` 維持原有底片透射／密度反解。`paper` 且掃描開啟時，`PhotoFilmSpectralProcessor` 先以 scannerProfile=off 完成光學印相，再由 `PhotoPositiveScannerProcessor` 套用正像掃描色彩與雜散光，不重複曝光、紙材或負片密度反解。掃描關閉則直接輸出印相；反轉片維持直接觀看／掃描，只有彩色幻燈片選用 ilfochrome 時才先放大成相片。相片掃描不是反射式掃描器的量測模型，scannerIlluminant 與 scanDensityCorrection 的底片透射／分色用途不套用到此正像路徑。
 
 銀鹽密度 UI 沿用 silverRetention（JSON: silver_retention）0–100；0 顯示「底片預設」，只代表無額外銀密度。Bleach Bypass 既有印片端 retainedSilver=0.38 仍保留，新值不覆蓋它。銀密度進入底片光學階段，可影響兩種掃描及印相；預設重設不改其他控制。
 

@@ -244,6 +244,33 @@ int main(int argc,char **argv){try{
    if(!profile.reversal&&!paper)for(int c=0;c<3;++c)require(std::abs(change(9)[c]-1)<.02,"褪色負片的中灰改變");
   }
  }
+ // 幻燈片印成 Ilfochrome 相片：CPU 與 GPU 一致；中灰不變、灰階仍為中性、黑位較淺；負片、黑白與即影即有選用時不變。
+ Image colorPatches(6,6);
+ for(size_t k=0;k<colorPatches.pixels.size();++k)colorPatches.pixels[k]=film_cpu::pixel(film_cpu::V(.02+.16*double(k%6),.02+.16*double(k/6),.02+.09*double((k*7)%11)),1);
+ for(const char *stock:{"filmVelvia50","filmProvia100F","filmKodachrome64","filmAutochrome","filmDufaycolor","filmAgfacolor","filmPortra400","filmScala200","filmInstax","filmCyanotype"}) {
+  const auto &profile=data.profiles.at(stock);
+  for(const char *scanner:{"off","neutral"})for(double calibration:{0.,100.})for(double extra:{0.,1.})for(const Image *source:{&grays,&colorPatches}) {
+   Json effects=profile.defaults;effects["scanner_profile"]=scanner;effects["scanner_source"]="paper";effects["layer_calibration"]=calibration;
+   if(extra>0){effects["interimage_amount"]=60;effects["silver_retention"]=20;effects["dye_fading"]=20;effects["paper_white"]=92;effects["print_illuminant"]="tungsten2856";effects["coupler_amount"]=30;}
+   const Image normal=film_cpu::spectral(*source,film_cpu::Effects{effects},1,profile,data);
+   effects["paper_profile"]="ilfochrome";auto request=operation("spectral",Json::object());request["effects"]=effects;request["stock"]=stock;request["monochrome"]=profile.mono;
+   const auto cpu=film_cpu::spectral(*source,film_cpu::Effects{effects},1,profile,data),gpu=compute(*source,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   double difference=0;
+   for(size_t k=0;k<cpu.pixels.size();++k)for(int c=0;c<3;++c){const double x=film_cpu::rgb(cpu.pixels[k])[c];require(std::isfinite(x),"相片含非有限值");difference=std::max(difference,std::abs(x-film_cpu::rgb(normal.pixels[k])[c]));require(std::abs(x-film_cpu::rgb(gpu.pixels[k])[c])<2e-4,"幻燈片印相 CPU／GPU 不一致");}
+   if(!profile.transparency){require(difference==0,"不能放大的底片受 Ilfochrome 影響");continue;}
+   require(difference>.01,"幻燈片印相沒有作用");
+  }
+  if(!profile.transparency)continue;
+  // 三層偏移歸零後，灰階必須是中性；自我遮色在灰階上不作用。
+  auto even=profile;even.ev=film_cpu::V();even.gain=film_cpu::V(1);even.layer_curves.clear();
+  Json effects=profile.defaults;effects["scanner_profile"]="off";effects["layer_calibration"]=0;effects["print_contrast"]=50;
+  const Image slide=film_cpu::spectral(grays,film_cpu::Effects{effects},1,even,data);effects["paper_profile"]="ilfochrome";
+  const Image print=film_cpu::spectral(grays,film_cpu::Effects{effects},1,even,data);
+  const auto light=[](const Image &image,size_t k){return film_cpu::dot(film_cpu::rgb(image.pixels[k]),film_cpu::V(.2126,.7152,.0722));};
+  require(std::abs(light(print,9)/.18-1)<.01,"相片的中灰改變");
+  require(light(print,0)>std::pow(10,-2.45)&&light(print,0)<.02,"相片的黑位不符");
+  for(size_t k=0;k<grays.pixels.size();++k){const auto x=film_cpu::rgb(print.pixels[k]),y=film_cpu::rgb(slide.pixels[k]);const double spread=std::max({x.x,x.y,x.z})/std::min({x.x,x.y,x.z}),before=std::max({y.x,y.y,y.z})/std::max(1e-9,std::min({y.x,y.y,y.z}));require(spread<1.01||spread<before*1.05,"灰階印相後偏色");if(k%grays.width)require(light(print,k)>=light(print,k-1)-1e-9,"相片的階調沒有遞增");}
+ }
  // 底片過期：CPU 與 GPU 一致；0 年與不適用的底片相同；暗部抬高、中灰不變（幻燈片為抬高）、亮部幾乎不變。
  for(const char *stock:{"filmPortra400","filmProvia100F","filmTriX400","filmPolaroidSX70","original"}) {
   const auto found=data.profiles.find(stock);const film_cpu::Profile *profile=found==data.profiles.end()?nullptr:&found->second;const bool mono=profile&&profile->mono;

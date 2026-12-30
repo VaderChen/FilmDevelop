@@ -92,7 +92,8 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       for (auto key : {"print_exposure_highlights", "print_exposure_midtones", "print_exposure_shadows"}) effects[key] = 0;
       if (!digital && effects.value("scanner_profile", std::string("off")) == "off") effects["scanner_profile"] = "neutral";
       auto scanning = effects;
-      if (profile && (effects.value("scanner_source", std::string("film")) == "film" || profile->reversal)) scanning["scan_flare"] = 0;
+      if (profile && (effects.value("scanner_source", std::string("film")) == "film" ||
+                      (profile->reversal && !(profile->transparency && effects.value("paper_profile", std::string("reference")) == "ilfochrome")))) scanning["scan_flare"] = 0;
       if (useGPU) {
         Json nodes = Json::array(); size_t current = 0;std::vector<Image> auxiliary;
         auto stage = [&](const char *name, const Json &settings, size_t index) {

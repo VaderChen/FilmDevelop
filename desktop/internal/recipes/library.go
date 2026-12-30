@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -497,6 +498,11 @@ func (l *Library) Edit(request contract.EditorRequest) (contract.Recipe, error) 
 				}
 				if strings.HasPrefix(key, "crop") {
 					document["imageScoped"] = true
+				}
+				// 幻燈片只有一種相紙可印；同一批已指定材料時保留指定值。
+				if key == "scannerSource" && value == "paper" && l.styles[result.Style]["supportsTransparencyPrint"] == true &&
+					!slices.ContainsFunc(changes, func(other object) bool { return other["key"] == "paperProfile" }) {
+					document["filmEffects"].(object)["paper_profile"] = "ilfochrome"
 				}
 				if key == "hdrAmount" && value.(float64) > 0 && !originalHDRVisible {
 					document["hdrToneCurve"] = clone(l.manualHDR)

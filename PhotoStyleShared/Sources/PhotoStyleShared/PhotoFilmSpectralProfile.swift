@@ -43,6 +43,8 @@ struct PhotoFilmSpectralProfile: Sendable {
     var negativeDyes: [SIMD3<Double>] = []
     /// 感光層校正時使用的染料；沒有原廠光譜的片種與 negativeDyes 相同。
     var calibratedDyes: [SIMD3<Double>] = []
+    /// 放大成 Ilfochrome 相片時使用的染料比例，只有彩色幻燈片有資料。
+    var enlargingDyes: [SIMD3<Double>] = []
     /// 校正後紅感層的提升量，見 PhotoFilmSensitivityData.redLift。
     var redLift = 0.0
     /// 校正後紅感層在葉綠上的減量，見 PhotoFilmSensitivityData.leafCut。
@@ -446,6 +448,7 @@ struct PhotoFilmSpectralProfile: Sendable {
                                 widths: .init(46, 38, 35) * dyeWidth)
         }
         calibratedDyes = PhotoFilmDyeData.measured(stock) ?? negativeDyes
+        enlargingDyes = PhotoFilmDyeData.enlarging(stock) ?? []
         // 濾色片與接觸印相的色料就是成品本身，沒有可退回的近似染料。
         if additive || stock.isContactPrint { negativeDyes = calibratedDyes }
         // Independent print material, deliberately not the negative's dyes or
@@ -520,10 +523,15 @@ struct PhotoFilmSpectralProfile: Sendable {
 
     /// 換成原廠相紙的感光層、染料與曲線；黑白片印在黑白相紙上，只有曲線不同。
     func printed(on effects: PhotoFilmEffects) -> Self {
-        guard effects.scannerProfile == .off, !reversal else { return self }
+        guard effects.scannerProfile == .off, !reversal || effects.printsTransparency(stock) else { return self }
         var result = self
         switch effects.paperProfile {
         case .reference, .glossy, .matte, .warmFiber: return self
+        case .ilfochrome:
+            guard reversal else { return self }
+            result.printSensitivity = PhotoFilmPrintMaterial.ilfochrome.sensitivity
+            result.printDyes = PhotoFilmPrintMaterial.ilfochrome.dyes
+            result.printCurve = PhotoFilmPrintMaterial.ilfochrome.curve
         case .professional where monochrome:
             result.printCurve = PhotoFilmPrintMaterial.multigradeCurve
         case .professional, .cinema:
@@ -548,6 +556,8 @@ struct PhotoFilmSpectralProfile: Sendable {
 
     /// Uncast neutral negative. Layer offsets are NOT recalibrated away.
     var referencePrintExposure: SIMD3<Double> {
+        // 幻燈片的中灰透光 18%；感光層與各波段的染料比例總和都是 1，三層得到相同的曝光。
+        if reversal && printCurve != nil { return .init(repeating: 0.18) }
         let d = density(0)
         let neutral = Self.wavelengths.indices.reduce(SIMD3<Double>.zero) { h, i in
             h + printSensitivity[i] * pow(10, -(d + baseDensity[i]))
@@ -611,7 +621,7 @@ struct PhotoFilmSpectralProfile: Sendable {
     func referenceRGB(_ input: SIMD3<Double>, effects: PhotoFilmEffects = .neutral, strength: Double = 1,
                       neighboringExposure: SIMD3<Double>? = nil, neighboringRelease: SIMD3<Double>? = nil) -> SIMD3<Double> {
         let effects = effects.clamped()
-        if effects.scannerSource == .paper && effects.scannerProfile != .off && !reversal {
+        if effects.scannerSource == .paper && effects.scannerProfile != .off && (!reversal || effects.printsTransparency(stock)) {
             var printing = effects
             printing.scannerProfile = .off
             let paper = referenceRGB(input, effects: printing, strength: strength, neighboringExposure: neighboringExposure, neighboringRelease: neighboringRelease)
@@ -630,7 +640,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         let contrast = pow(2, (effects.printContrast - 50) / 50)
         let contrasted = SIMD3<Double>((0..<3).map { 0.18 * pow(max(rgb[$0], 0) / 0.18, contrast) })
         // 單像素參考涵蓋紙白；紙基散射與乳劑 PSF 需用影像測試驗證。
-        if effects.scannerProfile == .off && !reversal {
+        if effects.scannerProfile == .off && (!reversal || effects.printsTransparency(stock)) {
             let warm = effects.paperProfile == .warmFiber
             return contrasted * SIMD3<Double>(1, warm ? 0.975 : 1, warm ? 0.91 : 1) * (effects.paperWhite / 100)
         }
@@ -699,6 +709,21 @@ struct PhotoFilmSpectralProfile: Sendable {
             let anchor = -log10(0.18)
             d = SIMD3<Double>((0..<3).map { max(0, anchor + (maxDensity - d[$0] - anchor) * contrast) })
             d = d * fading.remaining + extraSilver * simd_dot(d, weights)
+            if printCurve != nil {
+                // 正片的透光光譜直接曝光在相紙上。
+                var projected = SIMD3<Double>.zero
+                for i in Self.wavelengths.indices {
+                    projected += printSensitivity[i] * printLight[i] * transmittance(i, density: d, dyes: enlargingDyes)
+                }
+                let reference = referencePrintExposure
+                func printed(_ ev: Double) -> Double {
+                    let first = 1 / (1 + exp(-(ev * paper.x + paper.z))), second = 1 / (1 + exp(-(ev * tail.x + tail.y)))
+                    return paper.y * (first + tail.z * (second - first))
+                }
+                let ev = SIMD3<Double>((0..<3).map { log2(max(projected[$0] / reference[$0], 1e-12)) })
+                d = .init(printed(ev.x), printed(ev.y), printed(ev.z))
+                d.z = printed(ev.z + simd_dot(PhotoFilmPrintMaterial.ilfochromeMask * PhotoFilmPrintMaterial.renderedContrast, d) / paper.y)
+            }
         } else {
             var printH = SIMD3<Double>.zero
             for i in Self.wavelengths.indices {
@@ -718,10 +743,11 @@ struct PhotoFilmSpectralProfile: Sendable {
             d = d * fading.remaining + silver + fading.shift
         }
         if monochrome { return .init(repeating: pow(10, -d.x)) }
-        let dyes = reversal ? negativeDyes : printDyes
+        let enlarged = reversal && printCurve != nil
+        let dyes = reversal && !enlarged ? negativeDyes : printDyes
         var scan = SIMD3<Double>.zero
         for i in Self.wavelengths.indices {
-            scan += Self.scanner[i] * viewLight[i] * transmittance(i, density: d, dyes: dyes)
+            scan += Self.scanner[i] * viewLight[i] * (enlarged ? pow(10, -simd_dot(dyes[i], d)) : transmittance(i, density: d, dyes: dyes))
         }
         let projected = Self.scannerToRGB * scan * (reversal ? pow(2, effects.printExposure) : 1)
         // A virtual scanner can leave the RGB gamut. This model clips only

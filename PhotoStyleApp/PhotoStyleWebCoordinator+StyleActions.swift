@@ -506,7 +506,9 @@ extension PhotoStyleWebCoordinator {
                     if let rawValue = value as? String, let model = PhotoFilmEffects.ColorModel(rawValue: rawValue) { adjustment.filmEffects.colorModel = model }
                 case "printIlluminant": adjustment.filmEffects.printIlluminant = PhotoFilmEffects.Illuminant(rawValue: value as! String)!
                 case "viewIlluminant": adjustment.filmEffects.viewIlluminant = PhotoFilmEffects.Illuminant(rawValue: value as! String)!
-                case "scannerSource": adjustment.filmEffects.scannerSource = PhotoFilmEffects.ScannerSource(rawValue: value as! String)!
+                case "scannerSource":
+                    adjustment.filmEffects.scannerSource = PhotoFilmEffects.ScannerSource(rawValue: value as! String)!
+                    if adjustment.filmEffects.scannerSource == .paper, style.filmStock?.isTransparency == true { adjustment.filmEffects.paperProfile = .ilfochrome }
                 case "scannerProfile": adjustment.filmEffects.scannerProfile = PhotoFilmEffects.ScannerProfile(rawValue: value as! String)!
                 case "scannerIlluminant": adjustment.filmEffects.scannerIlluminant = PhotoFilmEffects.Illuminant(rawValue: value as! String)!
                 case "scanExposure": adjustment.filmEffects.scanExposure = doubleValue(from: value)!

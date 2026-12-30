@@ -174,6 +174,35 @@ func TestMeasuredPrintMaterials(t *testing.T) {
 	}
 }
 
+// 幻燈片切換為相片時改用 Ilfochrome；負片與即影即有不受影響，同一批指定的材料優先。
+func TestTransparencyPrint(t *testing.T) {
+	library, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct{ style, changes, material string }{
+		{"filmVelvia50", `[{"key":"scannerSource","value":"paper"}]`, "ilfochrome"},
+		{"filmAutochrome", `[{"key":"scannerSource","value":"paper"}]`, "ilfochrome"},
+		{"filmVelvia50", `[{"key":"paperProfile","value":"reference"},{"key":"scannerSource","value":"paper"}]`, "reference"},
+		{"filmVelvia50", `[{"key":"scannerSource","value":"film"}]`, "reference"},
+		{"filmPortra400", `[{"key":"scannerSource","value":"paper"}]`, "reference"},
+		{"filmInstax", `[{"key":"scannerSource","value":"paper"}]`, "reference"},
+		{"filmScala200", `[{"key":"scannerSource","value":"paper"}]`, "reference"},
+	} {
+		recipe, err := library.Default(test.style)
+		if err != nil {
+			t.Fatal(err)
+		}
+		edited, err := library.Edit(contract.EditorRequest{Recipe: recipe, Changes: json.RawMessage(test.changes)})
+		if err != nil {
+			t.Fatal(test.style, err)
+		}
+		if fields, err := library.Project(edited); err != nil || fields["paperProfile"] != test.material {
+			t.Errorf("%s %s 的相片材料為 %v，應為 %s（%v）", test.style, test.changes, fields["paperProfile"], test.material, err)
+		}
+	}
+}
+
 // 增感／減感：既有配方不加欄位，可設定的範圍為 -1 至 3 級，恢復預設後回到正常沖洗。
 func TestPushProcessing(t *testing.T) {
 	library, err := New()

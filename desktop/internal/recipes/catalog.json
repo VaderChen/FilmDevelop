@@ -2419,7 +2419,8 @@
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
-      "supportsExpiry": true
+      "supportsExpiry": true,
+      "supportsTransparencyPrint": true
     },
     {
       "mergedInto": "",
@@ -2549,7 +2550,8 @@
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
-      "supportsExpiry": true
+      "supportsExpiry": true,
+      "supportsTransparencyPrint": true
     },
     {
       "mergedInto": "",
@@ -2679,7 +2681,8 @@
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
-      "supportsExpiry": true
+      "supportsExpiry": true,
+      "supportsTransparencyPrint": true
     },
     {
       "mergedInto": "",
@@ -4916,7 +4919,8 @@
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
-      "supportsExpiry": true
+      "supportsExpiry": true,
+      "supportsTransparencyPrint": true
     },
     {
       "adjustment": {
@@ -5687,7 +5691,8 @@
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
-      "supportsExpiry": true
+      "supportsExpiry": true,
+      "supportsTransparencyPrint": true
     },
     {
       "adjustment": {
@@ -5816,7 +5821,8 @@
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
-      "supportsExpiry": true
+      "supportsExpiry": true,
+      "supportsTransparencyPrint": true
     },
     {
       "adjustment": {
@@ -6824,7 +6830,8 @@
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
-      "supportsExpiry": true
+      "supportsExpiry": true,
+      "supportsTransparencyPrint": true
     },
     {
       "adjustment": {
@@ -7468,7 +7475,8 @@
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
-      "supportsExpiry": true
+      "supportsExpiry": true,
+      "supportsTransparencyPrint": true
     },
     {
       "adjustment": {
@@ -7976,7 +7984,8 @@
       "supportsScanner": true,
       "title": "Autochrome",
       "supportsFilmGrain": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsTransparencyPrint": true
     },
     {
       "adjustment": {
@@ -8099,7 +8108,8 @@
       "supportsScanner": true,
       "title": "Dufaycolor",
       "supportsFilmGrain": true,
-      "supportsLayerCalibration": true
+      "supportsLayerCalibration": true,
+      "supportsTransparencyPrint": true
     },
     {
       "adjustment": {
@@ -8973,7 +8983,8 @@
       "supportsLayerCalibration": true,
       "supportsReciprocityData": true,
       "supportsScanner": true,
-      "title": "Agfacolor"
+      "title": "Agfacolor",
+      "supportsTransparencyPrint": true
     }
   ],
   "adjustmentVersion": 12,

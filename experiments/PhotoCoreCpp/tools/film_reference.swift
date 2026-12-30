@@ -35,6 +35,7 @@ import simd
             if let nodes=PhotoFilmReciprocity.nodes(p.stock) { item["reciprocity"]=nodes.map { [$0.seconds,$0.loss.x,$0.loss.y,$0.loss.z,$0.contrast] } }
             if let fog=PhotoFilmExpiry.sensitivity(p.stock) { item["storageFog"]=v(fog) }
             if p.stock.isViewedDirectly { item["viewedDirectly"]=true }
+            if p.stock.isTransparency { item["transparency"]=true; item["enlargingDyes"]=p.enlargingDyes.map(v) }
             if PhotoFilmFading.applies(to: p.stock) { let r=PhotoFilmFading.rates(p); item["fading"]=[r.x,r.y,r.z] }
             if let nodes=PhotoFilmTemperature.nodes(p.stock) { item["temperature"]=nodes.map { [$0.celsius,$0.loss.x,$0.loss.y,$0.loss.z,$0.gain.x,$0.gain.y,$0.gain.z] } }
             if let push=PhotoFilmPush.table(p.stock) { item["push"]=push.map { [$0.x,$0.y,$0.z,$0.w] } }
@@ -71,7 +72,7 @@ import simd
         }
         func curve(_ c: PhotoFilmPrintMaterial.Curve) -> [Double] { [c.maximum,c.share,c.first.x,c.first.y,c.second.x,c.second.y] }
         func material(_ m: PhotoFilmPrintMaterial) -> [String:Any] { ["sensitivity":m.sensitivity.map(v),"dyes":m.dyes.map(v),"curve":curve(m.curve)] }
-        let materials:[String:Any]=["professional":material(.endura),"cinema":material(.print2383),"monochromeCurve":curve(PhotoFilmPrintMaterial.multigradeCurve),"renderedContrast":PhotoFilmPrintMaterial.renderedContrast]
+        let materials:[String:Any]=["professional":material(.endura),"cinema":material(.print2383),"ilfochrome":material(.ilfochrome).merging(["mask":v(PhotoFilmPrintMaterial.ilfochromeMask)]) { $1 },"monochromeCurve":curve(PhotoFilmPrintMaterial.multigradeCurve),"renderedContrast":PhotoFilmPrintMaterial.renderedContrast]
         var filters:[String:Any]=[:], scanners:[String:Any]=[:]
         for filter in PhotoFilmEffects.MonochromeFilter.allCases { filters[filter.rawValue]=PhotoFilmSpectralProfile.wavelengths.map { PhotoFilmSpectralProfile.filterTransmission(filter,wavelength:$0) } }
         for profile in PhotoFilmEffects.ScannerProfile.allCases {

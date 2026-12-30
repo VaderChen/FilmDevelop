@@ -168,15 +168,17 @@ Database::Database(const std::string &folder) {
         light_matrices[item.key()] = {matrix(item.value().at("forward")), matrix(item.value().at("inverse"))};
     const auto paper_curve = [](const Json &j) {
         const auto c = j.get<std::array<double, 6>>();
-        if (!(c[0] > 1) || !(c[1] > 0) || !(c[1] < 1) || !(c[2] > 0) || !(c[4] > 0))
+        // 幻燈片用的相紙曝光越多越亮，兩個斜率同為負值。
+        if (!(c[0] > 1) || !(c[1] > 0) || !(c[1] < 1) || !(c[2] * c[4] > 0))
             throw std::runtime_error("原廠相紙曲線不合法");
         return c;
     };
     const auto &materials = json.at("printMaterials");
-    for (const char *id : {"professional", "cinema"}) {
+    for (const char *id : {"professional", "cinema", "ilfochrome"}) {
         const auto &m = materials.at(id);
         print_materials[id] = {paper_curve(m.at("curve")), v13(m.at("sensitivity")), v13(m.at("dyes"))};
     }
+    paper_mask = vec(materials.at("ilfochrome").at("mask"));
     monochrome_paper = paper_curve(materials.at("monochromeCurve"));
     rendered_contrast = materials.at("renderedContrast");
     for (const auto &item : json.at("scanners").items()) {
@@ -248,6 +250,9 @@ Database::Database(const std::string &folder) {
         if (j.contains("storageFog"))
             p.storage_fog = vec(j.at("storageFog"));
         p.viewed_directly = j.value("viewedDirectly", false);
+        p.transparency = j.value("transparency", false);
+        if (p.transparency)
+            p.enlarging_dyes = v13(j.at("enlargingDyes"));
         if (j.contains("fading"))
             p.fading = vec(j.at("fading"));
         if (j.contains("layerCurves")) {

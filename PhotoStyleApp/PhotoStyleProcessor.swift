@@ -480,7 +480,7 @@ enum PhotoStyleProcessor {
                     var scanning = effects
                     if scanning.scannerProfile == .off { scanning.scannerProfile = .neutral }
                     // Negative sensor flare is part of dye reconstruction; do not apply it twice.
-                    if let stock = style.filmStock, scanning.scannerSource == .film || stock.isReversal {
+                    if let stock = style.filmStock, scanning.scannerSource == .film || (stock.isReversal && !scanning.printsTransparency(stock)) {
                         scanning.scanFlare = 0
                     }
                     let scanned = try compute.apply(.scanner, to: input, effects: scanning, strength: strength,

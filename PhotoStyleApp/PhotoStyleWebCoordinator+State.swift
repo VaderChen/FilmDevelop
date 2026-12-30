@@ -156,6 +156,7 @@ extension PhotoStyleWebCoordinator {
             "supportsFilmGrain": style.filmStock?.supportsFilmGrain ?? false,
             "supportsDyeFading": style.filmStock?.supportsDyeFading ?? false,
             "supportsExpiry": style.filmStock?.supportsExpiry ?? false,
+            "supportsTransparencyPrint": style.filmStock?.isTransparency ?? false,
             "supportsLayerCalibration": style.filmStock?.supportsLayerCalibration ?? false,
             "respondsToTemperature": style.filmStock?.respondsToTemperature ?? false,
             "filmFamilyTitle": style == .original ? "原始影像" : (style.libraryFamilyTitle),

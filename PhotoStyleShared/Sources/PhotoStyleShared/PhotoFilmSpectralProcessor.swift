@@ -18,7 +18,7 @@ public enum PhotoFilmSpectralProcessor {
     ) -> CIImage {
         var e = effects.clamped()
         // 相片掃描先完成光學印相與紙材，再對正像掃描；不再反解負片染料。
-        if e.scannerSource == .paper && e.scannerProfile != .off && !stock.isReversal {
+        if e.scannerSource == .paper && e.scannerProfile != .off && (!stock.isReversal || e.printsTransparency(stock)) {
             var printing = e
             printing.scannerProfile = .off
             let paper = apply(to: image, stock: stock, effects: printing, strength: strength)
@@ -29,7 +29,9 @@ public enum PhotoFilmSpectralProcessor {
         guard let kernel = compiled.kernel,
               let index = PhotoFilmStock.allCases.firstIndex(of: stock),
               let linear = image.matchedFromWorkingSpace(to: linearSRGB) else { return image }
-        let compensatesPrintLight = (e.scannerProfile != .off || stock.isReversal) && e.printIlluminant != .reference
+        // 幻燈片印成相片時，放大機的光源直接作用在相紙上。
+        let printsTransparency = e.scannerProfile == .off && e.printsTransparency(stock)
+        let compensatesPrintLight = (e.scannerProfile != .off || stock.isReversal) && !printsTransparency && e.printIlluminant != .reference
         let amount = strength.isFinite ? min(1, max(0, strength)) : 0
         let filterIndex = PhotoFilmEffects.MonochromeFilter.allCases.firstIndex(of: e.monochromeFilter) ?? 0
         let profile = PhotoFilmSpectralProfile.all[index].calibrated(e.layerCalibration ?? 0).pushed(e.pushProcessing ?? 0).printed(on: e).timed(e)
@@ -38,7 +40,8 @@ public enum PhotoFilmSpectralProcessor {
         let paper = PhotoFilmMaterialProcessor.paper(profile, effects: e)
         // 黑白片的專業沖印只換曲線，感光層仍取底片自己的表。
         let measuredPaper = profile.printCurve != nil && (e.paperProfile == .cinema || !profile.monochrome)
-        let printMaterial = measuredPaper ? PhotoFilmStock.allCases.count + (e.paperProfile == .cinema ? 1 : 0) : index
+        let materialIndex = printsTransparency ? 2 : (e.paperProfile == .cinema ? 1 : 0)
+        let printMaterial = measuredPaper ? PhotoFilmStock.allCases.count + materialIndex : index
         let reciprocity = PhotoFilmReciprocity.offset(profile, effects: e)
         let radius = max(image.extent.width,image.extent.height) * e.couplerRadius / 100
         let guide = e.couplerAmount > 0 && radius > 0
@@ -77,7 +80,7 @@ public enum PhotoFilmSpectralProcessor {
             // 鑲嵌以影像左上角為原點，與其他平台相同。
             CIVector(x:mosaic.x,y:mosaic.y,z:image.extent.minX,w:image.extent.maxY)
         ]
-        let fades = fading.remaining != .one, faded: [Any] = fades ? [vector(fading.remaining), vector(fading.shift)] : []
+        let fades = fading.remaining != .one || printsTransparency, faded: [Any] = fades ? [vector(fading.remaining), vector(fading.shift)] : []
         let sources: [Any] = [linear] + PhotoFilmSpectralReconstruction.planes
         func render(_ kernel: CIKernel, _ arguments: [Any]) -> CIImage? {
             kernel.apply(extent: image.extent, roiCallback: { input, rect in
@@ -86,12 +89,12 @@ public enum PhotoFilmSpectralProcessor {
         }
         let result: CIImage
         if interimage == .zero {
-            guard let kernel = fades ? fadingKernel : kernel,
+            guard let kernel = printsTransparency ? transparencyPrintKernel : (fades ? fadingKernel : kernel),
                   let output = render(kernel, sources + [guide] + settings + faded) else { return image }
             result = output
         } else {
             // 抑制劑由顯影後的密度釋放，再於乳劑內擴散；先求整張釋放量，模糊後才套用。
-            guard let kernels = interimageKernels, let main = fades ? fadingInterimageKernel : kernels.main, let released = render(kernels.release, sources + [linear] + settings) else { return image }
+            guard let kernels = interimageKernels, let main = printsTransparency ? transparencyPrintInterimageKernel : (fades ? fadingInterimageKernel : kernels.main), let released = render(kernels.release, sources + [linear] + settings) else { return image }
             let arrived = radius > 0
                 ? released.clampedToExtent().applyingFilter("CIGaussianBlur",parameters:[kCIInputRadiusKey:radius]).cropped(to:image.extent) : released
             guard let output = render(main, sources + [guide] + settings + faded + [arrived, vector(interimage)]) else { return image }
@@ -141,14 +144,17 @@ public enum PhotoFilmSpectralProcessor {
     }()
     static let fadingKernel = kernel(.standard, fading: true)
     static let fadingInterimageKernel = kernel(.interimage, fading: true)
+    /// 幻燈片印成相片的核心一律帶有褪色參數；沒有褪色時剩餘量為 1。
+    static let transparencyPrintKernel = kernel(.standard, fading: true, printing: true)
+    static let transparencyPrintInterimageKernel = kernel(.interimage, fading: true, printing: true)
 
-    private static func kernel(_ variant: Variant, fading: Bool = false) -> CIKernel? {
-        try? CIKernel.kernels(withMetalString: source(variant, fading: fading)).first(where: { $0.name == "filmSpectral" })
+    private static func kernel(_ variant: Variant, fading: Bool = false, printing: Bool = false) -> CIKernel? {
+        try? CIKernel.kernels(withMetalString: source(variant, fading: fading, printing: printing)).first(where: { $0.name == "filmSpectral" })
     }
 
     private enum Variant { case standard, release, interimage }
 
-    private static func source(_ variant: Variant, fading: Bool = false) -> String {
+    private static func source(_ variant: Variant, fading: Bool = false, printing: Bool = false) -> String {
         func f(_ value: Double) -> String {
             String(format: "%.10ef", locale: Locale(identifier: "en_US_POSIX"), value)
         }
@@ -171,6 +177,7 @@ public enum PhotoFilmSpectralProcessor {
         tables += array("float3", "spNegativeDyes", profiles.flatMap(\.negativeDyes).map(v3))
         tables += array("float2", "spRedRefine", profiles.map { "float2(\(f($0.redLift)),\(f($0.leafCut)))" })
         tables += array("float3", "spCalibratedDyes", profiles.flatMap(\.calibratedDyes).map(v3))
+        if printing { tables += array("float3", "spEnlargingDyes", profiles.flatMap { $0.enlargingDyes.isEmpty ? $0.calibratedDyes : $0.enlargingDyes }.map(v3)) }
         tables += array("float3", "spPrintSensitivity", (profiles.flatMap(\.printSensitivity) + PhotoFilmPrintMaterial.all.flatMap(\.sensitivity)).map(v3))
         tables += array("float3", "spPrintDyes", (profiles.flatMap(\.printDyes) + PhotoFilmPrintMaterial.all.flatMap(\.dyes)).map(v3))
         tables += array("float", "spBase", profiles.flatMap(\.baseDensity).map(f))
@@ -209,6 +216,23 @@ public enum PhotoFilmSpectralProcessor {
             density = clamp(density + spDensity(float3(mode.z),curve) - reference, float3(0),float3(curve.w));
             """
         }
+        // 正片的透光光譜直接曝光在相紙上；相紙越亮密度越低，所以曲線的斜率為負。
+        let enlarged = !printing ? "" : """
+                float3 projected = float3(0), light = exp(-2.302585092994046f * density);
+                if (mode.y > 1.5f && mosaic.y > 0.0f) light = mosaicLight(light, float2(dest.coord().x-mosaic.z, mosaic.w-dest.coord().y), mosaic.xy);
+                int paperBase = int(scanDensity.w);
+                for (int k = 0; k < 13; ++k) {
+                    float3 slide = spEnlargingDyes[base + k];
+                    float transmitted = mode.y > 1.5f ? dot(slide, light) : exp(-2.302585092994046f * dot(slide, density));
+                    projected += spPrintSensitivity[paperBase + k] * spLights[printLight + k] * transmitted;
+                }
+                float3 printEV = log2(max(projected / printReference, float3(1.0e-12f)));
+                density = paper.y / (1.0f + exp(-(printEV * paper.x + paper.z)));
+                density += paperTail.z * (paper.y / (1.0f + exp(-(printEV * paperTail.x + paperTail.y))) - density);
+                // 自我遮色只改變黃染料，灰階的偏移為零。
+                float masked = printEV.z + dot(\(v3(PhotoFilmPrintMaterial.ilfochromeMask * PhotoFilmPrintMaterial.renderedContrast)), density) / paper.y;
+                density.z = paper.y * mix(1.0f / (1.0f + exp(-(masked * paper.x + paper.z))), 1.0f / (1.0f + exp(-(masked * paperTail.x + paperTail.y))), paperTail.z);
+            """
         return """
         #include <metal_stdlib>
         #include <CoreImage/CoreImage.h>
@@ -351,6 +375,7 @@ public enum PhotoFilmSpectralProcessor {
                 \(fading ? "float3 lost = density * (1.0f - remaining);" : "")
                 density += retainedSilver * dot(density,float3(0.2126f,0.7152f,0.0722f));
                 \(fading ? "density -= lost;" : "")
+                \(enlarged)
             } else {
                 float3 printH = float3(0.0);
                 int printBase = int(scanDensity.w);
@@ -377,13 +402,13 @@ public enum PhotoFilmSpectralProcessor {
                 return float4(spOutputTone(float3(silverTransmission),controls,lights.z) * alpha, alpha);
             }
             float3 scan = float3(0.0), open = float3(0.0);
-            if (mode.y > 1.5) {
+            if (\(printing ? "false" : "mode.y > 1.5")) {
                 open = exp(-2.302585092994046f * density);
                 if (mosaic.y > 0.0f) open = mosaicLight(open, float2(dest.coord().x-mosaic.z, mosaic.w-dest.coord().y), mosaic.xy);
             }
             for (int k = 0; k < 13; ++k) {
-                float3 dyes = mode.y > 0.5 ? mix(spNegativeDyes[base + k], spCalibratedDyes[base + k], scanLook.w) : spPrintDyes[int(scanDensity.w) + k];
-                float transmitted = mode.y > 1.5 ? dot(dyes, open) : exp(-2.302585092994046 * dot(dyes, density));
+                float3 dyes = \(printing ? "false" : "mode.y > 0.5") ? mix(spNegativeDyes[base + k], spCalibratedDyes[base + k], scanLook.w) : spPrintDyes[int(scanDensity.w) + k];
+                float transmitted = \(printing ? "false" : "mode.y > 1.5") ? dot(dyes, open) : exp(-2.302585092994046 * dot(dyes, density));
                 scan += spScanner[k] * spLights[viewLight + k] * transmitted;
             }
             float3 result = float3(dot(scan, spScanRows[0]), dot(scan, spScanRows[1]), dot(scan, spScanRows[2]));

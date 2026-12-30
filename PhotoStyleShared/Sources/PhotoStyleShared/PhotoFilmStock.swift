@@ -60,6 +60,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     var isContactPrint: Bool { self == .filmCyanotype || self == .filmAlbumen }
     /// 成品就是拍攝的那張底片，沒有印片或掃描可以重新平衡中灰。SX-70 沿用負片的算圖方式，但實際上是直接觀看的相片。
     var isViewedDirectly: Bool { self == .filmPolaroidSX70 || (isReversal && !isPrintedNegative && !isContactPrint) }
+    /// 能放進放大機的彩色幻燈片。即影即有、藍曬與蛋白相紙本身就是相片；黑白幻燈片沒有對應的彩色相紙。
+    public var isTransparency: Bool { isReversal && !isMonochrome && family != "instant" && !isContactPrint }
     /// 有沒有自己或同級底片的清晰度與長時間曝光資料；沒有時對應的調整不起作用，介面依此停用。
     public var supportsFilmSharpness: Bool { PhotoFilmSharpness.measured(self) != nil }
     public var supportsReciprocityData: Bool { PhotoFilmReciprocity.nodes(self) != nil }

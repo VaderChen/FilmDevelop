@@ -53,7 +53,7 @@ public enum PhotoFilmMaterialProcessor {
 
     static func printMaterial(to image: CIImage, effects: PhotoFilmEffects, stock: PhotoFilmStock) -> CIImage {
         let e=effects.clamped()
-        guard e.scannerProfile == .off, !stock.isReversal,
+        guard e.scannerProfile == .off, !stock.isReversal || e.printsTransparency(stock),
               e.paperScatter > 0 || e.paperWhite != 100 || e.paperProfile == .warmFiber,
               let linear=image.matchedFromWorkingSpace(to:space) else { return image }
         let radius=max(image.extent.width,image.extent.height)/3000 * 2.5 * e.paperScatter/100
@@ -80,9 +80,10 @@ public enum PhotoFilmMaterialProcessor {
 
     static func paper(_ p: PhotoFilmSpectralProfile, effects e: PhotoFilmEffects) -> SIMD4<Double> {
         var slope=p.printSlope, maximum=p.printMaxDensity
+        if p.reversal && p.printCurve != nil { return measuredPaper(p,effects:e).0 }
         if e.scannerProfile == .off && !p.reversal {
             switch e.paperProfile {
-            case .reference: break
+            case .reference, .ilfochrome: break
             case .glossy: slope=1.12; maximum=2.8
             case .matte: slope=0.88; maximum=2.05
             case .warmFiber: slope=0.96; maximum=2.3
@@ -96,7 +97,7 @@ public enum PhotoFilmMaterialProcessor {
 
     /// 原廠相紙的第二種乳劑：斜率、偏移與比例；比例 0 表示只有單一 S 形曲線。
     static func paperTail(_ p: PhotoFilmSpectralProfile, effects e: PhotoFilmEffects) -> SIMD3<Double> {
-        guard e.scannerProfile == .off, !p.reversal, p.printCurve != nil else { return .zero }
+        guard e.scannerProfile == .off, p.printCurve != nil else { return .zero }
         return measuredPaper(p,effects:e).1
     }
 
@@ -107,10 +108,11 @@ public enum PhotoFilmMaterialProcessor {
         var low = -20.0, high = 20.0
         for _ in 0..<64 {
             let middle=(low+high)/2
-            if curve.density(middle)<target { low=middle } else { high=middle }
+            if (curve.density(middle)<target) == (curve.first.x>0) { low=middle } else { high=middle }
         }
         let shift=(low+high)/2
-        let ratio=PhotoFilmPrintMaterial.negativeGamma(p.stock)/(p.printGamma*PhotoFilmPrintMaterial.renderedContrast)
+        // 幻燈片的曲線已是真實反差，不需要換算負片的斜率。
+        let ratio=(p.reversal ? 1 : PhotoFilmPrintMaterial.negativeGamma(p.stock)/p.printGamma)/PhotoFilmPrintMaterial.renderedContrast
         return (.init(curve.first.x*ratio,maximum,curve.first.x*(shift-curve.first.y),p.retainedSilver),
                 .init(curve.second.x*ratio,curve.second.x*(shift-curve.second.y),1-curve.share))
     }
