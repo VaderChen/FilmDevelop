@@ -159,6 +159,7 @@ extension PhotoStyleWebCoordinator {
             "supportsExpiry": style.filmStock?.supportsExpiry ?? false,
             "supportsTransparencyPrint": style.filmStock?.isTransparency ?? false,
             "supportsLayerCalibration": style.filmStock?.supportsLayerCalibration ?? false,
+            "supportsColorRevision": style.filmStock?.supportsColorRevision ?? false,
             "respondsToTemperature": style.filmStock?.respondsToTemperature ?? false,
             "filmFamilyTitle": style == .original ? "原始影像" : (style.libraryFamilyTitle),
             "filmAlgorithm": style.libraryAlgorithm,

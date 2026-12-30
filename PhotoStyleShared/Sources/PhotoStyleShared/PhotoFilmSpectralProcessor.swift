@@ -34,7 +34,7 @@ public enum PhotoFilmSpectralProcessor {
         let compensatesPrintLight = (e.scannerProfile != .off || stock.isReversal) && !printsTransparency && e.printIlluminant != .reference
         let amount = strength.isFinite ? min(1, max(0, strength)) : 0
         let filterIndex = PhotoFilmEffects.MonochromeFilter.allCases.firstIndex(of: e.monochromeFilter) ?? 0
-        let profile = PhotoFilmSpectralProfile.all[index].calibrated(e.layerCalibration ?? 0).pushed(e.pushProcessing ?? 0).printed(on: e).timed(e)
+        let profile = PhotoFilmSpectralProfile.all[index].calibrated(e.layerCalibration ?? 0).pushed(e.pushProcessing ?? 0).printed(on: e).timed(e).revised(e.colorRevision ?? 0)
         let shift = profile.reversalShift
         let curves = PhotoFilmMaterialProcessor.layerCurves(profile, amount: e.layerResponse)
         let paper = PhotoFilmMaterialProcessor.paper(profile, effects: e)
@@ -44,7 +44,9 @@ public enum PhotoFilmSpectralProcessor {
         let materialIndex = printsTransparency ? 2 : (cinema?.index ?? 0)
         let printMaterial = measuredPaper ? PhotoFilmStock.allCases.count + materialIndex : index
         let layers = profile.printLayers ?? .zero
-        let reciprocity = PhotoFilmReciprocity.offset(profile, effects: e)
+        // 核心內的片種常數是修訂前的數值；修訂後的三層曝光併入曝光損失，彩度以倍率傳入。
+        let released = PhotoFilmSpectralProfile.all[index]
+        let reciprocity = PhotoFilmReciprocity.offset(profile, effects: e) - (profile.layerEV - released.layerEV)
         let radius = max(image.extent.width,image.extent.height) * e.couplerRadius / 100
         let guide = e.couplerAmount > 0 && radius > 0
             ? linear.clampedToExtent().applyingFilter("CIGaussianBlur",parameters:[kCIInputRadiusKey:radius]).cropped(to:image.extent) : linear
@@ -67,7 +69,7 @@ public enum PhotoFilmSpectralProcessor {
                      z:calibration.slope, w:pow(e.scanFlare / 100, 2) * 0.005),
             CIVector(x:0, y:1, z:deferScannerRendering ? 1 : e.scanSaturation/50, w:e.scanDensityCorrection/100),
             CIVector(x:0, y:deferScannerRendering ? 0 : (e.scanMidtoneWarmth + warmth.x)/100, z:deferScannerRendering ? 0 : (e.scanHighlightWarmth + warmth.y)/100, w:(e.layerCalibration ?? 0)/100),
-            CIVector(x:style.x,y:style.y,z:style.z,w:style.w),
+            CIVector(x:style.x,y:style.y,z:style.z,w:profile.scannerChroma / released.scannerChroma),
             vector(calibration.base), vector(calibration.middle), scanRows[0], scanRows[1], scanRows[2],
             CIVector(x:curves[0].x,y:curves[0].y,z:curves[0].z,w:curves[0].w),
             CIVector(x:curves[1].x,y:curves[1].y,z:curves[1].z,w:curves[1].w),
@@ -366,7 +368,7 @@ public enum PhotoFilmSpectralProcessor {
                         stops=log2(max((exp2(stops)-scanDensity.y)/(1.0f-scanDensity.y),float3(1e-12f)));
                     stops+=scanTone.x;
                     positive=1/(1+exp(-clamp(-1.516347489f+stops*0.693147181f*scanTone.y,float3(-40),float3(40))));
-                    positive=scanRenderIntent(positive,paper,spScanChroma[stock],mode.x);
+                    positive=scanRenderIntent(positive,paper,spScanChroma[stock]*scanStyle.w,mode.x);
                 }
                 return float4(spOutputTone(scanGrade(positive,scanTone,scanLook,scanStyle,mode.x),controls,lights.z)*alpha,alpha);
             }

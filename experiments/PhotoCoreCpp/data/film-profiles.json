@@ -14230,7 +14230,7 @@
         "reciprocity_amount" : 0,
         "reciprocity_data" : 100,
         "scan_contrast" : 50,
-        "scan_density_correction" : 100,
+        "scan_density_correction" : 35,
         "scan_exposure" : 0,
         "scan_flare" : 0,
         "scan_highlight_warmth" : 0,
@@ -14553,7 +14553,7 @@
         0.009796842126305853
       ],
       "reversal" : false,
-      "scannerChroma" : 1,
+      "scannerChroma" : 1.1200000000000001,
       "sensitivity" : [
         [
           0,
@@ -15150,7 +15150,7 @@
         "reciprocity_amount" : 0,
         "reciprocity_data" : 100,
         "scan_contrast" : 50,
-        "scan_density_correction" : 100,
+        "scan_density_correction" : 35,
         "scan_exposure" : 0,
         "scan_flare" : 0,
         "scan_highlight_warmth" : 0,
@@ -15473,7 +15473,7 @@
         0.009796842126305853
       ],
       "reversal" : false,
-      "scannerChroma" : 1,
+      "scannerChroma" : 1.04,
       "sensitivity" : [
         [
           0.00010001000100010001,
@@ -21617,6 +21617,14 @@
           "slope" : 0.28126216201185272
         }
       },
+      "colorRevision" : {
+        "chroma" : 1.1499999999999999,
+        "ev" : [
+          0.32000000000000001,
+          0.080000000000000002,
+          -0.26500000000000001
+        ]
+      },
       "curve" : [
         -6.5,
         4.0999999999999996,
@@ -21628,6 +21636,7 @@
         "bloom_radius" : 0.40000000000000002,
         "bloom_threshold" : 75,
         "color_model" : "spectral",
+        "color_revision" : 100,
         "coupler_amount" : 3,
         "coupler_radius" : 0.10000000000000001,
         "deep_shadow_amount" : 0,
@@ -31697,6 +31706,14 @@
           "slope" : 0.27987193441325608
         }
       },
+      "colorRevision" : {
+        "chroma" : 1,
+        "ev" : [
+          0.20000000000000001,
+          -0.050000000000000003,
+          -0.17999999999999999
+        ]
+      },
       "curve" : [
         -6.5999999999999996,
         3.6000000000000001,
@@ -31708,6 +31725,7 @@
         "bloom_radius" : 0.55000000000000004,
         "bloom_threshold" : 75,
         "color_model" : "spectral",
+        "color_revision" : 100,
         "coupler_amount" : 0,
         "coupler_radius" : 0.10000000000000001,
         "deep_shadow_amount" : 0,
@@ -32618,6 +32636,14 @@
         0.02
       ],
       "characterFades" : false,
+      "colorRevision" : {
+        "chroma" : 1.25,
+        "ev" : [
+          0.10000000000000001,
+          0.029999999999999999,
+          -0.080000000000000002
+        ]
+      },
       "curve" : [
         -7,
         4.5,
@@ -32629,6 +32655,7 @@
         "bloom_radius" : 0.40000000000000002,
         "bloom_threshold" : 75,
         "color_model" : "spectral",
+        "color_revision" : 100,
         "coupler_amount" : 3,
         "coupler_radius" : 0.10000000000000001,
         "deep_shadow_amount" : 0,
@@ -33544,6 +33571,14 @@
         0.029999999999999999
       ],
       "characterFades" : false,
+      "colorRevision" : {
+        "chroma" : 1.1200000000000001,
+        "ev" : [
+          0.10000000000000001,
+          0.029999999999999999,
+          -0.065000000000000002
+        ]
+      },
       "curve" : [
         -7.4000000000000004,
         4.7999999999999998,
@@ -33555,6 +33590,7 @@
         "bloom_radius" : 0.40000000000000002,
         "bloom_threshold" : 75,
         "color_model" : "spectral",
+        "color_revision" : 100,
         "coupler_amount" : 5,
         "coupler_radius" : 0.10000000000000001,
         "deep_shadow_amount" : 0,
@@ -34470,6 +34506,14 @@
         0.040000000000000001
       ],
       "characterFades" : false,
+      "colorRevision" : {
+        "chroma" : 1.05,
+        "ev" : [
+          0.089999999999999997,
+          0.021999999999999999,
+          -0.059999999999999998
+        ]
+      },
       "curve" : [
         -7.7999999999999998,
         4.7000000000000002,
@@ -34481,6 +34525,7 @@
         "bloom_radius" : 0.40000000000000002,
         "bloom_threshold" : 75,
         "color_model" : "spectral",
+        "color_revision" : 100,
         "coupler_amount" : 4,
         "coupler_radius" : 0.10000000000000001,
         "deep_shadow_amount" : 0,
@@ -51817,6 +51862,14 @@
         0.025000000000000001
       ],
       "characterFades" : false,
+      "colorRevision" : {
+        "chroma" : 1.0800000000000001,
+        "ev" : [
+          0,
+          0,
+          0
+        ]
+      },
       "curve" : [
         -8.1999999999999993,
         5.5999999999999996,
@@ -51828,6 +51881,7 @@
         "bloom_radius" : 0.40000000000000002,
         "bloom_threshold" : 75,
         "color_model" : "spectral",
+        "color_revision" : 100,
         "coupler_amount" : 8,
         "coupler_radius" : 0.10000000000000001,
         "deep_shadow_amount" : 0,
@@ -51861,6 +51915,7 @@
         "halation_base" : 50,
         "halation_radius" : 0.10000000000000001,
         "halation_threshold" : 75,
+        "interimage_amount" : 75,
         "layer_calibration" : 100,
         "layer_response" : 4,
         "monochrome_filter" : "none",
@@ -51875,7 +51930,7 @@
         "reciprocity_amount" : 0,
         "reciprocity_data" : 100,
         "scan_contrast" : 50,
-        "scan_density_correction" : 100,
+        "scan_density_correction" : 35,
         "scan_exposure" : 0,
         "scan_flare" : 0,
         "scan_highlight_warmth" : 0,
@@ -52743,6 +52798,14 @@
         0.040000000000000001
       ],
       "characterFades" : false,
+      "colorRevision" : {
+        "chroma" : 1,
+        "ev" : [
+          -0.040000000000000001,
+          0,
+          0.044999999999999998
+        ]
+      },
       "curve" : [
         -8,
         5.4000000000000004,
@@ -52754,6 +52817,7 @@
         "bloom_radius" : 0.40000000000000002,
         "bloom_threshold" : 75,
         "color_model" : "spectral",
+        "color_revision" : 100,
         "coupler_amount" : 7,
         "coupler_radius" : 0.10000000000000001,
         "deep_shadow_amount" : 0,
@@ -52787,6 +52851,7 @@
         "halation_base" : 50,
         "halation_radius" : 0.10000000000000001,
         "halation_threshold" : 75,
+        "interimage_amount" : 75,
         "layer_calibration" : 100,
         "layer_response" : 4,
         "monochrome_filter" : "none",
@@ -52801,7 +52866,7 @@
         "reciprocity_amount" : 0,
         "reciprocity_data" : 100,
         "scan_contrast" : 50,
-        "scan_density_correction" : 100,
+        "scan_density_correction" : 35,
         "scan_exposure" : 0,
         "scan_flare" : 0,
         "scan_highlight_warmth" : 0,
@@ -53669,6 +53734,14 @@
         0.035000000000000003
       ],
       "characterFades" : false,
+      "colorRevision" : {
+        "chroma" : 1.25,
+        "ev" : [
+          0.044999999999999998,
+          0.025000000000000001,
+          -0.02
+        ]
+      },
       "curve" : [
         -8,
         5.2999999999999998,
@@ -53680,6 +53753,7 @@
         "bloom_radius" : 0.40000000000000002,
         "bloom_threshold" : 75,
         "color_model" : "spectral",
+        "color_revision" : 100,
         "coupler_amount" : 8,
         "coupler_radius" : 0.10000000000000001,
         "deep_shadow_amount" : 0,
@@ -53713,6 +53787,7 @@
         "halation_base" : 50,
         "halation_radius" : 0.10000000000000001,
         "halation_threshold" : 75,
+        "interimage_amount" : 75,
         "layer_calibration" : 100,
         "layer_response" : 5,
         "monochrome_filter" : "none",
@@ -53727,7 +53802,7 @@
         "reciprocity_amount" : 0,
         "reciprocity_data" : 100,
         "scan_contrast" : 50,
-        "scan_density_correction" : 100,
+        "scan_density_correction" : 35,
         "scan_exposure" : 0,
         "scan_flare" : 0,
         "scan_highlight_warmth" : 0,
@@ -54595,6 +54670,14 @@
         0.065000000000000002
       ],
       "characterFades" : false,
+      "colorRevision" : {
+        "chroma" : 1.25,
+        "ev" : [
+          -0.10000000000000001,
+          0.014999999999999999,
+          0.080000000000000002
+        ]
+      },
       "curve" : [
         -8.4000000000000004,
         5.5999999999999996,
@@ -54606,6 +54689,7 @@
         "bloom_radius" : 0.40000000000000002,
         "bloom_threshold" : 75,
         "color_model" : "spectral",
+        "color_revision" : 100,
         "coupler_amount" : 7,
         "coupler_radius" : 0.10000000000000001,
         "deep_shadow_amount" : 0,
@@ -54639,6 +54723,7 @@
         "halation_base" : 50,
         "halation_radius" : 0.10000000000000001,
         "halation_threshold" : 75,
+        "interimage_amount" : 75,
         "layer_calibration" : 100,
         "layer_response" : 5,
         "monochrome_filter" : "none",
@@ -54653,7 +54738,7 @@
         "reciprocity_amount" : 0,
         "reciprocity_data" : 100,
         "scan_contrast" : 50,
-        "scan_density_correction" : 100,
+        "scan_density_correction" : 35,
         "scan_exposure" : 0,
         "scan_flare" : 0,
         "scan_highlight_warmth" : 0,

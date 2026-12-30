@@ -192,6 +192,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
     public var interimageAmount: Double?
     /// 感光層校正，見 PhotoFilmSensitivityData；nil 與 0 為校正前的色彩，未使用時不寫入配方。
     public var layerCalibration: Double?
+    /// 已發行底片的彩度與偏色修訂，見 PhotoFilmColorRevision；nil 與 0 為修訂前的樣貌，未使用時不寫入配方。
+    public var colorRevision: Double?
     /// 原廠 MTF 曲線的清晰度，見 PhotoFilmSharpness；nil 與 0 為關閉，未使用時不寫入配方。
     public var filmSharpness: Double?
     /// 彩色底片三層獨立、黑白底片隨銀密度增加的顆粒，見 PhotoFilmGrain；nil 與 0 為原本的顆粒，未使用時不寫入配方。
@@ -235,6 +237,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         grainLayering = other.grainLayering
         interimageAmount = other.interimageAmount
         layerCalibration = other.layerCalibration
+        colorRevision = other.colorRevision
         filmSharpness = other.filmSharpness
         filmGrain = other.filmGrain
         pushProcessing = other.pushProcessing
@@ -268,6 +271,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         grainLayering: Double? = nil,
         interimageAmount: Double? = nil,
         layerCalibration: Double? = nil,
+        colorRevision: Double? = nil,
         filmSharpness: Double? = nil,
         filmGrain: Double? = nil,
         pushProcessing: Double? = nil,
@@ -341,6 +345,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         self.grainLayering = grainLayering
         self.interimageAmount = interimageAmount
         self.layerCalibration = layerCalibration
+        self.colorRevision = colorRevision
         self.filmSharpness = filmSharpness
         self.filmGrain = filmGrain
         self.pushProcessing = pushProcessing
@@ -421,6 +426,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             grainLayering: grainLayering.map { bound($0, 0...100, 0) },
             interimageAmount: interimageAmount.map { bound($0, 0...100, 0) },
             layerCalibration: layerCalibration.map { bound($0, 0...100, 0) },
+            colorRevision: colorRevision.map { bound($0, 0...100, 0) },
             filmSharpness: filmSharpness.map { bound($0, 0...100, 0) },
             filmGrain: filmGrain.map { bound($0, 0...100, 0) },
             pushProcessing: pushProcessing.map { bound($0, PhotoFilmPush.range, 0) },
@@ -497,6 +503,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         case grainLayering = "grain_layering"
         case interimageAmount = "interimage_amount"
         case layerCalibration = "layer_calibration"
+        case colorRevision = "color_revision"
         case filmSharpness = "film_sharpness"
         case filmGrain = "film_grain"
         case pushProcessing = "push_processing"
@@ -582,6 +589,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             grainLayering: try values.decodeIfPresent(Double.self, forKey: .grainLayering),
             interimageAmount: try values.decodeIfPresent(Double.self, forKey: .interimageAmount),
             layerCalibration: try values.decodeIfPresent(Double.self, forKey: .layerCalibration),
+            colorRevision: try values.decodeIfPresent(Double.self, forKey: .colorRevision),
             filmSharpness: try values.decodeIfPresent(Double.self, forKey: .filmSharpness),
             filmGrain: try values.decodeIfPresent(Double.self, forKey: .filmGrain),
             pushProcessing: try values.decodeIfPresent(Double.self, forKey: .pushProcessing),

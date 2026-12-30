@@ -996,10 +996,10 @@
     "filmEastman5248" : {
       "guidance" : "The selected film density model already provides the characteristic curve and color response. Strength 75...100. Keep extra contrast, fade, warmth, tint and mapping close to zero unless requested. Preserve explicit user values; never recreate the stock by adding another strong global look.",
       "prompts" : {
-        "english" : "Eastman EXR 100T: 1990s tungsten-balanced motion-picture negative with published layer sensitivities, curve, grain and sharpness; fine grain, crisp edges, accurate hues with full reds and foliage, and highlights that roll off earlier than VISION3. This independently designed, uncalibrated stock density profile is already rendered before your adjustments. Do not recreate its film curve, color cast or monochrome conversion. Grain, development and print/viewing controls are separate from the stock profile; follow the supplied baseline and the user's explicit requests.",
+        "english" : "Eastman EXR 100T: 1990s tungsten-balanced motion-picture negative with published layer sensitivities, curve, grain and sharpness; fine grain, crisp edges, balanced color with slightly warm skin, and highlights that roll off earlier than VISION3. This independently designed, uncalibrated stock density profile is already rendered before your adjustments. Do not recreate its film curve, color cast or monochrome conversion. Grain, development and print/viewing controls are separate from the stock profile; follow the supplied baseline and the user's explicit requests.",
         "japanese" : "Eastman EXR 100T。フィルムの感色性・濃度曲線は既に適用済みです。必要な露出と局所階調だけを補正し、コントラストや色かぶりを重ねすぎないでください。",
         "korean" : "Eastman EXR 100T. 필름 감색성과 농도 곡선은 이미 적용되어 있습니다. 필요한 노출과 국부 톤만 보정하고 대비나 색조를 중복해서 과하게 적용하지 마세요.",
-        "traditionalChinese" : "Eastman EXR 100T：九〇年代電影・乾淨準確。底片模型已套用感色、密度與顯影響應，AI 僅調整必要的曝光及局部影調，避免重複加重反差或偏色。"
+        "traditionalChinese" : "Eastman EXR 100T：九〇年代電影・乾淨均衡。底片模型已套用感色、密度與顯影響應，AI 僅調整必要的曝光及局部影調，避免重複加重反差或偏色。"
       },
       "strength" : [
         75,

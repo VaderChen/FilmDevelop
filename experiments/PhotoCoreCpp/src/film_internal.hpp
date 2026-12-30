@@ -97,6 +97,8 @@ struct Profile {
     std::optional<V> storage_fog;
     // 拍攝光線與底片設定相差 −131 與 +131 mired 時，三層曝光的變化（級）；不適用的片種沒有。見 PhotoFilmTakingLight.swift。
     std::optional<std::array<V, 2>> taking_light;
+    // 修訂後的掃描彩度與三層曝光偏移；沒有修訂的片種為空。見 PhotoFilmColorRevision.swift。
+    std::optional<std::pair<double, V>> revision;
     // 紅外線底片在乳劑捕光之前換算的曝光；見 PhotoFilmInfraredExposure.swift。
     struct Infrared {
         double infrared = 0, metering = 1;

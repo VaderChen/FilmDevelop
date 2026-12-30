@@ -143,7 +143,8 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     const PaperCurve papers = paper_curve(e, p, db, printing, densities.print_gamma);
     const Curve &paper = papers.first;
     const std::string paperProfile = e.text("paper_profile", "reference");
-    const V loss = layer_loss(e, p, film.gain);
+    const V loss = layer_loss(e, p, film.gain), layerShift = layer_ev(e, p);
+    const double chroma = scan_chroma(e, p);
     const double radius = std::max(source.width, source.height) * e.get("coupler_radius", .1, 0, 1) / 100;
     // 曝光只作用於一列暫存，原像素留到混合完成才覆寫。
     auto exposed_row = [&](std::size_t y) {
@@ -213,7 +214,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                            0., film.curve[3]);
         return d;
     };
-    auto film_exposure = [&](const V &h) { return log2(max(h, 1e-7) / .18) * film.gain + p.ev - loss; };
+    auto film_exposure = [&](const V &h) { return log2(max(h, 1e-7) / .18) * film.gain + layerShift - loss; };
     const V interimage = interimage_strength(e, p, film.curve);
     const Mosaic mosaic(e, p, source.width, source.height);
     const bool interacting = interimage.x > 0;
@@ -312,7 +313,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                 if (densities.black > 0)
                     stops = log2(max((exp(stops * .693147180559945) - densities.black) / (1 - densities.black), 1e-12));
                 positive = 1 / (1 + exp(-clamp(-1.516347489 + stops * .693147181, -40, 40)));
-                positive = render_intent(positive, paper, paperTone, p.chroma, p.mono);
+                positive = render_intent(positive, paper, paperTone, chroma, p.mono);
             }
             positive = grade(positive, 1, 0, 0, neutralGrade, p.mono);
         } else {

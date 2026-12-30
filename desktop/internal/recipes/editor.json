@@ -255,6 +255,10 @@
       "filmEffects",
       "layer_calibration"
     ],
+    "colorRevision" : [
+      "filmEffects",
+      "color_revision"
+    ],
     "filmGrain" : [
       "filmEffects",
       "film_grain"
@@ -872,6 +876,12 @@
     },
     "interimageAmount" : {
       "description" : "已顯影的色層抑制相鄰色層，提高色彩分離與邊緣反差；均勻灰階維持不變，0 關閉。",
+      "maximum" : 100,
+      "minimum" : 0,
+      "type" : "number"
+    },
+    "colorRevision" : {
+      "description" : "新選用時採用重新調整過的灰階偏色與掃描彩度：掃描的彩度與同款底片印成相片的結果較一致，中性灰也不再明顯偏黃。0 為修訂前的樣貌，早先儲存的照片維持不變。只有 Portra 160／400／800、Gold 200、SX-70 與 VISION3 四款適用。",
       "maximum" : 100,
       "minimum" : 0,
       "type" : "number"

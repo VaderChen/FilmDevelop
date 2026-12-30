@@ -34,6 +34,7 @@ import simd
             if let grain=PhotoFilmGrain.layers(p.stock) { item["layerGrain"]=v(grain) }
             if let nodes=PhotoFilmReciprocity.nodes(p.stock) { item["reciprocity"]=nodes.map { [$0.seconds,$0.loss.x,$0.loss.y,$0.loss.z,$0.contrast] } }
             if let fog=PhotoFilmExpiry.sensitivity(p.stock) { item["storageFog"]=v(fog) }
+            if let revision=PhotoFilmColorRevision.values(p) { item["colorRevision"]=["chroma":revision.chroma,"ev":v(revision.layerEV)] as [String:Any] }
             if let light=PhotoFilmTakingLight.extremes[p.stock] { item["takingLight"]=[v(light.cool),v(light.warm)] }
             if PhotoFilmInfraredExposure.applies(to:p.stock) {
                 typealias I=PhotoFilmInfraredExposure

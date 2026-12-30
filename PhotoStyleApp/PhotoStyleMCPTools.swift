@@ -32,6 +32,7 @@ enum PhotoStyleMCPTools {
         ranges["couplerRadius"] = 0...1
         ranges["interimageAmount"] = 0...100
         ranges["layerCalibration"] = 0...100
+        ranges["colorRevision"] = 0...100
         ranges["filmSharpness"] = 0...100
         ranges["filmGrain"] = 0...100
         ranges["pushProcessing"] = -1...3
@@ -109,6 +110,7 @@ enum PhotoStyleMCPTools {
             "couplerAmount": "模擬色層間的密度依賴顯影抑制；0 關閉，並非一般彩度。",
             "couplerRadius": "抑制劑影響鄰近區域的近似範圍，以畫面長邊百分比表示；需啟用色層抑制或層間效應。",
             "interimageAmount": "已顯影的色層抑制相鄰色層，提高色彩分離與邊緣反差；均勻灰階維持不變，0 關閉。",
+            "colorRevision": "新選用時採用重新調整過的灰階偏色與掃描彩度：掃描的彩度與同款底片印成相片的結果較一致，中性灰也不再明顯偏黃。0 為修訂前的樣貌，早先儲存的照片維持不變。只有 Portra 160／400／800、Gold 200、SX-70 與 VISION3 四款適用。",
             "layerCalibration": "依 24 色卡的實測反射率修正各感光層的曝光，讓紅色不偏橘、膚色更準；有原廠特性曲線的底片，亮部與暗部的層次也依曲線呈現。中灰不變，0 為校正前的樣貌。",
             "filmWidthMM": "以毫米指定曝光片幅長邊；同樣輸出尺寸下，片幅越大，顆粒及光學散射尺度越小。",
             "grainDistribution": "增加大小晶體的分布寬度，並校正平均覆蓋面積；需啟用顆粒。",

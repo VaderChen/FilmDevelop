@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/VaderChen/FilmDevelop/internal/contract"
@@ -187,6 +188,25 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		}
 		delete(effects, "layer_calibration")
 		delete(projected, "layerCalibration")
+		// 修訂過彩度與灰階偏色的片種預設採用修訂後的樣貌，其他片種不寫入這個欄位。
+		revisedFilms := map[string]bool{"filmPortra160": true, "filmPortra400": true, "filmPortra800": true, "filmGold200": true, "filmPolaroidSX70": true, "filmVision50D": true, "filmVision250D": true, "filmVision200T": true, "filmVision500T": true}
+		var revision any
+		if revisedFilms[id] {
+			revision = float64(100)
+		}
+		if (style["supportsColorRevision"] == true) != revisedFilms[id] || effects["color_revision"] != revision || projected["colorRevision"] != revision {
+			t.Errorf("%s 的色彩修訂為 %v，應為 %v", id, effects["color_revision"], revision)
+		}
+		delete(style, "supportsColorRevision")
+		delete(effects, "color_revision")
+		delete(projected, "colorRevision")
+		// VISION3 的層間效應已抵銷染料互染，掃描只做部分分色。
+		if strings.HasPrefix(id, "filmVision") {
+			if effects["scan_density_correction"] != float64(35) || projected["scanDensityCorrection"] != float64(35) {
+				t.Errorf("%s 的掃描分色校正為 %v，應為 35", id, effects["scan_density_correction"])
+			}
+			effects["scan_density_correction"], projected["scanDensityCorrection"] = float64(100), float64(100)
+		}
 		var reciprocity any
 		if family != "" && family != "camera" {
 			reciprocity = float64(100)
@@ -196,10 +216,12 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		}
 		delete(effects, "reciprocity_data")
 		delete(projected, "reciprocityData")
-		// 移植前的片種只有 Provia 與 Velvia 50 預設帶層間效應。
+		// 移植前的片種只有 Provia、Velvia 50 與 VISION3 預設帶層間效應。
 		var coupling any
 		if id == "filmProvia100F" || id == "filmVelvia50" {
 			coupling = float64(25)
+		} else if strings.HasPrefix(id, "filmVision") {
+			coupling = float64(75)
 		}
 		if effects["interimage_amount"] != coupling || projected["interimageAmount"] != coupling {
 			t.Errorf("%s 的層間效應為 %v，應為 %v", id, effects["interimage_amount"], coupling)

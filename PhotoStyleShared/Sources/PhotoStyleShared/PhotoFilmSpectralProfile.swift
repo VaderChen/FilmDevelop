@@ -313,9 +313,9 @@ struct PhotoFilmSpectralProfile: Sendable {
             // 設計值：原廠說明「膚色溫暖、飽和度較高、黑色扎實」，沒有公布可換算的數字。
             layerEV = .init(0.05, 0.01, -0.04)
         case .filmEastman5247:
-            toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 0.97; scannerChroma = 1.00
+            toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 0.97; scannerChroma = 1.12
         case .filmEastman5248:
-            toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 0.96; scannerChroma = 1.00
+            toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 0.96; scannerChroma = 1.04
         case .filmUltra100:
             toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 1.04; scannerChroma = 1.36
         // 兩款反轉片直接採用原廠曲線：Kodak H-1-5239 三層平均；Agfa F-PF-D4 的標準沖洗。
@@ -656,7 +656,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         var baseline = effects
         baseline.clearPrintExposure()
         baseline.printContrast = 50
-        let rgb = calibrated(effects.layerCalibration ?? 0).pushed(effects.pushProcessing ?? 0).printed(on: effects).timed(effects).referenceBaselineRGB(exposed, effects: baseline, strength: strength, neighboringExposure: neighboringExposure, neighboringRelease: neighboringRelease)
+        let rgb = calibrated(effects.layerCalibration ?? 0).pushed(effects.pushProcessing ?? 0).printed(on: effects).timed(effects).revised(effects.colorRevision ?? 0).referenceBaselineRGB(exposed, effects: baseline, strength: strength, neighboringExposure: neighboringExposure, neighboringRelease: neighboringRelease)
         let contrast = pow(2, (effects.printContrast - 50) / 50)
         let contrasted = SIMD3<Double>((0..<3).map { 0.18 * pow(max(rgb[$0], 0) / 0.18, contrast) })
         // 單像素參考涵蓋紙白；紙基散射與乳劑 PSF 需用影像測試驗證。

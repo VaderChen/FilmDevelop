@@ -74,6 +74,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     public var supportsExpiry: Bool { PhotoFilmExpiry.applies(to: self) }
     /// 感光層校正：紅外線意象片的感色是刻意設計的，沒有可校正的資料；藍曬與蛋白相紙的三層是同一張負片，沒有層間差異。
     public var supportsLayerCalibration: Bool { self != .filmInfrared400 && !isContactPrint }
+    /// 有修訂過的彩度與灰階偏色；其餘片種沒有新舊之分。
+    public var supportsColorRevision: Bool { PhotoFilmColorRevision.applies(to: self) }
     /// 成品顏色直接隨沖洗溫度改變，不需要另外開啟顯影效果。
     public var respondsToTemperature: Bool { PhotoFilmTemperature.response(self, celsius: 20) != nil }
     /// 黑白幻燈片、藍曬與蛋白相紙沿用原本的顆粒分配，「底片顆粒特性」不起作用；Autochrome 由它控制澱粉粒的色斑。
@@ -138,7 +140,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmVerita200D: effects.interimageAmount = 45
         // 設計值：以量測的 VISION2、VISION3 印在 2383 上的彩度比對，柯達電影負片的層間效應約需 75；5247 早了一個世代，取 60。
         case .filmEastman5247: effects.interimageAmount = 60
-        case .filmEastman5248: effects.interimageAmount = 75
+        case .filmEastman5248, .filmVision50D, .filmVision250D, .filmVision200T, .filmVision500T: effects.interimageAmount = 75
         case .filmUltra100: effects.interimageAmount = 50
         case .filmVista200: effects.interimageAmount = 40
         // 9×12 公分玻璃版與 6×9 公分片幅；單一乳劑沒有層間效應。
@@ -174,12 +176,19 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         effects.layerResponse = material.layers
         effects.couplerAmount = material.coupler
         if supportsLayerCalibration { effects.layerCalibration = 100 }
+        if supportsColorRevision { effects.colorRevision = 100 }
         // 互易律失效預設關閉；提高後直接採用這款底片的補償表。
         effects.reciprocityData = 100
         // 這是新增選用時的藝術預設；舊配方解碼不補套片種預設。
         // 保留銀 0 表示不額外疊加，Bleach Bypass 自帶的印片銀密度仍保留。
         // 紙材 reference 保留 SX-70 的低密度；拍攝／沖洗條件沿用中性基準。
         effects.scannerProfile = .neutral
+        // 柯達電影負片的層間效應是為了抵銷染料互染而設計；掃描時完全分色再加上層間效應會重複校正，綠葉變成螢光綠。
+        // 與量測的「負片印在 2383 上」比較，六款都以 25～50 最接近。
+        switch self {
+        case .filmVision50D, .filmVision250D, .filmVision200T, .filmVision500T, .filmEastman5247, .filmEastman5248: effects.scanDensityCorrection = 35
+        default: break
+        }
         effects.developerChemistry = developerDefaults
         // 完整的原廠曲線已含沖洗反差，不再另外加重。
         if hasMeasuredCurve { effects.developerChemistry.contrast = 1 }
@@ -288,7 +297,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmEktachrome7239: return "依原廠資料重建的電視新聞用反轉片；三層感光重疊較多，色彩樸素而略帶舊時代氣息，亮部收得緩、顆粒明顯。"
         case .filmEktachrome64T: return "依原廠資料重建的攝影棚燈光幻燈片；反差柔和、亮部過渡慢，紅綠藍分得清楚，長時間曝光也很穩定。以白平衡正確的照片為準；把「拍攝光線」調成負值，就是在日光下不加濾鏡的偏藍效果。"
         case .filmEastman5247: return "依原廠資料重建的鎢光電影負片，1970 到 80 年代電影的主力；橙黃偏金、藍天略帶紫、青色轉藍，綠葉濃，反差紮實。"
-        case .filmEastman5248: return "依原廠資料重建的 1990 年代鎢光電影負片 5248；顆粒細、邊緣銳利，各色色相準確、紅色與綠葉飽滿，亮部比 VISION3 早收。"
+        case .filmEastman5248: return "依原廠資料重建的 1990 年代鎢光電影負片 5248；顆粒細、邊緣銳利，各色均衡、膚色偏暖，亮部比 VISION3 早收。"
         case .filmUltra100: return "依原廠資料重建的高彩度日用負片；三層感光分得很開，紅與綠鮮豔飽滿，中頻清晰度高、顆粒極細。"
         case .filmScala200: return "依原廠資料重建的黑白幻燈片；直接沖成正片，黑色深、反差強，紅色偏暗，銀粒在暗部較明顯。"
         case .filmVista200: return "依原廠資料重建的 Agfa 日用負片；反差扎實，紅色偏暖、綠色濃，帶有明亮假日快照的感覺。"
@@ -344,7 +353,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmEktachrome7239: method = "television-news reversal film with published layer sensitivities and curve; broad overlapping layers give plain, slightly dated color, gradual highlights and visible grain"
         case .filmEktachrome64T: method = "tungsten-balanced studio slide film rebuilt from published layer sensitivities, curve, sharpness and dye spectra; gentle contrast, gradual highlights, clean well separated color and fine grain"
         case .filmEastman5247: method = "1970s and 80s tungsten-balanced motion-picture negative with published layer sensitivities, curve and sharpness; golden oranges and yellows, blue skies leaning slightly violet, cyans shifted toward blue, dense foliage and firm contrast"
-        case .filmEastman5248: method = "1990s tungsten-balanced motion-picture negative with published layer sensitivities, curve, grain and sharpness; fine grain, crisp edges, accurate hues with full reds and foliage, and highlights that roll off earlier than VISION3"
+        case .filmEastman5248: method = "1990s tungsten-balanced motion-picture negative with published layer sensitivities, curve, grain and sharpness; fine grain, crisp edges, balanced color with slightly warm skin, and highlights that roll off earlier than VISION3"
         case .filmUltra100: method = "very saturated consumer negative with published layer sensitivities and curve; well separated layers, bold reds and greens, crisp mid-frequency detail and very fine grain"
         case .filmScala200: method = "black-and-white slide film with published sensitivity and curve; processed directly to a positive, deep blacks, strong contrast, darker reds and grain that shows most in the shadows"
         case .filmVista200: method = "everyday consumer negative with published layer sensitivities and curve; firm contrast, warm reds, dense greens and a bright holiday-snapshot look"
@@ -436,7 +445,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmEktachrome7239: return .init("Ektachrome VNF 7239", "電視新聞・樸素舊色", ["C2A27C", "7F8468", "4F7390"], 18, 1.15, 18)
         case .filmEktachrome64T: return .init("Ektachrome 64T", "燈光幻燈・柔階分色清楚", ["C9A184", "6C9A8C", "3C6EA6"], 17, 0.8, 10)
         case .filmEastman5247: return .init("Eastman 5247", "七〇年代電影・金橙濃郁", ["C98A55", "8A8350", "46697A"], 25, 0.9, 12)
-        case .filmEastman5248: return .init("Eastman EXR 100T", "九〇年代電影・乾淨準確", ["CDA27E", "6E8A74", "3E668C"], 25, 0.75, 10)
+        case .filmEastman5248: return .init("Eastman EXR 100T", "九〇年代電影・乾淨均衡", ["CDA27E", "6E8A74", "3E668C"], 25, 0.75, 10)
         case .filmUltra100: return .init("Agfa Ultra 100", "極豔負片・飽滿紅綠", ["D23B34", "3F9A4B", "2F62A8"], 20, 0.65, 8)
         case .filmScala200: return .init("Agfa Scala 200x", "黑白幻燈・深黑強反差", ["EDEBE6", "7F7D79", "141416"], 12, 0.9, 14)
         case .filmVista200: return .init("Agfa Vista 200", "假日負片・暖紅濃綠", ["CF6A3C", "6A8E4C", "3D6C95"], 18, 0.9, 12)

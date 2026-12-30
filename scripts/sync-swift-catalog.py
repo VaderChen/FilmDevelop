@@ -34,6 +34,7 @@ import PhotoStyleShared
     "supportsExpiry":style.filmStock?.supportsExpiry ?? false,
     "supportsTransparencyPrint":style.filmStock?.isTransparency ?? false,
     "supportsLayerCalibration":style.filmStock?.supportsLayerCalibration ?? false,
+    "supportsColorRevision":style.filmStock?.supportsColorRevision ?? false,
     "respondsToTemperature":style.filmStock?.respondsToTemperature ?? false,
     "filmAlgorithm":style.libraryAlgorithm,
     "adjustment":try JSONSerialization.jsonObject(with:JSONEncoder().encode(adjustment)),
@@ -70,7 +71,7 @@ for raw in reference:
     if not style['isHiddenFromCatalog']:
         del style['isHiddenFromCatalog']
     for flag in ('isReversal', 'supportsPushProcessing', 'supportsFilmSharpness', 'supportsReciprocityData', 'supportsTakingLight', 'supportsFilmGrain', 'supportsDyeFading', 'supportsExpiry', 'supportsTransparencyPrint',
-                 'supportsLayerCalibration', 'respondsToTemperature'):
+                 'supportsLayerCalibration', 'supportsColorRevision', 'respondsToTemperature'):
         if not style[flag]:
             del style[flag]
     styles.append(style)

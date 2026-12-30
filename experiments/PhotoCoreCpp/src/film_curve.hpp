@@ -65,6 +65,16 @@ inline Heat heat(const Effects &e, const Profile &p) {
     };
     return {part(1), part(4)};
 }
+// 色彩修訂：在原本與修訂後的掃描彩度、三層曝光之間內插，0 時完全不變；與 PhotoFilmColorRevision.swift 同步。
+inline double color_revision(const Effects &e, const Profile &p) { return p.revision ? std::min(1., e.get("color_revision") / 100) : 0; }
+inline double scan_chroma(const Effects &e, const Profile &p) {
+    const double mix = color_revision(e, p);
+    return mix > 0 ? p.chroma + (p.revision->first - p.chroma) * mix : p.chroma;
+}
+inline V layer_ev(const Effects &e, const Profile &p) {
+    const double mix = color_revision(e, p);
+    return mix > 0 ? p.ev + (p.revision->second - p.ev) * mix : p.ev;
+}
 // 拍攝光線與底片設定不符時，三層曝光的變化（級）；與 PhotoFilmTakingLight.swift 同步。
 inline V taking_light(const Effects &e, const Profile &p) {
     const double x = p.taking_light ? e.get("taking_light", 0, -100, 100) / 100 : 0;

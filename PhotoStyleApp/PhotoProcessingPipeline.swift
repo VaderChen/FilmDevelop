@@ -33,7 +33,7 @@ final class PhotoProcessingPipeline {
         // 只在底片成像之後讀取的欄位。乳劑、顯影或曝光若開始使用其中任何一項，須先移出此清單。
         static let filmLookFields: Set<String> = ["skinWhitening", "skinSmoothing", "skinWarmth", "sourceToneZones",
             "shadowIntensity", "midtoneIntensity", "highlightIntensity", "shadowWarmth", "midtoneWarmth", "highlightWarmth"]
-        static let filmLookEffects: Set<String> = ["layer_response", "coupler_amount", "coupler_radius", "interimage_amount", "layer_calibration",
+        static let filmLookEffects: Set<String> = ["layer_response", "coupler_amount", "coupler_radius", "interimage_amount", "layer_calibration", "color_revision",
             "monochrome_filter", "monochrome_filter_strength", "print_contrast", "print_illuminant", "view_illuminant",
             "scanner_source", "scanner_profile", "scanner_illuminant", "scan_exposure", "scan_contrast", "scan_saturation",
             "scan_density_correction", "scan_flare", "scan_midtone_warmth", "scan_highlight_warmth",

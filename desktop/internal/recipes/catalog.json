@@ -1344,7 +1344,8 @@
           "layer_calibration": 100,
           "film_sharpness": 100,
           "film_grain": 100,
-          "reciprocity_data": 100
+          "reciprocity_data": 100,
+          "color_revision": 100
         },
         "hdrAmount": 0,
         "schemaVersion": 12,
@@ -1395,7 +1396,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsColorRevision": true
     },
     {
       "mergedInto": "",
@@ -1473,7 +1475,8 @@
           "layer_calibration": 100,
           "film_sharpness": 100,
           "film_grain": 100,
-          "reciprocity_data": 100
+          "reciprocity_data": 100,
+          "color_revision": 100
         },
         "hdrAmount": 0,
         "highlightIntensity": 0,
@@ -1524,7 +1527,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsColorRevision": true
     },
     {
       "mergedInto": "filmPortra400",
@@ -1601,7 +1605,8 @@
           "layer_calibration": 100,
           "film_sharpness": 100,
           "film_grain": 100,
-          "reciprocity_data": 100
+          "reciprocity_data": 100,
+          "color_revision": 100
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -1653,7 +1658,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsColorRevision": true
     },
     {
       "mergedInto": "",
@@ -1832,7 +1838,7 @@
           "layer_response": 4,
           "grain_distribution": 10,
           "deep_shadow_amount": 0,
-          "scan_density_correction": 100,
+          "scan_density_correction": 35,
           "development_amount": 16,
           "paper_scatter": 0,
           "halation_amount": 0,
@@ -1860,7 +1866,9 @@
           "layer_calibration": 100,
           "film_sharpness": 100,
           "film_grain": 100,
-          "reciprocity_data": 100
+          "reciprocity_data": 100,
+          "color_revision": 100,
+          "interimage_amount": 75
         },
         "hdrAmount": 0,
         "shadowIntensity": 0,
@@ -1911,7 +1919,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsColorRevision": true
     },
     {
       "mergedInto": "filmVision50D",
@@ -1961,7 +1970,7 @@
           "layer_response": 5,
           "grain_distribution": 20,
           "deep_shadow_amount": 0,
-          "scan_density_correction": 100,
+          "scan_density_correction": 35,
           "development_amount": 16,
           "paper_scatter": 0,
           "halation_amount": 0,
@@ -1989,7 +1998,9 @@
           "layer_calibration": 100,
           "film_sharpness": 100,
           "film_grain": 100,
-          "reciprocity_data": 100
+          "reciprocity_data": 100,
+          "color_revision": 100,
+          "interimage_amount": 75
         },
         "hdrAmount": 0,
         "schemaVersion": 12,
@@ -2040,7 +2051,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsColorRevision": true
     },
     {
       "mergedInto": "filmVision500T",
@@ -2089,7 +2101,7 @@
           "layer_response": 4,
           "grain_distribution": 18,
           "deep_shadow_amount": 0,
-          "scan_density_correction": 100,
+          "scan_density_correction": 35,
           "development_amount": 16,
           "paper_scatter": 0,
           "halation_amount": 0,
@@ -2117,7 +2129,9 @@
           "layer_calibration": 100,
           "film_sharpness": 100,
           "film_grain": 100,
-          "reciprocity_data": 100
+          "reciprocity_data": 100,
+          "color_revision": 100,
+          "interimage_amount": 75
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -2169,7 +2183,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsColorRevision": true
     },
     {
       "mergedInto": "",
@@ -2218,7 +2233,7 @@
           "layer_response": 5,
           "grain_distribution": 30,
           "deep_shadow_amount": 0,
-          "scan_density_correction": 100,
+          "scan_density_correction": 35,
           "development_amount": 16,
           "paper_scatter": 0,
           "halation_amount": 0,
@@ -2246,7 +2261,9 @@
           "layer_calibration": 100,
           "film_sharpness": 100,
           "film_grain": 100,
-          "reciprocity_data": 100
+          "reciprocity_data": 100,
+          "color_revision": 100,
+          "interimage_amount": 75
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -2298,7 +2315,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsColorRevision": true
     },
     {
       "mergedInto": "",
@@ -3659,7 +3677,8 @@
           "layer_calibration": 100,
           "film_sharpness": 100,
           "film_grain": 100,
-          "reciprocity_data": 100
+          "reciprocity_data": 100,
+          "color_revision": 100
         },
         "whiteBalanceWarmth": 0,
         "hdrAmount": 0,
@@ -3711,7 +3730,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsColorRevision": true
     },
     {
       "mergedInto": "",
@@ -3917,7 +3937,8 @@
           "film_width_mm": 36,
           "layer_calibration": 100,
           "film_grain": 100,
-          "reciprocity_data": 100
+          "reciprocity_data": 100,
+          "color_revision": 100
         },
         "hdrAmount": 0,
         "highlightIntensity": 0,
@@ -3964,7 +3985,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsLayerCalibration": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsColorRevision": true
     },
     {
       "mergedInto": "",
@@ -9350,7 +9372,7 @@
           "reciprocity_amount": 0,
           "reciprocity_data": 100,
           "scan_contrast": 50,
-          "scan_density_correction": 100,
+          "scan_density_correction": 35,
           "scan_exposure": 0,
           "scan_flare": 0,
           "scan_highlight_warmth": 0,
@@ -9480,7 +9502,7 @@
           "reciprocity_amount": 0,
           "reciprocity_data": 100,
           "scan_contrast": 50,
-          "scan_density_correction": 100,
+          "scan_density_correction": 35,
           "scan_exposure": 0,
           "scan_flare": 0,
           "scan_highlight_warmth": 0,
@@ -9520,7 +9542,7 @@
         "whiteBalanceTint": 0,
         "whiteBalanceWarmth": 0
       },
-      "filmAlgorithm": "依原廠資料重建的 1990 年代鎢光電影負片 5248；顆粒細、邊緣銳利，各色色相準確、紅色與綠葉飽滿，亮部比 VISION3 早收。",
+      "filmAlgorithm": "依原廠資料重建的 1990 年代鎢光電影負片 5248；顆粒細、邊緣銳利，各色均衡、膚色偏暖，亮部比 VISION3 早收。",
       "filmFamily": "cinema",
       "filmFamilyTitle": "電影負片",
       "id": "filmEastman5248",
@@ -9528,7 +9550,7 @@
       "isMonochrome": false,
       "isOriginal": false,
       "mergedInto": "",
-      "subtitle": "九〇年代電影・乾淨準確",
+      "subtitle": "九〇年代電影・乾淨均衡",
       "supportsDyeFading": true,
       "supportsExpiry": true,
       "supportsFilmGrain": true,

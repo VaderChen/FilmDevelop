@@ -263,7 +263,7 @@ int main(int argc,char **argv){try{
   }
   if(!profile.transparency)continue;
   // 三層偏移歸零後，灰階必須是中性；自我遮色在灰階上不作用。
-  auto even=profile;even.ev=film_cpu::V();even.gain=film_cpu::V(1);even.layer_curves.clear();
+  auto even=profile;even.ev=film_cpu::V();even.gain=film_cpu::V(1);even.layer_curves.clear();even.revision.reset();
   Json effects=profile.defaults;effects["scanner_profile"]="off";effects["layer_calibration"]=0;effects["print_contrast"]=50;
   const Image slide=film_cpu::spectral(grays,film_cpu::Effects{effects},1,even,data);effects["paper_profile"]="ilfochrome";
   const Image print=film_cpu::spectral(grays,film_cpu::Effects{effects},1,even,data);
@@ -286,7 +286,7 @@ int main(int argc,char **argv){try{
   }
   if(profile.reversal)continue;
   // 三層偏移歸零後只剩拷貝片自己的差異。
-  auto even=profile;even.ev=film_cpu::V();even.gain=film_cpu::V(1);even.layer_curves.clear();
+  auto even=profile;even.ev=film_cpu::V();even.gain=film_cpu::V(1);even.layer_curves.clear();even.revision.reset();
   Json effects=profile.defaults;effects["scanner_profile"]="off";effects["interimage_amount"]=0;effects["coupler_amount"]=0;effects["layer_response"]=0;effects["print_contrast"]=50;
   const bool balanced=std::string(stock)!="filmRedscale";
   for(const char *paper:{"cinema","cinemaPremier","cinemaEterna"}) {
@@ -372,6 +372,27 @@ int main(int argc,char **argv){try{
    // SX-70 的彩度設定最低，偏色也最小。
    require(light>0?change>1.2:change<(light<-50?.8:.95),(std::string("拍攝光線的偏色方向不符：")+stock).c_str());
   }
+ }
+ // 色彩修訂：CPU 與 GPU 一致；0 與沒有修訂的片種完全不變，Gold 200 的中灰不再那麼黃，Portra 160 的掃描彩度提高。
+ for(const char *stock:{"filmPortra160","filmPortra800","filmGold200","filmPolaroidSX70","filmVision500T","filmEktar100"}) {
+  const auto &profile=data.profiles.at(stock);
+  auto colors=grays;colors.pixels[4]={.40f,.12f,.06f,1};colors.pixels[5]={.10f,.20f,.45f,1};
+  const auto render=[&](double revision,double interimage,bool device) {
+   auto request=operation("spectral",Json::object());request["stock"]=stock;request["monochrome"]=false;request["effects"]={{"scanner_profile","reference"},{"layer_calibration",100}};
+   if(interimage>0)request["effects"]["interimage_amount"]=interimage;
+   if(revision>=0)request["effects"]["color_revision"]=revision;
+   return device?compute(colors,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{}):film_cpu::spectral(colors,film_cpu::Effects{request["effects"]},1,profile,data);
+  };
+  const auto same=[](const Image &a,const Image &b){for(size_t k=0;k<a.pixels.size();++k)if(a.pixels[k].r!=b.pixels[k].r||a.pixels[k].g!=b.pixels[k].g||a.pixels[k].b!=b.pixels[k].b)return false;return true;};
+  const auto plain=render(-1,0,false),revised=render(100,0,false);
+  require(same(plain,render(0,0,false)),"色彩修訂 0 改變了影像");
+  require(same(plain,revised)==!profile.revision.has_value(),(std::string("色彩修訂的適用範圍不符：")+stock).c_str());
+  for(double interimage:{0.,75.})for(double revision:{40.,100.}) {
+   const auto cpu=render(revision,interimage,false),gpu=render(revision,interimage,true);
+   for(size_t k=0;k<colors.pixels.size();++k)for(int c=0;c<3;++c)require(std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(gpu.pixels[k])[c])<=2e-4*std::max(1.,film_cpu::rgb(cpu.pixels[k])[c]),"色彩修訂 CPU／GPU 不一致");
+  }
+  if(std::string(stock)=="filmGold200")require(revised.pixels[9].r/revised.pixels[9].b<.97*plain.pixels[9].r/plain.pixels[9].b,"Gold 200 的中灰仍偏黃");
+  if(std::string(stock)=="filmPortra160")require(revised.pixels[4].r/revised.pixels[4].b>1.1*plain.pixels[4].r/plain.pixels[4].b,"Portra 160 的掃描彩度沒有提高");
  }
  // 底片顆粒特性：CPU 與 GPU 一致；彩色片三層獨立但亮度顆粒與平均不變，黑白片的顆粒移向亮部，數位風格不變。
  for(const char *stock:{"filmVision500T","filmEktachrome100","filmTriX400","original"}) {
