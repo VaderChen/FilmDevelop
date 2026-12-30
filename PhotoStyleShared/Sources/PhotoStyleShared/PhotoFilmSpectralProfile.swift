@@ -168,7 +168,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmPro400H, .filmSuperia400, .filmPhoenix200, .filmTriX400, .filmAcros100,
              .filmReala100, .filmDoubleX, .filmTMax400, .filmVelvia100, .filmEternaVivid160,
              .filmSuperia1600, .filmTMax100, .filmVerita200D, .filmUltra100, .filmScala200,
-             .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmAgfacolor:
+             .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmAgfacolor, .filmHighSpeedInfrared:
             break
         case .filmEktachrome7239: dyeWidth = 1.06
         // 只在不使用原廠感光資料時採用；平時的染料見 PhotoFilmDyeData。
@@ -300,6 +300,10 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmTechnicalPan:
             toe = -7.3; shoulder = 4.8; bend = 1.15; printSlope = 1.20
             monoWeights = .init(0.38, 0.28, 0.34)
+        // 負片斜率 0.85，比一般黑白片高約三分之一；印相反差取 HP5 與 Tri-X 的高端。
+        case .filmHighSpeedInfrared:
+            toe = -6.4; shoulder = 4.7; bend = 1.1; printSlope = 1.30
+            monoWeights = .init(0.21, 0.07, 0.72)
         // 印相反差依負片斜率換算：0.44 × gamma ÷ 每級密度，與 VISION3 的平均一致。
         case .filmVerita200D:
             toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 0.95; scannerChroma = 1.24
@@ -400,6 +404,8 @@ struct PhotoFilmSpectralProfile: Sendable {
         // Double-X 為 D-96 6.5 分鐘（gamma 0.66），T-MAX 400 為 D-76 8 分鐘；由曲線推得的感度為 ISO 254 與 350。
         // T-MAX 100 為 D-76 6.5 分鐘，由 6 與 7.5 分鐘兩條曲線內插；推得 ISO 91。
         case .filmTMax100: measuredCurve = .init(-4.43, 5.30, 2.31, 2.31)
+        // Kodak F-13 的 D-76 曲線（20°C，CI 約 0.63）；擬合誤差為密度 0.005，中灰斜率 0.85。
+        case .filmHighSpeedInfrared: measuredCurve = .init(-2.84, 2.93, 0.92, 1.70)
         // Technidol 9 分鐘；曲線推得 ISO 26 與斜率 0.655，原廠標示 EI 25 與 0.65。
         case .filmTechnicalPan: measuredCurve = .init(-4.42, 3.32, 2.26, 1.91)
         case .filmDoubleX: measuredCurve = .init(-4.41, 6.58, 2.49, 2.70)

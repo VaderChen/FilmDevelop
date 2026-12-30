@@ -93,6 +93,15 @@ struct Profile {
     std::optional<V> fading;
     // 1 rad 的霧化曝光，以中灰曝光為 1；不適用的片種沒有。見 PhotoFilmExpiry.swift。
     std::optional<V> storage_fog;
+    // 紅外線底片在乳劑捕光之前換算的曝光；見 PhotoFilmInfraredExposure.swift。
+    struct Infrared {
+        double infrared = 0, metering = 1;
+        // 天空指數、暖色增益、葉片增益與上限、綠藍與綠紅比例的範圍。
+        std::array<double, 7> estimate{};
+        // 每種濾鏡放行的可見光，以及線性 RGB 的權重。
+        std::map<std::string, std::pair<double, V>> filters;
+    };
+    std::optional<Infrared> infrared;
     // 成品就是拍攝的那張底片，預先曝光後不重新平衡中灰。見 PhotoFilmStock.isViewedDirectly。
     bool viewed_directly = false;
     // 能放進放大機的彩色幻燈片，見 PhotoFilmStock.isTransparency。

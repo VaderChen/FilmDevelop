@@ -1,4 +1,5 @@
 #include "film_expiry.hpp"
+#include "film_infrared.hpp"
 #include "film_optics.hpp"
 #include "tone_field.hpp"
 #include <optional>
@@ -83,6 +84,10 @@ void measured_sharpness(Image &image, const Sharpness &s, double scale, double a
 }
 }
 Image light_scatter(Image source, const Effects &e, double strength, const Profile *profile) {
+    if (const InfraredExposure exposure(e, strength, profile); exposure.active)
+        update_pixels(source, [&](Pixel &p, std::size_t) {
+            p = pixel(mix(rgb(p), V(exposure.light(straight(p)) * p.a), exposure.amount), p.a);
+        });
     const double amount = e.get("emulsion_mtf") / 100 * strength;
     if (amount > 0) {
         double scale = double(std::max(source.width, source.height)) / 3000 * 36 / e.get("film_width_mm", 36, 8, 120);

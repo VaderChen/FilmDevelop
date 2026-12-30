@@ -598,6 +598,13 @@ void main() {
         result.rgb *= pv(0);
     } else if (work.op == 96) {
         result.rgb = px.rgb * pv(0) + pv(3) * px.a;
+    } else if (work.op == 97) {
+        // 紅外線底片的曝光；見 PhotoFilmInfraredExposure.swift。
+        vec3 c = max(straight(px), vec3(0));
+        float base = c.r * pow(min(1, max(c.r, 1e-7) / max(c.b, 1e-7)), p[5]) + p[6] * max(0, c.r - c.g),
+              leaf = p[7] * max(0, c.g - c.b) * smoothstep(0, p[9], (c.g - c.b) / max(1e-7, c.g)) *
+                     smoothstep(p[10], p[11], (c.g - c.r) / max(1e-7, max(c.r, c.g)));
+        result.rgb = mix(px.rgb, vec3((dot(c, pv(0)) + p[3] * (base + max(0, p[8] - base) * leaf / (p[8] + leaf))) * px.a), p[4]);
     } else if (work.op == 16) {
         if (px.a <= 0)
             result = vec4(0);

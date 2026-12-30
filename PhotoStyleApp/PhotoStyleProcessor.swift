@@ -328,6 +328,9 @@ enum PhotoStyleProcessor {
                     try pipeline.process("luminance-exposure") {
                         PhotoFilmEffectsProcessor.applyExposure(to: $0, effects: effects, renderContext: pipeline.context)
                     }
+                    try pipeline.process("infrared-exposure", local: true) {
+                        PhotoFilmInfraredExposure.apply(to: $0, effects: effects, strength: strength, stock: style.filmStock)
+                    }
                     if try !pipeline.process("emulsion-blur", metal: PhotoFilmMetalStage.emulsionBlur(effects: effects, strength: strength)) {
                         try pipeline.process("emulsion-blur") {
                             PhotoFilmMaterialProcessor.emulsion(to: $0, effects: effects, strength: strength)

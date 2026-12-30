@@ -34,6 +34,11 @@ import simd
             if let grain=PhotoFilmGrain.layers(p.stock) { item["layerGrain"]=v(grain) }
             if let nodes=PhotoFilmReciprocity.nodes(p.stock) { item["reciprocity"]=nodes.map { [$0.seconds,$0.loss.x,$0.loss.y,$0.loss.z,$0.contrast] } }
             if let fog=PhotoFilmExpiry.sensitivity(p.stock) { item["storageFog"]=v(fog) }
+            if PhotoFilmInfraredExposure.applies(to:p.stock) {
+                typealias I=PhotoFilmInfraredExposure
+                let filters=Dictionary(uniqueKeysWithValues:PhotoFilmEffects.MonochromeFilter.allCases.map { f in let x=I.visible(f); return (f.rawValue,[x.amount]+v(x.weights)) })
+                item["infraredExposure"]=["infrared":I.infrared,"metering":I.metering,"estimate":[I.skyFalloff,I.warmGain,I.foliageGain,I.foliageLimit,I.foliageBlue,I.foliageRed.0,I.foliageRed.1],"filters":filters] as [String:Any]
+            }
             if p.stock.isViewedDirectly { item["viewedDirectly"]=true }
             if p.stock.isTransparency { item["transparency"]=true; item["enlargingDyes"]=p.enlargingDyes.map(v) }
             if PhotoFilmFading.applies(to: p.stock) { let r=PhotoFilmFading.rates(p); item["fading"]=[r.x,r.y,r.z] }

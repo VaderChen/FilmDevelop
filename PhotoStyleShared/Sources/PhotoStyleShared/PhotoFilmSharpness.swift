@@ -55,6 +55,8 @@ struct PhotoFilmSharpness {
         case .filmTMax400: return .init(0.350, 27.7, (0.526, 1.59, 5.92))
         case .filmDoubleX: return .init(0.283, 60.0, (0.429, 2.68, 8.36))
         case .filmTMax100: return .init(0.161, 41.8, (1.000, 1.74, 3.00))
+        // F-13，D-76 10 分鐘。原廠曲線在低頻只到 75～79%，是光線在片基中散開所致，已由紅暈計算；這裡以低頻為 100% 擬合。
+        case .filmHighSpeedInfrared: return .init(0.080, 60.0, (0.546, 3.53, 10.69))
         // P-255，Technidol 8 分鐘。
         case .filmTechnicalPan: return .init(0.254, 45.8, (0.256, 0.50, 3.00))
         // 以下沒有公布 MTF，取同級底片的數值。ACROS 的解像力（60／200 線）與 T-MAX 100（63／200 線）相當。

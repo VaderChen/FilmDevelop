@@ -17,6 +17,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     case filmVista200, filmAutochrome, filmDufaycolor
     case filmPolaroidSpectra, filmInstax, filmPolaroid669
     case filmTechnicalPan, filmCyanotype, filmAlbumen, filmAgfacolor
+    case filmHighSpeedInfrared
 
     public var title: String { descriptor.title }
     public var subtitle: String { descriptor.subtitle }
@@ -31,7 +32,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
              .filmAstia100F, .filmEktachrome7239: return "reversal"
         case .filmHP5, .filmFP4, .filmOrtho80, .filmSFX200, .filmInfrared400, .filmDelta3200,
              .filmTriX400, .filmAcros100, .filmCollodion, .filmDoubleX, .filmTMax400, .filmTMax100,
-             .filmScala200, .filmTechnicalPan: return "monochrome"
+             .filmScala200, .filmTechnicalPan, .filmHighSpeedInfrared: return "monochrome"
         case .filmBleachBypass, .filmCrossProcess, .filmLomoPurple,
              .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmAutochrome, .filmDufaycolor, .filmCyanotype, .filmAlbumen, .filmAgfacolor: return "creative"
         case .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669: return "instant"
@@ -87,7 +88,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     public var defaultStrength: Double {
         switch self {
         case .filmAerochrome, .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmCollodion,
-             .filmAutochrome, .filmDufaycolor, .filmCyanotype, .filmAlbumen, .filmAgfacolor: return 100
+             .filmAutochrome, .filmDufaycolor, .filmCyanotype, .filmAlbumen, .filmAgfacolor, .filmHighSpeedInfrared: return 100
         default: return 50
         }
     }
@@ -114,6 +115,12 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
             effects.halationBase = 40
             effects.halationAmount = 24; effects.halationRadius = 0.14; effects.halationRing = 30
             effects.interimageAmount = 15
+        case .filmHighSpeedInfrared:
+            // Kodak F-13：日光攝影建議加 25 號紅濾鏡。這款底片沒有抗暈層，MTF 在低頻只剩 75%，
+            // 代表約四分之一的光散到影像之外；以下的強度讓亮部的返照正好占這個比例。
+            effects.monochromeFilter = .red; effects.monochromeFilterStrength = 100
+            effects.halationBase = 0; effects.halationThreshold = 40
+            effects.halationAmount = 26; effects.halationRing = 100
         case .filmPro400H: effects.interimageAmount = 35
         case .filmReala100: effects.interimageAmount = 35
         case .filmSuperia1600: effects.interimageAmount = 40
@@ -233,6 +240,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmDufaycolor: return (16, 10, 0, 0)
         case .filmPolaroidSpectra, .filmInstax, .filmPolaroid669: return (8, 12, 0, 0)
         case .filmTechnicalPan: return (4, 1, 0, 0)
+        case .filmHighSpeedInfrared: return (40, 6, 0, 0)
         case .filmCyanotype: return (4, 10, 0, 0)
         // 影像在光滑的蛋白層裡，不受紙纖維影響。
         case .filmAlbumen: return (4, 2, 0, 0)
@@ -276,6 +284,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmPolaroidSpectra: return "依原廠曲線與實測染料重建的即影即有；反差強、寬容度窄，亮部很快全白，黑色偏淺並微微偏紫，細節柔軟。"
         case .filmInstax: return "依原廠曲線與染料光譜重建的即影即有；色彩乾淨、黑色較深並微微偏紫，亮部很快全白，細節柔軟。"
         case .filmPolaroid669: return "依原廠曲線與實測染料重建的撕拉片；反差柔和，亮部偏奶油黃、暗部偏紫，黑色偏淺，沖洗溫度影響明顯。"
+        case .filmHighSpeedInfrared: return "依原廠資料重建的高感度紅外線黑白片；綠葉明亮發光、藍天沉黑、膚色光滑白皙，亮部帶有沒有抗暈層的光暈與粗顆粒。紅外光由顏色推估，綠色物品會偏亮。"
         case .filmTechnicalPan: return "依原廠資料重建的超微粒黑白片；顆粒幾乎看不見、線條極銳利，紅色與膚色偏亮、藍色偏沉，層次平順。"
         case .filmCyanotype: return "依實測光譜與公布曲線重建的藍曬；黑白底片接觸印相，暗部是飽滿的普魯士藍，中間調偏淺，亮部回到紙白。"
         case .filmAlbumen: return "依存世原作的實測顏色與公布曲線重建的十九世紀蛋白相紙；濕版感藍，藍天偏白、紅色偏暗，亮部奶油黃、暗部紅褐，層次綿長。"
@@ -328,6 +337,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmPolaroidSpectra: method = "integral instant print with published layer sensitivities, curves and sharpness and measured dye spectra; strong contrast with a narrow exposure range, highlights that reach white quickly, shallow blacks with a faint violet tint and soft detail"
         case .filmInstax: method = "integral instant print rebuilt from the published layer sensitivities, curves and dye spectra; clean color, fairly deep blacks with a faint violet tint, highlights that reach white quickly and soft detail"
         case .filmPolaroid669: method = "peel-apart instant print rebuilt from published layer curves and measured dye spectra; gentle contrast, creamy yellow highlights, violet shadows and shallow blacks, strongly affected by processing temperature"
+        case .filmHighSpeedInfrared: method = "Kodak High Speed Infrared black-and-white film shot through a red filter, rebuilt from published sensitivity, curve and sharpness; infrared is estimated from color, giving luminous glowing foliage, near-black blue skies, pale smooth skin, strong halation around highlights and visible grain"
         case .filmTechnicalPan: method = "ultra-fine-grain extended-red panchromatic monochrome with published sensitivity, curve and sharpness; almost no grain, very crisp edges, luminous reds and skin, deeper blues and smooth tones"
         case .filmCyanotype: method = "Prussian-blue contact print rebuilt from published cyanotype curves and measured pigment reflectance; saturated deep blue shadows, light midtones and clean paper-white highlights"
         case .filmAlbumen: method = "nineteenth-century albumen print from a blue-sensitive wet-plate negative, rebuilt from colorimetry of surviving prints and a published characteristic curve; creamy yellow highlights, reddish-brown shadows, pale skies, dark reds and a long, gentle tonal scale"
@@ -416,6 +426,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmPolaroidSpectra: return .init("Polaroid Spectra", "即影即有・強反差窄寬容", ["E7DCC6", "A9604A", "3F6A78"], 6, 0.6, 8)
         case .filmInstax: return .init("Fujifilm Instax", "即影即有・乾淨色彩微紫暗部", ["EFE9DD", "B5654F", "4A6C93"], 6, 0.6, 8)
         case .filmPolaroid669: return .init("Polaroid 669", "撕拉片・奶油亮部紫暗部", ["E9DDBE", "9C6A55", "5A5470"], 6, 0.6, 8)
+        case .filmHighSpeedInfrared: return .init("Kodak HIE", "紅外線底片・發光綠葉黑天空", ["F1F0EA", "A9A8A2", "161617"], 50, 1.3, 26)
         case .filmTechnicalPan: return .init("Technical Pan", "超微粒・紅敏細膩", ["E4E2DD", "95938F", "2C2C2E"], 27, 0.5, 4)
         case .filmCyanotype: return .init("Cyanotype", "藍曬・普魯士藍單色", ["EEF1EF", "6F9DBB", "1F4A73"], 3, 0.5, 6)
         case .filmAlbumen: return .init("Albumen Print", "蛋白相紙・奶油亮部紅褐暗部", ["EFE6BD", "A68F79", "33211F"], 3, 0.5, 6)

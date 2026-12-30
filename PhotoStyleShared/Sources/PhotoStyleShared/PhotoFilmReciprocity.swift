@@ -90,6 +90,8 @@ enum PhotoFilmReciprocity {
         case .filmTechnicalPan:
             return [.init(0.0001, 0, contrast: 0.92), .init(0.001, 0, contrast: 0.95), .init(0.01, 0), .init(0.1, 0),
                     .init(1, 0, contrast: 1.03), .init(10, 0.5, contrast: 1.03), .init(100, 1.5, contrast: 1.03)]
+        // Kodak F-13：1/1,000 秒的曝光時間乘 1.25、100 秒乘 1.6，1/100～10 秒不需補償。
+        case .filmHighSpeedInfrared: return [.init(0.001, 0.32), .init(0.01, 0), .init(10, 0), .init(100, 0.68)]
         // Kodak 5222：一秒以內不需補償；更久沿用同代 Tri-X 每十倍時間 1 級的幅度。
         case .filmDoubleX: return [.init(1, 0), .init(10, 1, contrast: 1.07), .init(100, 2, contrast: 1.14)]
         // 沒有公布數值；Tri-X 400、Agfapan APX 100 與 400 三款傳統黑白片的補償相同。

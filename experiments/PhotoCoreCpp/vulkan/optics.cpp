@@ -1,5 +1,6 @@
 #include "pipeline.hpp"
 #include "film_expiry.hpp"
+#include "film_infrared.hpp"
 #include "film_optics.hpp"
 
 namespace photocore::vk {
@@ -10,6 +11,11 @@ Surface Pipeline::resample(Surface src, std::size_t width, std::size_t height) {
     return out;
 }
 Surface Pipeline::light_scatter(Surface source, const Effects &e, double strength, const Profile *profile) {
+    if (const film_cpu::InfraredExposure exposure(e, strength, profile); exposure.active) {
+        std::vector<float> values{float(exposure.visible.x), float(exposure.visible.y), float(exposure.visible.z), float(exposure.infrared), float(exposure.amount)};
+        for (double value : exposure.estimate) values.push_back(float(value));
+        source = unary(97, std::move(source), values, "infrared-exposure");
+    }
     const double amount = e.get("emulsion_mtf") / 100 * strength;
     if (amount > 0) {
         double scale = double(std::max(source.width, source.height)) / 3000 * 36 / e.get("film_width_mm", 36, 8, 120);

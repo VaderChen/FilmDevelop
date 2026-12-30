@@ -1,6 +1,7 @@
 // 主體、景深及多影像 ABI 的 GPU／CPU 對照：含 HDR、alpha、焦平面與無效輸入。
 #include "PhotoCompute.h"
 #include "render_pipeline.hpp"
+#include "film_infrared.hpp"
 #include "film_curve.hpp"
 #include <fstream>
 #include <cstring>
@@ -270,6 +271,25 @@ int main(int argc,char **argv){try{
   require(std::abs(light(print,9)/.18-1)<.01,"相片的中灰改變");
   require(light(print,0)>std::pow(10,-2.45)&&light(print,0)<.02,"相片的黑位不符");
   for(size_t k=0;k<grays.pixels.size();++k){const auto x=film_cpu::rgb(print.pixels[k]),y=film_cpu::rgb(slide.pixels[k]);const double spread=std::max({x.x,x.y,x.z})/std::min({x.x,x.y,x.z}),before=std::max({y.x,y.y,y.z})/std::max(1e-9,std::min({y.x,y.y,y.z}));require(spread<1.01||spread<before*1.05,"灰階印相後偏色");if(k%grays.width)require(light(print,k)>=light(print,k-1)-1e-9,"相片的階調沒有遞增");}
+ }
+ // 紅外線底片：CPU 與 GPU 一致；中性灰只依原廠建議感度少曝光，紅濾鏡下綠葉變亮、藍天變暗、膚色略亮；其他底片不受影響，強度與濾鏡濃度連續。
+ for(const char *stock:{"filmHighSpeedInfrared","filmInfrared400","filmTriX400","original"}) {
+  const auto found=data.profiles.find(stock);const film_cpu::Profile *profile=found==data.profiles.end()?nullptr:&found->second;const bool mono=profile&&profile->mono;
+  for(const char *filter:{"none","yellow","orange","red","green"})for(double density:{0.,60.,100.})for(double strength:{.35,1.}) {
+   const Json effects={{"monochrome_filter",filter},{"monochrome_filter_strength",density}};auto request=operation("lightScatter",Json::object());request["effects"]=effects;request["stock"]=stock;request["monochrome"]=mono;request["strength"]=strength;
+   for(const Image *source:{&grays,&colorPatches}) {
+    const auto cpu=film_cpu::light_scatter(*source,film_cpu::Effects{effects},strength,profile),gpu=compute(*source,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+    double difference=0;
+    for(size_t k=0;k<cpu.pixels.size();++k)for(int c=0;c<3;++c){const double x=film_cpu::rgb(cpu.pixels[k])[c];require(std::isfinite(x)&&std::abs(x-film_cpu::rgb(gpu.pixels[k])[c])<=2e-5*std::max(1.,x),"紅外曝光 CPU／GPU 不一致");difference=std::max(difference,std::abs(x-(source==&grays&&profile&&profile->infrared?1+(profile->infrared->metering-1)*strength:1)*film_cpu::rgb(source->pixels[k])[c]));}
+    if(source==&grays||!profile||!profile->infrared)require(difference<2e-6*8,"中性灰或其他底片被紅外曝光改變");
+    else require(difference>.01,"紅外曝光沒有作用");
+   }
+  }
+  if(!profile||!profile->infrared)continue;
+  const auto exposure=[&](film_cpu::V color,const char *filter,double strength){return film_cpu::InfraredExposure(film_cpu::Effects{Json{{"monochrome_filter",filter},{"monochrome_filter_strength",100}}},strength,profile).light(color);};
+  const film_cpu::V leaf(.05,.10,.03),sky(.20,.35,.75),skin(.55,.35,.25);
+  require(exposure(leaf,"red",1)>.18,"綠葉沒有變亮");require(exposure(sky,"red",1)<.15,"藍天沒有變暗");
+  require(exposure(sky,"none",1)>2*exposure(sky,"red",1),"沒有濾鏡時藍天應該較亮");require(exposure(skin,"red",1)>.40&&exposure(skin,"red",1)<.54,"膚色的紅外曝光不符");
  }
  // 底片過期：CPU 與 GPU 一致；0 年與不適用的底片相同；暗部抬高、中灰不變（幻燈片為抬高）、亮部幾乎不變。
  for(const char *stock:{"filmPortra400","filmProvia100F","filmTriX400","filmPolaroidSX70","original"}) {

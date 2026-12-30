@@ -249,6 +249,15 @@ Database::Database(const std::string &folder) {
         }
         if (j.contains("storageFog"))
             p.storage_fog = vec(j.at("storageFog"));
+        if (j.contains("infraredExposure")) {
+            const auto &i = j.at("infraredExposure");
+            p.infrared = {i.at("infrared"), i.at("metering"), i.at("estimate").get<std::array<double, 7>>(), {}};
+            for (const auto &filter : i.at("filters").items()) {
+                const auto f = filter.value().get<std::array<double, 4>>();
+                p.infrared->filters[filter.key()] = {f[0], V(f[1], f[2], f[3])};
+            }
+            if (!(p.infrared->infrared > 0) || !(p.infrared->metering > 0) || !p.infrared->filters.count("none")) throw std::runtime_error("紅外感光資料不合法");
+        }
         p.viewed_directly = j.value("viewedDirectly", false);
         p.transparency = j.value("transparency", false);
         if (p.transparency)
