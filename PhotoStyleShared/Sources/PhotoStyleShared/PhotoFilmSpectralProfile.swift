@@ -682,10 +682,11 @@ struct PhotoFilmSpectralProfile: Sendable {
             return PhotoFilmScanner.reference(reversal ? .init(repeating:maxDensity) - d : d, profile:self, effects:effects)
         }
         let contrast = pow(2, (effects.printContrast - 50) / 50)
+        let fading = PhotoFilmFading.change(self, effects: effects, light: Self.wavelengths.map { _ in 1 })
         if reversal {
             let anchor = -log10(0.18)
             d = SIMD3<Double>((0..<3).map { max(0, anchor + (maxDensity - d[$0] - anchor) * contrast) })
-            d += extraSilver * simd_dot(d, weights)
+            d = d * fading.remaining + extraSilver * simd_dot(d, weights)
         } else {
             var printH = SIMD3<Double>.zero
             for i in Self.wavelengths.indices {
@@ -702,7 +703,7 @@ struct PhotoFilmSpectralProfile: Sendable {
                 if tail.z > 0 { d[c] += tail.z * (paper.y / (1 + exp(-(ev * tail.x * contrast + tail.y))) - d[c]) }
             }
             let silver = retainedSilver * simd_dot(d, .init(0.2126, 0.7152, 0.0722))
-            d += silver
+            d = d * fading.remaining + silver + fading.shift
         }
         if monochrome { return .init(repeating: pow(10, -d.x)) }
         let dyes = reversal ? negativeDyes : printDyes

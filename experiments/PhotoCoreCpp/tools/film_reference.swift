@@ -33,6 +33,7 @@ import simd
             }
             if let grain=PhotoFilmGrain.layers(p.stock) { item["layerGrain"]=v(grain) }
             if let nodes=PhotoFilmReciprocity.nodes(p.stock) { item["reciprocity"]=nodes.map { [$0.seconds,$0.loss.x,$0.loss.y,$0.loss.z,$0.contrast] } }
+            if PhotoFilmFading.applies(to: p.stock) { let r=PhotoFilmFading.rates(p); item["fading"]=[r.x,r.y,r.z] }
             if let nodes=PhotoFilmTemperature.nodes(p.stock) { item["temperature"]=nodes.map { [$0.celsius,$0.loss.x,$0.loss.y,$0.loss.z,$0.gain.x,$0.gain.y,$0.gain.z] } }
             if let push=PhotoFilmPush.table(p.stock) { item["push"]=push.map { [$0.x,$0.y,$0.z,$0.w] } }
             if !p.reversal && !p.monochrome {

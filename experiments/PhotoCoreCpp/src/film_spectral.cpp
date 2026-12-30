@@ -1,3 +1,4 @@
+#include "film_fading.hpp"
 #include "film_interimage.hpp"
 #include "film_mosaic.hpp"
 #include "film_sensitivity.hpp"
@@ -135,6 +136,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     const FilmDensities densities = film_densities(film, p, db, e.text("scanner_illuminant", "reference"),
                                                    e.text("print_illuminant", "reference"), printing);
     const CalibrationData &cal = densities.scan;
+    const Fading fading(e, p, db, densities.middle);
     const double signature = p.reversal ? 1.35 : (p.family == "cinema" ? .65 : 1);
     const double layerAmount = p.mono ? 0 : e.get("layer_response") / 100;
     const std::array<Curve, 3> curves = layer_curves(film, p, signature, layerAmount);
@@ -275,11 +277,12 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
         V positive;
         if (scanning) {
             const V material = p.reversal ? film.curve[3] - d : d;
+            const V dyed = material * fading.remaining;
             const double retained = silver * dot(material, w);
             Bands exponent;
             for (std::size_t k = 0; k < 13; ++k)
                 exponent[k] = -2.302585092994046 * ((p.reversal ? 0 : p.base[k]) +
-                                                   (p.mono ? material.x : dot(dyes[k], material)) + retained);
+                                                   (p.mono ? material.x : dot(dyes[k], dyed)) + retained);
             Bands transmitted = transmittance(exponent);
             if (p.additive) {
                 const V open = mosaic.light(exp(material * -2.302585092994046), x, y) * std::exp(-2.302585092994046 * retained);
@@ -295,7 +298,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                 positive = .18 * max(positive, 1e-12) / .18;
             } else {
                 V t = (measured / cal.base + flare) / (1 + flare);
-                V logD = -log10(max(t, 1e-12)) - cal.middle;
+                V logD = -log10(max(t, 1e-12)) - cal.middle - fading.shift;
                 V separated = multiply(cal.inverse, logD);
                 if (!p.mono && correction > 0)
                     separated = unmix(logD + cal.middle, p, db, scanLight, cal, densities.middle, film.curve[3]);
@@ -308,8 +311,10 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
             }
             positive = grade(positive, 1, 0, 0, neutralGrade, p.mono);
         } else {
+            V lost; // 褪去的染料量減去泛黃；銀不褪色，加上銀之後再扣除
             if (p.reversal) {
                 d = max(film.curve[3] - d, 0);
+                lost = d * (V(1) - fading.remaining);
                 d += silver * dot(d, w);
             } else {
                 const double retained = silver * dot(d, w);
@@ -331,8 +336,10 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                 // 原廠相紙由快、慢兩種乳劑相加而成。
                 if (papers.tail.z > 0)
                     d += papers.tail.z * (paper[1] / (1 + exp(-(printEV * papers.tail.x + papers.tail.y))) - d);
+                lost = d * (V(1) - fading.remaining) - fading.shift;
                 d += paper[3] * dot(d, w);
             }
+            d = d - lost;
             if (p.mono)
                 positive = V(std::exp(-2.302585092994046 * d.x));
             else {

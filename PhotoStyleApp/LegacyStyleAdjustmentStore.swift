@@ -297,6 +297,7 @@ enum PhotoAdjustmentWebPayload {
             "filmGrain": adjustment.filmEffects.filmGrain ?? 0,
             "pushProcessing": adjustment.filmEffects.pushProcessing ?? 0,
             "reciprocityData": adjustment.filmEffects.reciprocityData ?? 0,
+            "dyeFading": adjustment.filmEffects.dyeFading ?? 0,
             "filmWidthMM": adjustment.filmEffects.filmWidthMM,
             "grainDistribution": adjustment.filmEffects.grainDistribution,
             "grainLayering": adjustment.filmEffects.grainLayering ?? 0,

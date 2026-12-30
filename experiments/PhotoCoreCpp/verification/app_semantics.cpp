@@ -212,6 +212,24 @@ int main(int argc,char **argv){try{
    require(contrast>previous,"增感沒有增加反差");require(std::abs(middle-1)<.12,"增感改變中灰亮度");previous=contrast;
   }
  }
+ // 染料褪色：CPU 與 GPU 一致；0 年與沒有欄位相同；幻燈片轉紅、相紙白底泛黃、負片的中灰不變，沒有生色染料的底片不受影響。
+ for(const char *stock:{"filmProvia100F","filmKodachrome64","filmPortra400","filmHP5","filmAutochrome","filmTechnicolor","filmPolaroidSX70"})for(const char *scanner:{"off","neutral"}) {
+  const auto &profile=data.profiles.at(stock);const bool paper=!profile.reversal&&std::string(scanner)=="off";
+  Json effects=profile.defaults;effects["scanner_profile"]=scanner;effects["layer_calibration"]=0;
+  const Image normal=film_cpu::spectral(grays,film_cpu::Effects{effects},1,profile,data);
+  for(double years:{0.,24.}) {
+   effects["dye_fading"]=years;auto request=operation("spectral",Json::object());request["effects"]=effects;request["stock"]=stock;request["monochrome"]=profile.mono;
+   const auto cpu=film_cpu::spectral(grays,film_cpu::Effects{effects},1,profile,data),gpu=compute(grays,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   double difference=0;
+   for(size_t k=0;k<grays.pixels.size();++k)for(int c=0;c<3;++c){difference=std::max(difference,std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(normal.pixels[k])[c]));require(std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(gpu.pixels[k])[c])<2e-4,"褪色 CPU／GPU 不一致");}
+   if(years==0||!profile.fading){require(difference==0,"新片或不適用的底片被改變");continue;}
+   const auto change=[&](size_t i){const auto x=film_cpu::rgb(cpu.pixels[i]),y=film_cpu::rgb(normal.pixels[i]);return film_cpu::V(x.x/y.x,x.y/y.y,x.z/y.z);};
+   require(difference>1e-4,"褪色沒有作用");
+   if(std::string(stock)=="filmProvia100F"){const auto dark=change(5);require(dark.x>1.3*dark.y&&dark.x>1.2*dark.z,"褪色的幻燈片沒有轉紅");}
+   if(paper){const auto white=change(14);require(white.z<.85&&white.x>.98,"褪色的相紙沒有泛黃");}
+   if(!profile.reversal&&!paper)for(int c=0;c<3;++c)require(std::abs(change(9)[c]-1)<.02,"褪色負片的中灰改變");
+  }
+ }
  // 底片顆粒特性：CPU 與 GPU 一致；彩色片三層獨立但亮度顆粒與平均不變，黑白片的顆粒移向亮部，數位風格不變。
  for(const char *stock:{"filmVision500T","filmEktachrome100","filmTriX400","original"}) {
   const auto found=data.profiles.find(stock);const film_cpu::Profile *profile=found==data.profiles.end()?nullptr:&found->second;const bool mono=profile && profile->mono;

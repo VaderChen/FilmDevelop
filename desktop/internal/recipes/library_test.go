@@ -149,6 +149,11 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 			t.Errorf("%s 的底片顆粒特性標記為 %v", id, grain)
 		}
 		delete(style, "supportsFilmGrain")
+		noDyes := map[string]bool{"filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmAutochrome": true, "filmDufaycolor": true, "filmCyanotype": true, "filmCollodion": true, "filmPolaroidSX70": true, "filmPolaroidSpectra": true, "filmInstax": true, "filmPolaroid669": true}
+		if fading := style["supportsDyeFading"] == true; fading != (film && family != "monochrome" && !noDyes[id]) {
+			t.Errorf("%s 的染料褪色標記為 %v（%s）", id, fading, family)
+		}
+		delete(style, "supportsDyeFading")
 		var expected any
 		if family != "" && family != "camera" && id != "filmInfrared400" {
 			expected = float64(100)

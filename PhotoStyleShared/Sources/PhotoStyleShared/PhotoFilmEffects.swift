@@ -197,6 +197,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
     public var exposureSeconds: Double
     /// 各底片原廠補償表的比例，見 PhotoFilmReciprocity；nil 與 0 為共用的估計公式，未使用時不寫入配方。
     public var reciprocityData: Double?
+    /// 染料褪色的等效年數，見 PhotoFilmFading。nil 或 0 為新片。
+    public var dyeFading: Double?
     public var halationBase: Double
     /// 片基全反射光環的比例；nil 與 0 為一般柔和紅暈，未使用時不寫入配方。
     public var halationRing: Double?
@@ -218,6 +220,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         filmGrain = other.filmGrain
         pushProcessing = other.pushProcessing
         reciprocityData = other.reciprocityData
+        dyeFading = other.dyeFading
         halationRing = other.halationRing
         tonerAmount = other.tonerAmount
         printToner = other.printToner
@@ -250,6 +253,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         reciprocityAmount: Double = 0,
         exposureSeconds: Double = 1,
         reciprocityData: Double? = nil,
+        dyeFading: Double? = nil,
         halationBase: Double = 50,
         halationRing: Double? = nil,
         tonerAmount: Double? = nil,
@@ -316,6 +320,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         self.reciprocityAmount = reciprocityAmount
         self.exposureSeconds = exposureSeconds
         self.reciprocityData = reciprocityData
+        self.dyeFading = dyeFading
         self.halationBase = halationBase
         self.halationRing = halationRing
         self.tonerAmount = tonerAmount
@@ -389,6 +394,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             reciprocityAmount: bound(reciprocityAmount, 0...100, 0),
             exposureSeconds: bound(exposureSeconds, 0.0001...3600, 1),
             reciprocityData: reciprocityData.map { bound($0, 0...100, 0) },
+            dyeFading: dyeFading.map { bound($0, PhotoFilmFading.range, 0) },
             halationBase: bound(halationBase, 0...100, 50),
             halationRing: halationRing.map { bound($0, 0...100, 0) },
             tonerAmount: tonerAmount.map { bound($0, 0...100, 100) },
@@ -458,6 +464,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         case reciprocityAmount = "reciprocity_amount"
         case exposureSeconds = "exposure_seconds"
         case reciprocityData = "reciprocity_data"
+        case dyeFading = "dye_fading"
         case halationBase = "halation_base"
         case halationRing = "halation_ring"
         case tonerAmount = "toner_amount"
@@ -536,6 +543,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             reciprocityAmount: try values.decodeIfPresent(Double.self, forKey: .reciprocityAmount) ?? 0,
             exposureSeconds: try values.decodeIfPresent(Double.self, forKey: .exposureSeconds) ?? 1,
             reciprocityData: try values.decodeIfPresent(Double.self, forKey: .reciprocityData),
+            dyeFading: try values.decodeIfPresent(Double.self, forKey: .dyeFading),
             halationBase: try values.decodeIfPresent(Double.self, forKey: .halationBase) ?? 50,
             halationRing: try values.decodeIfPresent(Double.self, forKey: .halationRing),
             tonerAmount: try values.decodeIfPresent(Double.self, forKey: .tonerAmount),

@@ -45,6 +45,7 @@ public enum PhotoFilmSpectralProcessor {
             ? linear.clampedToExtent().applyingFilter("CIGaussianBlur",parameters:[kCIInputRadiusKey:radius]).cropped(to:image.extent) : linear
         let light = PhotoFilmIllumination.spectrum(e.scannerIlluminant, wavelengths: PhotoFilmSpectralProfile.wavelengths)
         let calibration = PhotoFilmScanner.calibration(profile, light:light)
+        let fading = PhotoFilmFading.change(profile, effects: e, light: light)
         func vector(_ value: SIMD3<Double>) -> CIVector { CIVector(x:value.x,y:value.y,z:value.z) }
         let scanRows = (0..<3).map { r in vector(.init(calibration.inverse.columns.0[r], calibration.inverse.columns.1[r], calibration.inverse.columns.2[r])) }
         let warmth = deferScannerRendering ? SIMD2<Double>.zero : e.scannerProfile.warmth
@@ -76,6 +77,7 @@ public enum PhotoFilmSpectralProcessor {
             // 鑲嵌以影像左上角為原點，與其他平台相同。
             CIVector(x:mosaic.x,y:mosaic.y,z:image.extent.minX,w:image.extent.maxY)
         ]
+        let fades = fading.remaining != .one, faded: [Any] = fades ? [vector(fading.remaining), vector(fading.shift)] : []
         let sources: [Any] = [linear] + PhotoFilmSpectralReconstruction.planes
         func render(_ kernel: CIKernel, _ arguments: [Any]) -> CIImage? {
             kernel.apply(extent: image.extent, roiCallback: { input, rect in
@@ -84,14 +86,15 @@ public enum PhotoFilmSpectralProcessor {
         }
         let result: CIImage
         if interimage == .zero {
-            guard let output = render(kernel, sources + [guide] + settings) else { return image }
+            guard let kernel = fades ? fadingKernel : kernel,
+                  let output = render(kernel, sources + [guide] + settings + faded) else { return image }
             result = output
         } else {
             // 抑制劑由顯影後的密度釋放，再於乳劑內擴散；先求整張釋放量，模糊後才套用。
-            guard let kernels = interimageKernels, let released = render(kernels.release, sources + [linear] + settings) else { return image }
+            guard let kernels = interimageKernels, let main = fades ? fadingInterimageKernel : kernels.main, let released = render(kernels.release, sources + [linear] + settings) else { return image }
             let arrived = radius > 0
                 ? released.clampedToExtent().applyingFilter("CIGaussianBlur",parameters:[kCIInputRadiusKey:radius]).cropped(to:image.extent) : released
-            guard let output = render(kernels.main, sources + [guide] + settings + [arrived, vector(interimage)]) else { return image }
+            guard let output = render(main, sources + [guide] + settings + faded + [arrived, vector(interimage)]) else { return image }
             result = output
         }
         var output = (result.matchedToWorkingSpace(from: linearSRGB) ?? image).cropped(to: image.extent)
@@ -131,16 +134,21 @@ public enum PhotoFilmSpectralProcessor {
         }
     }()
 
-    /// 層間效應使用獨立的核心，第一次啟用才編譯；一般算圖的核心與數值不受影響。
+    /// 層間效應與染料褪色各用獨立的核心，第一次啟用才編譯；一般算圖的核心與數值不受影響。
     static let interimageKernels: (release: CIKernel, main: CIKernel)? = {
-        guard let release = try? CIKernel.kernels(withMetalString: source(.release)).first(where: { $0.name == "filmSpectral" }),
-              let main = try? CIKernel.kernels(withMetalString: source(.interimage)).first(where: { $0.name == "filmSpectral" }) else { return nil }
+        guard let release = kernel(.release), let main = kernel(.interimage) else { return nil }
         return (release, main)
     }()
+    static let fadingKernel = kernel(.standard, fading: true)
+    static let fadingInterimageKernel = kernel(.interimage, fading: true)
+
+    private static func kernel(_ variant: Variant, fading: Bool = false) -> CIKernel? {
+        try? CIKernel.kernels(withMetalString: source(variant, fading: fading)).first(where: { $0.name == "filmSpectral" })
+    }
 
     private enum Variant { case standard, release, interimage }
 
-    private static func source(_ variant: Variant) -> String {
+    private static func source(_ variant: Variant, fading: Bool = false) -> String {
         func f(_ value: Double) -> String {
             String(format: "%.10ef", locale: Locale(identifier: "en_US_POSIX"), value)
         }
@@ -234,7 +242,7 @@ public enum PhotoFilmSpectralProcessor {
             float4 scanSettings, float4 scanTone, float4 scanLook, float4 scanStyle,
             float3 scanBase, float3 scanMiddle, float3 scanRow0, float3 scanRow1, float3 scanRow2,
             float4 layerR, float4 layerG, float4 layerB, float4 paperControl,
-            float3 reciprocity, float coupler, float retainedSilver, float4 filmCurve, float4 filmGain, float3 printReference, float4 scanDensity, float3 printBlack, float3 paperTail, float4 mosaic, \(variant == .interimage ? "coreimage::sampler release, float3 interimage, " : "")destination dest) {
+            float3 reciprocity, float coupler, float retainedSilver, float4 filmCurve, float4 filmGain, float3 printReference, float4 scanDensity, float3 printBlack, float3 paperTail, float4 mosaic, \(fading ? "float3 remaining, float3 fadeShift, " : "")\(variant == .interimage ? "coreimage::sampler release, float3 interimage, " : "")destination dest) {
             float4 image = input.sample(input.transform(dest.coord()));
             float alpha = isfinite(image.a) ? clamp(image.a, 0.0, 1.0) : 0.0;
             if (alpha <= 0.0) { return float4(0.0); }
@@ -308,7 +316,7 @@ public enum PhotoFilmSpectralProcessor {
                 }
                 for(int k=0;k<13;++k) {
                     float optical=(mode.y>0.5 ? 0.0f : spBase[base+k])
-                        +(mode.x>0.5 ? material.x : dot(mix(spNegativeDyes[base+k],spCalibratedDyes[base+k],scanLook.w),material))
+                        +(mode.x>0.5 ? material.x : dot(mix(spNegativeDyes[base+k],spCalibratedDyes[base+k],scanLook.w),\(fading ? "material*remaining" : "material")))
                         +retainedSilver*dot(material,float3(0.2126f,0.7152f,0.0722f));
                     float3 sensor=spScanner[k]*spLights[scanLight+k];
                     if(mode.y>1.5) measured+=sensor*dot(spCalibratedDyes[base+k],open);
@@ -322,7 +330,7 @@ public enum PhotoFilmSpectralProcessor {
                     positive=0.18f*pow(max(positive,float3(1e-12f))/0.18f*exp2(scanTone.x),float3(scanTone.y));
                 } else {
                     float3 t=(measured/scanBase+scanSettings.w)/(1+scanSettings.w);
-                    float3 logD=-log10(max(t,float3(1e-12f)))-scanMiddle;
+                    float3 logD=-log10(max(t,float3(1e-12f)))-scanMiddle\(fading ? "-fadeShift" : "");
                     float3 unmixed=float3(dot(logD,scanRow0),dot(logD,scanRow1),dot(logD,scanRow2));
                     if(mode.x<0.5f && scanTone.w>0.0f)
                         unmixed=spUnmix(logD+scanMiddle,stock,scanLight,scanDensity.x,curve.w,scanBase,scanMiddle,scanRow0,scanRow1,scanRow2);
@@ -340,7 +348,9 @@ public enum PhotoFilmSpectralProcessor {
                 // second negative. Contrast pivots around 18% transmission.
                 float anchor = 0.744727494896694;
                 density = max(float3(0.0), anchor + (curve.w - density - anchor));
+                \(fading ? "float3 lost = density * (1.0f - remaining);" : "")
                 density += retainedSilver * dot(density,float3(0.2126f,0.7152f,0.0722f));
+                \(fading ? "density -= lost;" : "")
             } else {
                 float3 printH = float3(0.0);
                 int printBase = int(scanDensity.w);
@@ -357,7 +367,10 @@ public enum PhotoFilmSpectralProcessor {
                 // 原廠相紙由快、慢兩種乳劑相加而成。
                 if (paperTail.z > 0.0f)
                     density += paperTail.z * (paper.y / (1.0f + exp(-(printEV * paperTail.x + paperTail.y))) - density);
+                // 銀不褪色，加上銀之後再扣除褪去的染料；泛黃則增加黃染料。
+                \(fading ? "float3 lost = density * (1.0f - remaining) - fadeShift;" : "")
                 density += paper.w * dot(density, float3(0.2126, 0.7152, 0.0722));
+                \(fading ? "density -= lost;" : "")
             }
             if (mode.x > 0.5) {
                 float silverTransmission = exp(-2.302585092994046 * density.x);

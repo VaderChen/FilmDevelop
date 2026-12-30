@@ -327,6 +327,10 @@
       "filmEffects",
       "reciprocity_data"
     ],
+    "dyeFading" : [
+      "filmEffects",
+      "dye_fading"
+    ],
     "saturation" : [
       "saturation"
     ],
@@ -1003,6 +1007,12 @@
     "reciprocityAmount" : {
       "description" : "依虛擬曝光時間模擬感度與色層響應下降；0 關閉，並非數位照片 EXIF 的自動還原。",
       "maximum" : 100,
+      "minimum" : 0,
+      "type" : "number"
+    },
+    "dyeFading" : {
+      "description" : "模擬彩色照片在暗處存放多年後的褪色。幻燈片依 1964 年 Ektachrome 的實測，青染料最先消失，畫面轉紅；掃描來源選「相片」時依 Kodak Ektacolor 37 相紙的實測，白底也逐漸泛黃；選「底片」時掃描的是負片，依 Vericolor III，變化很小。較新的底片與相紙穩定得多，請視為等效年數。黑白、加色、特藝彩色與即影即有不適用。",
+      "maximum" : 40,
       "minimum" : 0,
       "type" : "number"
     },

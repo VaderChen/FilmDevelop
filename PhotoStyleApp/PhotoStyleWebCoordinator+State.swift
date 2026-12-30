@@ -154,6 +154,7 @@ extension PhotoStyleWebCoordinator {
             "supportsFilmSharpness": style.filmStock?.supportsFilmSharpness ?? false,
             "supportsReciprocityData": style.filmStock?.supportsReciprocityData ?? false,
             "supportsFilmGrain": style.filmStock?.supportsFilmGrain ?? false,
+            "supportsDyeFading": style.filmStock?.supportsDyeFading ?? false,
             "filmFamilyTitle": style == .original ? "原始影像" : (style.libraryFamilyTitle),
             "filmAlgorithm": style.libraryAlgorithm,
             "prompt": stylePromptStore.prompt(for: style, language: promptLanguage),
