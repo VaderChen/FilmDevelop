@@ -316,7 +316,7 @@ class Worker {
         "scan_saturation",         "scan_midtone_warmth",
         "scan_highlight_warmth",   "scan_flare", "emulsion_mtf", "bloom_amount",
         "bloom_radius", "bloom_threshold", "halation_amount", "halation_radius",
-        "halation_threshold", "halation_base", "halation_ring", "print_toner", "toner_amount", "film_width_mm", "grain_size",
+        "halation_threshold", "halation_base", "halation_ring", "print_toner", "toner_amount", "base_tint", "base_tint_amount", "film_width_mm", "grain_size",
         "grain_clumping", "grain_chroma", "grain_distribution", "grain_layering", "layer_response",
         "interimage_amount", "layer_calibration", "film_sharpness", "film_grain", "push_processing", "reciprocity_data", "dye_fading", "expired_years",
         "monochrome_filter", "monochrome_filter_strength", "print_illuminant",

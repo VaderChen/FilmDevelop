@@ -98,6 +98,12 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         case none, sepia, selenium, gold, blue
     }
 
+    /// 預先染色的電影正片，見 PhotoBaseTint。
+    public enum BaseTint: String, Codable, CaseIterable, Sendable {
+        case none, roseDoree, peachblow, afterglow, firelight, candleflame, sunshine, verdante, aquagreen, turquoise, azure
+        case nocturne, purplehaze, fleurDeLis, amaranth, caprice, inferno
+    }
+
     public var grainMode: GrainMode
     public var grainSize: Double
     public var grainClumping: Double
@@ -206,6 +212,9 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
     public var halationRing: Double?
     public var tonerAmount: Double?
     public var printToner: PrintToner?
+    public var baseTint: BaseTint?
+    /// 染色的濃度；nil 為 100。
+    public var baseTintAmount: Double?
     public var silverRetention: Double
     public var developerTemperature: Double
     public var developerActivity: Double
@@ -227,6 +236,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         halationRing = other.halationRing
         tonerAmount = other.tonerAmount
         printToner = other.printToner
+        baseTint = other.baseTint
+        baseTintAmount = other.baseTintAmount
     }
 
     public var withoutOptionalEffects: PhotoFilmEffects {
@@ -262,6 +273,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         halationRing: Double? = nil,
         tonerAmount: Double? = nil,
         printToner: PrintToner? = nil,
+        baseTint: BaseTint? = nil,
+        baseTintAmount: Double? = nil,
         silverRetention: Double = 0,
         developerTemperature: Double = 20,
         developerActivity: Double = 100,
@@ -330,6 +343,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         self.halationRing = halationRing
         self.tonerAmount = tonerAmount
         self.printToner = printToner
+        self.baseTint = baseTint
+        self.baseTintAmount = baseTintAmount
         self.silverRetention = silverRetention
         self.developerTemperature = developerTemperature
         self.developerActivity = developerActivity
@@ -405,6 +420,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             halationRing: halationRing.map { bound($0, 0...100, 0) },
             tonerAmount: tonerAmount.map { bound($0, 0...100, 100) },
             printToner: printToner,
+            baseTint: baseTint,
+            baseTintAmount: baseTintAmount.map { bound($0, 0...100, 100) },
             silverRetention: bound(silverRetention, -100...100, 0),
             developerTemperature: bound(developerTemperature, 10...40, 20),
             developerActivity: bound(developerActivity, 20...200, 100),
@@ -476,6 +493,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         case halationRing = "halation_ring"
         case tonerAmount = "toner_amount"
         case printToner = "print_toner"
+        case baseTint = "base_tint"
+        case baseTintAmount = "base_tint_amount"
         case silverRetention = "silver_retention"
         case developerTemperature = "developer_temperature"
         case developerActivity = "developer_activity"
@@ -556,6 +575,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             halationRing: try values.decodeIfPresent(Double.self, forKey: .halationRing),
             tonerAmount: try values.decodeIfPresent(Double.self, forKey: .tonerAmount),
             printToner: try values.decodeIfPresent(PrintToner.self, forKey: .printToner),
+            baseTint: try values.decodeIfPresent(BaseTint.self, forKey: .baseTint),
+            baseTintAmount: try values.decodeIfPresent(Double.self, forKey: .baseTintAmount),
             silverRetention: try values.decodeIfPresent(Double.self, forKey: .silverRetention) ?? 0,
             developerTemperature: try values.decodeIfPresent(Double.self, forKey: .developerTemperature) ?? 20,
             developerActivity: try values.decodeIfPresent(Double.self, forKey: .developerActivity) ?? 100,

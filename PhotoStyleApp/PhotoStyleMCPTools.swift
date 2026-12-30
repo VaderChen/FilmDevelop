@@ -50,6 +50,7 @@ enum PhotoStyleMCPTools {
         ranges["halationBase"] = 0...100
         ranges["halationRing"] = 0...100
         ranges["tonerAmount"] = 0...100
+        ranges["baseTintAmount"] = 0...100
         ranges["silverRetention"] = -100...100
         ranges["developerTemperature"] = 10...40
         ranges["developerActivity"] = 20...200
@@ -61,6 +62,7 @@ enum PhotoStyleMCPTools {
         "printRecipe": PhotoPrintRecipe.allCases.map(\.rawValue),
         "paperProfile": PhotoFilmEffects.PaperProfile.allCases.map(\.rawValue),
         "printToner": PhotoFilmEffects.PrintToner.allCases.map(\.rawValue),
+        "baseTint": PhotoFilmEffects.BaseTint.allCases.map(\.rawValue),
         "cropAspectRatio": CropAspectRatio.allCases.map(\.rawValue),
         "frameStyle": FrameStyle.allCases.map(\.rawValue),
         "dateStyle": DateStampStyle.allCases.map(\.rawValue),
@@ -124,6 +126,8 @@ enum PhotoStyleMCPTools {
             "halationRing": "依片基厚度與全反射計算返照落點，在強光周圍形成光環；0 為一般柔和紅暈，需啟用紅暈。",
             "printToner": "模擬黑白相片的化學調色，只影響黑白風格：硫化轉為棕褐並變淡，硒偏紫褐並加深最暗處，金偏藍黑，鐵藍轉為藍色並變濃。none 為關閉。",
             "tonerAmount": "影像銀轉換的比例。硫化與鐵藍從亮部開始，未達 100 時暗部仍保留黑色；硒與金整體依比例轉換。",
+            "baseTint": "把黑白影像印在預先染色的電影正片上，只影響黑白風格：亮部染成單一顏色，暗部仍是黑色，可與相片調色併用。顏色依 Kodak 1929 年公布的 Sonochrome 主波長、透光率與光譜重建；深色片實際放映會更暗。none 為關閉。",
+            "baseTintAmount": "染料的濃度；100 為原片的顏色，越低越接近無染色的黑白片。",
             "silverRetention": "在已顯影負片加入中性銀密度，影響掃描與印相；0 不額外保留銀。",
             "developerTemperature": "以 20°C 為參考的相對反應速率模型；需啟用顯影效果，不是特定藥水的時間表。",
             "developerContrast": "顯影反差倍率；1 保留原本反差。",

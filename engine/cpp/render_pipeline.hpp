@@ -144,13 +144,16 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
         if(blurMask){current=stage("backgroundBlur",effects,current);nodes.back()["secondary"]=subjectIndex;nodes.back()["tertiary"]=depthIndex;nodes.back()["operation"]["focusedDepth"]=focusedDepth;}
         if (mono) current = stage("monochrome", effects, current);
         const bool toned = mono && film_cpu::print_toner(film_cpu::Effects{effects}, strength).has_value();
+        const bool tinted = mono && film_cpu::base_tint(film_cpu::Effects{effects}, strength).has_value();
         if (digital && toned) current = stage("printToner", effects, current);
+        if (digital && tinted) current = stage("baseTint", effects, current);
         if (digital) return gpu(input, {{"schema", 2}, {"nodes", nodes}}, auxiliary);
         size_t base = current;
         current = stage("scanner", scanning, current);
         if (mono) current = stage("monochrome", scanning, current);
         current = combine(base, current);
-        if (toned) stage("printToner", effects, current);
+        if (toned) current = stage("printToner", effects, current);
+        if (tinted) stage("baseTint", effects, current);
         return gpu(input, {{"schema", 2}, {"nodes", nodes}}, auxiliary);
       }
       film_cpu::Effects e{effects};
@@ -226,6 +229,8 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       if (!digital) mixStage(film_cpu::scanner_stage(film_cpu::Effects{scanning}, database, false), mono);
       if (const auto toner = mono ? film_cpu::print_toner(e, strength) : std::nullopt)
         film_cpu::update_pixels(input, [&](Pixel &p, size_t) { p = film_cpu::tone_print(p, *toner); });
+      if (const auto tint = mono ? film_cpu::base_tint(e, strength) : std::nullopt)
+        film_cpu::update_pixels(input, [&](Pixel &p, size_t) { p = film_cpu::tint_base(p, *tint); });
       return input;
     };
     const auto profile = database.profiles.find(job.recipe.style);

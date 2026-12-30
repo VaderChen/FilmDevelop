@@ -496,6 +496,11 @@ enum PhotoStyleProcessor {
                     PhotoPrintTonerProcessor.apply(to: $0, effects: effects, strength: strength)
                 }
             }
+            if style.isMonochrome, PhotoBaseTintProcessor.isActive(effects) {
+                try pipeline.process("base-tint", local: true) {
+                    PhotoBaseTintProcessor.apply(to: $0, effects: effects, strength: strength)
+                }
+            }
             let output = renderDecorations(on: try pipeline.finish(), adjustment: adjustment)
             progress?(1)
             return output

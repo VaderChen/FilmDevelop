@@ -113,6 +113,20 @@ int main(int argc,char **argv){try{
   if(name=="selenium" || name=="gold")require(std::abs(density(32)-1)<.003,"中間調密度改變");
   if(name=="selenium" && amount==100)require(std::abs(density(80)-2.5-.19)<.01,"硒的最大密度增量錯誤");
  }
+ // 正片染色：CPU 與 GPU 一致；白色成為片基的顏色，各階調的色比相同，濃度 0 不改變影像。
+ for(const char *tint:{"candleflame","nocturne","aquagreen"})for(int amount:{0,40,100}) {
+  Json effects={{"base_tint",tint},{"base_tint_amount",amount}};
+  auto request=operation("baseTint",Json::object());request["effects"]=effects;request["monochrome"]=true;request["strength"]=1;
+  const auto settings=film_cpu::base_tint(film_cpu::Effects{effects},1);
+  require(settings.has_value()==(amount>0),"濃度 0 仍有染色");
+  auto cpu=wedge;if(settings)film_cpu::update_pixels(cpu,[&](Pixel &p,size_t){p=film_cpu::tint_base(p,*settings);});
+  const auto gpu=compute(wedge,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+  double maximum=0;for(size_t k=0;k<cpu.pixels.size();++k)for(auto [a,b]:{std::pair{cpu.pixels[k].r,gpu.pixels[k].r},{cpu.pixels[k].g,gpu.pixels[k].g},{cpu.pixels[k].b,gpu.pixels[k].b}})maximum=std::max(maximum,double(std::abs(a-b)));
+  std::cout<<"tint "<<tint<<" "<<amount<<" max="<<maximum<<std::endl;
+  require(maximum<2e-6,"正片染色 CPU／GPU 不一致");
+  const auto &white=cpu.pixels[0],&dark=cpu.pixels[64];
+  require(std::abs(dark.r/dark.b-white.r/white.b)<1e-4*white.r/white.b && std::max({white.r,white.g,white.b})==1,"染色在亮部與暗部的色比不同");
+ }
  // 紅暈光環：CPU 與 GPU 一致；亮點旁有較暗的間隙，其外才是光環；總能量與單一高斯相同。
  Image lights(600,400);for(size_t y=0;y<lights.height;++y)for(size_t x=0;x<lights.width;++x)
   lights.pixels[y*lights.width+x]=film_cpu::pixel(film_cpu::V(std::hypot(double(x)-300,double(y)-200)<=1.5?40:.02),1);

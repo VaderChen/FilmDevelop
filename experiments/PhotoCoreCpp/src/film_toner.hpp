@@ -2,7 +2,9 @@
 #include "film_internal.hpp"
 
 #include <array>
+#include <map>
 #include <optional>
+#include <string>
 
 // 黑白相片的化學調色；模型、常數與來源見 PhotoPrintToner.swift，三個後端須同步。
 namespace photocore::film_cpu {
@@ -36,4 +38,37 @@ inline Pixel tone_print(Pixel p, const Toner &v) {
     auto apply = [&](float value, float tint) { return value * (1 + (std::exp2(-3.321928f * (converted * tint + extra)) - 1) * v.mix); };
     return {apply(p.r, v.tint[0]), apply(p.g, v.tint[1]), apply(p.b, v.tint[2]), p.a};
 }
+// 預先染色的電影正片；顏色與來源見 PhotoBaseTint.swift。傳回各色版的透光率。
+inline std::optional<V> base_tint(const Effects &e, double strength) {
+    static const std::map<std::string, V> colors{
+        {"roseDoree", {1, 0.386, 0.438}},
+        {"peachblow", {1, 0.447, 0.473}},
+        {"afterglow", {1, 0.494, 0.438}},
+        {"firelight", {1, 0.524, 0.405}},
+        {"candleflame", {1, 0.724, 0.468}},
+        {"sunshine", {1, 0.871, 0.476}},
+        {"verdante", {0.592, 1, 0.771}},
+        {"aquagreen", {0.023, 1, 0.781}},
+        {"turquoise", {0.021, 0.678, 1}},
+        {"azure", {0.022, 0.412, 1}},
+        {"nocturne", {0.161, 0.326, 1}},
+        {"purplehaze", {0.512, 0.476, 1}},
+        {"fleurDeLis", {0.396, 0.365, 1}},
+        {"amaranth", {0.963, 0.345, 1}},
+        {"caprice", {1, 0.512, 0.855}},
+        {"inferno", {1, 0.17, 0.49}},
+    };
+    const auto name = e.text("base_tint", "none");
+    if (name == "none")
+        return {};
+    const auto found = colors.find(name);
+    if (found == colors.end())
+        throw std::invalid_argument("未知正片染色");
+    const double amount = std::clamp(e.get("base_tint_amount", 100) / 100, 0., 1.), mix = std::clamp(strength * 2, 0., 1.);
+    if (!(amount > 0) || !(mix > 0))
+        return {};
+    auto channel = [&](double value) { return 1 + (std::pow(value, amount) - 1) * mix; };
+    return V(channel(found->second.x), channel(found->second.y), channel(found->second.z));
+}
+inline Pixel tint_base(Pixel p, const V &v) { return {float(p.r * v.x), float(p.g * v.y), float(p.b * v.z), p.a}; }
 } // namespace photocore::film_cpu

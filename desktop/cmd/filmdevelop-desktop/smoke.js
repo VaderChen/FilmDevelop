@@ -385,9 +385,16 @@
     for(let i=0;i<3;i++){const revision=latest.previewRevision;command('undoEdit');await idle(s=>s.previewRevision!==revision);}
     if((latest.adjustments.filmHP5.printToner||'none')!=='none')throw new Error('相片調色未復原');await nextFrame();
     if(Math.abs(await outputWarmth())>1)throw new Error('復原後仍有調色');
+    if(!control('adjustment-baseTintAmount').disabled||control('baseTint').options.length!==17)throw new Error('正片染色的初始狀態不符');
+    const tint=control('baseTint');tint.value='nocturne';tint.dispatchEvent(new Event('change',{bubbles:true}));
+    await until(()=>!latest.isRenderingPreview&&latest.adjustments.filmHP5.baseTint==='nocturne','正片染色');await nextFrame();
+    const tinted=await outputWarmth();
+    if(tinted>-20||control('adjustment-baseTintAmount').disabled)throw new Error('正片染色未套用：'+tinted);
+    {const revision=latest.previewRevision;command('undoEdit');await idle(s=>s.previewRevision!==revision);}await nextFrame();
+    if(Math.abs(await outputWarmth())>1)throw new Error('復原後仍有染色');
     command('undoEdit');await idle(s=>s.selectedStyle==='filmPortra400');
     open(panel);await nextFrame();
-    completed.push('黑白相片調色：選單、成品、程度控制、復原與彩色底片停用');
+    completed.push('黑白相片調色與正片染色：選單、成品、程度控制、復原與彩色底片停用');
   }
   async function outputPixels() {
     const image=new Image();image.src=latest.outputImage;await image.decode();

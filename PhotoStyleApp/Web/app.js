@@ -541,6 +541,8 @@
       halationRing: 0,
       printToner: "none",
       tonerAmount: 100,
+      baseTint: "none",
+      baseTintAmount: 100,
       silverRetention: 0,
       developerTemperature: 20,
       developerActivity: 100,
@@ -1694,6 +1696,15 @@
       { id: "blue", title: L.text("鐵藍 · 藍色") }
     ], !monochrome, L.text("模擬黑白相片的化學調色，只影響黑白風格：硫化轉為棕褐並變淡，硒偏紫褐並加深最暗處，金偏藍黑，鐵藍轉為藍色並變濃。")));
     sections.push(renderRange(L.text("調色程度"), "tonerAmount", value("tonerAmount", 100), 0, 100, 1, "", L.text("影像銀轉換的比例。硫化與鐵藍從亮部開始，未達 100 時暗部仍保留黑色；硒與金整體依比例轉換。"), !monochrome || value("printToner", "none") === "none"));
+    sections.push(renderSelect(L.text("正片染色"), "baseTint", value("baseTint", "none"), [
+      { id: "none", title: L.text("無染色") }, { id: "roseDoree", title: L.text("Rose Dorée · 深暖粉") }, { id: "peachblow", title: L.text("Peachblow · 膚粉") },
+      { id: "afterglow", title: L.text("Afterglow · 橙") }, { id: "firelight", title: L.text("Firelight · 黃橙") }, { id: "candleflame", title: L.text("Candleflame · 橙黃") },
+      { id: "sunshine", title: L.text("Sunshine · 黃") }, { id: "verdante", title: L.text("Verdante · 綠") }, { id: "aquagreen", title: L.text("Aquagreen · 藍綠") },
+      { id: "turquoise", title: L.text("Turquoise · 藍") }, { id: "azure", title: L.text("Azure · 天藍") }, { id: "nocturne", title: L.text("Nocturne · 紫藍") },
+      { id: "purplehaze", title: L.text("Purplehaze · 藍紫") }, { id: "fleurDeLis", title: L.text("Fleur de Lis · 偏藍的紫") }, { id: "amaranth", title: L.text("Amaranth · 紅紫") },
+      { id: "caprice", title: L.text("Caprice · 冷粉紅") }, { id: "inferno", title: L.text("Inferno · 洋紅") }
+    ], !monochrome, L.text("把黑白影像印在預先染色的電影正片上，只影響黑白風格：亮部染成單一顏色，暗部仍是黑色，可與相片調色併用。顏色依 Kodak 1929 年公布的 Sonochrome 主波長、透光率與光譜重建；深色片實際放映會更暗。")));
+    sections.push(renderRange(L.text("染色濃度"), "baseTintAmount", value("baseTintAmount", 100), 0, 100, 1, "", L.text("染料的濃度；100 為原片的顏色，越低越接近無染色的黑白片。"), !monochrome || value("baseTint", "none") === "none"));
     sections.push('</div>');
     return renderAdjustmentCard("film", null, sections.join(''));
   }
@@ -2819,7 +2830,7 @@
         var defaults = state.adjustmentDefaults || {};
         var key = row.dataset.resetAdjustment;
         // 選用欄位不寫入配方，宿主的預設值因此沒有它們。
-        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, filmSharpness: 0, filmGrain: 0, pushProcessing: 0, reciprocityData: 0, dyeFading: 0, expiredYears: 0, halationRing: 0, tonerAmount: 100 }[key] : defaults[key];
+        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, filmSharpness: 0, filmGrain: 0, pushProcessing: 0, reciprocityData: 0, dyeFading: 0, expiredYears: 0, halationRing: 0, tonerAmount: 100, baseTintAmount: 100 }[key] : defaults[key];
         if (key === 'vignetteBalance') value = vignetteBalance(defaults);
         var plan = /^(highlight|midtone|shadow)Plan(.+)$/.exec(key);
         if (plan) {

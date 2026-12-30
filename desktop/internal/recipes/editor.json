@@ -210,6 +210,14 @@
       "filmEffects",
       "toner_amount"
     ],
+    "baseTint" : [
+      "filmEffects",
+      "base_tint"
+    ],
+    "baseTintAmount" : [
+      "filmEffects",
+      "base_tint_amount"
+    ],
     "halationRing" : [
       "filmEffects",
       "halation_ring"
@@ -740,6 +748,35 @@
     },
     "tonerAmount" : {
       "description" : "影像銀轉換的比例。硫化與鐵藍從亮部開始，未達 100 時暗部仍保留黑色；硒與金整體依比例轉換。",
+      "maximum" : 100,
+      "minimum" : 0,
+      "type" : "number"
+    },
+    "baseTint" : {
+      "description" : "把黑白影像印在預先染色的電影正片上，只影響黑白風格：亮部染成單一顏色，暗部仍是黑色，可與相片調色併用。顏色依 Kodak 1929 年公布的 Sonochrome 主波長、透光率與光譜重建；深色片實際放映會更暗。none 為關閉。",
+      "enum" : [
+        "none",
+        "roseDoree",
+        "peachblow",
+        "afterglow",
+        "firelight",
+        "candleflame",
+        "sunshine",
+        "verdante",
+        "aquagreen",
+        "turquoise",
+        "azure",
+        "nocturne",
+        "purplehaze",
+        "fleurDeLis",
+        "amaranth",
+        "caprice",
+        "inferno"
+      ],
+      "type" : "string"
+    },
+    "baseTintAmount" : {
+      "description" : "染料的濃度；100 為原片的顏色，越低越接近無染色的黑白片。",
       "maximum" : 100,
       "minimum" : 0,
       "type" : "number"

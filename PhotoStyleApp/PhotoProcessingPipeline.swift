@@ -48,9 +48,9 @@ final class PhotoProcessingPipeline {
                           "vignette", "devignette", "backgroundBlur", "frameEnabled", "frameStyle", "dateEnabled", "dateStyle"] {
                 fields.removeValue(forKey: field)
             }
-            // 相片調色是最後一個影像階段，兩段快取都不受影響。
+            // 相片調色與正片染色是最後的影像階段，兩段快取都不受影響。
             if var effects = fields["filmEffects"] as? [String: Any] {
-                for field in ["print_toner", "toner_amount"] { effects.removeValue(forKey: field) }
+                for field in ["print_toner", "toner_amount", "base_tint", "base_tint_amount"] { effects.removeValue(forKey: field) }
                 fields["filmEffects"] = effects
             }
             func digest(_ stage: String, _ fields: [String: Any]) throws -> String {

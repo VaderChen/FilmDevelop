@@ -59,6 +59,10 @@ class AppBridge {
             const auto v = mono ? print_toner(e, strength) : std::nullopt;
             return v ? p.unary(92, std::move(image), {v->tint[0], v->tint[1], v->tint[2], v->limit, v->amount, v->gain, v->mix}, "print-toner") : image;
         }
+        if (stage == "baseTint") {
+            const auto v = mono ? base_tint(e, strength) : std::nullopt;
+            return v ? p.unary(96, std::move(image), {float(v->x), float(v->y), float(v->z), 0, 0, 0}, "base-tint") : image;
+        }
         const auto found = p.database.profiles.find(request.value("stock", std::string()));
         const auto *film = found == p.database.profiles.end() ? nullptr : &found->second;
         if (stage == "lightScatter") return p.light_scatter(std::move(image), e, strength, film);
