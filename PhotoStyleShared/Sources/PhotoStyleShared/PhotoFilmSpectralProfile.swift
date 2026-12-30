@@ -170,7 +170,8 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmPro400H, .filmSuperia400, .filmPhoenix200, .filmTriX400, .filmAcros100,
              .filmReala100, .filmDoubleX, .filmTMax400, .filmVelvia100, .filmEternaVivid160,
              .filmSuperia1600, .filmTMax100, .filmVerita200D, .filmUltra100, .filmScala200,
-             .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmAgfacolor, .filmHighSpeedInfrared, .filmEktachrome64T:
+             .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmAgfacolor, .filmHighSpeedInfrared, .filmEktachrome64T,
+             .filmEastman5247, .filmEastman5248:
             break
         case .filmEktachrome7239: dyeWidth = 1.06
         // 只在不使用原廠感光資料時採用；平時的染料見 PhotoFilmDyeData。
@@ -311,6 +312,10 @@ struct PhotoFilmSpectralProfile: Sendable {
             toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 0.95; scannerChroma = 1.24
             // 設計值：原廠說明「膚色溫暖、飽和度較高、黑色扎實」，沒有公布可換算的數字。
             layerEV = .init(0.05, 0.01, -0.04)
+        case .filmEastman5247:
+            toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 0.97; scannerChroma = 1.00
+        case .filmEastman5248:
+            toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 0.96; scannerChroma = 1.00
         case .filmUltra100:
             toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 1.04; scannerChroma = 1.36
         // 兩款反轉片直接採用原廠曲線：Kodak H-1-5239 三層平均；Agfa F-PF-D4 的標準沖洗。
@@ -387,6 +392,9 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmEternaVivid160: measuredCurve = .init(-3.91, 6.83, 2.23, 2.91)
         // Kodak H-1-5206；相機級數 0 即 18% 灰。亮部 +5 級起收緊，比 VISION3 早。
         case .filmVerita200D: measuredCurve = .init(-5.85, 5.22, 2.05, 3.00)
+        // Kodak TI0835 與 H-1-7248。5247 的圖只到中灰以上 3.7 級，三層在這裡仍是直線，肩部取 5 級；擬合誤差為密度 0.006 與 0.002。
+        case .filmEastman5247: measuredCurve = .init(-4.12, 5.00, 2.25, 2.47)
+        case .filmEastman5248: measuredCurve = .init(-4.55, 3.69, 2.66, 2.24)
         case .filmUltra100: measuredCurve = .init(-4.83, 5.27, 1.50, 2.74)
         case .filmVista200: measuredCurve = .init(-4.51, 5.04, 1.16, 2.61)
         // 中灰取原廠公布的 18% 灰卡紅濾鏡濃度 1.02～1.20 的中點，落在 log H −1.03。
@@ -442,7 +450,7 @@ struct PhotoFilmSpectralProfile: Sendable {
             : (refined ?? measured)?.calibration ?? PhotoFilmSensitivityData.genericCalibration
         let corrected = finished(source.map { layer in SIMD3((0..<3).map { simd_dot(correction[$0], layer) }) })
         // 紅外底片的紅層感紅外光，沒有這項誤差。
-        redLift = mono || stock == .filmAerochrome ? 0 : PhotoFilmSensitivityData.redLift
+        redLift = mono || stock == .filmAerochrome ? 0 : PhotoFilmSensitivityData.redLift(stock)
         leafCut = mono || stock == .filmAerochrome ? 0 : PhotoFilmSensitivityData.leafCut(stock)
         if stock == .filmInfrared400 {
             // 以可見光模擬的紅外意象，沒有可供校正的感光資料。

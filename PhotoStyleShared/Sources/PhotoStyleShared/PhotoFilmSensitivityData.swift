@@ -11,6 +11,7 @@ import simd
 /// - Reala 100：Fujifilm AF3-967E
 /// - Velvia 100、Superia 1600：Fujifilm Professional Data Guide AF3-207U
 /// - ETERNA Vivid 160：Fujifilm KB-0701E
+/// - EASTMAN 5247：Kodak TI0835（1993）；EASTMAN EXR 100T 5248：Kodak H-1-7248（1999）
 /// - VERITA 200D：Kodak H-1-5206；Ektachrome 7239：Kodak H-1-5239
 /// - Agfa Ultra 100、Vista 200：Agfa F-AF-E6；Agfa Scala 200x：Agfa F-PF-D4
 /// - PRO 400H、Superia X-TRA 400：Fujifilm Professional Film Data Guide
@@ -52,6 +53,9 @@ struct PhotoFilmSensitivityData: Sendable {
     /// 少曝光 0.17 級、紅色上少 0.5 級；3×3 修正要兼顧青、藍色塊，補不回來。以同一組色卡對全部片種共同求解，
     /// 各片種的紅列隨之重新求得，紅感層的均方根誤差由 0.22 級降為 0.15 級。
     static let redLift = 0.3
+    /// 5247 的紅感層峰值在 659 nm，比其他底片長約 25 nm，更依賴紅色物體在長波段升高的反射；以同一組色卡單獨求解，
+    /// 紅感層的均方根誤差由 0.26 級降為 0.19 級。
+    static func redLift(_ stock: PhotoFilmStock) -> Double { stock == .filmEastman5247 ? 0.777 : redLift }
     /// 紅感層在葉綠上的減量，乘在 smoothstep(0, leafSpan, 綠感層高出另兩層的比例)，中性灰不變。
     ///
     /// 葉綠素在 675 nm 附近吸收，由 RGB 還原的平滑光譜沒有這個凹陷，植物的紅感層因此多曝光 0.18 級，在正片上
@@ -130,6 +134,18 @@ struct PhotoFilmSensitivityData: Sendable {
                 blue: [0.044, 0.2546, 0.403, 0.2264, 0.0641, 0.0076, 0.0003, 0, 0, 0, 0, 0, 0],
                 calibration: [.init(0.748, 0.186, 0.066), .init(-0.372, 1.401, -0.029), .init(0.016, -0.004, 0.988)])
         // 鎢光片以 3200 K 光源換算。
+        case .filmEastman5247:
+            return .init(
+                red: [0, 0, 0, 0, 0, 0, 0.0001, 0.005, 0.0663, 0.1804, 0.4091, 0.3191, 0.0199],
+                green: [0, 0, 0.0002, 0.0054, 0.0245, 0.099, 0.3528, 0.4423, 0.0746, 0.0011, 0, 0, 0],
+                blue: [0.2523, 0.281, 0.2598, 0.16, 0.0418, 0.0048, 0.0002, 0, 0, 0, 0, 0, 0],
+                calibration: [.init(0.639, 0.291, 0.070), .init(-0.463, 1.468, -0.005), .init(0.020, 0.001, 0.979)])
+        case .filmEastman5248:
+            return .init(
+                red: [0.0001, 0.0008, 0.0007, 0.0005, 0.0013, 0.0034, 0.0073, 0.0549, 0.1813, 0.2817, 0.4088, 0.0578, 0.0013],
+                green: [0.0041, 0.005, 0.006, 0.0118, 0.0496, 0.2178, 0.5415, 0.162, 0.0022, 0.0001, 0, 0, 0],
+                blue: [0.049, 0.1079, 0.2661, 0.5397, 0.0358, 0.0013, 0.0001, 0, 0, 0, 0, 0, 0],
+                calibration: [.init(0.736, 0.221, 0.043), .init(-0.311, 1.350, -0.039), .init(0.009, -0.003, 0.994)])
         case .filmEternaVivid160:
             return .init(
                 red: [0, 0, 0, 0, 0, 0.0001, 0.003, 0.0612, 0.2869, 0.353, 0.2692, 0.0258, 0.0009],

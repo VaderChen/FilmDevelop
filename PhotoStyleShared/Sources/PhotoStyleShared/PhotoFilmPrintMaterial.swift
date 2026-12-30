@@ -39,6 +39,8 @@ struct PhotoFilmPrintMaterial: Sendable {
         case .filmDoubleX: 0.654
         case .filmTMax400: 0.678
         case .filmEternaVivid160: 0.549
+        case .filmEastman5247: 0.600
+        case .filmEastman5248: 0.593
         case .filmSuperia1600: 0.736
         case .filmTMax100: 0.601
         case .filmTechnicalPan: 0.655

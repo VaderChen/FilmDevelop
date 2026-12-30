@@ -20,7 +20,8 @@ enum PhotoFilmTakingLight {
     /// 依 3200 K 配成平衡的底片。
     static func isTungsten(_ stock: PhotoFilmStock) -> Bool {
         switch stock {
-        case .filmVision200T, .filmVision500T, .filmCineStill800T, .filmEternaVivid160, .filmEktachrome64T: return true
+        case .filmVision200T, .filmVision500T, .filmCineStill800T, .filmEternaVivid160, .filmEktachrome64T,
+             .filmEastman5247, .filmEastman5248: return true
         default: return false
         }
     }

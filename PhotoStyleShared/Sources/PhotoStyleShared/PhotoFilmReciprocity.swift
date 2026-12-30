@@ -28,6 +28,7 @@ enum PhotoFilmReciprocity {
     private static func green(_ d: Double) -> SIMD3<Double> { .init(d, 0, d) / 100 }
     private static func blue(_ d: Double) -> SIMD3<Double> { .init(d, d, 0) / 100 }
     private static func magenta(_ d: Double) -> SIMD3<Double> { .init(0, d, 0) / 100 }
+    private static func yellow(_ d: Double) -> SIMD3<Double> { .init(0, 0, d) / 100 }
 
     /// Tc = Tm^P，一秒以內不需補償。
     private static func power(_ p: Double) -> [Node] { [.init(1, 0), .init(10, (1 - 1 / p) * log2(10))] }
@@ -69,6 +70,9 @@ enum PhotoFilmReciprocity {
         case .filmSuperia400: return [.init(2, 0), .init(4, 1.0 / 3), .init(16, 2.0 / 3), .init(64, 1)]
         case .filmSuperia1600: return [.init(2, 0), .init(4, 2.0 / 3), .init(16, 1.5), .init(64, 2)]
         case .filmEternaVivid160: return [.init(0.1, 0), .init(1, 1.0 / 3)]
+        // Kodak TI0835：1 秒加開 1/2 級並加 CC10Y；H-1-7248：1 秒加開 1/3 級。
+        case .filmEastman5247: return [.init(0.1, 0), .init(1, 0.5, filter: yellow(10))]
+        case .filmEastman5248: return [.init(0.1, 0), .init(1, 1.0 / 3)]
         // Agfa F-AF-E6 與 F-PF-D3。
         case .filmUltra100: return [.init(1, 0), .init(10, 0.5)]
         case .filmVista200: return [.init(1, 0), .init(10, 1)]
