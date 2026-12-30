@@ -16,7 +16,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     case filmVerita200D, filmEktachrome7239, filmUltra100, filmScala200
     case filmVista200, filmAutochrome, filmDufaycolor
     case filmPolaroidSpectra, filmInstax, filmPolaroid669
-    case filmTechnicalPan, filmCyanotype, filmAlbumen
+    case filmTechnicalPan, filmCyanotype, filmAlbumen, filmAgfacolor
 
     public var title: String { descriptor.title }
     public var subtitle: String { descriptor.subtitle }
@@ -33,7 +33,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
              .filmTriX400, .filmAcros100, .filmCollodion, .filmDoubleX, .filmTMax400, .filmTMax100,
              .filmScala200, .filmTechnicalPan: return "monochrome"
         case .filmBleachBypass, .filmCrossProcess, .filmLomoPurple,
-             .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmAutochrome, .filmDufaycolor, .filmCyanotype, .filmAlbumen: return "creative"
+             .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmAutochrome, .filmDufaycolor, .filmCyanotype, .filmAlbumen, .filmAgfacolor: return "creative"
         case .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669: return "instant"
         }
     }
@@ -53,7 +53,9 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     /// 加色法：單一黑白乳劑隔著彩色濾色片網屏拍攝，沖成正片後再隔著同一片網屏觀看。
     var isAdditive: Bool { self == .filmAutochrome || self == .filmDufaycolor }
     /// 成品就是正片：不經印相，也沒有負片片基可反解。
-    public var isReversal: Bool { family == "reversal" || isMonochromeReversal || isAdditive || (family == "instant" && self != .filmPolaroidSX70) || isContactPrint }
+    public var isReversal: Bool { family == "reversal" || isMonochromeReversal || isAdditive || (family == "instant" && self != .filmPolaroidSX70) || isContactPrint || isPrintedNegative }
+    /// 彩色負片與電影正片合成一條曲線：成品是正片，拍攝與保存的仍是負片，印片時會重新平衡中灰。
+    var isPrintedNegative: Bool { self == .filmAgfacolor }
     /// 黑白負片接觸印在自製相紙上；顏色來自色料本身，三層沒有感色的分別。
     var isContactPrint: Bool { self == .filmCyanotype || self == .filmAlbumen }
     /// 有沒有自己或同級底片的清晰度與長時間曝光資料；沒有時對應的調整不起作用，介面依此停用。
@@ -67,11 +69,11 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     public var respondsToTemperature: Bool { PhotoFilmTemperature.response(self, celsius: 20) != nil }
     /// 黑白幻燈片、藍曬與蛋白相紙沿用原本的顆粒分配，「底片顆粒特性」不起作用；Autochrome 由它控制澱粉粒的色斑。
     public var supportsFilmGrain: Bool { PhotoFilmGrain.layers(self) != nil || self == .filmAutochrome || (isMonochrome && !isMonochromeReversal) }
-    /// 能否以增感或減感沖洗。即影即有、濕版、特藝彩色、反裝底片、藍曬與蛋白相紙沒有對應的沖洗方式。
+    /// 能否以增感或減感沖洗。即影即有、濕版、特藝彩色、反裝底片、藍曬、蛋白相紙與 Agfacolor 沒有對應的沖洗方式。
     public var supportsPushProcessing: Bool {
         switch self {
         case .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmCollodion, .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale,
-             .filmAutochrome, .filmDufaycolor, .filmCyanotype, .filmAlbumen: return false
+             .filmAutochrome, .filmDufaycolor, .filmCyanotype, .filmAlbumen, .filmAgfacolor: return false
         default: return true
         }
     }
@@ -81,7 +83,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     public var defaultStrength: Double {
         switch self {
         case .filmAerochrome, .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmCollodion,
-             .filmAutochrome, .filmDufaycolor, .filmCyanotype, .filmAlbumen: return 100
+             .filmAutochrome, .filmDufaycolor, .filmCyanotype, .filmAlbumen, .filmAgfacolor: return 100
         default: return 50
         }
     }
@@ -169,7 +171,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     var hasMeasuredCurve: Bool {
         switch self {
         case .filmVelvia50, .filmVelvia100, .filmProvia100F, .filmEktachrome100, .filmKodachrome64, .filmAstia100F,
-             .filmEktachrome7239, .filmScala200, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmCyanotype, .filmAlbumen: return true
+             .filmEktachrome7239, .filmScala200, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmCyanotype, .filmAlbumen, .filmAgfacolor: return true
         default: return false
         }
     }
@@ -230,6 +232,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmCyanotype: return (4, 10, 0, 0)
         // 影像在光滑的蛋白層裡，不受紙纖維影響。
         case .filmAlbumen: return (4, 2, 0, 0)
+        case .filmAgfacolor: return (22, 8, 3, 0)
         }
     }
 
@@ -272,6 +275,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmTechnicalPan: return "依原廠資料重建的超微粒黑白片；顆粒幾乎看不見、線條極銳利，紅色與膚色偏亮、藍色偏沉，層次平順。"
         case .filmCyanotype: return "依實測光譜與公布曲線重建的藍曬；黑白底片接觸印相，暗部是飽滿的普魯士藍，中間調偏淺，亮部回到紙白。"
         case .filmAlbumen: return "依存世原作的實測顏色與公布曲線重建的十九世紀蛋白相紙；濕版感藍，藍天偏白、紅色偏暗，亮部奶油黃、暗部紅褐，層次綿長。"
+        case .filmAgfacolor: return "依當年的論文重建的 Agfacolor 負片與電影正片；天空偏鋼藍、綠葉轉橄欖、紅色帶磚色，膚色溫暖，整體色彩收斂。"
         case .filmOrtho80: return "藍綠感光、抑制紅色響應，再經銀鹽與印相雙曲線。"
         case .filmSFX200: return "加重紅色感光的黑白雙曲線，讓紅色物體呈現較亮階調。"
         case .filmInfrared400: return "提亮綠葉、壓暗藍天，強調明暗分離。"
@@ -323,6 +327,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmTechnicalPan: method = "ultra-fine-grain extended-red panchromatic monochrome with published sensitivity, curve and sharpness; almost no grain, very crisp edges, luminous reds and skin, deeper blues and smooth tones"
         case .filmCyanotype: method = "Prussian-blue contact print rebuilt from published cyanotype curves and measured pigment reflectance; saturated deep blue shadows, light midtones and clean paper-white highlights"
         case .filmAlbumen: method = "nineteenth-century albumen print from a blue-sensitive wet-plate negative, rebuilt from colorimetry of surviving prints and a published characteristic curve; creamy yellow highlights, reddish-brown shadows, pale skies, dark reds and a long, gentle tonal scale"
+        case .filmAgfacolor: method = "1940s Agfacolor negative printed on Agfacolor positive film, rebuilt from period papers; steel-blue skies, olive foliage, brick reds, warm skin and restrained color"
         case .filmOrtho80: method = "orthochromatic monochrome, blue/green sensitive, dark red objects"
         case .filmSFX200: method = "extended-red monochrome RGB approximation"
         case .filmInfrared400: method = "creative infrared-like monochrome RGB approximation; no recovered infrared data"
@@ -410,6 +415,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmTechnicalPan: return .init("Technical Pan", "超微粒・紅敏細膩", ["E4E2DD", "95938F", "2C2C2E"], 27, 0.5, 4)
         case .filmCyanotype: return .init("Cyanotype", "藍曬・普魯士藍單色", ["EEF1EF", "6F9DBB", "1F4A73"], 3, 0.5, 6)
         case .filmAlbumen: return .init("Albumen Print", "蛋白相紙・奶油亮部紅褐暗部", ["EFE6BD", "A68F79", "33211F"], 3, 0.5, 6)
+        case .filmAgfacolor: return .init("Agfacolor", "四〇年代歐洲電影・沉穩復古", ["8FA9B5", "7E7A55", "B4583C"], 22, 1.1, 10)
         }
     }
 }

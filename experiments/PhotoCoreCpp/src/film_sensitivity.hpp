@@ -52,6 +52,13 @@ inline V map_layers(int mapping, const V &h, const V &color) {
         const double balance = (h.x - h.y) / std::max(1e-7, std::max(h.x, h.y));
         return V(h.x, h.y + (h.x - h.y) * (.16 + .06 * balance), h.y * (1 - .45 * balance * balance));
     }
+    if (mapping == 5) {
+        const V open(std::max(0., h.x), std::max(0., h.y), std::max(0., h.z)),
+                stops(std::log(open.x + .007), std::log(open.y + .007), std::log(open.z + .007));
+        return V(open.x * std::exp(.439 * stops.x - .254 * stops.y - .185 * stops.z),
+                 open.y * std::exp(-.194 * stops.x + .288 * stops.y - .094 * stops.z),
+                 open.z * std::exp(.015 * stops.x + .011 * stops.y - .026 * stops.z));
+    }
     if (mapping == 4)
         return V(1.1 * h.x + .4 * h.z, .21 * h.y + .11 * h.z, .03 * h.z);
     return h;

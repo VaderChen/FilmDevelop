@@ -14,8 +14,9 @@ struct StorageFog {
         active = true;
         const double dose = years * .1, lowest = .34;
         light = *profile->storage_fog * (.18 * amount * (dose < lowest ? std::pow(lowest, .61) * dose / lowest : std::pow(dose, .61)));
-        if (profile->reversal) return;
-        const V removed = light * (e.text("scanner_source", "film") == "paper" ? 0 : .5), left = V(.18) + light - removed;
+        const bool printed = profile->mapping == 5; // 負片印在電影正片上，見 PhotoFilmStock.isPrintedNegative
+        if (profile->reversal && !printed) return;
+        const V removed = light * (printed || e.text("scanner_source", "film") == "paper" ? 0 : .5), left = V(.18) + light - removed;
         gain = V(.18 / left.x, .18 / left.y, .18 / left.z);
         offset = removed * gain * -1.;
     }

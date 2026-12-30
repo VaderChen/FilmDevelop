@@ -166,7 +166,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmPro400H, .filmSuperia400, .filmPhoenix200, .filmTriX400, .filmAcros100,
              .filmReala100, .filmDoubleX, .filmTMax400, .filmVelvia100, .filmEternaVivid160,
              .filmSuperia1600, .filmTMax100, .filmVerita200D, .filmUltra100, .filmScala200,
-             .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen:
+             .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmAgfacolor:
             break
         case .filmEktachrome7239: dyeWidth = 1.06
         // 只在不使用原廠感光資料時採用；平時的染料見 PhotoFilmDyeData。
@@ -344,6 +344,11 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmAlbumen:
             reversal = true; toe = -4.45; shoulder = 0.768; bend = 1.051; maxDensity = 3.5
             layerCurves = [.init(-4.45, 0.768, 1.051, 3.5), .init(-5.469, 2.789, 4, 2.206), .init(-1, 1, 1, 0.01)]
+        // Agfacolor：負片曲線接上電影正片曲線（Behrendt 與 Köllner，1950，圖 1、9）。橫軸沒有刻度，依同廠其他圖面以密度軸
+        // 相同的比例判讀，得負片斜率 0.62、正片 1.88；Meyer 與 Roth（1956）有刻度的正片曲線為 1.69 與 1.75，相差約一成。
+        // 中灰落在負片趾部以上 1.4 個 log 單位，使暗部仍在直線段，符合原文對正確曝光的說明。
+        case .filmAgfacolor:
+            reversal = true; toe = -3.75; shoulder = 2.59; bend = 2.95; maxDensity = 2.21
         case .filmAerochrome:
             reversal = true; toe = -4.2; shoulder = 1.5; bend = 1.4; maxDensity = 3.4
         case .filmCrossProcess, .filmGold200, .filmCineStill800T, .filmPolaroidSX70:
@@ -425,7 +430,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         let corrected = finished(source.map { layer in SIMD3((0..<3).map { simd_dot(correction[$0], layer) }) })
         // 紅外底片的紅層感紅外光，沒有這項誤差。
         redLift = mono || stock == .filmAerochrome ? 0 : PhotoFilmSensitivityData.redLift
-        leafCut = mono || stock == .filmAerochrome ? 0 : PhotoFilmSensitivityData.leafCut
+        leafCut = mono || stock == .filmAerochrome ? 0 : PhotoFilmSensitivityData.leafCut(stock)
         if stock == .filmInfrared400 {
             // 以可見光模擬的紅外意象，沒有可供校正的感光資料。
             calibratedSensitivity = sensitivity

@@ -55,6 +55,7 @@ extension PhotoFilmStock {
         case .filmVista200: return .init(contrast: 1.04, compensation: 22, grain: 6, acutance: 16)
         case .filmAutochrome: return .init(compensation: 20, grain: 8, acutance: 0)
         case .filmDufaycolor: return .init(compensation: 18, grain: 6, acutance: 4)
+        case .filmAgfacolor: return .init(compensation: 20, grain: 8, acutance: 8)
         case .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmCyanotype, .filmAlbumen: return .init(compensation: 0, grain: 0, acutance: 0)
         }
     }

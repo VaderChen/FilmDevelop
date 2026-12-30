@@ -125,16 +125,16 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		id, family := style["id"].(string), style["filmFamily"].(string)
 		adjustment, projected := style["adjustment"].(object), style["uiAdjustment"].(object)
 		effects := adjustment["filmEffects"].(object)
-		if reversal := style["isReversal"] == true; reversal != (family == "reversal" || id == "filmScala200" || id == "filmAutochrome" || id == "filmDufaycolor" || id == "filmPolaroidSpectra" || id == "filmInstax" || id == "filmPolaroid669" || id == "filmCyanotype" || id == "filmAlbumen") {
+		if reversal := style["isReversal"] == true; reversal != (family == "reversal" || id == "filmScala200" || id == "filmAutochrome" || id == "filmDufaycolor" || id == "filmPolaroidSpectra" || id == "filmInstax" || id == "filmPolaroid669" || id == "filmCyanotype" || id == "filmAlbumen" || id == "filmAgfacolor") {
 			t.Errorf("%s 的正片標記為 %v", id, reversal)
 		}
 		delete(style, "isReversal")
-		unsupported := map[string]bool{"filmPolaroidSX70": true, "filmPolaroidSpectra": true, "filmInstax": true, "filmPolaroid669": true, "filmCyanotype": true, "filmAlbumen": true, "filmCollodion": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmRedscale": true, "filmAutochrome": true, "filmDufaycolor": true}
+		unsupported := map[string]bool{"filmPolaroidSX70": true, "filmPolaroidSpectra": true, "filmInstax": true, "filmPolaroid669": true, "filmCyanotype": true, "filmAlbumen": true, "filmCollodion": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmRedscale": true, "filmAutochrome": true, "filmDufaycolor": true, "filmAgfacolor": true}
 		if push := style["supportsPushProcessing"] == true; push != (family != "" && family != "camera" && !unsupported[id]) {
 			t.Errorf("%s 的增感標記為 %v", id, push)
 		}
 		delete(style, "supportsPushProcessing")
-		noSharpness := map[string]bool{"filmInfrared400": true, "filmPolaroidSX70": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmCollodion": true, "filmAutochrome": true, "filmDufaycolor": true, "filmCyanotype": true, "filmAlbumen": true}
+		noSharpness := map[string]bool{"filmInfrared400": true, "filmPolaroidSX70": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmCollodion": true, "filmAutochrome": true, "filmDufaycolor": true, "filmCyanotype": true, "filmAlbumen": true, "filmAgfacolor": true}
 		noReciprocity := map[string]bool{"filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmCollodion": true, "filmAutochrome": true, "filmDufaycolor": true, "filmAlbumen": true}
 		film := family != "" && family != "camera"
 		if sharp := style["supportsFilmSharpness"] == true; sharp != (film && !noSharpness[id]) {

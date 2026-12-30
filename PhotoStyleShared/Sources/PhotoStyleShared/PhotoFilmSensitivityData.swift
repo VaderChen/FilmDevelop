@@ -1,3 +1,4 @@
+import Foundation
 import simd
 
 /// 由原廠資料表的光譜感度圖判讀的 13 波段感光量（400–700 nm，每 25 nm），以及感光層校正。
@@ -57,6 +58,9 @@ struct PhotoFilmSensitivityData: Sendable {
     /// 偏黃 10–20°。以 ECOSTRESS 光譜庫（NASA/JPL）十種草與樹葉的實測反射率求解，均方根誤差由 0.19 級降為
     /// 0.06 級；24 色卡的葉色與綠色是顏料，沒有這段吸收，誤差由 −0.11 級增為 −0.28 級。
     static let leafCut = 0.11
+    /// Agfacolor 的紅感層一直感光到 750 nm，會吃到葉片的近紅外反射，方向與其他底片相反：以同一組葉片與 24 色卡
+    /// 求解，葉片的均方根誤差由 0.30 級降為 0.06 級，綠葉因此偏橄欖色。
+    static func leafCut(_ stock: PhotoFilmStock) -> Double { stock == .filmAgfacolor ? -0.18 : leafCut }
     static let leafSpan = 0.2
     /// 由 RGB 還原光譜後，對紅感層的兩項修正；amount 為感光層校正量 0–1。
     static func refineRed(_ h: SIMD3<Double>, lift: Double, leaf: Double) -> Double {
@@ -176,6 +180,14 @@ struct PhotoFilmSensitivityData: Sendable {
         case .filmCyanotype: // 三層都是同一張 FP4 PLUS 黑白底片
             let film = monochrome(.filmFP4)!
             return .init(red: film, green: film, blue: film, calibration: [.init(1, 0, 0), .init(0, 1, 0), .init(0, 0, 1)])
+        // Meyer，Bild und Ton 11/1953，日光型負片的感度示意圖。縱軸沒有標示，以線性判讀：葉片與青綠色塊的色相
+        // 才與 Schilling 1943 年的實拍色卡及現存拷貝相符；當成對數時，綠葉會偏藍綠。
+        case .filmAgfacolor:
+            return .init(
+                red: [0, 0, 0, 0, 0.0003, 0.0209, 0.0691, 0.119, 0.1643, 0.1945, 0.1792, 0.1512, 0.1014],
+                green: [0, 0.0005, 0.0176, 0.0747, 0.1538, 0.222, 0.2372, 0.1795, 0.0927, 0.0214, 0.0005, 0, 0],
+                blue: [0.0946, 0.1795, 0.2721, 0.2601, 0.159, 0.0339, 0.0007, 0, 0, 0, 0, 0, 0],
+                calibration: [.init(0.825, 0.079, 0.096), .init(-0.364, 1.475, -0.111), .init(-0.012, 0.033, 0.979)])
         case .filmAlbumen: // 三層都是同一張濕版火棉膠負片
             let film = monochrome(.filmCollodion)!
             return .init(red: film, green: film, blue: film, calibration: [.init(1, 0, 0), .init(0, 1, 0), .init(0, 0, 1)])
@@ -309,7 +321,7 @@ struct PhotoFilmSensitivityData: Sendable {
 
 /// 顯影前把三層感光量重新分配給染料層的特殊底片。
 enum PhotoFilmLayerMapping: Int, Sendable {
-    case none, purple, infrared, twoColor, redscale
+    case none, purple, infrared, twoColor, redscale, unmasked
 
     init(_ stock: PhotoFilmStock) {
         switch stock {
@@ -317,6 +329,7 @@ enum PhotoFilmLayerMapping: Int, Sendable {
         case .filmAerochrome: self = .infrared
         case .filmTechnicolorTwoColor: self = .twoColor
         case .filmRedscale: self = .redscale
+        case .filmAgfacolor: self = .unmasked
         default: self = .none
         }
     }
@@ -334,6 +347,16 @@ enum PhotoFilmLayerMapping: Int, Sendable {
     /// 反裝底片的三層曝光，欄為場景的紅、綠、藍感光量。各層都感藍光，光線又先經過橘色片基；
     /// 藍感層位於黃色濾層之後，幾乎收不到光。衰減量是設計值，沒有可用的量測。
     static let redscaleLayers: [SIMD3<Double>] = [.init(1.1, 0, 0.4), .init(0, 0.21, 0.11), .init(0, 0, 0.03)]
+
+    /// 沒有色罩的負片印到正片時，每種染料也會擋住另外兩層的光。以 log 曝光表示的 3×3，已減去單位矩陣；
+    /// 每列總和為零，中性灰完全不變。由兩部分相乘而得：
+    /// - 負片染料在 Agfacolor 電影正片上的實測印片密度（Müller，Agfa Mitteilungen Bd. III，1961），
+    ///   每列換算成總和 1；兩種洋紅染料取平均，黃染料在紅、綠的兩格原文從缺，由同文的光譜圖補算。
+    /// - 顯影時的層間抑制，權重沿用 PhotoFilmInterimage。強度 0.85 為設計值：原文只說感光層要重疊、曲線不平行，
+    ///   沒有數字；以 Schilling 1943 年附圖的 7 個色塊求得，色相的均方根差為 5°，彩度平均相同。
+    static let unmaskedLayers: [SIMD3<Double>] = [.init(0.439, -0.254, -0.185), .init(-0.194, 0.288, -0.094), .init(0.015, 0.011, -0.026)]
+    /// 負片趾部的曝光（中灰以下約 4.7 級）；更暗處沒有顯影，也就沒有抑制與染料。
+    static let unmaskedToe = 0.007
 
     /// h 依序為紅、綠、藍感光層的曝光；rgb 為線性場景色。
     func apply(_ h: SIMD3<Double>, rgb: SIMD3<Double>) -> SIMD3<Double> {
@@ -358,11 +381,18 @@ enum PhotoFilmLayerMapping: Int, Sendable {
             return SIMD3(h.x, h.y + (h.x - h.y) * (k.x + k.y * balance), h.y * (1 - k.z * balance * balance))
         case .redscale:
             return SIMD3((0..<3).map { simd_dot(Self.redscaleLayers[$0], h) })
+        case .unmasked:
+            let stops = SIMD3((0..<3).map { log(max(0, h[$0]) + Self.unmaskedToe) })
+            return SIMD3((0..<3).map { max(0, h[$0]) * exp(simd_dot(Self.unmaskedLayers[$0], stops)) })
         }
     }
 
     static let metal = """
-            if (mode.w > 3.5f) {
+            if (mode.w > 4.5f) {
+                h=max(h,float3(0.0f));
+                float3 stops=log(h+\(unmaskedToe)f);
+                h*=exp(float3(\(unmaskedLayers.map { "dot(stops,float3(\($0.x)f,\($0.y)f,\($0.z)f))" }.joined(separator: ","))));
+            } else if (mode.w > 3.5f) {
                 h=float3(\(redscaleLayers.map { "dot(h,float3(\($0.x)f,\($0.y)f,\($0.z)f))" }.joined(separator: ",")));
             } else if (mode.w > 2.5f) {
                 float balance=(h.r-h.g)/max(1e-7f,max(h.r,h.g));

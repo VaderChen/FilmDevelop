@@ -28,6 +28,7 @@ public enum PhotoFilmExpiry {
     /// 標示感度；不適用的片種為 nil。CineStill 800T 是 500T 的乳劑，漂白略過同樣取 500T；反裝底片與 LomoChrome 取 ISO 400。
     static func speed(_ stock: PhotoFilmStock) -> Double? {
         switch stock {
+        case .filmAgfacolor: return 16 // 負片約 13° DIN（Meyer，1961）
         case .filmTechnicalPan: return 25
         case .filmVision50D, .filmVelvia50: return 50
         case .filmKodachrome64: return 64
@@ -55,7 +56,7 @@ public enum PhotoFilmExpiry {
         guard let speed = speed(stock) else { return nil }
         let scale = pow(speed / 400, speedExponent)
         if stock.isMonochrome { return .init(repeating: silver * scale) }
-        if stock.isReversal || stock == .filmCrossProcess { return .init(repeating: slide * scale) }
+        if (stock.isReversal && !stock.isPrintedNegative) || stock == .filmCrossProcess { return .init(repeating: slide * scale) }
         return negative * scale * layers
     }
 
@@ -77,8 +78,8 @@ public enum PhotoFilmExpiry {
         guard years > 0, amount > 0, let stock, let sensitivity = sensitivity(stock) else { return nil }
         let light = sensitivity * (0.18 * amount * growth(dose: years * annualDose))
         // 幻燈片直接觀看，灰霧無從修正。負片由沖印店或掃描重新平衡中灰，暗部剩下的偏色仍會留下。
-        if stock.isReversal { return Fog(light: light) }
-        let removed = light * (effects.scannerSource == .paper ? 0 : scanCorrection), gain = 0.18 / (0.18 + light - removed)
+        if stock.isReversal, !stock.isPrintedNegative { return Fog(light: light) }
+        let removed = light * (effects.scannerSource == .paper || stock.isPrintedNegative ? 0 : scanCorrection), gain = 0.18 / (0.18 + light - removed)
         return Fog(light: light, gain: gain, offset: -removed * gain)
     }
 

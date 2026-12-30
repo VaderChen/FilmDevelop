@@ -42,7 +42,7 @@ enum PhotoFilmReciprocity {
         switch stock {
         // 一秒以內不需補償，更久須自行測試（Kodak E-4046、E-4050、E-4051、E-4040 與各 VISION3 資料表）。
         case .filmPortra160, .filmPortra400, .filmPortra800, .filmEktar100, .filmGold200, .filmVision50D, .filmVision250D,
-             .filmVision200T, .filmVision500T, .filmVerita200D, .filmCineStill800T, .filmBleachBypass, .filmLomoPurple, .filmRedscale:
+             .filmVision200T, .filmVision500T, .filmVerita200D, .filmCineStill800T, .filmBleachBypass, .filmLomoPurple, .filmRedscale, .filmAgfacolor:
             return colorNegative
         case .filmEktachrome7239, .filmCrossProcess: return colorReversal
         // Kodak E-4000：120 秒加 CC10R；加開的級數取濾色片本身的係數。

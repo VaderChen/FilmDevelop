@@ -307,7 +307,12 @@ vec4 spectral(vec4 px, uint i) {
     h.r += p[336] * max(0, h.r - h.g);
     h.r *= 1 - p[337] * smoothGate(0, .2, (h.g - max(h.r, h.b)) / max(h.g, 1e-9));
     // 感光層的重新分配，與 film_sensitivity.hpp 同步。
-    if (p[3] > 3.5) {
+    if (p[3] > 4.5) {
+        h = max(h, vec3(0));
+        vec3 stops = log(h + .007);
+        h *= exp(vec3(dot(stops, vec3(.439, -.254, -.185)), dot(stops, vec3(-.194, .288, -.094)),
+                      dot(stops, vec3(.015, .011, -.026))));
+    } else if (p[3] > 3.5) {
         h = vec3(1.1 * h.x + .4 * h.z, .21 * h.y + .11 * h.z, .03 * h.z);
     } else if (p[3] > 2.5) {
         float balance = (h.x - h.y) / max(1e-7, max(h.x, h.y));
