@@ -20,6 +20,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     case filmHighSpeedInfrared
     case filmEktachrome64T
     case filmEastman5247, filmEastman5248
+    case filmEktachrome100VS, filmPortra400BW
 
     public var title: String { descriptor.title }
     public var subtitle: String { descriptor.subtitle }
@@ -31,10 +32,10 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmVision50D, .filmVision250D, .filmVision200T, .filmVision500T, .filmCineStill800T,
              .filmEternaVivid160, .filmVerita200D, .filmEastman5247, .filmEastman5248: return "cinema"
         case .filmEktachrome100, .filmVelvia50, .filmVelvia100, .filmProvia100F, .filmKodachrome64, .filmAerochrome,
-             .filmAstia100F, .filmEktachrome7239, .filmEktachrome64T: return "reversal"
+             .filmAstia100F, .filmEktachrome7239, .filmEktachrome64T, .filmEktachrome100VS: return "reversal"
         case .filmHP5, .filmFP4, .filmOrtho80, .filmSFX200, .filmInfrared400, .filmDelta3200,
              .filmTriX400, .filmAcros100, .filmCollodion, .filmDoubleX, .filmTMax400, .filmTMax100,
-             .filmScala200, .filmTechnicalPan, .filmHighSpeedInfrared: return "monochrome"
+             .filmScala200, .filmTechnicalPan, .filmHighSpeedInfrared, .filmPortra400BW: return "monochrome"
         case .filmBleachBypass, .filmCrossProcess, .filmLomoPurple,
              .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmAutochrome, .filmDufaycolor, .filmCyanotype, .filmAlbumen, .filmAgfacolor: return "creative"
         case .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669: return "instant"
@@ -53,6 +54,10 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     public var isMonochrome: Bool { family == "monochrome" }
     /// 直接沖成正片的黑白底片：銀留在暗部，與負片相反。
     var isMonochromeReversal: Bool { self == .filmScala200 }
+    /// 以彩色負片的 C-41 藥水沖洗的黑白片：銀在漂白定影時洗掉，影像由染料組成，沖洗反應、灰霧與顆粒都屬於彩色負片。
+    var isChromogenic: Bool { self == .filmPortra400BW }
+    /// 「專業相紙」指的是彩色相紙。一般黑白片用 Multigrade；Kodak F-4012 說明 Portra 400BW 是為印在彩色相紙上設計的。
+    public var printsOnColorPaper: Bool { !isMonochrome || isChromogenic }
     /// 加色法：單一黑白乳劑隔著彩色濾色片網屏拍攝，沖成正片後再隔著同一片網屏觀看。
     var isAdditive: Bool { self == .filmAutochrome || self == .filmDufaycolor }
     /// 成品就是正片：不經印相，也沒有負片片基可反解。
@@ -80,8 +85,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     public var supportsColorRevision: Bool { PhotoFilmColorRevision.applies(to: self) }
     /// 成品顏色直接隨沖洗溫度改變，不需要另外開啟顯影效果。
     public var respondsToTemperature: Bool { PhotoFilmTemperature.response(self, celsius: 20) != nil }
-    /// 黑白幻燈片、藍曬與蛋白相紙沿用原本的顆粒分配，「底片顆粒特性」不起作用；Autochrome 由它控制澱粉粒的色斑。
-    public var supportsFilmGrain: Bool { PhotoFilmGrain.layers(self) != nil || self == .filmAutochrome || (isMonochrome && !isMonochromeReversal) }
+    /// 黑白幻燈片、染料成像的黑白片、藍曬與蛋白相紙沿用原本的顆粒分配，「底片顆粒特性」不起作用；Autochrome 由它控制澱粉粒的色斑。
+    public var supportsFilmGrain: Bool { PhotoFilmGrain.layers(self) != nil || self == .filmAutochrome || (isMonochrome && !isMonochromeReversal && !isChromogenic) }
     /// 能否以增感或減感沖洗。即影即有、濕版、特藝彩色、反裝底片、藍曬、蛋白相紙與 Agfacolor 沒有對應的沖洗方式。
     public var supportsPushProcessing: Bool {
         switch self {
@@ -145,6 +150,9 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         // 設計值：以量測的 VISION2、VISION3 印在 2383 上的彩度比對，柯達電影負片的層間效應約需 75；5247 早了一個世代，取 60。
         case .filmEastman5247: effects.interimageAmount = 60
         case .filmEastman5248, .filmVision50D, .filmVision250D, .filmVision200T, .filmVision500T: effects.interimageAmount = 75
+        // 染料、感光光譜與灰階曲線都和 E100 幾乎相同，原廠自述「最鮮豔」的彩度只能來自層間效應。取 EP0898200 中加了抑制劑
+        // 釋放層的高彩度配方（約 100）附近；24 色卡的平均彩度與 Velvia 100 相同，紅、膚的彩度還原率為 1.25、1.11。
+        case .filmEktachrome100VS: effects.interimageAmount = 90
         case .filmUltra100: effects.interimageAmount = 50
         case .filmVista200: effects.interimageAmount = 40
         // 9×12 公分玻璃版與 6×9 公分片幅；單一乳劑沒有層間效應。
@@ -214,7 +222,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     var hasMeasuredCurve: Bool {
         switch self {
         case .filmVelvia50, .filmVelvia100, .filmProvia100F, .filmEktachrome100, .filmKodachrome64, .filmAstia100F,
-             .filmEktachrome7239, .filmEktachrome64T, .filmScala200, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmCyanotype, .filmAlbumen, .filmAgfacolor: return true
+             .filmEktachrome7239, .filmEktachrome64T, .filmEktachrome100VS, .filmScala200, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmCyanotype, .filmAlbumen, .filmAgfacolor: return true
         default: return false
         }
     }
@@ -266,6 +274,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmVerita200D: return (20, 4, 4, 8)
         case .filmEastman5247: return (18, 5, 4, 7)
         case .filmEastman5248: return (16, 4, 4, 7)
+        case .filmEktachrome100VS: return (14, 2, 2, 0)
+        case .filmPortra400BW: return (18, 3, 0, 0)
         case .filmEktachrome7239: return (26, 5, 2, 0)
         case .filmEktachrome64T: return (16, 3, 2, 0)
         case .filmUltra100: return (12, 2, 4, 0)
@@ -314,6 +324,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmEktachrome64T: return "依原廠資料重建的攝影棚燈光幻燈片；反差柔和、亮部過渡慢，紅綠藍分得清楚，長時間曝光也很穩定。以白平衡正確的照片為準；把「拍攝光線」調成負值，就是在日光下不加濾鏡的偏藍效果。"
         case .filmEastman5247: return "依原廠資料重建的鎢光電影負片，1970 到 80 年代電影的主力；橙黃偏金、藍天略帶紫、青色轉藍，綠葉濃，反差紮實。"
         case .filmEastman5248: return "依原廠資料重建的 1990 年代鎢光電影負片 5248；顆粒細、邊緣銳利，各色均衡、膚色偏暖，亮部比 VISION3 早收。"
+        case .filmEktachrome100VS: return "依原廠資料重建的高彩度幻燈片；階調接近 E100，紅、綠、藍卻濃得多，綠葉尤其鮮翠，灰階仍維持中性。"
+        case .filmPortra400BW: return "依原廠資料重建的黑白片，以彩色負片的 C-41 藥水沖洗，影像是染料而不是銀粒；亮部細滑、層次平順，紅色與膚色比一般黑白片亮，藍天較沉。"
         case .filmUltra100: return "依原廠資料重建的高彩度日用負片；三層感光分得很開，紅與綠鮮豔飽滿，中頻清晰度高、顆粒極細。"
         case .filmScala200: return "依原廠資料重建的黑白幻燈片；直接沖成正片，黑色深、反差強，紅色偏暗，銀粒在暗部較明顯。"
         case .filmVista200: return "依原廠資料重建的 Agfa 日用負片；反差扎實，紅色偏暖、綠色濃，帶有明亮假日快照的感覺。"
@@ -370,6 +382,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmEktachrome64T: method = "tungsten-balanced studio slide film rebuilt from published layer sensitivities, curve, sharpness and dye spectra; gentle contrast, gradual highlights, clean well separated color and fine grain"
         case .filmEastman5247: method = "1970s and 80s tungsten-balanced motion-picture negative with published layer sensitivities, curve and sharpness; golden oranges and yellows, blue skies leaning slightly violet, cyans shifted toward blue, dense foliage and firm contrast"
         case .filmEastman5248: method = "1990s tungsten-balanced motion-picture negative with published layer sensitivities, curve, grain and sharpness; fine grain, crisp edges, balanced color with slightly warm skin, and highlights that roll off earlier than VISION3"
+        case .filmEktachrome100VS: method = "very high saturation slide film rebuilt from published layer sensitivities, curve, sharpness and dye spectra; tones close to E100 with much denser reds, greens and blues, especially vivid foliage and neutral grays"
+        case .filmPortra400BW: method = "chromogenic black-and-white film processed in color-negative chemistry, with published sensitivity and curve; the image is dye rather than silver, giving smooth highlights, even gradation, fine grain, luminous reds and skin and deeper blue skies"
         case .filmUltra100: method = "very saturated consumer negative with published layer sensitivities and curve; well separated layers, bold reds and greens, crisp mid-frequency detail and very fine grain"
         case .filmScala200: method = "black-and-white slide film with published sensitivity and curve; processed directly to a positive, deep blacks, strong contrast, darker reds and grain that shows most in the shadows"
         case .filmVista200: method = "everyday consumer negative with published layer sensitivities and curve; firm contrast, warm reds, dense greens and a bright holiday-snapshot look"
@@ -407,8 +421,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     }
     /// 顆粒量依原廠顆粒度換算：本引擎的顆粒標準差與顆粒量成正比，因此可直接求出與 RMS 顆粒度相符的數值。
     /// 反轉片取密度 1.0，負片取淨密度 1.0（約中灰以上 1.2 級），以負片斜率 0.6 折算；彩色片以三層合成的亮度計算。
-    /// RMS：Velvia 50 為 9、Provia 100F 為 8、E100 為 8、Astia 100F 為 7、Kodachrome 64 為 10、EIR 為 17、Velvia 100 為 8、Ektachrome 7239 為 14；
-    /// Tri-X 為 17、Double-X 為 14、T-MAX 400 為 10、T-MAX 100 為 8、ACROS 為 7、Scala 200x 為 11；
+    /// RMS：Velvia 50 為 9、Provia 100F 為 8、E100 為 8、Astia 100F 為 7、Kodachrome 64 為 10、EIR 為 17、Velvia 100 為 8、Ektachrome 7239 為 14、E100VS 為 11；
+    /// Tri-X 為 17、Double-X 為 14、T-MAX 400 為 10、T-MAX 100 為 8、ACROS 為 7、Scala 200x 為 11、Portra 400BW 為 9；
     /// PRO 400H、Superia 400 與 Reala 為 4、ETERNA Vivid 160 為 3.5、Superia 1600 為 7、Agfa Ultra 100 為 3.8。
     /// VISION3 四款、VERITA 與 5248 取自分層 RMS 曲線在中灰的數值（5248 為 4.9）；5247 只標示「小於 5」，取相同的量；CineStill 800T 是同一種乳劑，沿用 500T 並維持原本的比例。
     /// Portra、Ektar、Gold 只有 Kodak Print Grain Index。Ilford 未公布 RMS，HP5、FP4、ORTHO 為比照同級底片的推估；
@@ -462,6 +476,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmEktachrome64T: return .init("Ektachrome 64T", "燈光幻燈・柔階分色清楚", ["C9A184", "6C9A8C", "3C6EA6"], 17, 0.8, 10)
         case .filmEastman5247: return .init("Eastman 5247", "七〇年代電影・金橙濃郁", ["C98A55", "8A8350", "46697A"], 25, 0.9, 12)
         case .filmEastman5248: return .init("Eastman EXR 100T", "九〇年代電影・乾淨均衡", ["CDA27E", "6E8A74", "3E668C"], 25, 0.75, 10)
+        case .filmEktachrome100VS: return .init("Ektachrome E100VS", "極豔反轉・灰階中性", ["C2362F", "3F9A57", "2A5FB0"], 13, 0.8, 10)
+        case .filmPortra400BW: return .init("Portra 400BW", "彩色沖洗黑白・柔順細緻", ["E2E0DC", "8F8D8A", "2E2E30"], 50, 0.8, 8)
         case .filmUltra100: return .init("Agfa Ultra 100", "極豔負片・飽滿紅綠", ["D23B34", "3F9A4B", "2F62A8"], 20, 0.65, 8)
         case .filmScala200: return .init("Agfa Scala 200x", "黑白幻燈・深黑強反差", ["EDEBE6", "7F7D79", "141416"], 12, 0.9, 14)
         case .filmVista200: return .init("Agfa Vista 200", "假日負片・暖紅濃綠", ["CF6A3C", "6A8E4C", "3D6C95"], 18, 0.9, 12)

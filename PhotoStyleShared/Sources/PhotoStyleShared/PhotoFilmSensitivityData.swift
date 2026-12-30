@@ -12,6 +12,7 @@ import simd
 /// - Velvia 100、Superia 1600：Fujifilm Professional Data Guide AF3-207U
 /// - ETERNA Vivid 160：Fujifilm KB-0701E
 /// - EASTMAN 5247：Kodak TI0835（1993）；EASTMAN EXR 100T 5248：Kodak H-1-7248（1999）
+/// - Ektachrome E100VS：Kodak E-163（1998）；Portra 400BW：Kodak F-4012（2001）
 /// - VERITA 200D：Kodak H-1-5206；Ektachrome 7239：Kodak H-1-5239
 /// - Agfa Ultra 100、Vista 200：Agfa F-AF-E6；Agfa Scala 200x：Agfa F-PF-D4
 /// - PRO 400H、Superia X-TRA 400：Fujifilm Professional Film Data Guide
@@ -95,6 +96,8 @@ struct PhotoFilmSensitivityData: Sendable {
         case .filmTechnicalPan: return [0.0719, 0.0894, 0.0829, 0.0696, 0.0782, 0.0883, 0.0779, 0.0646, 0.074, 0.0996, 0.1134, 0.0786, 0.0115]
         // Agfa F-PF-D4；紅色端只到 650 nm，因此平均誤差較大（0.10 級）。
         case .filmScala200: return [0.0623, 0.0764, 0.1137, 0.1136, 0.1247, 0.1531, 0.1831, 0.1238, 0.0303, 0.019, 0, 0, 0]
+        // Kodak F-4012；650 nm 以上不感光。
+        case .filmPortra400BW: return [0.0002, 0.0405, 0.0748, 0.0793, 0.1058, 0.158, 0.1785, 0.1851, 0.1235, 0.0543, 0, 0, 0]
         default: return nil
         }
     }
@@ -165,6 +168,12 @@ struct PhotoFilmSensitivityData: Sendable {
                 green: [0.0121, 0.0118, 0.0112, 0.0301, 0.1206, 0.2308, 0.3776, 0.1977, 0.0079, 0.0002, 0, 0, 0],
                 blue: [0.1856, 0.2431, 0.2878, 0.267, 0.016, 0.0006, 0, 0, 0, 0, 0, 0, 0],
                 calibration: [.init(0.744, 0.222, 0.034), .init(-0.293, 1.368, -0.075), .init(0.023, -0.010, 0.987)])
+        case .filmEktachrome100VS: // E-163
+            return .init(
+                red: [0, 0, 0, 0, 0.0003, 0.0027, 0.0048, 0.0212, 0.1552, 0.3357, 0.451, 0.0286, 0.0005],
+                green: [0, 0.0001, 0.0028, 0.0146, 0.0736, 0.2063, 0.4012, 0.2927, 0.0086, 0.0001, 0, 0, 0],
+                blue: [0.109, 0.3527, 0.4097, 0.12, 0.0082, 0.0005, 0, 0, 0, 0, 0, 0, 0],
+                calibration: [.init(0.747, 0.200, 0.053), .init(-0.353, 1.387, -0.034), .init(0.030, -0.015, 0.985)])
         case .filmEktachrome64T: // E-130，3200 K
             return .init(
                 red: [0, 0, 0.0005, 0.0014, 0.0017, 0.0028, 0.0061, 0.0176, 0.0573, 0.1914, 0.5844, 0.1275, 0.0094],

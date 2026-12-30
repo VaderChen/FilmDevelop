@@ -168,8 +168,8 @@ inline PrintPaper print_paper(const Effects &e, const Profile &p, const Database
         return {true, &db.print_materials.at(id), id};
     if (p.reversal || e.text("scanner_profile", "off") != "off" || !is_measured_paper(id))
         return {};
-    // 黑白片的專業沖印使用黑白相紙，只有曲線不同。
-    return {true, p.mono && id == "professional" ? nullptr : &db.print_materials.at(id), id};
+    // 黑白片的專業沖印使用黑白相紙，只有曲線不同；C-41 黑白片印在彩色相紙上。
+    return {true, p.mono && !p.chromogenic && id == "professional" ? nullptr : &db.print_materials.at(id), id};
 }
 // 隨曲線改變的掃描與印相基準；未校正時直接採用匯出的數值。
 struct FilmDensities {

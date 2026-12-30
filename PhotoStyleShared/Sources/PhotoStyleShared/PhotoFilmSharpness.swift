@@ -49,6 +49,7 @@ struct PhotoFilmSharpness {
         // 5247 只有一條目視 MTF 曲線。
         case .filmEastman5247: return .init(0.198, 60.0, (0.541, 2.74, 8.13))
         case .filmEastman5248: return .init(0.274, 16.0, (0.489, 3.25, 9.77), (0.628, 1.99, 7.42), (0.868, 1.76, 4.87))
+        case .filmEktachrome100VS: return .init(0.135, 16.0, (0.522, 4.45, 14.32), (0.538, 3.04, 9.28), (0.516, 1.41, 5.92))
         case .filmUltra100: return .init(0.346, 60.0, (0.200, 2.01, 4.99))
         case .filmScala200: return .init(0.047, 60.0, (0.495, 3.59, 10.11))
         case .filmVista200: return .init(0.146, 60.0, (0.741, 3.22, 11.04))
@@ -67,7 +68,7 @@ struct PhotoFilmSharpness {
         case .filmAcros100: return measured(.filmTMax100)
         case .filmHP5, .filmSFX200, .filmDelta3200: return measured(.filmTriX400)
         case .filmFP4, .filmOrtho80: return measured(.filmTMax400)
-        case .filmGold200, .filmLomoPurple, .filmRedscale: return measured(.filmPortra400)
+        case .filmGold200, .filmLomoPurple, .filmRedscale, .filmPortra400BW: return measured(.filmPortra400)
         case .filmPhoenix200: return measured(.filmPortra800)
         case .filmBleachBypass: return measured(.filmVision500T)
         case .filmCrossProcess: return measured(.filmEktachrome100)

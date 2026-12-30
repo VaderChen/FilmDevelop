@@ -31,6 +31,7 @@ import PhotoStyleShared
     "supportsTakingLight":style.filmStock?.supportsTakingLight ?? false,
     "supportsFilmGrain":style.filmStock?.supportsFilmGrain ?? false,
     "supportsDyeFading":style.filmStock?.supportsDyeFading ?? false,
+    "printsOnColorPaper":style.isMonochrome && style.filmStock?.printsOnColorPaper == true, // 只標示印在彩色相紙上的黑白片
     "supportsExpiry":style.filmStock?.supportsExpiry ?? false,
     "supportsTransparencyPrint":style.filmStock?.isTransparency ?? false,
     "supportsLayerCalibration":style.filmStock?.supportsLayerCalibration ?? false,
@@ -71,7 +72,7 @@ for raw in reference:
     if not style['isHiddenFromCatalog']:
         del style['isHiddenFromCatalog']
     for flag in ('isReversal', 'supportsPushProcessing', 'supportsFilmSharpness', 'supportsReciprocityData', 'supportsTakingLight', 'supportsFilmGrain', 'supportsDyeFading', 'supportsExpiry', 'supportsTransparencyPrint',
-                 'supportsLayerCalibration', 'supportsColorRevision', 'respondsToTemperature'):
+                 'supportsLayerCalibration', 'supportsColorRevision', 'respondsToTemperature', 'printsOnColorPaper'):
         if not style[flag]:
             del style[flag]
     styles.append(style)

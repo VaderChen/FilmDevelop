@@ -32,6 +32,7 @@ import simd
                 item["sharpness"]=["edge":s.edge,"edgeReach":s.edgeReach,"share":v(s.share),"core":v(s.core),"spread":v(s.spread)] as [String:Any]
             }
             if let grain=PhotoFilmGrain.layers(p.stock) { item["layerGrain"]=v(grain) }
+            if p.stock.isChromogenic { item["chromogenic"]=true }
             if let nodes=PhotoFilmReciprocity.nodes(p.stock) { item["reciprocity"]=nodes.map { [$0.seconds,$0.loss.x,$0.loss.y,$0.loss.z,$0.contrast] } }
             if let fog=PhotoFilmExpiry.sensitivity(p.stock) { item["storageFog"]=v(fog) }
             if let revision=PhotoFilmColorRevision.values(p) { item["colorRevision"]=["chroma":revision.chroma,"ev":v(revision.layerEV)] as [String:Any] }

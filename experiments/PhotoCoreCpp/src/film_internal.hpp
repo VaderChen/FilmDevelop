@@ -59,6 +59,8 @@ struct Sharpness {
 };
 struct Profile {
     bool mono = false, reversal = false;
+    // 以彩色負片藥水沖洗的黑白片：影像是染料，顆粒不隨銀密度分配。
+    bool chromogenic = false;
     // 加色法：染料表為三種濾色片的比例，透光量相加。
     bool additive = false;
     // 隨機鑲嵌的濾色粒直徑（mm）；0 為沒有鑲嵌。

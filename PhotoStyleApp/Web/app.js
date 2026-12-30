@@ -1663,7 +1663,7 @@
     grain.push(renderRange(L.text("顆粒尺寸"), "grainSize", value("grainSize", 1), 0.5, 4, 0.05, " px"));
     grain.push(renderRange(L.text("聚集程度"), "grainClumping", value("grainClumping", 0)));
     grain.push(renderRange(L.text("彩色比例"), "grainChroma", value("grainChroma", 0), 0, 100, 1, "", L.text("三個感光層各自獨立的顆粒比例；0 為單色顆粒，100 為各層完全獨立，彩色斑點最明顯。需啟用顆粒。"), monochrome || singleLayer));
-    grain.push(renderRange(L.text("底片顆粒特性"), "filmGrain", value("filmGrain", 0), 0, 100, 1, "", L.text("彩色底片的三個感光層各有獨立的顆粒，依 Kodak 的分層顆粒曲線，沒有公布資料的片種取相近底片；黑白底片的顆粒隨銀密度增加，亮部比暗部明顯。Autochrome 的彩色斑點來自染色澱粉粒，也由這裡調整，0 為關閉。其他底片 0 為原本的顆粒，需啟用顆粒。黑白幻燈片、藍曬與蛋白相紙不適用。"), !(selected && selected.supportsFilmGrain)));
+    grain.push(renderRange(L.text("底片顆粒特性"), "filmGrain", value("filmGrain", 0), 0, 100, 1, "", L.text("彩色底片的三個感光層各有獨立的顆粒，依 Kodak 的分層顆粒曲線，沒有公布資料的片種取相近底片；黑白底片的顆粒隨銀密度增加，亮部比暗部明顯。Autochrome 的彩色斑點來自染色澱粉粒，也由這裡調整，0 為關閉。其他底片 0 為原本的顆粒，需啟用顆粒。黑白幻燈片、以彩色藥水沖洗的黑白片、藍曬與蛋白相紙不適用。"), !(selected && selected.supportsFilmGrain)));
     grain.push(renderRange(L.text("片幅長邊"), "filmWidthMM", value("filmWidthMM", 36), 8, 120, 1, " mm", L.text("以毫米指定曝光片幅長邊；同樣輸出尺寸下，片幅越大，顆粒及光學散射尺度越小。"), false));
     grain.push(renderRange(L.text("粒徑分布"), "grainDistribution", value("grainDistribution", 0), 0, 100, 1, "", L.text("增加大小晶體的分布寬度，並校正平均覆蓋面積；需啟用顆粒。"), false));
     grain.push(renderRange(L.text("乳劑分層"), "grainLayering", value("grainLayering", 0), 0, 100, 1, "", L.text("讓暗部由粗晶體、亮部由細晶體構成，平均亮度不變；0 為各階調粒徑相同，需啟用顆粒。"), false));
@@ -1759,7 +1759,7 @@
     } else {
       printRecipeControls.push(renderSelect(L.text("相片配方"), "printRecipe", matchedRecipe ? matchedRecipe.id : "", recipeOptions,
         disabled, L.text("配方只套用散射、紙白與紙黑密度，保留目前相片材料，可自由搭配。掃描來源設為相片，保留底掃開關與風格；反轉片不適用。")));
-      printRecipeControls.push(renderSelect(L.text("相片材料"), "paperProfile", value("paperProfile", "reference") === "ilfochrome" ? "reference" : value("paperProfile", "reference"), [{id:"reference",title:L.text("底片預設")},{id:"glossy",title:L.text("亮面印相")},{id:"matte",title:L.text("霧面印相")},{id:"warmFiber",title:L.text("暖調纖維紙")},{id:"professional",title:L.text(selected && selected.isMonochrome ? "ILFORD Multigrade 纖維紙模擬" : "Kodak Endura 相紙模擬")},{id:"cinema",title:L.text("Kodak 2383 電影拷貝模擬")},{id:"cinemaPremier",title:L.text("Kodak 2393 Premier 電影拷貝模擬")},{id:"cinemaEterna",title:L.text("Fujifilm 3513DI 電影拷貝模擬")}], disabled, L.text("紙材可用於光學印相及相片掃描；直接掃描底片與正片不套用。標示廠牌的材料依原廠曲線、感光層與染料模擬。2393 的亮部略偏黃綠；3513DI 彩度較低，暗部偏青、亮部偏黃綠。")));
+      printRecipeControls.push(renderSelect(L.text("相片材料"), "paperProfile", value("paperProfile", "reference") === "ilfochrome" ? "reference" : value("paperProfile", "reference"), [{id:"reference",title:L.text("底片預設")},{id:"glossy",title:L.text("亮面印相")},{id:"matte",title:L.text("霧面印相")},{id:"warmFiber",title:L.text("暖調纖維紙")},{id:"professional",title:L.text(selected && selected.isMonochrome && !selected.printsOnColorPaper ? "ILFORD Multigrade 纖維紙模擬" : "Kodak Endura 相紙模擬")},{id:"cinema",title:L.text("Kodak 2383 電影拷貝模擬")},{id:"cinemaPremier",title:L.text("Kodak 2393 Premier 電影拷貝模擬")},{id:"cinemaEterna",title:L.text("Fujifilm 3513DI 電影拷貝模擬")}], disabled, L.text("紙材可用於光學印相及相片掃描；直接掃描底片與正片不套用。標示廠牌的材料依原廠曲線、感光層與染料模擬。2393 的亮部略偏黃綠；3513DI 彩度較低，暗部偏青、亮部偏黃綠。")));
     }
     printRecipeControls.push(renderRange(L.text("紙基散射"), "paperScatter", value("paperScatter", 0), 0, 100, 1, "", L.text("印相後的紙基散射會保留於相片掃描；直接掃描底片與正片不套用。"), disabled));
     printRecipeControls.push(renderRange(L.text("紙白反射率"), "paperWhite", value("paperWhite", 100), 80, 100, 1, "", L.text("光學印相紙白的相對反射率；100 不額外降低紙白。"), disabled));

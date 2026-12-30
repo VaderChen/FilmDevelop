@@ -853,6 +853,26 @@
       "green": 0,
       "red": 0,
       "speedEV": 0
+    },
+    "filmEktachrome100VS": {
+      "acutance": 22,
+      "blue": 0,
+      "compensation": 16,
+      "contrast": 1,
+      "grain": 5,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
+    },
+    "filmPortra400BW": {
+      "acutance": 16,
+      "blue": 0,
+      "compensation": 26,
+      "contrast": 1,
+      "grain": 6,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
     }
   }
 }

@@ -50,6 +50,8 @@ enum PhotoFilmReciprocity {
         case .filmEktachrome100: return [.init(10, 0), .init(120, 1.0 / 3, filter: red(10))]
         // Kodak E-130：1/100～10 秒不需補償，100 秒加開 1/3 級並加 CC05R。
         case .filmEktachrome64T: return [.init(10, 0), .init(100, 1.0 / 3, filter: red(5))]
+        // Kodak E-163：1/10,000～10 秒不需補償；更久沿用同一家族的 E100。
+        case .filmEktachrome100VS: return nodes(.filmEktachrome100)
         // Fujifilm AF3-0221E2、AF3-036E、AF3-202E、AF3-149E。
         case .filmVelvia50:
             return [.init(1, 0), .init(4, 1.0 / 3, filter: magenta(5)), .init(8, 0.5, filter: magenta(7.5)),
@@ -73,6 +75,8 @@ enum PhotoFilmReciprocity {
         // Kodak TI0835：1 秒加開 1/2 級並加 CC10Y；H-1-7248：1 秒加開 1/3 級。
         case .filmEastman5247: return [.init(0.1, 0), .init(1, 0.5, filter: yellow(10))]
         case .filmEastman5248: return [.init(0.1, 0), .init(1, 1.0 / 3)]
+        // Kodak F-4012：1/10,000～120 秒不需補償；更久沒有公布，取 T-MAX 400 每十倍時間的幅度。
+        case .filmPortra400BW: return [.init(120, 0), .init(1200, 1)]
         // Agfa F-AF-E6 與 F-PF-D3。
         case .filmUltra100: return [.init(1, 0), .init(10, 0.5)]
         case .filmVista200: return [.init(1, 0), .init(10, 1)]

@@ -207,6 +207,7 @@ Database::Database(const std::string &folder) {
         p.mono = j.at("monochrome");
         p.reversal = j.at("reversal");
         p.additive = j.at("additive");
+        p.chromogenic = j.value("chromogenic", false);
         p.mosaic_grain = j.at("mosaicGrain");
         p.family = j.at("family");
         p.curve = j.at("curve").get<Curve>();

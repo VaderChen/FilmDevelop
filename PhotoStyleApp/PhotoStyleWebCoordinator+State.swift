@@ -156,6 +156,7 @@ extension PhotoStyleWebCoordinator {
             "supportsTakingLight": style.filmStock?.supportsTakingLight ?? false,
             "supportsFilmGrain": style.filmStock?.supportsFilmGrain ?? false,
             "supportsDyeFading": style.filmStock?.supportsDyeFading ?? false,
+            "printsOnColorPaper": style.isMonochrome && style.filmStock?.printsOnColorPaper == true,
             "supportsExpiry": style.filmStock?.supportsExpiry ?? false,
             "supportsTransparencyPrint": style.filmStock?.isTransparency ?? false,
             "supportsLayerCalibration": style.filmStock?.supportsLayerCalibration ?? false,

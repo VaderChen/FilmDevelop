@@ -171,7 +171,7 @@ struct PhotoFilmSpectralProfile: Sendable {
              .filmReala100, .filmDoubleX, .filmTMax400, .filmVelvia100, .filmEternaVivid160,
              .filmSuperia1600, .filmTMax100, .filmVerita200D, .filmUltra100, .filmScala200,
              .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmAgfacolor, .filmHighSpeedInfrared, .filmEktachrome64T,
-             .filmEastman5247, .filmEastman5248:
+             .filmEastman5247, .filmEastman5248, .filmEktachrome100VS, .filmPortra400BW:
             break
         case .filmEktachrome7239: dyeWidth = 1.06
         // 只在不使用原廠感光資料時採用；平時的染料見 PhotoFilmDyeData。
@@ -316,6 +316,10 @@ struct PhotoFilmSpectralProfile: Sendable {
             toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 0.97; scannerChroma = 1.12
         case .filmEastman5248:
             toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 0.96; scannerChroma = 1.04
+        // 負片斜率 0.603 與 ACROS、T-MAX 100（0.605、0.601）相同，掃描反差取相同的中灰斜率；三層權重同樣由光譜感度求得。
+        case .filmPortra400BW:
+            toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 1.15
+            monoWeights = .init(0.12, 0.74, 0.14)
         case .filmUltra100:
             toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 1.04; scannerChroma = 1.36
         // 兩款反轉片直接採用原廠曲線：Kodak H-1-5239 三層平均；Agfa F-PF-D4 的標準沖洗。
@@ -324,6 +328,9 @@ struct PhotoFilmSpectralProfile: Sendable {
         // Kodak E-130 三層平均；加權誤差為密度 0.019。
         case .filmEktachrome64T:
             reversal = true; toe = -3.37; shoulder = 0.40; bend = 0.94; maxDensity = 3.08
+        // Kodak E-163 三層平均；加權誤差為密度 0.044，主要在亮部尾端。
+        case .filmEktachrome100VS:
+            reversal = true; toe = -3.23; shoulder = 0.27; bend = 0.94; maxDensity = 3.29
         case .filmScala200:
             reversal = true; toe = -2.74; shoulder = 0.54; bend = 1.27; maxDensity = 2.95
             monoWeights = .init(0.02, 0.56, 0.42)
@@ -395,6 +402,8 @@ struct PhotoFilmSpectralProfile: Sendable {
         // Kodak TI0835 與 H-1-7248。5247 的圖只到中灰以上 3.7 級，三層在這裡仍是直線，肩部取 5 級；擬合誤差為密度 0.006 與 0.002。
         case .filmEastman5247: measuredCurve = .init(-4.12, 5.00, 2.25, 2.47)
         case .filmEastman5248: measuredCurve = .init(-4.55, 3.69, 2.66, 2.24)
+        // Kodak F-4012；擬合誤差為密度 0.007。
+        case .filmPortra400BW: measuredCurve = .init(-4.03, 6.12, 1.55, 2.78)
         case .filmUltra100: measuredCurve = .init(-4.83, 5.27, 1.50, 2.74)
         case .filmVista200: measuredCurve = .init(-4.51, 5.04, 1.16, 2.61)
         // 中灰取原廠公布的 18% 灰卡紅濾鏡濃度 1.02～1.20 的中點，落在 log H −1.03。
@@ -540,7 +549,7 @@ struct PhotoFilmSpectralProfile: Sendable {
     /// 掃描器與相紙依據的中灰斜率（每級密度）。
     var slope: Double { normalSlope ?? max(1e-4, (density(0.001) - density(-0.001)) / 0.002) }
 
-    /// 換成原廠相紙的感光層、染料與曲線；黑白片印在黑白相紙上，只有曲線不同。
+    /// 換成原廠相紙的感光層、染料與曲線；黑白片印在黑白相紙上，只有曲線不同，C-41 黑白片則印在彩色相紙上。
     func printed(on effects: PhotoFilmEffects) -> Self {
         guard effects.scannerProfile == .off, !reversal || effects.printsTransparency(stock) else { return self }
         var result = self
@@ -551,7 +560,7 @@ struct PhotoFilmSpectralProfile: Sendable {
             result.printSensitivity = PhotoFilmPrintMaterial.ilfochrome.sensitivity
             result.printDyes = PhotoFilmPrintMaterial.ilfochrome.dyes
             result.printCurve = PhotoFilmPrintMaterial.ilfochrome.curve
-        case .professional where monochrome:
+        case .professional where !stock.printsOnColorPaper:
             result.printCurve = PhotoFilmPrintMaterial.multigradeCurve
         case .professional, .cinema, .cinemaPremier, .cinemaEterna:
             let material = PhotoFilmPrintMaterial.cinema(effects.paperProfile)?.material ?? .endura

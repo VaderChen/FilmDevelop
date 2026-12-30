@@ -80,6 +80,8 @@ enum PhotoStyle: String, CaseIterable, Identifiable {
     case filmEktachrome64T
     case filmEastman5247
     case filmEastman5248
+    case filmEktachrome100VS
+    case filmPortra400BW
 
     /// 精簡收藏入口；舊識別碼與配方保留，避免改變已儲存照片及自訂底片。
     var mergedInto: PhotoStyle? {

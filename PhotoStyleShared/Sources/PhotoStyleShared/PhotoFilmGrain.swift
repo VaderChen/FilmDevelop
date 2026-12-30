@@ -28,7 +28,7 @@ public struct PhotoFilmGrain {
         // Kodak 5294 電影反轉片，與 135 的 E100 為同一種乳劑。反轉片以紅、藍兩層較粗。
         case .filmEktachrome100, .filmCrossProcess: return .init(1.59, 1, 1.76)
         // 以下沒有公布分層資料，取同類且感度相近的底片。
-        case .filmVelvia50, .filmVelvia100, .filmProvia100F, .filmAstia100F, .filmKodachrome64, .filmAerochrome, .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmEktachrome7239, .filmEktachrome64T:
+        case .filmVelvia50, .filmVelvia100, .filmProvia100F, .filmAstia100F, .filmKodachrome64, .filmAerochrome, .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmEktachrome7239, .filmEktachrome64T, .filmEktachrome100VS:
             return layers(.filmEktachrome100)
         case .filmPortra160, .filmEktar100, .filmReala100, .filmEternaVivid160, .filmUltra100, .filmAgfacolor: return layers(.filmVision50D)
         case .filmPortra400, .filmPro400H, .filmSuperia400, .filmGold200, .filmPhoenix200, .filmLomoPurple, .filmRedscale, .filmVista200: return layers(.filmVision250D)
@@ -39,7 +39,7 @@ public struct PhotoFilmGrain {
         case .filmDufaycolor: return .init(1, 1, 1)
         case .filmHP5, .filmFP4, .filmOrtho80, .filmSFX200, .filmInfrared400, .filmDelta3200, .filmTriX400, .filmAcros100,
              .filmCollodion, .filmDoubleX, .filmTMax400, .filmTMax100, .filmScala200,
-             .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmHighSpeedInfrared: return nil
+             .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmHighSpeedInfrared, .filmPortra400BW: return nil
         // 彩色斑點由濾色粒鑲嵌計算，見 PhotoFilmMosaic；乳劑本身的銀粒維持中性。
         case .filmAutochrome: return nil
         }
@@ -52,9 +52,10 @@ public struct PhotoFilmGrain {
         return .init(separation: separation, gain: gain(chroma: e.grainChroma / 100, clumping: e.clumping, separation: separation, ratio: ratio))
     }
 
-    /// 黑白底片改用銀粒影調分配的份量；彩色底片與沒有片種時為 0。黑白幻燈片的銀集中在暗部，與原本的分配同向，因此也是 0。
+    /// 黑白底片改用銀粒影調分配的份量；彩色底片與沒有片種時為 0。黑白幻燈片的銀集中在暗部，與原本的分配同向；
+    /// 染料成像的黑白片沒有銀粒，也都是 0。
     public static func silver(effects e: PhotoFilmEffects, stock: PhotoFilmStock?) -> Double {
-        stock?.isMonochrome == true && stock?.isMonochromeReversal != true ? min(1, max(0, (e.filmGrain ?? 0) / 100)) : 0
+        stock?.isMonochrome == true && stock?.isMonochromeReversal != true && stock?.isChromogenic != true ? min(1, max(0, (e.filmGrain ?? 0) / 100)) : 0
     }
 
     /// 每層晶體對紅綠藍的光學深度；每個顏色三層合計都是 2.1，平均吸收率因此相同。

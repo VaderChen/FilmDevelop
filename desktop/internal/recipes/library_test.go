@@ -158,10 +158,15 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 			}
 			effects["grain_chroma"], projected["grainChroma"] = float64(22), float64(22)
 		}
-		if grain := style["supportsFilmGrain"] == true; grain != (film && id != "filmScala200" && id != "filmCyanotype" && id != "filmAlbumen") {
+		if grain := style["supportsFilmGrain"] == true; grain != (film && id != "filmScala200" && id != "filmPortra400BW" && id != "filmCyanotype" && id != "filmAlbumen") {
 			t.Errorf("%s 的底片顆粒特性標記為 %v", id, grain)
 		}
 		delete(style, "supportsFilmGrain")
+		// 只有以彩色藥水沖洗的黑白片標示印在彩色相紙上，介面依此顯示相紙名稱。
+		if color := style["printsOnColorPaper"] == true; color != (id == "filmPortra400BW") {
+			t.Errorf("%s 的彩色相紙標記為 %v", id, color)
+		}
+		delete(style, "printsOnColorPaper")
 		noDyes := map[string]bool{"filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmAutochrome": true, "filmDufaycolor": true, "filmCyanotype": true, "filmAlbumen": true, "filmCollodion": true, "filmPolaroidSX70": true, "filmPolaroidSpectra": true, "filmInstax": true, "filmPolaroid669": true}
 		if fading := style["supportsDyeFading"] == true; fading != (film && family != "monochrome" && !noDyes[id]) {
 			t.Errorf("%s 的染料褪色標記為 %v（%s）", id, fading, family)

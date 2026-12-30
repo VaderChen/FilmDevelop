@@ -27,7 +27,7 @@ struct EmulsionSettings {
         layering = e.get("grain_layering") / 100;
         double grain = number(a, "grain", 0, 0, 100) / 100 * strength;
         // 黑白底片的顆粒隨銀密度增加，影調分配與染料相反；見 PhotoFilmGrain.swift。
-        const double silver = mono && profile && profile->mono && !profile->reversal ? e.get("film_grain") / 100 : 0;
+        const double silver = mono && profile && profile->mono && !profile->reversal && !profile->chromogenic ? e.get("film_grain") / 100 : 0;
         amounts = V(std::max(grain * (1 - .55 * silver), number(a, "shadowGrain", 0, 0, 100) / 100 * strength),
                     std::max(grain * .75, number(a, "midtoneGrain", 0, 0, 100) / 100 * strength),
                     std::max(grain * (.45 + .55 * silver), number(a, "highlightGrain", 0, 0, 100) / 100 * strength));

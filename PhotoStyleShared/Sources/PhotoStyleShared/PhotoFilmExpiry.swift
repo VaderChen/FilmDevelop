@@ -34,13 +34,14 @@ public enum PhotoFilmExpiry {
         case .filmKodachrome64, .filmEktachrome64T: return 64
         case .filmOrtho80, .filmHighSpeedInfrared: return 80 // HIE 為日光下不加濾鏡的建議感度
         case .filmEktar100, .filmEktachrome100, .filmProvia100F, .filmAstia100F, .filmVelvia100, .filmAcros100,
-             .filmReala100, .filmTMax100, .filmUltra100, .filmCrossProcess, .filmEastman5248: return 100
+             .filmReala100, .filmTMax100, .filmUltra100, .filmCrossProcess, .filmEastman5248,
+             .filmEktachrome100VS: return 100
         case .filmFP4, .filmEastman5247: return 125
         case .filmPortra160, .filmEternaVivid160, .filmEktachrome7239: return 160
         case .filmVision200T, .filmSFX200, .filmGold200, .filmPhoenix200, .filmVerita200D, .filmScala200, .filmVista200: return 200
         case .filmVision250D, .filmDoubleX: return 250
         case .filmPortra400, .filmHP5, .filmInfrared400, .filmPro400H, .filmSuperia400, .filmTriX400, .filmTMax400,
-             .filmLomoPurple, .filmRedscale, .filmAerochrome: return 400
+             .filmLomoPurple, .filmRedscale, .filmAerochrome, .filmPortra400BW: return 400
         case .filmVision500T, .filmCineStill800T, .filmBleachBypass: return 500
         case .filmPortra800: return 800
         case .filmSuperia1600: return 1600
@@ -55,6 +56,8 @@ public enum PhotoFilmExpiry {
     static func sensitivity(_ stock: PhotoFilmStock) -> SIMD3<Double>? {
         guard let speed = speed(stock) else { return nil }
         let scale = pow(speed / 400, speedExponent)
+        // 染料成像的黑白片與彩色負片用同類乳劑，三層合成一條曲線，取平均。
+        if stock.isChromogenic { return .init(repeating: negative * scale * (layers.x + layers.y + layers.z) / 3) }
         if stock.isMonochrome { return .init(repeating: silver * scale) }
         if (stock.isReversal && !stock.isPrintedNegative) || stock == .filmCrossProcess { return .init(repeating: slide * scale) }
         return negative * scale * layers
