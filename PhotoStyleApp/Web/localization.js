@@ -28,6 +28,8 @@
     if (value === undefined || value === null) return '';
     value = String(value);
     if (language === 'traditionalChinese') return value;
+    // 單位等片段的鍵本身帶有空白，要先以原字串查；去掉空白後查不到。
+    if (Object.prototype.hasOwnProperty.call(catalog, value)) return catalog[value][indices[language]];
     var key = value.trim(), translated = catalog[key] && catalog[key][indices[language]];
     if (!translated) {
       for (var i = 0; i < templates.length; i++) {
