@@ -351,6 +351,10 @@
       "filmEffects",
       "flash_color"
     ],
+    "takingLight" : [
+      "filmEffects",
+      "taking_light"
+    ],
     "saturation" : [
       "saturation"
     ],
@@ -1068,6 +1072,12 @@
     },
     "flashColor" : {
       "description" : "補光的顏色，主要留在暗部。正值偏暖，負值偏藍；±100 相當於 Kodak 85B 與 80A 濾鏡。需先提高預先曝光，黑白底片不適用。",
+      "maximum" : 100,
+      "minimum" : -100,
+      "type" : "number"
+    },
+    "takingLight" : {
+      "description" : "底片依日光或鎢絲燈配色；光線不符又沒加濾鏡時會偏色，而且暗部與亮部偏得不一樣。正值偏暖，如日光底片拍鎢絲燈；負值偏藍，如燈光底片拍日光；±100 相當於日光與鎢絲燈互換。依各底片的感光光譜計算，與白平衡不同。黑白與色層特殊的底片不適用。",
       "maximum" : 100,
       "minimum" : -100,
       "type" : "number"

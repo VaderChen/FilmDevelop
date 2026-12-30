@@ -213,6 +213,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
     /// 預先曝光占中灰曝光的百分比與補光的色溫，見 PhotoFilmPreflash。nil 或 0 為不補光。
     public var flashExposure: Double?
     public var flashColor: Double?
+    /// 拍攝光線與底片設定的差距，見 PhotoFilmTakingLight。nil 或 0 為相符。
+    public var takingLight: Double?
     public var halationBase: Double
     /// 片基全反射光環的比例；nil 與 0 為一般柔和紅暈，未使用時不寫入配方。
     public var halationRing: Double?
@@ -241,6 +243,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         expiredYears = other.expiredYears
         flashExposure = other.flashExposure
         flashColor = other.flashColor
+        takingLight = other.takingLight
         halationRing = other.halationRing
         tonerAmount = other.tonerAmount
         printToner = other.printToner
@@ -279,6 +282,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         expiredYears: Double? = nil,
         flashExposure: Double? = nil,
         flashColor: Double? = nil,
+        takingLight: Double? = nil,
         halationBase: Double = 50,
         halationRing: Double? = nil,
         tonerAmount: Double? = nil,
@@ -351,6 +355,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         self.expiredYears = expiredYears
         self.flashExposure = flashExposure
         self.flashColor = flashColor
+        self.takingLight = takingLight
         self.halationBase = halationBase
         self.halationRing = halationRing
         self.tonerAmount = tonerAmount
@@ -430,6 +435,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             expiredYears: expiredYears.map { bound($0, PhotoFilmExpiry.range, 0) },
             flashExposure: flashExposure.map { bound($0, 0...100, 0) },
             flashColor: flashColor.map { bound($0, -100...100, 0) },
+            takingLight: takingLight.map { bound($0, -100...100, 0) },
             halationBase: bound(halationBase, 0...100, 50),
             halationRing: halationRing.map { bound($0, 0...100, 0) },
             tonerAmount: tonerAmount.map { bound($0, 0...100, 100) },
@@ -505,6 +511,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         case expiredYears = "expired_years"
         case flashExposure = "flash_exposure"
         case flashColor = "flash_color"
+        case takingLight = "taking_light"
         case halationBase = "halation_base"
         case halationRing = "halation_ring"
         case tonerAmount = "toner_amount"
@@ -589,6 +596,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             expiredYears: try values.decodeIfPresent(Double.self, forKey: .expiredYears),
             flashExposure: try values.decodeIfPresent(Double.self, forKey: .flashExposure),
             flashColor: try values.decodeIfPresent(Double.self, forKey: .flashColor),
+            takingLight: try values.decodeIfPresent(Double.self, forKey: .takingLight),
             halationBase: try values.decodeIfPresent(Double.self, forKey: .halationBase) ?? 50,
             halationRing: try values.decodeIfPresent(Double.self, forKey: .halationRing),
             tonerAmount: try values.decodeIfPresent(Double.self, forKey: .tonerAmount),

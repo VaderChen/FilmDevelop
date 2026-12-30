@@ -145,6 +145,11 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		}
 		delete(style, "supportsFilmSharpness")
 		delete(style, "supportsReciprocityData")
+		remapped := map[string]bool{"filmAerochrome": true, "filmLomoPurple": true, "filmRedscale": true, "filmTechnicolorTwoColor": true, "filmAgfacolor": true, "filmCyanotype": true, "filmAlbumen": true}
+		if light := style["supportsTakingLight"] == true; light != (film && style["isMonochrome"] != true && !remapped[id]) {
+			t.Errorf("%s 的拍攝光線標記為 %v", id, light)
+		}
+		delete(style, "supportsTakingLight")
 		if grain := style["supportsFilmGrain"] == true; grain != (film && id != "filmScala200" && id != "filmCyanotype" && id != "filmAlbumen") {
 			t.Errorf("%s 的底片顆粒特性標記為 %v", id, grain)
 		}

@@ -45,6 +45,7 @@ struct PhotoFilmSharpness {
         case .filmSuperia1600: return .init(0.169, 60.0, (0.669, 2.75, 12.75))
         case .filmVerita200D: return .init(0.122, 22.7, (0.359, 3.51, 7.94), (0.392, 2.62, 5.70), (0.572, 3.24, 9.88))
         case .filmEktachrome7239: return .init(0.159, 60.0, (0.506, 5.13, 20.00))
+        case .filmEktachrome64T: return .init(0.146, 60.0, (0.559, 3.63, 13.10))
         case .filmUltra100: return .init(0.346, 60.0, (0.200, 2.01, 4.99))
         case .filmScala200: return .init(0.047, 60.0, (0.495, 3.59, 10.11))
         case .filmVista200: return .init(0.146, 60.0, (0.741, 3.22, 11.04))

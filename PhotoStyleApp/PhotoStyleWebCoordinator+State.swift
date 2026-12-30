@@ -153,6 +153,7 @@ extension PhotoStyleWebCoordinator {
             "supportsPushProcessing": style.filmStock?.supportsPushProcessing ?? false,
             "supportsFilmSharpness": style.filmStock?.supportsFilmSharpness ?? false,
             "supportsReciprocityData": style.filmStock?.supportsReciprocityData ?? false,
+            "supportsTakingLight": style.filmStock?.supportsTakingLight ?? false,
             "supportsFilmGrain": style.filmStock?.supportsFilmGrain ?? false,
             "supportsDyeFading": style.filmStock?.supportsDyeFading ?? false,
             "supportsExpiry": style.filmStock?.supportsExpiry ?? false,

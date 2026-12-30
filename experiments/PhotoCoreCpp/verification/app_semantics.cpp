@@ -324,6 +324,25 @@ int main(int argc,char **argv){try{
    if(years==0&&std::abs(luminance(grays.pixels[9])-.18)<1e-3)require(std::abs(luminance(cpu.pixels[9])/luminance(grays.pixels[9])-(profile->viewed_directly?1.25:1))<2e-3,"預先曝光後的中灰不符");
   }
  }
+ // 拍攝光線：CPU 與 GPU 一致；正值偏暖、負值偏藍，0 與不適用的片種完全不變。
+ for(const char *stock:{"filmPortra400","filmVision500T","filmProvia100F","filmEktachrome64T","filmPolaroidSX70","filmAutochrome","filmTriX400","filmAerochrome"}) {
+  const auto &profile=data.profiles.at(stock);
+  const auto render=[&](double light,bool device) {
+   auto request=operation("spectral",Json::object());request["stock"]=stock;request["monochrome"]=profile.mono;request["effects"]={{"scanner_profile","reference"},{"layer_calibration",100}};
+   if(light!=0)request["effects"]["taking_light"]=light;
+   return device?compute(grays,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{}):film_cpu::spectral(grays,film_cpu::Effects{request["effects"]},1,profile,data);
+  };
+  const auto plain=render(0,false);
+  for(double light:{-100.,-40.,100.}) {
+   const auto cpu=render(light,false),gpu=render(light,true);
+   for(size_t k=0;k<grays.pixels.size();++k)for(int c=0;c<3;++c)require(std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(gpu.pixels[k])[c])<=2e-4*std::max(1.,film_cpu::rgb(cpu.pixels[k])[c]),"拍攝光線 CPU／GPU 不一致");
+   const auto &before=plain.pixels[9],&after=cpu.pixels[9];
+   if(!profile.taking_light){require(before.r==after.r&&before.g==after.g&&before.b==after.b,"不適用的底片受拍攝光線影響");continue;}
+   const double change=(after.r/after.b)/(before.r/before.b);
+   // SX-70 的彩度設定最低，偏色也最小。
+   require(light>0?change>1.2:change<(light<-50?.8:.95),(std::string("拍攝光線的偏色方向不符：")+stock).c_str());
+  }
+ }
  // 底片顆粒特性：CPU 與 GPU 一致；彩色片三層獨立但亮度顆粒與平均不變，黑白片的顆粒移向亮部，數位風格不變。
  for(const char *stock:{"filmVision500T","filmEktachrome100","filmTriX400","original"}) {
   const auto found=data.profiles.find(stock);const film_cpu::Profile *profile=found==data.profiles.end()?nullptr:&found->second;const bool mono=profile && profile->mono;

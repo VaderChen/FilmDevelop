@@ -168,7 +168,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmPro400H, .filmSuperia400, .filmPhoenix200, .filmTriX400, .filmAcros100,
              .filmReala100, .filmDoubleX, .filmTMax400, .filmVelvia100, .filmEternaVivid160,
              .filmSuperia1600, .filmTMax100, .filmVerita200D, .filmUltra100, .filmScala200,
-             .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmAgfacolor, .filmHighSpeedInfrared:
+             .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmAgfacolor, .filmHighSpeedInfrared, .filmEktachrome64T:
             break
         case .filmEktachrome7239: dyeWidth = 1.06
         // 只在不使用原廠感光資料時採用；平時的染料見 PhotoFilmDyeData。
@@ -314,6 +314,9 @@ struct PhotoFilmSpectralProfile: Sendable {
         // 兩款反轉片直接採用原廠曲線：Kodak H-1-5239 三層平均；Agfa F-PF-D4 的標準沖洗。
         case .filmEktachrome7239:
             reversal = true; toe = -3.01; shoulder = 0.10; bend = 0.83; maxDensity = 3.04
+        // Kodak E-130 三層平均；加權誤差為密度 0.019。
+        case .filmEktachrome64T:
+            reversal = true; toe = -3.37; shoulder = 0.40; bend = 0.94; maxDensity = 3.08
         case .filmScala200:
             reversal = true; toe = -2.74; shoulder = 0.54; bend = 1.27; maxDensity = 2.95
             monoWeights = .init(0.02, 0.56, 0.42)

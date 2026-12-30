@@ -93,6 +93,8 @@ struct Profile {
     std::optional<V> fading;
     // 1 rad 的霧化曝光，以中灰曝光為 1；不適用的片種沒有。見 PhotoFilmExpiry.swift。
     std::optional<V> storage_fog;
+    // 拍攝光線與底片設定相差 −131 與 +131 mired 時，三層曝光的變化（級）；不適用的片種沒有。見 PhotoFilmTakingLight.swift。
+    std::optional<std::array<V, 2>> taking_light;
     // 紅外線底片在乳劑捕光之前換算的曝光；見 PhotoFilmInfraredExposure.swift。
     struct Infrared {
         double infrared = 0, metering = 1;

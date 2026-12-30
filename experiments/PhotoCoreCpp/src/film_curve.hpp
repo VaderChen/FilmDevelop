@@ -65,13 +65,21 @@ inline Heat heat(const Effects &e, const Profile &p) {
     };
     return {part(1), part(4)};
 }
-// 各層曝光要扣除的級數：長時間曝光與沖洗溫度。
-inline V layer_loss(const Effects &e, const Profile &p) {
+// 拍攝光線與底片設定不符時，三層曝光的變化（級）；與 PhotoFilmTakingLight.swift 同步。
+inline V taking_light(const Effects &e, const Profile &p) {
+    const double x = p.taking_light ? e.get("taking_light", 0, -100, 100) / 100 : 0;
+    if (x == 0) return V(0);
+    const auto &[cool, warm] = *p.taking_light;
+    return ((warm - cool) * x + (warm + cool) * (x * x)) * .5;
+}
+// 各層曝光要扣除的級數：長時間曝光、沖洗溫度與拍攝光線；gain 為各層曲線的增益。
+inline V layer_loss(const Effects &e, const Profile &p, const V &gain) {
     const Reciprocity r = reciprocity(e, p);
+    const V light = taking_light(e, p) * gain;
     if (p.temperature.empty())
-        return r.offset();
+        return r.offset() - light;
     const Heat h = heat(e, p);
-    return (r.loss + h.loss) * r.contrast * h.gain;
+    return (r.loss + h.loss) * r.contrast * h.gain - light;
 }
 // 感光層校正同時由藝術曲線內插到原廠曲線；0 或沒有原廠資料時與校正前完全相同。
 inline FilmCurve developed_curve(const Effects &e, const Profile &p) {

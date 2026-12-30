@@ -47,6 +47,8 @@ enum PhotoFilmReciprocity {
         case .filmEktachrome7239, .filmCrossProcess: return colorReversal
         // Kodak E-4000：120 秒加 CC10R；加開的級數取濾色片本身的係數。
         case .filmEktachrome100: return [.init(10, 0), .init(120, 1.0 / 3, filter: red(10))]
+        // Kodak E-130：1/100～10 秒不需補償，100 秒加開 1/3 級並加 CC05R。
+        case .filmEktachrome64T: return [.init(10, 0), .init(100, 1.0 / 3, filter: red(5))]
         // Fujifilm AF3-0221E2、AF3-036E、AF3-202E、AF3-149E。
         case .filmVelvia50:
             return [.init(1, 0), .init(4, 1.0 / 3, filter: magenta(5)), .init(8, 0.5, filter: magenta(7.5)),
@@ -128,11 +130,13 @@ enum PhotoFilmReciprocity {
         return (simd_max(.zero, a.loss + (b.loss - a.loss) * t), a.contrast + (b.contrast - a.contrast) * t)
     }
 
-    /// 各層曝光要扣除的級數；已含反差的倍率，以及沖洗溫度的影響（見 PhotoFilmTemperature）。
+    /// 各層曝光要扣除的級數；已含反差的倍率，以及沖洗溫度（見 PhotoFilmTemperature）與拍攝光線（見 PhotoFilmTakingLight）的影響。
     static func offset(_ p: PhotoFilmSpectralProfile, effects: PhotoFilmEffects) -> SIMD3<Double> {
-        let result = response(p, effects: effects)
-        guard let heat = PhotoFilmTemperature.response(p.stock, celsius: effects.developerTemperature) else { return result.loss * result.contrast }
-        return (result.loss + heat.loss) * result.contrast * heat.gain
+        let result = response(p, effects: effects), light = PhotoFilmTakingLight.shift(p.stock, effects: effects)
+        // 光線造成的偏移沒有補償，與場景的曝光一樣乘上各層的增益。
+        func shifted(_ loss: SIMD3<Double>) -> SIMD3<Double> { light == .zero ? loss : loss - light * p.layerGain }
+        guard let heat = PhotoFilmTemperature.response(p.stock, celsius: effects.developerTemperature) else { return shifted(result.loss * result.contrast) }
+        return shifted((result.loss + heat.loss) * result.contrast * heat.gain)
     }
 
     /// 片種的補償資料在配方中的損失與反差；`reciprocityData` 為 0 時與原本的共用公式相同。

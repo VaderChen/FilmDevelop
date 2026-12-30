@@ -28,6 +28,7 @@ import PhotoStyleShared
     "supportsPushProcessing":style.filmStock?.supportsPushProcessing ?? false,
     "supportsFilmSharpness":style.filmStock?.supportsFilmSharpness ?? false,
     "supportsReciprocityData":style.filmStock?.supportsReciprocityData ?? false,
+    "supportsTakingLight":style.filmStock?.supportsTakingLight ?? false,
     "supportsFilmGrain":style.filmStock?.supportsFilmGrain ?? false,
     "supportsDyeFading":style.filmStock?.supportsDyeFading ?? false,
     "supportsExpiry":style.filmStock?.supportsExpiry ?? false,
@@ -68,7 +69,7 @@ for raw in reference:
     # 省略預設 false，維持移植前的金樣本形狀；隱藏項目仍完整保存。
     if not style['isHiddenFromCatalog']:
         del style['isHiddenFromCatalog']
-    for flag in ('isReversal', 'supportsPushProcessing', 'supportsFilmSharpness', 'supportsReciprocityData', 'supportsFilmGrain', 'supportsDyeFading', 'supportsExpiry', 'supportsTransparencyPrint',
+    for flag in ('isReversal', 'supportsPushProcessing', 'supportsFilmSharpness', 'supportsReciprocityData', 'supportsTakingLight', 'supportsFilmGrain', 'supportsDyeFading', 'supportsExpiry', 'supportsTransparencyPrint',
                  'supportsLayerCalibration', 'respondsToTemperature'):
         if not style[flag]:
             del style[flag]

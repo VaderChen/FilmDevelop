@@ -253,7 +253,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     q[15] = float(film.shift);
     put(q, 16, p.ev);
     q[19] = float(densities.middle);
-    put(q, 20, layer_loss(e, p));
+    put(q, 20, layer_loss(e, p, film.gain));
     q[23] = float(p.chroma);
     const bool enlarging = p.reversal && printing.active;
     V norm;

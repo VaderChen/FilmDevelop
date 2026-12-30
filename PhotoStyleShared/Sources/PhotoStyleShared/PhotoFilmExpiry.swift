@@ -31,7 +31,7 @@ public enum PhotoFilmExpiry {
         case .filmAgfacolor: return 16 // 負片約 13° DIN（Meyer，1961）
         case .filmTechnicalPan: return 25
         case .filmVision50D, .filmVelvia50: return 50
-        case .filmKodachrome64: return 64
+        case .filmKodachrome64, .filmEktachrome64T: return 64
         case .filmOrtho80, .filmHighSpeedInfrared: return 80 // HIE 為日光下不加濾鏡的建議感度
         case .filmEktar100, .filmEktachrome100, .filmProvia100F, .filmAstia100F, .filmVelvia100, .filmAcros100,
              .filmReala100, .filmTMax100, .filmUltra100, .filmCrossProcess: return 100
