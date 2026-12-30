@@ -122,7 +122,14 @@ vec3 outputCurve(vec3 result) {
     }
     return result;
 }
+// 色偏由零漸入：黑維持黑。
+vec3 toeCast(vec3 color,vec3 bias,float toe) {return color+bias*(1-exp(-max(color,vec3(0))/toe));}
 vec3 colorLookup(vec3 c) {
+    if(p[3]>0) {
+        c=mix(vec3(dot(c,vec3(.2125,.7154,.0721))),c,p[4]);
+        c=mix(c*(p[5]-p[6]/p[7]),p[5]*c-p[6]*(1-exp(-max(c,vec3(0))/p[7])),step(vec3(0),c));
+        c=toeCast(c,pv(8),p[11]);
+    }
     int n=int(p[0]);vec3 q=clamp(c,0,1);
     ivec3 k;
     if(p[1]>0) {
@@ -198,7 +205,13 @@ bool digital(uint i) {
         result=vec4(px.rgb*(vec3(1)-lift*vec3(.25,.20,.18))+vec3(lift*px.a),px.a);
     }
     else if(work.op==36) result=vec4(colorLookup(straight(px))*px.a,px.a);
-    else if(work.op==37) result=vec4(px.rgb+(pv(0)*b[i].r+pv(3)*b[i].g+pv(6)*b[i].b)*px.a,px.a);
+    else if(work.op==37) {
+        if(p[9]>0) {
+            vec3 color=straight(px);
+            for(int j=0;j<3;++j)color=toeCast(color,pv(j*3)*b[i][j],p[9]);
+            result=vec4(color*px.a,px.a);
+        } else result=vec4(px.rgb+(pv(0)*b[i].r+pv(3)*b[i].g+pv(6)*b[i].b)*px.a,px.a);
+    }
     else if(work.op==38) result=vec4(px.rgb+max(b[i].rgb-px.rgb,vec3(0))*p[0],px.a);
     else if(work.op==39) {
         float y=dot(px.rgb,W);
@@ -246,6 +259,8 @@ bool digital(uint i) {
             float v=min(radius/min(size.x,size.y)*512,4096);int k=min(4095,int(v));
             gain*=pow(mix(lut[k],lut[k+1],v-k),p[1]);
         }
+        // 修訂後以到角落的距離計算，任何長寬比的角落都一樣暗。
+        if(p[2]>0)gain*=pow(cos(1.2*min(radius*2/length(size),1)),p[2]);
         result=vec4(px.rgb*gain,px.a);
     }
     else if(work.op==48) result=vec4(mul(0,px.rgb),px.a);
@@ -263,6 +278,7 @@ bool digital(uint i) {
     }
     else if(work.op==50) {
         vec3 v=mul(0,straight(px));v=sign(v)*.18*pow(abs(v)/.18,vec3(p[18]));
+        if(p[19]>0)v=contrastShoulder(v,p[18]);
         result=vec4(mul(9,v)*px.a,px.a);
     }
     else if(work.op==51) {

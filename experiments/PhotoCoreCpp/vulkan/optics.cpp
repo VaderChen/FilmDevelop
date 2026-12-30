@@ -18,7 +18,7 @@ Surface Pipeline::light_scatter(Surface source, const Effects &e, double strengt
     }
     const double amount = e.get("emulsion_mtf") / 100 * strength;
     if (amount > 0) {
-        double scale = double(std::max(source.width, source.height)) / 3000 * 36 / e.get("film_width_mm", 36, 8, 120);
+        double scale = double(std::max(source.width, source.height)) / 3000 * 36 / visible_width(e);
         auto copy = [&] { return unary(15, source, {1,1,1}, "mtf-copy"); };
         auto r = gaussian(copy(), 1.8 * scale, "mtf-red"), g = gaussian(copy(), 1.2 * scale, "mtf-green"), b = gaussian(copy(), .8 * scale, "mtf-blue");
         auto packed = context.create(source.width, source.height);
@@ -31,7 +31,7 @@ Surface Pipeline::light_scatter(Surface source, const Effects &e, double strengt
     const double measured = e.get("film_sharpness") / 100 * strength;
     if (measured > 0 && profile && profile->sharpness) {
         const auto &s = *profile->sharpness;
-        const double scale = double(std::max(source.width, source.height)) / e.get("film_width_mm", 36, 8, 120) / 1000;
+        const double scale = double(std::max(source.width, source.height)) / visible_width(e) / 1000;
         std::array<std::vector<double>, 7> weights;
         std::size_t narrow = 0, wide = 0;
         for (int c = 0; c < 3; ++c) {
@@ -58,7 +58,7 @@ Surface Pipeline::light_scatter(Surface source, const Effects &e, double strengt
     if (bloom > 0) {
         auto energy = unary(23, source, {float(light_threshold(e.get("bloom_threshold", 75)))}, "bloom-extract");
         auto spread = gaussian(unary(15, energy, {1,1,1}, "bloom-copy"),
-            std::max(source.width, source.height) * e.get("bloom_radius", .4, .05, 2) / 100, "bloom-gaussian");
+            std::max(source.width, source.height) * e.get("bloom_radius", .4, .05, 2) / 100 * frame_scale(e), "bloom-gaussian");
         auto out = context.create(source.width, source.height);
         context.dispatch(24, source, energy, spread, out, out, {float(bloom)}, table, 0, "bloom");
         source = std::move(out);
@@ -108,7 +108,7 @@ Surface Pipeline::capture_grain(Surface source, const Effects &e, const Json &ad
     if (s.halo > 0) {
         bounced = context.create(s.width, s.height);
         context.dispatch(31, source, captured, source, bounced, bounced,
-            {float(s.scale),float(s.halo),float(s.threshold),float(s.base)}, table, 0, "emulsion-return");
+            {float(s.scale),float(s.halo),float(s.threshold),float(s.base),s.single ? 1.f : 0.f}, table, 0, "emulsion-return");
         if (s.ring > 0) {
             // 前三項相加後可能暫時為負，全部合計才以零為下限。
             auto weighted = [&](const Surface &x, const Surface &y, const Surface &z, double u, double v, double w, double lowest) {
@@ -116,7 +116,14 @@ Surface Pipeline::capture_grain(Surface source, const Effects &e, const Json &ad
                 context.dispatch(90, x, y, z, out, out, {float(u), float(v), float(w), float(lowest)}, table, 0, "emulsion-halo-ring");
                 return out;
             };
-            auto part = [&](std::size_t i) { return gaussian(bounced, halation_components[i].sigma * s.thickness, "emulsion-halo-part"); };
+            // 修訂後的光環可能很寬；半徑超過 48 像素時先減半再模糊，單次計算才不會過久。
+            auto part = [&](std::size_t i) {
+                double sigma = halation_components[i].sigma * s.thickness;
+                Surface in = bounced;
+                for (; s.reduces && sigma > 48 && std::min(in.width, in.height) > 64; sigma /= 2) in = resize(std::move(in), .5, true);
+                in = gaussian(std::move(in), sigma, "emulsion-halo-part");
+                return in.width == s.width && in.height == s.height ? in : resample(std::move(in), s.width, s.height);
+            };
             const auto &k = halation_components;
             auto ring = weighted(part(0), part(1), part(2), k[0].weight, k[1].weight, k[2].weight, -1e30);
             ring = weighted(ring, part(3), ring, 1, k[3].weight, 0, 0);
@@ -142,8 +149,8 @@ Surface Pipeline::capture_grain(Surface source, const Effects &e, const Json &ad
         {float(s.amounts.x),float(s.amounts.y),float(s.amounts.z)}, table, 0, "emulsion-amount");
     masks = {}; bounced = {};
     auto out = context.create(source.width, source.height);
-    if (s.halo > 0 && s.ring > 0)
-        context.dispatch(91, source, captured, withAmount, out, out, {float(s.absorption()), float(s.ring), float(s.separation), float(s.gains.x), float(s.gains.y), float(s.gains.z)}, table, 0, "emulsion-composite-ring");
+    if (s.halo > 0 && s.even > 0)
+        context.dispatch(91, source, captured, withAmount, out, out, {float(s.absorption()), float(s.even), float(s.separation), float(s.gains.x), float(s.gains.y), float(s.gains.z)}, table, 0, "emulsion-composite-ring");
     else context.dispatch(33, source, captured, withAmount, out, out, {float(s.absorption()), float(s.separation), float(s.gains.x), float(s.gains.y), float(s.gains.z)}, table, 0, "emulsion-composite");
     return out;
 }

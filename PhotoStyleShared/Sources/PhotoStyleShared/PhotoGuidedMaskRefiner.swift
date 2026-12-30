@@ -83,7 +83,8 @@ public enum PhotoGuidedMaskRefiner {
         guidedBy image: CIImage,
         radius: Double,
         epsilon: Double = 0.0004,
-        maximumSampleLongEdge: CGFloat = 1024
+        maximumSampleLongEdge: CGFloat = 1024,
+        revised: Bool = false
     ) -> CIImage {
         let extent = image.extent
         guard isUsable(extent) else { return CIImage.empty() }
@@ -105,8 +106,10 @@ public enum PhotoGuidedMaskRefiner {
 
         let scale = min(1, maximumSampleLongEdge / max(extent.width, extent.height))
         guard let sampling = PhotoFilterSampling(extent: fullExtent, scale: scale) else { return fallback }
-        let sampledGuide = sampling.sample(guide)
-        let sampledMask = sampling.sample(input)
+        // 取樣必須先固定成點陣：Core Image 計算平均時會改變邊緣延伸的順序，平方項中間隔著核心則不會，
+        // 兩組統計因此不一致，畫面邊緣的斜率失控而留下清晰的直條。修訂前的照片保留原本的結果。
+        let sampledGuide = revised ? sampling.sample(guide).insertingIntermediate(cache: true) : sampling.sample(guide)
+        let sampledMask = revised ? sampling.sample(input).insertingIntermediate(cache: true) : sampling.sample(input)
         let bounds = sampling.sampledExtent
         let sampleRadius = min(64, max(1, (radius * scale).rounded()))
         guard let diagonal = diagonalKernel.apply(extent: bounds, arguments: [sampledGuide]),

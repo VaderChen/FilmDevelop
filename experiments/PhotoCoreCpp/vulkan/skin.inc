@@ -21,8 +21,8 @@ Surface Pipeline::refine_mask(Surface image,Surface raw,double radius,double eps
     slope=resample(box_mean(slope,r),image.width,image.height);intercept=resample(box_mean(intercept,r),image.width,image.height);
     auto out=context.create(image.width,image.height);context.dispatch(65,image,slope,intercept,out,out,{},table,0,"skin-mask-reconstruct");return out;
 }
-Surface Pipeline::skin_mask(Surface image,Surface person) {
-    auto raw=unary(56,image,{},"skin-mask-raw");
+Surface Pipeline::skin_mask(Surface image,Surface person,bool revised) {
+    auto raw=unary(56,image,{revised?1.f:0.f},"skin-mask-raw");
     if(person.buffer){auto out=context.create(image.width,image.height);context.dispatch(70,raw,person,person,out,out,{},table,0,"skin-subject-mask");raw=out;}
     auto refined=refine_mask(image,raw,std::max(2.,4*std::max(std::min(image.width,image.height)/1600.,.5)),.0004);
     auto out=context.create(image.width,image.height);context.dispatch(86,refined,raw,raw,out,out,{},table,0,"skin-mask-protection");return out;
@@ -35,11 +35,18 @@ Surface Pipeline::smooth_channels(Surface image,double radius,double epsilon) {
     a=box_mean(a,r);b=box_mean(b,r);auto out=context.create(image.width,image.height);
     context.dispatch(67,image,a,b,out,out,{},table,0,"skin-smooth");return out;
 }
-Surface Pipeline::skin_enhance(Surface image,Surface mask,const Json &a,double strength) {
+Surface Pipeline::denoise(Surface image,double amount,bool revised,double frame) {
+    if(!revised)return smooth_channels(image,2,std::pow(amount*.08,2));
+    // 先轉成近似等量雜訊的平方根編碼，見 PhotoNoiseProcessor.swift。
+    const DenoiseSettings setting(amount,double(std::max(image.width,image.height))/frame);
+    auto encoded=unary(98,std::move(image),{float(DenoiseSettings::chroma)},"denoise-encode");
+    return unary(99,smooth_channels(std::move(encoded),setting.radius,setting.epsilon),{float(DenoiseSettings::chroma)},"denoise-decode");
+}
+Surface Pipeline::skin_enhance(Surface image,Surface mask,const Json &a,double strength,bool revised) {
     double white=number(a,"skinWhitening",0,0,100)/100*strength,smoothing=number(a,"skinSmoothing",0,0,100)/100*strength,warm=number(a,"skinWarmth",0,-100,100)/100*strength;
     auto blend=[&](Surface foreground,double amount){auto out=context.create(image.width,image.height);context.dispatch(68,image,foreground,mask,out,out,{float(amount)},table,0,"skin-blend");image=out;};
     if(smoothing>.005) {
-        double radius=std::max(1.,(.9+smoothing*5.4)*std::max(std::min(image.width,image.height)/1600.,.5));
+        double radius=std::max(1.,(.9+smoothing*(revised?17:5.4))*std::max(std::min(image.width,image.height)/1600.,.5));
         auto statistics=context.create(image.width,image.height);
         context.dispatch(87,image,mask,mask,statistics,statistics,{},table,0,"skin-log-statistics");
         auto fine=box_mean(statistics,int(std::clamp(std::round(radius*.35),1.,64.)));
@@ -47,7 +54,7 @@ Surface Pipeline::skin_enhance(Surface image,Surface mask,const Json &a,double s
         auto packed=context.create(image.width,image.height);
         context.dispatch(88,fine,mask,mask,packed,packed,{},table,0,"skin-pack-statistics");fine={};
         auto out=context.create(image.width,image.height);
-        context.dispatch(89,image,packed,coarse,out,out,{float(smoothing*.78),float(.002+smoothing*.018)},table,0,"skin-natural-smoothing");image=out;
+        context.dispatch(89,image,packed,coarse,out,out,{float(revised?smoothing*(2-smoothing):smoothing*.78),float(revised?.002+.16*smoothing*smoothing:.002+smoothing*.018),revised?1.f:0.f},table,0,"skin-natural-smoothing");image=out;
     }
     if(white>.005) {
         auto out=context.create(image.width,image.height);

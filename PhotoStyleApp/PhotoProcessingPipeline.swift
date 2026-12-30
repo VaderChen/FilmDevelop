@@ -46,6 +46,8 @@ final class PhotoProcessingPipeline {
             // 僅排除確定在 tone 階段之後讀取的欄位；新增欄位預設使快取失效。
             for field in ["brightness", "contrast", "vibrance", "saturation", "hdrAmount", "hdrToneCurve",
                           "vignette", "devignette", "backgroundBlur", "frameEnabled", "frameStyle", "dateEnabled", "dateStyle"] {
+                // 修訂後的消除暗角在最前面的階段完成，改變時不能沿用快取。
+                if field == "devignette", adjustment.filmEffects.revised { continue }
                 fields.removeValue(forKey: field)
             }
             // 相片調色與正片染色是最後的影像階段，兩段快取都不受影響。

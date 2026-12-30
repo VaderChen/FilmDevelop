@@ -23,7 +23,7 @@ public enum PhotoEmulsionExposureProcessor {
         }
         guard e.grainMode == .emulsion,
               max(amounts.shadows, max(amounts.midtones, amounts.highlights)) > 0 || e.halationAmount * strength > 0,
-              let field = kernel("emulsionCapture"), let transmission, let composite = kernel("emulsionComposite") as? CIColorKernel, let returned,
+              let field = kernel("emulsionCapture"), let transmission, let composite = kernel("emulsionComposite") as? CIColorKernel, returned != nil,
               let linear = image.matchedFromWorkingSpace(to: space) else { return image }
         let extent = image.extent
         guard let plan = Plan(size: extent.size, effects: e, monochrome: monochrome, seed: seed, sampling: sampling, separation: layers?.separation ?? 0) else { return image }
@@ -37,7 +37,7 @@ public enum PhotoEmulsionExposureProcessor {
         // 四個子樣本最多跨一格時，共用鄰格的晶體幾何；更細的晶體仍走
         // 原路徑，避免把四個分離的小鄰域擴成很大的搜尋矩形。
         let capture = 3.6 * physicalSize / layerScale >= samplePitch * 0.5 ? (kernel("emulsionCaptureShared") ?? field) : field
-        var arguments: [Any] = [source.clampedToExtent(), physicalSize, e.grainClumping / 100,
+        var arguments: [Any] = [source.clampedToExtent(), physicalSize, e.clumping,
             monochrome ? 0 : e.grainChroma / 100, Double(seed & 0xffff), Double(seed >> 16), e.grainDistribution / 100, samplePitch]
         if layering > 0 { arguments.append(layering) }
         if let layers { arguments.append(layers.separation) }
@@ -54,7 +54,7 @@ public enum PhotoEmulsionExposureProcessor {
         let halo = min(1, max(0, strength.isFinite ? strength : 0)) * PhotoFilmEffects.effectAmount(e.halationAmount)
         let bounced: CIImage, ring = (e.halationRing ?? 0) / 100
         if halo > 0 {
-            guard let spread = halation(source, captured: captured, extent: ring > 0 ? canonical.integral : canonical, fieldLongEdge: fieldLongEdge, effects: e, halo: halo) else { return image }
+            guard let spread = halation(source, captured: captured, extent: ring > 0 ? canonical.integral : canonical, fieldLongEdge: fieldLongEdge, effects: e, halo: halo, monochrome: monochrome, stock: stock) else { return image }
             bounced = spread
         } else {
             // 關閉紅暈時不建立透射、反射與模糊分支；顆粒捕獲仍照常計算。
@@ -66,22 +66,24 @@ public enum PhotoEmulsionExposureProcessor {
             return scaled.transformed(by: .init(translationX: extent.minX, y: extent.minY)).cropped(to: extent)
         }
         let masks = PhotoToneMasks(input: image, profile: .layered, renderContext: renderContext)
-        let chroma = monochrome ? 0 : e.grainChroma / 100, clumping = e.grainClumping / 100
+        let chroma = monochrome ? 0 : e.grainChroma / 100, clumping = e.clumping
         let inputs: [Any] = [linear, full(captured), full(bounced), masks.packed,
             CIVector(x: unit(amounts.shadows), y: unit(amounts.midtones), z: unit(amounts.highlights))]
         let gain = layers.map { CIVector(x: $0.gain.x, y: $0.gain.y, z: $0.gain.z) }
-        let ringed = halo > 0 && ring > 0 ? (gain == nil ? PhotoFilmHalation.composite : PhotoFilmHalation.separatedComposite)?.apply(extent: extent,
-            arguments: inputs + [PhotoFilmHalation.absorption(chroma: chroma, clumping: clumping, separation: layers?.separation ?? 0), ring] + (gain.map { [$0] } ?? [])) : nil
+        let even = PhotoFilmHalation.evenness(effects: e)
+        let ringed = halo > 0 && even > 0 ? (gain == nil ? PhotoFilmHalation.composite : PhotoFilmHalation.separatedComposite)?.apply(extent: extent,
+            arguments: inputs + [PhotoFilmHalation.absorption(chroma: chroma, clumping: clumping, separation: layers?.separation ?? 0), even] + (gain.map { [$0] } ?? [])) : nil
         let separated: [Any] = layers.flatMap { layers in gain.map { [layers.separation, $0] } } ?? []
         guard let result = ringed ?? composite.apply(extent: extent, arguments: inputs + [chroma, clumping] + separated) else { return image }
         return result.matchedToWorkingSpace(from: space) ?? image
     }
     /// 穿過乳劑、由片基返回的光。extent 為捕獲場的範圍，halo 是紅暈的有效強度。
-    static func halation(_ source: CIImage, captured: CIImage, extent: CGRect, fieldLongEdge: CGFloat, effects e: PhotoFilmEffects, halo: Double) -> CIImage? {
+    static func halation(_ source: CIImage, captured: CIImage, extent: CGRect, fieldLongEdge: CGFloat, effects e: PhotoFilmEffects, halo: Double, monochrome: Bool, stock: PhotoFilmStock?) -> CIImage? {
         guard let remaining = transmission?.apply(extent: extent, arguments: [source, captured]),
-              let reflected = returned?.apply(extent: extent, arguments: [source, remaining, halo, PhotoFilmEffects.linearLightThreshold(e.halationThreshold), e.halationBase / 100]) else { return nil }
-        return PhotoFilmHalation.spread(reflected, extent: extent, sigma: fieldLongEdge * e.halationRadius / 100 * 36 / e.filmWidthMM,
-                                        ring: (e.halationRing ?? 0) / 100, pixelsPerMM: fieldLongEdge / e.filmWidthMM)
+              let reflected = (PhotoFilmHalation.isSingleLayer(effects: e, monochrome: monochrome, stock: stock) ? singleReturned : returned)?.apply(extent: extent, arguments: [source, remaining, halo, PhotoFilmEffects.linearLightThreshold(e.halationThreshold), e.halationBase / 100]) else { return nil }
+        return PhotoFilmHalation.spread(reflected, extent: extent, sigma: fieldLongEdge * e.halationRadius / 100 * 36 / e.visibleWidthMM,
+                                        ring: (e.halationRing ?? 0) / 100, pixelsPerMM: fieldLongEdge / e.visibleWidthMM,
+                                        thickness: PhotoFilmHalation.thickness(effects: e, stock: stock), reduces: e.revised)
     }
 
     /// 捕獲場的大小與晶體設定；運算圖與 PhotoEmulsionMetalStage 共用。
@@ -100,7 +102,7 @@ public enum PhotoEmulsionExposureProcessor {
             // Preview resolution follows the image with a grain-size sampling floor:
             // fine crystals still need enough samples to avoid inflated/aliased grain.
             // Exports retain the original bandwidth, seeds and physical dimensions.
-            let physicalSize = e.grainSize * 36 / e.filmWidthMM
+            let physicalSize = e.grainSize * 36 / e.visibleWidthMM
             let spread = e.grainDistribution / 100
             let smallestScale = spread > 0.0001 ? exp(-spread) / sqrt(sinh(2 * spread) / (2 * spread)) : 1
             // 分層後最細的慢層更小、最粗的快層更大；取樣下限與鄰域都依實際尺寸調整。
@@ -115,7 +117,7 @@ public enum PhotoEmulsionExposureProcessor {
             scale = longEdge / fieldLongEdge
             fieldSize = CGSize(width: size.width / scale, height: size.height / scale)
             tileEdge = sampling == .reference ? 768 : nil
-            settings = .init(size: physicalSize, clumping: e.grainClumping / 100, chroma: monochrome ? 0 : e.grainChroma / 100,
+            settings = .init(size: physicalSize, clumping: e.clumping, chroma: monochrome ? 0 : e.grainChroma / 100,
                              spread: spread, layering: layering, pitch: 3000 / fieldLongEdge, seed: seed, separation: separation)
         }
     }
@@ -185,6 +187,9 @@ public enum PhotoEmulsionExposureProcessor {
     // Channel-wise substrate reflectance. The unreturned remainder escapes.
     return float4(transmitted.rgb*min(float3(1.0f),float3(0.65f,0.16f,0.035f)*exp(-float3(1.0f,1.8f,2.5f)*(base-0.5f)))*(amount*gate),source.a);
     """
+    /// 彩色底片的感紅層最靠近片基；只有一層乳劑時，各色同樣返照。另外編譯，舊照片的浮點運算次序才不會改變。
+    static let singleReturnBody = returnBody.replacingOccurrences(
+        of: "min(float3(1.0f),float3(0.65f,0.16f,0.035f)*exp(-float3(1.0f,1.8f,2.5f)*(base-0.5f)))", with: "min(1.0f,0.65f*exp(0.5f-base))")
     /// 影像、捕獲場與返照的合成；參數名稱與 emulsionComposite 相同。
     static let compositeBody = """
     float3 weights=max(zones.rgb,float3(0.0));
@@ -472,5 +477,14 @@ public enum PhotoEmulsionExposureProcessor {
     private static let field = kernels.first { $0.name == "emulsionCapture" }
     private static let transmission = kernels.first { $0.name == "emulsionTransmission" } as? CIColorKernel
     private static let returned = kernels.first { $0.name == "emulsionReturn" } as? CIColorKernel
+    private static let singleReturned = (try? CIKernel.kernels(withMetalString: """
+        #include <metal_stdlib>
+        #include <CoreImage/CoreImage.h>
+        using namespace metal;
+        using namespace coreimage;
+        [[ stitchable ]] float4 emulsionReturnSingle(sample_t source,sample_t transmitted,float amount,float threshold,float base) {
+            \(singleReturnBody)
+        }
+        """))?.first as? CIColorKernel
     private static let composite = kernels.first { $0.name == "emulsionComposite" } as? CIColorKernel
 }

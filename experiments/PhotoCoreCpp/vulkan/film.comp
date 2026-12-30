@@ -4,7 +4,7 @@
 // p 是每次 dispatch 的參數，lut 是整個流程共用的原始 13 波段重建表。
 // op：0 曝光、1 RAW 映射、2 校色、3 Gaussian、4 Lanczos、5 活性、6 初始覆蓋率、
 // 7 反應、8 擴散、9 補給、10 生長、11 藥水密度、12 藥水、13 光譜、
-// 14 光源矩陣、15 紙白／複製、16 底片特性、17 掃描、18 sRGB16。
+// 14 光源矩陣、15 紙白／複製、16 底片特性、17 掃描、18 sRGB16、98／99 降噪的編碼與還原。
 // 光譜 p 與 pipeline.cpp::spectral 的封裝同步：flags[0:4]（p[1] 為 1 是反轉片，2 是加色反轉片）、curve[4:8]、paper[8:12]、
 // gain/shift[12:16]、ev/middle[16:20]、loss/chroma[20:24]、sensitivity[24:63]、
 // negative dyes[63:102]、base[102:115]、print sensor[115:154]、print dyes[154:193]、
@@ -15,7 +15,8 @@
 // 印相扣除的片基[329:332]、相紙每級曝光[332]、
 // 原廠相紙的第二種乳劑（斜率、偏移、比例）[333:336]、紅感層提升[336]、葉綠減量[337]、濾色粒鑲嵌的格數與份量[338:340]、
 // 染料褪色後剩下的比例[340:343]、褪色的中灰修正或相紙泛黃[343:346]、幻燈片印成相片[346]與其相紙的自我遮色[347:350]、
-// 電影拷貝片紅、藍感光層的曝光換算：級數倍率（0 為不換算）與兩層的係數[350:355]。
+// 電影拷貝片紅、藍感光層的曝光換算：級數倍率（0 為不換算）與兩層的係數[350:355]、
+// 修訂後在掃描曲線內套用的反差與補回額外銀的曝光（級）[355:357]。
 layout(local_size_x = 64) in;
 layout(std430, binding = 0) readonly buffer InA { vec4 a[]; };
 layout(std430, binding = 1) readonly buffer InB { vec4 b[]; };
@@ -134,6 +135,11 @@ float chemExposure(float y) {
         float ratio = u < .001 ? 1 - u * .5 + u * u * (1.0 / 3 - u * .25) : lp(u) / u;
         x += z * (ratio - 1);
     }
+    // 修訂後的高光補償：負值；越強越早開始壓縮。
+    if (p[2] < 0) {
+        float k = -p[2], h = max(x - .3010299956639812 * (1 - k * k * .04), 0), u = k * h;
+        x += h * ((u < .001 ? 1 - u * .5 + u * u * (1.0 / 3 - u * .25) : lp(u) / u) - 1);
+    }
     return x;
 }
 // 顯影雜訊的輸入約為 0..1.32e6；硬體 sin 的大角度近似誤差經 fract 放大後，
@@ -160,19 +166,38 @@ float developerSin(float arg) {
     int q = int(mod(quadrant, 4));
     return q == 0 ? s : q == 1 ? c : q == 2 ? -s : -c;
 }
+// 修訂後的雜訊只用小整數運算，各平台的浮點數結果完全相同。
+vec2 grainRemainder(vec2 v) {
+    vec2 m = vec2(289, 361);
+    return v - m * floor((v + .5) / m);
+}
+vec2 grainPermute(vec2 q) { return grainRemainder(grainRemainder(vec2(34, 38) * q + 1) * q); }
 float noise(vec2 v) {
+    if (p[6] < 0) {
+        vec2 q = grainPermute(grainRemainder(vec2(v.x))) + grainRemainder(vec2(v.y));
+        q = grainPermute(grainRemainder(q)) / vec2(289, 361);
+        return 2 * fract(q.x + q.y) - 1;
+    }
     precise float arg = v.x * 127.1 + v.y * 311.7 + 17;
     precise float value = developerSin(arg) * 43758.5453;
     return 2 * (value - floor(value)) - 1;
 }
 float chemNoise(vec2 q) {
-    precise vec2 xx = q * p[6];
+    precise vec2 xx = q * abs(p[6]);
     vec2 base = floor(xx);
     precise vec2 f = xx - base;
     f = f * f * (3 - 2 * f);
     precise float lo = noise(base) * (1 - f.x) + noise(base + vec2(1, 0)) * f.x;
     precise float hi = noise(base + vec2(0, 1)) * (1 - f.x) + noise(base + vec2(1)) * f.x;
-    return lo * (1 - f.y) + hi * f.y;
+    // 負值代表修訂後的顆粒：除以內插權重的長度，每個像素的強度相同。
+    float even = p[6] < 0 ? sqrt((f.x * f.x + (1 - f.x) * (1 - f.x)) * (f.y * f.y + (1 - f.y) * (1 - f.y))) : 1;
+    return (lo * (1 - f.y) + hi * f.y) / even;
+}
+// 中灰以上改用平滑的肩部收回白點；與 PhotoFilmEffects.shoulder 同步，power 為已套用的次方。
+vec3 contrastShoulder(vec3 x, float power) {
+    float white = .18 * pow(5.555555555556, power), rise = 1.0 / .82 - 1 / (white - .18), top = .82 / (white - .18);
+    vec3 above = max(min(x, vec3(white)) - .18, vec3(0));
+    return mix(x, .18 + above / (1 + rise * above) + max(x - white, vec3(0)) * min(1, top * top), step(vec3(.18), x));
 }
 float density(float ev, vec4 curve) {
     float x = curve.z * (ev - curve.x), y = curve.z * (ev - curve.y);
@@ -367,6 +392,8 @@ vec4 spectral(vec4 px, uint i) {
             vec3 t = (measured / white + p[301]) / (1 + p[301]);
             positive = p[0] != 0 ? vec3(t.x) : max(mul(271, t), vec3(0));
             positive = .18 * max(positive, vec3(1e-12)) / .18;
+            if (p[356] != 0 || p[355] != 1)
+                positive = contrastShoulder(.18 * pow(positive / .18 * exp2(p[356]), vec3(p[355])), p[355] * (1 + silver));
         } else {
             vec3 t = (measured / pv(303) + p[301]) / (1 + p[301]),
                  logD = -log(max(t, vec3(1e-12))) / LN10 - pv(306) - pv(343), separated = mul(309, logD);
@@ -375,6 +402,7 @@ vec4 spectral(vec4 px, uint i) {
             vec3 stops = (logD + (separated - logD) * p[300]) / p[318];
             if (p[328] > 0)
                 stops = log2(max((exp2(stops) - p[328]) / (1 - p[328]), vec3(1e-12)));
+            stops = (stops + p[356]) * p[355];
             positive =
                 1 / (1 + exp(-clamp(-1.516347489 + stops * .693147181, vec3(-40), vec3(40))));
             positive = intent(positive);
@@ -599,6 +627,23 @@ void main() {
         }
     } else if (work.op == 15) {
         result.rgb *= pv(0);
+    } else if (work.op == 98 || work.op == 99) {
+        // 修訂後降噪的平方根編碼與還原。
+        if (px.a <= 0) result = vec4(0);
+        else {
+            vec3 v = px.rgb / px.a;
+            if (work.op == 98) {
+                v = sign(v) * (sqrt(abs(v) + .001) - .0316227766);
+                float light = .25 * (v.r + v.b) + .5 * v.g;
+                v = vec3(light, p[0] * .5 * (v.r - v.b), p[0] * (v.g - light));
+            } else {
+                v.yz /= p[0];
+                v = vec3(v.x - v.z + v.y, v.x + v.z, v.x - v.z - v.y);
+                vec3 u = abs(v) + .0316227766;
+                v = sign(v) * (u * u - .001);
+            }
+            result = vec4(v * px.a, px.a);
+        }
     } else if (work.op == 96) {
         result.rgb = px.rgb * pv(0) + pv(3) * px.a;
     } else if (work.op == 97) {

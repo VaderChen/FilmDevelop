@@ -259,10 +259,11 @@ struct WorkerFailure: Error {
         case "whiteBalance":
             let value = try strictPayload(request.payload, as: WhiteBalanceRequest.self)
             guard let result = PhotoToneProcessor.neutralBalance(sRGB: [value.red, value.green, value.blue],
-                warmth: value.warmth, tint: value.tint, strength: value.strength) else {
+                warmth: value.warmth, tint: value.tint, strength: value.strength,
+                revised: (value.effectsRevision ?? 0) >= 1) else {
                 throw WorkerFailure(code: "invalidSample", message: "此處過暗或已過曝，請改選灰色或白色區域。")
             }
-            return try payload(["warmth": result.warmth, "tint": result.tint])
+            return try payload(["warmth": result.warmth, "tint": result.tint, "reached": result.reached])
         default:
             throw WorkerFailure(code: "unsupportedMethod", message: "不支援的引擎操作：\(request.method)")
         }

@@ -1,5 +1,5 @@
 #pragma once
-#include "film_internal.hpp"
+#include "film_revision.hpp"
 // 顯影曲線與掃描校準；與 PhotoFilmSpectralProfile.swift 的 density、calibrated、pushed、reversalShift、
 // referencePrintExposure 以及 PhotoFilmScanner.swift 的 calibration 同步。
 namespace photocore::film_cpu {
@@ -142,12 +142,14 @@ inline FilmCurve film_curve(const Effects &e, const Profile &p) {
     return result;
 }
 // 三層的特性曲線；layer 為分層響應的強度。與 PhotoFilmMaterialProcessor.layerCurves 同步。
-inline std::array<Curve, 3> layer_curves(const FilmCurve &film, const Profile &p, double signature, double layer) {
+inline std::array<Curve, 3> layer_curves(const FilmCurve &film, const Profile &p, double signature, double layer, bool revised) {
     constexpr std::array<double, 3> toe{-.20, .04, .24}, shoulder{-.25, .08, .32}, bend{-.07, .025, .09};
     std::array<Curve, 3> result;
     for (std::size_t c = 0; c < 3; ++c) {
         const Curve &base = p.layer_curves.empty() ? film.curve : p.layer_curves[c];
-        result[c] = {base[0] + toe[c] * signature * layer, base[1] + shoulder[c] * signature * layer,
+        // 負片三層同方向移動時會被中灰的錨點抵消；修訂後再加上斜率的差異，亮部與暗部才會往不同顏色偏。
+        const double slope = revised && !p.reversal ? (double(c) - 1) * .8 * layer * layer : 0;
+        result[c] = {base[0] + toe[c] * signature * layer, base[1] + (shoulder[c] * signature * layer + slope),
                      base[2] * (1 + bend[c] * signature * layer), base[3]};
     }
     return result;
@@ -181,13 +183,15 @@ struct FilmDensities {
     double print_gamma = 1;
 };
 inline FilmDensities film_densities(const FilmCurve &film, const Profile &p, const Database &db, const std::string &illuminant,
-                                     const std::string &print_illuminant, const PrintPaper &printing) {
+                                     const std::string &print_illuminant, const PrintPaper &printing, double silver = 0) {
+    // silver 為修訂後額外的銀：底片變濃，放大時補回曝光，中灰不變。
+    const auto exposed = [&](const V &reference, double middle) { return silver == 0 ? reference : reference * std::pow(10., -silver * middle); };
     FilmDensities result{p.calibrations.at(illuminant), p.middle, p.reference};
     result.print_gamma = std::max(1e-4, result.scan.slope) * std::log2(10.);
     const auto &print_sensitivity = printing.sensitivity(p);
     if (printing.material && p.reversal) {
         // 幻燈片的中灰透光 18%；感光層與各波段的染料比例總和都是 1。
-        result.reference = V(.18);
+        result.reference = exposed(V(.18), -std::log10(.18));
         return result;
     }
     if (printing.material) {
@@ -200,8 +204,10 @@ inline FilmDensities film_densities(const FilmCurve &film, const Profile &p, con
                 result.reference += print_sensitivity[k] * std::pow(10., -(p.middle + p.base[k]));
         }
     }
-    if (!(film.subtraction > 0) && (p.reversal || !(film.normal_slope > 0)))
+    if (!(film.subtraction > 0) && (p.reversal || !(film.normal_slope > 0))) {
+        result.reference = exposed(result.reference, p.middle);
         return result;
+    }
     const auto &light = db.lights.at(illuminant);
     CalibrationData &cal = result.scan;
     const double middle = result.middle = density(0, film.curve);
@@ -230,6 +236,7 @@ inline FilmDensities film_densities(const FilmCurve &film, const Profile &p, con
     result.reference = V();
     for (std::size_t k = 0; k < 13; ++k)
         result.reference += print_sensitivity[k] * std::pow(10., -(middle + p.base[k]));
+    result.reference = exposed(result.reference, middle);
     V base;
     const auto &print_light = db.lights.at(print_illuminant);
     for (std::size_t k = 0; k < 13; ++k)
@@ -261,7 +268,8 @@ inline PaperCurve paper_curve(const Effects &e, const Profile &p, const Database
     const double offset = e.get("paper_density_offset", 0, -1, 1);
     if (printing.active) {
         const auto &c = printing.material ? printing.material->curve : db.monochrome_paper;
-        const double maximum = std::clamp(c[0] + offset, 1., std::max(4.5, c[0])), target = -std::log10(.18) * c[0] / maximum;
+        // 修訂後不再停在 4.5：電影拷貝片的黑早已看不出差別，正值因此另外加深暗部的斜率。
+        const double maximum = std::clamp(c[0] + offset, 1., revised(e) ? c[0] + 1 : std::max(4.5, c[0])), target = -std::log10(.18) * c[0] / maximum;
         const auto value = [&](double ev) {
             return c[0] * (c[1] / (1 + std::exp(-c[2] * (ev - c[3]))) + (1 - c[1]) / (1 + std::exp(-c[4] * (ev - c[5]))));
         };
@@ -271,12 +279,13 @@ inline PaperCurve paper_curve(const Effects &e, const Profile &p, const Database
             ((value(middle) < target) == (c[2] > 0) ? low : high) = middle;
         }
         const double shift = (low + high) / 2,
-                     ratio = p.reversal ? 1 / db.rendered_contrast : p.negative_gamma / (print_gamma * db.rendered_contrast);
+                     scale = p.reversal ? 1 / db.rendered_contrast : p.negative_gamma / (print_gamma * db.rendered_contrast),
+                     ratio = revised(e) ? scale * (print_grade(e, p.mono) * (1 + .2 * std::max(0., offset))) : scale;
         paper = {c[2] * ratio, maximum, c[2] * (shift - c[3]), p.paper[3]};
         result.tail = V(c[4] * ratio, c[4] * (shift - c[5]), 1 - c[1]);
         if (printing.material && !p.mono && printing.material->layers[0] > 0) {
             result.layers = printing.material->layers;
-            result.scale = ratio;
+            result.scale = scale;
         }
         return result;
     }
@@ -294,6 +303,8 @@ inline PaperCurve paper_curve(const Effects &e, const Profile &p, const Database
         } else if (profile != "reference" && profile != "ilfochrome")
             throw std::invalid_argument("未知紙材");
         paper[1] = std::clamp(paper[1] + offset, 1., 4.);
+        // 印相反差等於相紙的號數：只改曲線斜率，中灰、紙白與紙黑不動。
+        if (revised(e)) paper[0] *= print_grade(e, p.mono);
     }
     const double ratio = -std::log10(.18) / paper[1];
     paper[2] = std::log(ratio / (1 - ratio));

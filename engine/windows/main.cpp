@@ -318,7 +318,7 @@ class Worker {
         "bloom_radius", "bloom_threshold", "halation_amount", "halation_radius",
         "halation_threshold", "halation_base", "halation_ring", "print_toner", "toner_amount", "base_tint", "base_tint_amount", "film_width_mm", "grain_size",
         "grain_clumping", "grain_chroma", "grain_distribution", "grain_layering", "layer_response",
-        "interimage_amount", "layer_calibration", "color_revision", "film_sharpness", "film_grain", "push_processing", "reciprocity_data", "dye_fading", "expired_years", "flash_exposure", "flash_color", "taking_light",
+        "interimage_amount", "layer_calibration", "color_revision", "effects_revision", "film_sharpness", "film_grain", "push_processing", "reciprocity_data", "dye_fading", "expired_years", "flash_exposure", "flash_color", "taking_light",
         "monochrome_filter", "monochrome_filter_strength", "print_illuminant",
         "scanner_illuminant", "view_illuminant", "coupler_amount", "coupler_radius",
         "print_contrast", "scan_contrast", "scan_density_correction", "scan_exposure",
@@ -578,8 +578,8 @@ public:
     if (request.method == "whiteBalance") {
       auto v = request.payload.get<filmdevelop::contract::WhiteBalanceRequest>();
       try {
-        auto result = photocore::film_cpu::neutral_balance({v.red,v.green,v.blue},v.warmth,v.tint,v.strength,data());
-        return {{"warmth",result.first},{"tint",result.second}};
+        auto result = photocore::film_cpu::neutral_balance({v.red,v.green,v.blue},v.warmth,v.tint,v.strength,data(),v.effectsRevision.value_or(0)>=1);
+        return {{"warmth",result.warmth},{"tint",result.tint},{"reached",result.reached}};
       } catch(const std::invalid_argument &) {
         throw Failure("invalidSample","此處過暗或已過曝，請改選灰色或白色區域。");
       }

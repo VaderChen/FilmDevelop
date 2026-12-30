@@ -81,7 +81,7 @@ HDR、局部明暗與膚色判定先解除預乘 alpha，輸出仍保留原透�
 
 `ScannerSource.film` 維持原有底片透射／密度反解。`paper` 且掃描開啟時，`PhotoFilmSpectralProcessor` 先以 scannerProfile=off 完成光學印相，再由 `PhotoPositiveScannerProcessor` 套用正像掃描色彩與雜散光，不重複曝光、紙材或負片密度反解。掃描關閉則直接輸出印相；反轉片維持直接觀看／掃描，只有彩色幻燈片選用 ilfochrome 時才先放大成相片。相片掃描不是反射式掃描器的量測模型，scannerIlluminant 與 scanDensityCorrection 的底片透射／分色用途不套用到此正像路徑。
 
-銀鹽密度 UI 沿用 silverRetention（JSON: silver_retention）0–100；0 顯示「底片預設」，只代表無額外銀密度。Bleach Bypass 既有印片端 retainedSilver=0.38 仍保留，新值不覆蓋它。銀密度進入底片光學階段，可影響兩種掃描及印相；預設重設不改其他控制。
+銀鹽密度 UI 沿用 silverRetention（JSON: silver_retention）−100–100（負值減少留在片上的銀，僅新版計算有完整作用）；0 顯示「底片預設」，只代表無額外銀密度。Bleach Bypass 既有印片端 retainedSilver=0.38 仍保留，新值不覆蓋它。銀密度進入底片光學階段，可影響兩種掃描及印相；預設重設不改其他控制。
 
 Codable、嚴格 AI 解碼、生成文法、Web bridge 與 MCP 均包含 scanner_source／scannerSource。舊配方缺少該欄位時使用 film；MCP printRecipe 先套用，再執行同批個別欄位。非底片／反轉片拒絕印相配方，數位相機模擬維持關閉掃描。
 
@@ -100,3 +100,11 @@ CPU FP64 參考已補齊新密度曲線、抑制、互易律、額外保留銀�
 `PhotoDeveloperSettings` 提供八個新控制，`PhotoFilmStock.developerDefaults` 列出全部 23 款底片預設。`PhotoDeveloperChemistryProcessor` 在顯影耗竭處理後、底片曲線前運作。全中性或強度 0 完全略過；既有 `PhotoFilmEffects` 缺少欄位時維持中性，具片種資訊的照片、底片設定與自訂配方載入器則逐欄補上片種預設。
 
 詳細公式、範圍、預設值與來源見 [DEVELOPER_CHEMISTRY.md](DEVELOPER_CHEMISTRY.md)。
+
+## 效果計算版本
+
+`PhotoFilmEffects.effectsRevision`（JSON: `effects_revision`）決定各項調整採用的計算。`nil`／0 是舊版，與 build 1827 逐位元相同，已儲存的照片都停在這裡；1 是新版，新選用的底片與風格預設使用。兩種計算的差異集中在 `PhotoFilmEffectsRevision.swift`、`PhotoWhiteBalance.swift`，其他檔案只依 `revised` 選擇。
+
+新版的重點：顯影時間、溫度、活性與攪拌會真正改變反差；「紅暈範圍」也縮放紅暈光環，玻璃板（濕版、蛋白相紙、Autochrome）依 2 mm 厚度計算；黑白與加色彩色片只有一層乳劑，返照不分顏色；返照的顆粒對比與影像相同，亮部不再出現斑點；印相反差兩端不再截斷；銀鹽密度以中灰為支點；顆粒聚集、掃描雜散光與濾鏡濃度全程有作用；白平衡以色溫（mired）計算並維持亮度；降噪、暗角與磨皮加強；曝光、白平衡、降噪、暗角、膚色與分區修正不再乘上風格強度，風格強度只控制風格本身；裁切後顆粒與光學半徑依剩下的底片放大（`frame_fraction`，只在算圖時填入，不寫入配方）。
+
+沒有指定數值的 AI 建議仍先依風格強度折算（Swift `scaleCorrections`、Go `ScaleCorrections`），避免修正過量。

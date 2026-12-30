@@ -86,7 +86,8 @@
       "blue": "double",
       "warmth": "double",
       "tint": "double",
-      "strength": "double"
+      "strength": "double",
+      "effectsRevision": "double?"
     },
     "FileRequest": {
       "path": "string"

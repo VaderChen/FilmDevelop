@@ -2,72 +2,11 @@
 #include "film_interimage.hpp"
 #include "film_mosaic.hpp"
 #include "film_sensitivity.hpp"
+#include "film_unmix.hpp"
 #include <optional>
 
 namespace photocore::film_cpu {
 namespace {
-using Bands = std::array<double, 13>;
-// 各波段的指數一次算完再累加；累加迴圈不夾帶函式呼叫，暫存器不必反覆存取記憶體。
-Bands transmittance(Bands exponent) {
-    for (double &value : exponent)
-        value = std::exp(value);
-    return exponent;
-}
-std::array<V, 13> sensor_weights(const Database &db, const Bands &light) {
-    std::array<V, 13> sensor;
-    for (std::size_t k = 0; k < 13; ++k)
-        sensor[k] = db.scanner[k] * light[k];
-    return sensor;
-}
-V unmix(V optical, const Profile &p, const Database &db, const std::array<double, 13> &light,
-        const CalibrationData &cal, double middle, double maximum) {
-    const auto sensor = sensor_weights(db, light);
-    V estimate = clamp(middle + multiply(cal.inverse, optical - cal.middle), 0, maximum),
-      best = estimate;
-    double bestError = 1e30;
-    for (int iteration = 0; iteration <= 4; ++iteration) {
-        Bands exponent;
-        for (std::size_t k = 0; k < 13; ++k)
-            exponent[k] = -2.302585093 * (p.base[k] + dot(p.negative[k], estimate));
-        const Bands transmitted = transmittance(exponent);
-        V signal, j0, j1, j2;
-        std::array<V, 13> weight;
-        for (std::size_t k = 0; k < 13; ++k) {
-            weight[k] = sensor[k] * transmitted[k];
-            signal += weight[k];
-        }
-        signal = max(signal, 1e-12);
-        V residual = -log10(signal / cal.base) - optical;
-        const double error = dot(residual, residual);
-        if (error < bestError) {
-            best = estimate;
-            bestError = error;
-        }
-        if (iteration == 4 || error < 1e-12)
-            break;
-        // 確定要再修正一次才需要導數。
-        for (std::size_t k = 0; k < 13; ++k) {
-            const V dye = p.negative[k];
-            j0 += weight[k] * dye.x;
-            j1 += weight[k] * dye.y;
-            j2 += weight[k] * dye.z;
-        }
-        j0 /= signal;
-        j1 /= signal;
-        j2 /= signal;
-        V co0 = cross(j1, j2), co1 = cross(j2, j0), co2 = cross(j0, j1);
-        const double determinant = dot(j0, co0);
-        if (!std::isfinite(determinant) || std::abs(determinant) <= 1e-8)
-            break;
-        V step = V(dot(co0, residual), dot(co1, residual), dot(co2, residual)) / determinant;
-        const double largest = std::max({std::abs(step.x), std::abs(step.y), std::abs(step.z)});
-        if (!std::isfinite(largest))
-            break;
-        step *= std::min(1., .75 / std::max(largest, 1e-12));
-        estimate = clamp(estimate - step, 0, maximum);
-    }
-    return best - middle;
-}
 // 相紙的黑點與中灰偏移每張影像只算一次。
 struct PaperTone {
     double black, bias;
@@ -121,31 +60,35 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                       e.get("print_exposure_shadows", exposure.global_ev, -16, 16)};
     exposure.protect_highlights = e.json.value("highlightProtectionEnabled", true);
     const bool scanning = e.text("scanner_profile", "off") != "off";
-    const auto &printLight = db.lights.at(e.text("print_illuminant", "reference"));
+    const std::string printIlluminant = print_light(e, p.mono);
+    const auto &printLight = db.lights.at(printIlluminant);
     const auto &viewLight = db.lights.at(e.text("view_illuminant", "reference"));
     const auto &scanLight = db.lights.at(e.text("scanner_illuminant", "reference"));
     const auto &filter = db.filters.at(e.text("monochrome_filter", "none"));
-    const double filterAmount = p.mono ? e.get("monochrome_filter_strength", 100) / 100 * strength : 0;
-    const double coupler = e.get("coupler_amount") / 100,
-                 contrast = std::pow(2, (e.get("print_contrast", 50) - 50) / 50);
-    const double silver = e.get("silver_retention", 0, -100, 100) / 100;
+    const double filterAmount = p.mono ? e.get("monochrome_filter_strength", 100) / 100 * filter_strength(e, strength) : 0;
+    const double coupler = e.get("coupler_amount") / 100, silver = extra_silver(e);
+    const bool current = revised(e);
     const double correction = e.get("scan_density_correction", 100) / 100,
-                 flare = std::pow(e.get("scan_flare") / 100, 2) * .005;
+                 flare = scan_flare(e);
     const FilmCurve film = film_curve(e, p);
     const PrintPaper printing = print_paper(e, p, db);
     const FilmDensities densities = film_densities(film, p, db, e.text("scanner_illuminant", "reference"),
-                                                   e.text("print_illuminant", "reference"), printing);
+                                                   printIlluminant, printing, current ? silver : 0);
+    // 修訂後的反差在相紙的斜率或掃描曲線內完成，輸出不再套用次方；直接觀看的幻燈片除外。
+    const bool develops = current && (scanning || !p.reversal || printing.active);
+    const double grading = print_grade(e, p.mono), contrast = develops ? 1 : grading, scanContrast = develops ? grading : 1,
+                 anchor = scanning ? silver_anchor(e, p, db, scanLight, densities, film.curve[3]) : 0;
     const CalibrationData &cal = densities.scan;
     const Fading fading(e, p, db, densities.middle);
     const double signature = p.reversal ? 1.35 : (p.family == "cinema" ? .65 : 1);
     const double layerAmount = p.mono ? 0 : e.get("layer_response") / 100;
-    const std::array<Curve, 3> curves = layer_curves(film, p, signature, layerAmount);
+    const std::array<Curve, 3> curves = layer_curves(film, p, signature, layerAmount, current);
     const PaperCurve papers = paper_curve(e, p, db, printing, densities.print_gamma);
     const Curve &paper = papers.first;
     const std::string paperProfile = e.text("paper_profile", "reference");
     const V loss = layer_loss(e, p, film.gain), layerShift = layer_ev(e, p);
     const double chroma = scan_chroma(e, p);
-    const double radius = std::max(source.width, source.height) * e.get("coupler_radius", .1, 0, 1) / 100;
+    const double radius = std::max(source.width, source.height) * e.get("coupler_radius", .1, 0, 1) / 100 * frame_scale(e);
     // 曝光只作用於一列暫存，原像素留到混合完成才覆寫。
     auto exposed_row = [&](std::size_t y) {
         const auto row = source.pixels.begin() + std::ptrdiff_t(y * source.width);
@@ -172,7 +115,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     std::array<V, 13> sensitivity, dyes;
     V norm;
     for (std::size_t k = 0; k < 13; ++k) {
-        sensitivity[k] = layer_sensitivity(e, p, k) * (1 + (filter[k] - 1) * filterAmount);
+        sensitivity[k] = layer_sensitivity(e, p, k) * filter_transmission(filter[k], filterAmount, current);
         norm += sensitivity[k];
         dyes[k] = film_dyes(e, p, k);
     }
@@ -302,6 +245,9 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                 const V t = (measured / white + flare) / (1 + flare);
                 positive = p.mono ? V(t.x) : max(multiply(db.scanner_rows, t), 0);
                 positive = .18 * max(positive, 1e-12) / .18;
+                // 保留銀與反差都會使白色偏離白點；兩者都是中性時不經過這裡。
+                if (anchor != 0 || scanContrast != 1)
+                    positive = contrast_shoulder(.18 * pow(positive / .18 * std::exp2(anchor), scanContrast), scanContrast * (1 + silver));
             } else {
                 V t = (measured / cal.base + flare) / (1 + flare);
                 V logD = -log10(max(t, 1e-12)) - cal.middle - fading.shift;
@@ -312,6 +258,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                 // 與 Cineon 轉換相同：在線性曝光中扣除片基，中灰維持不變。
                 if (densities.black > 0)
                     stops = log2(max((exp(stops * .693147180559945) - densities.black) / (1 - densities.black), 1e-12));
+                if (current) stops = (stops + anchor) * scanContrast;
                 positive = 1 / (1 + exp(-clamp(-1.516347489 + stops * .693147181, -40, 40)));
                 positive = render_intent(positive, paper, paperTone, chroma, p.mono);
             }
@@ -392,8 +339,8 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
         return pixel(positive * alpha, float(alpha));
     };
     // 負片掃描／正片略過光學負片印相，完成後另做光源補償。
-    const bool compensating = (scanning || p.reversal) && !enlarging && e.text("print_illuminant", "reference") != "reference";
-    const auto &inverse = db.light_matrices.at(e.text("print_illuminant", "reference")).second;
+    const bool compensating = (scanning || p.reversal) && !enlarging && printIlluminant != "reference";
+    const auto &inverse = db.light_matrices.at(printIlluminant).second;
     auto compensate = [&](Pixel px) {
         if (px.a <= 0)
             return Pixel{0, 0, 0, 0};

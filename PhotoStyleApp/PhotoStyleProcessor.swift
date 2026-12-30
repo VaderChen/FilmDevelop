@@ -138,8 +138,12 @@ enum PhotoStyleProcessor {
         originalAdjustment.cropVerticalPosition = adjustment.cropVerticalPosition
         originalAdjustment.frameEnabled = false
         originalAdjustment.dateEnabled = false
+        // 修訂後的風格強度只淡化底片；使用者的曝光、白平衡等修正在原片上同樣完整保留。
+        if adjustment.filmEffects.revised { originalAdjustment.copyCorrections(from: adjustment) }
+        let locatesSubject = adjustment.filmEffects.revised && shouldDetectSubjectMask
+            && [adjustment.skinWhitening, adjustment.skinSmoothing, abs(adjustment.skinWarmth), adjustment.backgroundBlur].contains { $0 > 0.5 }
         let original = try applyPipeline(style: .original, adjustment: originalAdjustment, from: source, isLastUse: amount <= 0,
-            subjectMask: subjectMask, shouldDetectSubjectMask: false,
+            subjectMask: subjectMask, shouldDetectSubjectMask: locatesSubject,
             repairPatches: repairPatches, liquify: liquify, isPreview: isPreview, isLive: isLive,
             progress: progress.map { report in
                 { @Sendable fraction in report(fraction * (amount > 0 ? 0.15 : 0.99)) }
@@ -244,14 +248,21 @@ enum PhotoStyleProcessor {
         let geometry = (adjustment.cropRect(in: source.extent, verticalAxisInverted: true),
                         PhotoCropCalculator.rotationTransform(in: source.extent, clockwiseDegrees: adjustment.cropRotation))
         let strength = effectiveStyleIntensity(from: adjustment.intensity)
+        // 裁切等於只放大底片的一部分；顆粒與光學的尺寸依剩下的底片計算。
+        var adjustment = adjustment
+        if adjustment.filmEffects.effectsRevision != nil, geometry.0.size != source.extent.size {
+            adjustment.filmEffects.frameFraction = Double(max(geometry.0.width, geometry.0.height) / max(source.extent.width, source.extent.height))
+        }
         let effects = adjustment.filmEffects.clamped()
+        // 風格強度只控制風格；曝光、白平衡、降噪、暗角與膚色等修正在修訂後不再跟著打折。
+        let correction = effects.revised ? 1 : strength
         let amounts = PhotoToneZoneProcessor.resolvedGrainAmounts(
             globalAmount: adjustment.grain / 100 * strength, highlightAmount: adjustment.highlightGrain / 100 * strength,
             midtoneAmount: adjustment.midtoneGrain / 100 * strength, shadowAmount: adjustment.shadowGrain / 100 * strength,
             silver: PhotoFilmGrain.silver(effects: effects, stock: style.filmStock))
-        let whitening = adjustment.skinWhitening / 100 * strength
-        let smoothing = adjustment.skinSmoothing / 100 * strength
-        let warmth = adjustment.skinWarmth / 100 * strength
+        let whitening = adjustment.skinWhitening / 100 * correction
+        let smoothing = adjustment.skinSmoothing / 100 * correction
+        let warmth = adjustment.skinWarmth / 100 * correction
         let adjustsSkin = whitening > 0.005 || smoothing > 0.005 || abs(warmth) > 0.001
         let cacheKeys = try cache?.keys(style: style, adjustment: adjustment, adjustsSkin: adjustsSkin, scope: cacheScope)
         var resolvedSubjectMask: CIImage?
@@ -280,7 +291,9 @@ enum PhotoStyleProcessor {
                         // Patches stay in their saved original-image coordinates. Composite
                         // first, then crop/rotate the whole image once; never remap patches.
                         let repaired = PhotoRepairPatch.applying(repairPatches, to: $0)
-                        let warped = try liquify?.applying(to: repaired) ?? repaired
+                        // 鏡頭的暗角以原片中心為準；修訂後在裁切、變形與底片階調之前補回。
+                        let lens = effects.revised ? PhotoVignetteProcessor.applyDevignette(to: repaired, amount: adjustment.devignette / 100 * correction, profile: .app) : repaired
+                        let warped = try liquify?.applying(to: lens) ?? lens
                         return warped.transformed(by: geometry.1).cropped(to: geometry.0)
                     }
                     try pipeline.process("input-calibration") {
@@ -301,7 +314,7 @@ enum PhotoStyleProcessor {
                         // Both skin operations use the same pre-WB mask. Store just its
                         // scalar samples; retaining its lazy graph would retain an old buffer.
                         skinMask = try pipeline.inspect("skin-mask") {
-                            try pipeline.mask(makeSkinMask(from: $0, subjectMask: resolvedSubjectMask, extent: $0.extent))
+                            try pipeline.mask(PhotoSkinMaskGenerator.make(from: $0, personMask: resolvedSubjectMask, profile: .app, revised: effects.revised))
                         }
                         if adjustsSkinWB, let skinMask {
                             try pipeline.process("skin-white-balance") {
@@ -310,20 +323,22 @@ enum PhotoStyleProcessor {
                         }
                     }
                     try pipeline.process("white-balance") {
-                        applyWhiteBalanceAdjustment(to: $0, warmth: adjustment.whiteBalanceWarmth * strength,
-                                                    tint: adjustment.whiteBalanceTint * strength)
+                        effects.revised
+                            ? PhotoWhiteBalance.apply(to: $0, warmth: adjustment.whiteBalanceWarmth, tint: adjustment.whiteBalanceTint)
+                            : applyWhiteBalanceAdjustment(to: $0, warmth: adjustment.whiteBalanceWarmth * strength,
+                                                          tint: adjustment.whiteBalanceTint * strength)
                     }
                     try pipeline.process("sensor-denoise") {
-                        applyDenoise(to: $0, amount: adjustment.denoise / 100 * strength)
+                        PhotoNoiseProcessor.denoise($0, amount: adjustment.denoise / 100 * correction, revised: effects.revised, frame: effects.frame)
                     }
                     // User EV acts on scene light, before film curves or SDR companding.
                     // All four digital exposure controls share a chromaticity-preserving gain.
                     try pipeline.process("digital-exposure") { input in
-                        let global = applyExposure(to: input, amount: adjustment.exposure * strength, renderContext: pipeline.context)
+                        let global = applyExposure(to: input, amount: adjustment.exposure * correction, renderContext: pipeline.context)
                         return PhotoExposureProcessor.apply(to: global,
-                            highlightsEV: PhotoExposureScale.ev(fromSlider: adjustment.highlightExposure * strength),
-                            midtonesEV: PhotoExposureScale.ev(fromSlider: adjustment.midtoneExposure * strength),
-                            shadowsEV: PhotoExposureScale.ev(fromSlider: adjustment.shadowExposure * strength))
+                            highlightsEV: PhotoExposureScale.ev(fromSlider: adjustment.highlightExposure * correction),
+                            midtonesEV: PhotoExposureScale.ev(fromSlider: adjustment.midtoneExposure * correction),
+                            shadowsEV: PhotoExposureScale.ev(fromSlider: adjustment.shadowExposure * correction))
                     }
                     try pipeline.process("luminance-exposure") {
                         PhotoFilmEffectsProcessor.applyExposure(to: $0, effects: effects, renderContext: pipeline.context)
@@ -366,7 +381,7 @@ enum PhotoStyleProcessor {
                             let origin = input.extent.integral.origin
                             var current = plan.append(.development, source: 0, effects: effects,
                                 strength: strength, monochrome: style.isMonochrome, stock: style.filmStock, origin: origin)
-                            if style.filmStock != nil || style == .original {
+                            if style.filmStock != nil || style == .original || effects.revised {
                                 current = plan.append(.chemistry, source: current, effects: effects,
                                     strength: strength, monochrome: style.isMonochrome, stock: style.filmStock, origin: origin)
                             }
@@ -383,6 +398,9 @@ enum PhotoStyleProcessor {
                                     strength: strength, monochrome: style.isMonochrome, stock: stock, origin: origin)
                                 if strength < 1 {
                                     var neutral = base
+                                    if effects.revised, style.isMonochrome, effects.monochromeFilter != .none {
+                                        neutral = plan.append(.monochromeFilter, source: neutral, effects: effects, monochrome: true, stock: stock, origin: origin)
+                                    }
                                     if source.requiresRAWDisplayMapping { neutral = plan.append(.rawMapping, source: neutral) }
                                     if style.isMonochrome { neutral = plan.append(.monochrome, source: neutral) }
                                     plan.append(.blend, source: neutral, secondary: current, strength: strength)
@@ -391,10 +409,11 @@ enum PhotoStyleProcessor {
                             return try compute.apply(plan, to: input)
                         }
                     } else {
-                        let responds = style.filmStock != nil || style == .original
+                        // 舊版的藥水只作用在底片與原片；修訂後所有風格都先經過同一段顯影。
+                        let responds = style.filmStock != nil || style == .original || effects.revised
                         // 兩者併成一個直接計算的階段；無法使用時才各自建立運算圖。
                         if try !pipeline.process("development", metal: PhotoFilmMetalStage.development(effects: effects,
-                            chemistry: responds ? effects.developerChemistry : nil, strength: strength, monochrome: style.isMonochrome)) {
+                            chemistry: responds ? effects.developer(stock: style.filmStock) : nil, strength: strength, monochrome: style.isMonochrome)) {
                             try pipeline.process("development") { input in
                                 try compute.apply(.development, to: input, effects: effects, strength: strength,
                                     monochrome: style.isMonochrome, stock: style.filmStock) {
@@ -407,8 +426,8 @@ enum PhotoStyleProcessor {
                                 guard responds else { return input }
                                 return try compute.apply(.chemistry, to: input, effects: effects, strength: strength,
                                     monochrome: style.isMonochrome, stock: style.filmStock) {
-                                    PhotoDeveloperChemistryProcessor.apply(to: input, settings: effects.developerChemistry,
-                                        strength: strength, monochrome: style.isMonochrome)
+                                    PhotoDeveloperChemistryProcessor.apply(to: input, settings: effects.developer(stock: style.filmStock),
+                                        strength: strength, monochrome: style.isMonochrome, revised: effects.revised, frame: effects.frame)
                                 }
                             }
                         }
@@ -434,7 +453,7 @@ enum PhotoStyleProcessor {
                 if adjustsSkin, let skinMask {
                     try pipeline.process("skin-enhancement") {
                         PhotoSkinEnhancementProcessor.apply(to: $0, skinMask: skinMask, whitening: whitening,
-                            smoothing: smoothing, profile: .app, warmth: warmth)
+                            smoothing: smoothing, profile: .app, warmth: warmth, revised: effects.revised)
                     }
                 }
                 if let cacheKeys {
@@ -445,7 +464,7 @@ enum PhotoStyleProcessor {
                 && adjustment.contrast == 0 && adjustment.brightness == 50) {
                 let planned = applyPlanToneSemantics(to: $0, style: style, toneZones: adjustment.sourceToneZones, strength: strength, renderContext: pipeline.context)
                 let toned = applyGlobalToneAdjustment(to: planned,
-                                                 adjustment: adjustment, strength: strength, renderContext: pipeline.context)
+                                                 adjustment: adjustment, strength: correction, renderContext: pipeline.context)
                 return PhotoLabAdjustmentProcessor.apply(to: toned, vibrance: adjustment.vibrance, saturation: adjustment.saturation)
             }
             try pipeline.process("tone-zones", local: [adjustment.shadowIntensity, adjustment.midtoneIntensity,
@@ -458,14 +477,14 @@ enum PhotoStyleProcessor {
                                         amount: adjustment.hdrAmount / 100, renderContext: pipeline.context))
             }
             try pipeline.process("crop-vignette", local: true) {
-                let devignetted = PhotoVignetteProcessor.applyDevignette(to: $0, amount: adjustment.devignette / 100 * strength, profile: .app)
-                return PhotoVignetteProcessor.applyVignette(to: devignetted, amount: adjustment.vignette / 100 * strength, profile: .app)
+                let devignetted = effects.revised ? $0 : PhotoVignetteProcessor.applyDevignette(to: $0, amount: adjustment.devignette / 100 * strength, profile: .app)
+                return PhotoVignetteProcessor.applyVignette(to: devignetted, amount: adjustment.vignette / 100 * correction, profile: .app, revised: effects.revised)
             }
             if let depth = source.depth {
                 try pipeline.process("depth-blur") {
                     let input = try resolveDepth(depth)
                     return try applyDepthLensBlur(to: $0, depthMap: input.depth, subjectMask: input.mask,
-                        amount: adjustment.backgroundBlur / 100, geometryTransform: geometry.1, liquify: liquify)
+                        amount: adjustment.backgroundBlur / 100, geometryTransform: geometry.1, liquify: liquify, revised: effects.revised)
                 }
             }
             if style.isMonochrome {
@@ -524,12 +543,12 @@ enum PhotoStyleProcessor {
             adjustment.filmEffects.scannerProfile = .neutral
         }
         let monochromeSource = style.isMonochrome && style.filmStock == nil
-            ? PhotoFilmEffectsProcessor.applyMonochromeFilter(to: correctedBaseImage, effects: adjustment.filmEffects, strength: strength)
+            ? PhotoFilmEffectsProcessor.applyMonochromeFilter(to: correctedBaseImage, effects: adjustment.filmEffects, strength: adjustment.filmEffects.revised ? 1 : strength)
             : correctedBaseImage
         let styleBaseImage = style.isMonochrome
             ? applyMonochrome(to: monochromeSource, style: style)
             : correctedBaseImage
-        let filtered: CIImage
+        let filtered: CIImage, revised = adjustment.filmEffects.revised
 
         switch style {
         case .original:
@@ -541,8 +560,9 @@ enum PhotoStyleProcessor {
         case .japaneseColor2:
             filtered = applyJapaneseColor2Signature(to: correctedBaseImage, renderContext: renderContext)
         case .japaneseBWStrong:
-            filtered = styleBaseImage
-                .applyingFilter("CIColorControls", parameters: [kCIInputContrastKey: 1.24])
+            func strongContrast(_ image: CIImage) -> CIImage {
+                (revised ? PhotoImageEffectsProcessor.toeContrast(image, contrast: 1.24, brightness: 0, toe: 0.12)
+                    : image.applyingFilter("CIColorControls", parameters: [kCIInputContrastKey: 1.24]))
                 .applyingFilter("CIToneCurve", parameters: [
                     "inputPoint0": CIVector(x: 0.00, y: 0.000),
                     "inputPoint1": CIVector(x: 0.24, y: 0.175),
@@ -550,8 +570,23 @@ enum PhotoStyleProcessor {
                     "inputPoint3": CIVector(x: 0.78, y: 0.840),
                     "inputPoint4": CIVector(x: 1.00, y: 1.000)
                 ])
+            }
+            let look = adjustment.filmEffects, amount = look.filterAmount(strength: strength)
+            if look.revised, look.monochromeFilter != .none, amount > 0, amount < 1 {
+                // 這款風格自帶濃重的混色；濾鏡先把影像轉成灰階，混色便完全失效，濃度 0 與 1 因此跳到不同的影調。
+                // 改為在兩種完成的影調之間依濃度過渡。
+                var full = look
+                full.monochromeFilterStrength = 100
+                filtered = PhotoImageEffectsProcessor.blend(
+                    strongContrast(applyMonochrome(to: PhotoFilmEffectsProcessor.applyMonochromeFilter(to: correctedBaseImage, effects: full), style: style)),
+                    with: strongContrast(applyMonochrome(to: correctedBaseImage, style: style)), opacity: amount)
+            } else {
+                filtered = strongContrast(styleBaseImage)
+            }
         case .japaneseBWStandard:
-            filtered = applyColorControls(to: styleBaseImage, saturation: 0, brightness: 0.002, contrast: 1.08)
+            // styleBaseImage 已是灰階，修訂後的反差不必再處理彩度。
+            filtered = (revised ? PhotoImageEffectsProcessor.toeContrast(styleBaseImage, contrast: 1.08, brightness: 0.002, toe: 0.05)
+                : applyColorControls(to: styleBaseImage, saturation: 0, brightness: 0.002, contrast: 1.08))
                 .applyingFilter("CIHighlightShadowAdjust", parameters: [
                     "inputHighlightAmount": 0.84,
                     "inputShadowAmount": 0.08
@@ -585,9 +620,9 @@ enum PhotoStyleProcessor {
             let contrasted = PhotoImageEffectsProcessor.toeContrast(toned, contrast: 1.09, brightness: 0.004, toe: 0.06)
             filtered = PhotoImageEffectsProcessor.sharpenLuminance(contrasted, sharpness: 0.24)
         case .fujiClassicChrome:
-            filtered = applyFujiClassicChromeSignature(to: correctedBaseImage, renderContext: renderContext)
+            filtered = applyFujiClassicChromeSignature(to: correctedBaseImage, renderContext: renderContext, revised: revised)
         case .fujiClassicNeg:
-            filtered = applyFujiClassicNegSignature(to: correctedBaseImage, renderContext: renderContext)
+            filtered = applyFujiClassicNegSignature(to: correctedBaseImage, renderContext: renderContext, revised: revised)
         default:
             if let stock = style.filmStock {
                 // Sensitivity weights must see RGB before any grayscale conversion.
@@ -610,15 +645,19 @@ enum PhotoStyleProcessor {
 
         // Strength adjusts the monochrome look against a neutral grayscale base,
         // so reducing it never restores source color or retains the noir signature.
-        let neutralSource = isRAW && style.filmStock != nil
-            ? PhotoRAWDynamicRangeProcessor.prepareForDisplayAdjustments(monochromeSource)
+        // 濾鏡裝在鏡頭前，底片以外的那份灰階同樣透過它；原本只有底片那一半有濾鏡，預設強度下效果減半。
+        let neutralBase = revised && style.isMonochrome && style.filmStock != nil
+            ? PhotoFilmEffectsProcessor.applyMonochromeFilter(to: monochromeSource, effects: adjustment.filmEffects, strength: 1)
             : monochromeSource
+        let neutralSource = isRAW && style.filmStock != nil
+            ? PhotoRAWDynamicRangeProcessor.prepareForDisplayAdjustments(neutralBase)
+            : neutralBase
         let blendBaseImage = style.isMonochrome
             ? PhotoImageEffectsProcessor.monochrome(neutralSource, profile: .desaturate)
             : neutralSource
         // 一般風格共用中性印相處理；底片已在光譜成像中完成印相。
         let printed = style.filmStock == nil
-            ? PhotoFilmEffectsProcessor.applyPrint(to: filtered, effects: adjustment.filmEffects)
+            ? PhotoFilmEffectsProcessor.applyPrint(to: filtered, effects: adjustment.filmEffects, monochrome: style.isMonochrome)
             : filtered
         let blended = PhotoColorCalibrationProcessor.apply(to: blend(printed, with: blendBaseImage, intensity: strength),
             calibration: adjustment.colorCalibration?.stage == .output ? adjustment.colorCalibration : nil)
@@ -742,9 +781,14 @@ enum PhotoStyleProcessor {
         return output
     }
 
-    private static func applyFujiClassicChromeSignature(to image: CIImage, renderContext: CIContext) -> CIImage {
+    private static func applyFujiClassicChromeSignature(to image: CIImage, renderContext: CIContext, revised: Bool) -> CIImage {
         let masks = PhotoToneMasks(input: image, profile: .layered, renderContext: renderContext)
-        var output = applyColorControls(to: image, saturation: 0.72, brightness: 0.000, contrast: 1.03)
+        // 修訂後反差的位移與色偏都由零漸入，暗部保留階調，不再整段塌成固定的青藍色。
+        let toe = revised ? 0.05 : 0
+        let toned = revised ? PhotoImageEffectsProcessor.toeContrast(applyColorControls(to: image, saturation: 0.72, brightness: 0, contrast: 1),
+                                                                     contrast: 1.03, brightness: 0, toe: 0.03)
+            : applyColorControls(to: image, saturation: 0.72, brightness: 0.000, contrast: 1.03)
+        var output = toned
             .applyingFilter("CIHighlightShadowAdjust", parameters: [
                 "inputHighlightAmount": 0.84,
                 "inputShadowAmount": 0.06
@@ -768,7 +812,8 @@ enum PhotoStyleProcessor {
             redBias: -0.020,
             greenBias: 0.004,
             blueBias: 0.024,
-            opacity: 0.48
+            opacity: 0.48,
+            toe: toe
         )
         output = applyToneRegionColorCast(
             to: output,
@@ -777,14 +822,21 @@ enum PhotoStyleProcessor {
             redBias: -0.004,
             greenBias: 0.006,
             blueBias: 0.002,
-            opacity: 0.20
+            opacity: 0.20,
+            toe: toe
         )
         return output
     }
 
-    private static func applyFujiClassicNegSignature(to image: CIImage, renderContext: CIContext) -> CIImage {
+    private static func applyFujiClassicNegSignature(to image: CIImage, renderContext: CIContext, revised: Bool) -> CIImage {
         let masks = PhotoToneMasks(input: image, profile: .layered, renderContext: renderContext)
-        var output = applyColorControls(to: image, saturation: 1.02, brightness: 0.000, contrast: 1.10)
+        // 修訂後反差的位移與色偏都由零漸入，理由同 Classic Chrome；矩陣的固定偏移移到反差之後，同樣漸入。
+        let toe = revised ? 0.08 : 0, bias = revised ? 0.0 : 1.0
+        let toned = revised ? PhotoImageEffectsProcessor.toeCast(PhotoImageEffectsProcessor.toeContrast(
+                applyColorControls(to: image, saturation: 1.02, brightness: 0, contrast: 1), contrast: 1.10, brightness: 0, toe: 0.07),
+                bias: CIVector(x: -0.006, y: 0.004, z: 0.010), toe: toe)
+            : applyColorControls(to: image, saturation: 1.02, brightness: 0.000, contrast: 1.10)
+        var output = toned
             .applyingFilter("CIHighlightShadowAdjust", parameters: [
                 "inputHighlightAmount": 0.78,
                 "inputShadowAmount": 0.02
@@ -798,7 +850,7 @@ enum PhotoStyleProcessor {
                 "inputGVector": CIVector(x: 0.012, y: 1.010, z: 0.010, w: 0),
                 "inputBVector": CIVector(x: 0.000, y: 0.022, z: 1.035, w: 0),
                 "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
-                "inputBiasVector": CIVector(x: -0.006, y: 0.004, z: 0.010, w: 0)
+                "inputBiasVector": CIVector(x: -0.006 * bias, y: 0.004 * bias, z: 0.010 * bias, w: 0)
             ])
             .applyingFilter("CIToneCurve", parameters: [
                 "inputPoint0": CIVector(x: 0.00, y: 0.005),
@@ -815,7 +867,8 @@ enum PhotoStyleProcessor {
             redBias: -0.028,
             greenBias: 0.016,
             blueBias: 0.030,
-            opacity: 0.58
+            opacity: 0.58,
+            toe: toe
         )
         output = applyToneRegionColorCast(
             to: output,
@@ -824,7 +877,8 @@ enum PhotoStyleProcessor {
             redBias: 0.002,
             greenBias: 0.000,
             blueBias: 0.002,
-            opacity: 0.24
+            opacity: 0.24,
+            toe: toe
         )
         output = applyToneRegionColorCast(
             to: output,
@@ -833,7 +887,8 @@ enum PhotoStyleProcessor {
             redBias: 0.018,
             greenBias: -0.012,
             blueBias: 0.016,
-            opacity: 0.35
+            opacity: 0.35,
+            toe: toe
         )
         return output
     }
@@ -937,27 +992,27 @@ enum PhotoStyleProcessor {
         strength: Double,
         renderContext: CIContext
     ) -> CIImage {
-        let warmthScale = style.isMonochrome ? 0 : strength
+        let revised = adjustment.filmEffects.revised, warmthScale = style.isMonochrome ? 0 : revised ? 1 : strength
         let shadowAdjusted = applyToneRegionAdjustment(
             to: image,
             style: style,
             region: .shadows,
             intensity: adjustment.shadowIntensity * strength,
-            warmth: adjustment.shadowWarmth * warmthScale
+            warmth: adjustment.shadowWarmth * warmthScale, revised: revised
         )
         let midtoneAdjusted = applyToneRegionAdjustment(
             to: image,
             style: style,
             region: .midtones,
             intensity: adjustment.midtoneIntensity * strength,
-            warmth: adjustment.midtoneWarmth * warmthScale
+            warmth: adjustment.midtoneWarmth * warmthScale, revised: revised
         )
         let highlightAdjusted = applyToneRegionAdjustment(
             to: image,
             style: style,
             region: .highlights,
             intensity: adjustment.highlightIntensity * strength,
-            warmth: adjustment.highlightWarmth * warmthScale
+            warmth: adjustment.highlightWarmth * warmthScale, revised: revised
         )
         guard shadowAdjusted !== image || midtoneAdjusted !== image || highlightAdjusted !== image else { return image }
         return PhotoToneZoneProcessor.composite(
@@ -974,14 +1029,15 @@ enum PhotoStyleProcessor {
         style: PhotoStyle,
         region: ToneRegion,
         intensity: Double,
-        warmth: Double
+        warmth: Double,
+        revised: Bool
     ) -> CIImage {
         let intensity = intensity.clamped(to: 0...100)
         guard intensity > 0.001 || abs(warmth) > 0.001 else {
             return image
         }
 
-        var adjusted = applyWhiteBalanceAdjustment(to: image, warmth: warmth, tint: 0)
+        var adjusted = revised ? PhotoWhiteBalance.apply(to: image, warmth: warmth, tint: 0) : applyWhiteBalanceAdjustment(to: image, warmth: warmth, tint: 0)
         adjusted = applyToneRegionColorMapping(to: adjusted, style: style, region: region, intensity: intensity)
         return adjusted
     }
@@ -1124,9 +1180,11 @@ enum PhotoStyleProcessor {
         redBias: Double,
         greenBias: Double,
         blueBias: Double,
-        opacity: Double
+        opacity: Double,
+        toe: Double = 0
     ) -> CIImage {
-        let colorCasted = image.applyingFilter("CIColorMatrix", parameters: [
+        let colorCasted = toe > 0 ? PhotoImageEffectsProcessor.toeCast(image, bias: CIVector(x: redBias, y: greenBias, z: blueBias), toe: toe)
+            : image.applyingFilter("CIColorMatrix", parameters: [
             "inputRVector": CIVector(x: 1, y: 0, z: 0, w: 0),
             "inputGVector": CIVector(x: 0, y: 1, z: 0, w: 0),
             "inputBVector": CIVector(x: 0, y: 0, z: 1, w: 0),
@@ -1230,20 +1288,12 @@ enum PhotoStyleProcessor {
         return (Double(converted[0]), Double(converted[1]), Double(converted[2]))
     }
 
-    private static func makeSkinMask(from image: CIImage, subjectMask: CIImage?, extent: CGRect) -> CIImage {
-        PhotoSkinMaskGenerator.make(from: image, personMask: subjectMask, profile: .app)
-    }
-
     private static func makeSubjectMask(from image: CIImage, extent: CGRect) -> CIImage? {
         PhotoSubjectMaskGenerator.makeMask(from: image)
     }
 
     private static func applyMaskOpacity(to mask: CIImage, opacity: Double) -> CIImage {
         PhotoMaskProcessor.opacity(mask, value: opacity)
-    }
-
-    private static func applyDenoise(to image: CIImage, amount: Double) -> CIImage {
-        PhotoNoiseProcessor.denoise(image, amount: amount)
     }
 
 
@@ -1270,12 +1320,13 @@ enum PhotoStyleProcessor {
         subjectMask: CIImage?,
         amount: Double,
         geometryTransform: CGAffineTransform = .identity,
-        liquify: PhotoLiquifyMesh? = nil
+        liquify: PhotoLiquifyMesh? = nil,
+        revised: Bool = false
     ) throws -> CIImage {
         let amount = amount.clamped(to: 0...1)
         guard amount > 0.005, let subjectMask else { return image }
         guard let depthMap else {
-            return PhotoBackgroundBlurProcessor.apply(to: image, personMask: subjectMask, amount: amount)
+            return PhotoBackgroundBlurProcessor.apply(to: image, personMask: subjectMask, amount: amount, revised: revised)
         }
         let warpedDepth = try liquify?.applying(to: depthMap) ?? depthMap
         let croppedDepthMap = warpedDepth.transformed(by: geometryTransform).cropped(to: image.extent)
@@ -1284,12 +1335,13 @@ enum PhotoStyleProcessor {
             return PhotoBackgroundBlurProcessor.apply(
                 to: image,
                 personMask: subjectMask,
-                amount: amount
+                amount: amount,
+                revised: revised
             )
         }
 
         return PhotoBackgroundBlurProcessor.apply(
-            to: image, personMask: subjectMask, amount: amount, depthMask: blurMask
+            to: image, personMask: subjectMask, amount: amount, depthMask: blurMask, revised: revised
         )
     }
 

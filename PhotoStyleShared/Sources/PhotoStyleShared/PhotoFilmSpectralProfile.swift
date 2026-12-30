@@ -575,6 +575,11 @@ struct PhotoFilmSpectralProfile: Sendable {
     }
 
     /// Uncast neutral negative. Layer offsets are NOT recalibrated away.
+    /// 額外的銀使整張底片變濃；修訂後放大時補回曝光，中灰不變。silver 為額外銀的比例。
+    func printExposure(silver: Double) -> SIMD3<Double> {
+        silver == 0 ? referencePrintExposure : referencePrintExposure * pow(10, -silver * (reversal ? -log10(0.18) : density(0)))
+    }
+
     var referencePrintExposure: SIMD3<Double> {
         // 幻燈片的中灰透光 18%；感光層與各波段的染料比例總和都是 1，三層得到相同的曝光。
         if reversal && printCurve != nil { return .init(repeating: 0.18) }
@@ -596,12 +601,12 @@ struct PhotoFilmSpectralProfile: Sendable {
     var printGamma: Double { slope * log2(10) }
 
     /// 沖印以片基為黑點：未曝光片基的印相曝光換算成線性曝光（中灰為 1）。0 表示不扣除。
-    func printBlack(light: [Double]) -> SIMD3<Double> {
+    func printBlack(light: [Double], silver: Double = 0) -> SIMD3<Double> {
         guard baseSubtraction > 0 else { return .zero }
         let base = Self.wavelengths.indices.reduce(SIMD3<Double>.zero) { h, i in
             h + printSensitivity[i] * light[i] * pow(10, -baseDensity[i])
         }
-        let reference = referencePrintExposure, gamma = printGamma
+        let reference = printExposure(silver: silver), gamma = printGamma
         return .init((0..<3).map { baseSubtraction * min(0.9, pow(base[$0] / reference[$0], -1 / gamma)) })
     }
 
@@ -645,7 +650,7 @@ struct PhotoFilmSpectralProfile: Sendable {
             var printing = effects
             printing.scannerProfile = .off
             let paper = referenceRGB(input, effects: printing, strength: strength, neighboringExposure: neighboringExposure, neighboringRelease: neighboringRelease)
-            let flare = pow(effects.scanFlare / 100, 2) * 0.005
+            let flare = effects.flare
             return PhotoFilmScanner.grade((paper + flare) / (1 + flare), effects: effects, monochrome: false)
         }
         let localZones = effects.resolvedPrintExposure - SIMD3(repeating: effects.printExposure)
@@ -655,9 +660,11 @@ struct PhotoFilmSpectralProfile: Sendable {
                                                             protectsPeak: effects.modernFilmExposureEnabled)
         var baseline = effects
         baseline.clearPrintExposure()
-        baseline.printContrast = 50
+        // 修訂後的反差在相紙或掃描的曲線內完成；沒有相紙也不掃描的幻燈片仍在最後套用。
+        let develops = effects.revised && (effects.scannerProfile != .off || !reversal || effects.printsTransparency(stock))
+        if !develops { baseline.printContrast = 50 }
         let rgb = calibrated(effects.layerCalibration ?? 0).pushed(effects.pushProcessing ?? 0).printed(on: effects).timed(effects).revised(effects.colorRevision ?? 0).referenceBaselineRGB(exposed, effects: baseline, strength: strength, neighboringExposure: neighboringExposure, neighboringRelease: neighboringRelease)
-        let contrast = pow(2, (effects.printContrast - 50) / 50)
+        let contrast = develops ? 1 : pow(2, (effects.printContrast - 50) / 50)
         let contrasted = SIMD3<Double>((0..<3).map { 0.18 * pow(max(rgb[$0], 0) / 0.18, contrast) })
         // 單像素參考涵蓋紙白；紙基散射與乳劑 PSF 需用影像測試驗證。
         if effects.scannerProfile == .off && (!reversal || effects.printsTransparency(stock)) {
@@ -669,15 +676,15 @@ struct PhotoFilmSpectralProfile: Sendable {
 
     private func referenceBaselineRGB(_ input: SIMD3<Double>, effects: PhotoFilmEffects, strength: Double, neighboringExposure: SIMD3<Double>?, neighboringRelease: SIMD3<Double>?) -> SIMD3<Double> {
         let effects = effects.clamped()
-        let printLight = PhotoFilmIllumination.spectrum(effects.printIlluminant, wavelengths: Self.wavelengths)
+        let printLight = PhotoFilmIllumination.spectrum(effects.resolvedPrintLight(monochrome: monochrome), wavelengths: Self.wavelengths)
         let viewLight = PhotoFilmIllumination.spectrum(effects.viewIlluminant, wavelengths: Self.wavelengths)
         let rgb = SIMD3<Double>((0..<3).map { input[$0].isFinite ? min(65536, max(0, input[$0])) : 0 })
-        let filterAmount = monochrome ? effects.monochromeFilterStrength / 100 * (strength.isFinite ? min(1, max(0, strength)) : 0) : 0
+        let filterAmount = monochrome ? effects.filterAmount(strength: strength) : 0
         let radiance = PhotoFilmSpectralReconstruction.spectrum(rgb)
         let calibration = (effects.layerCalibration ?? 0) / 100
         var h = SIMD3<Double>.zero, norm = SIMD3<Double>.zero
         for i in Self.wavelengths.indices {
-            let filter = 1 + filterAmount * (Self.filterTransmission(effects.monochromeFilter, wavelength: Self.wavelengths[i]) - 1)
+            let filter = effects.filterTransmission(Self.filterTransmission(effects.monochromeFilter, wavelength: Self.wavelengths[i]), amount: filterAmount)
             let sensor = (sensitivity[i] + (calibratedSensitivity[i] - sensitivity[i]) * calibration) * filter
             h += sensor * radiance[i]
             norm += sensor
@@ -685,11 +692,11 @@ struct PhotoFilmSpectralProfile: Sendable {
         h /= norm
         h.x = PhotoFilmSensitivityData.refineRed(h, lift: redLift * calibration, leaf: leafCut * calibration)
         h = PhotoFilmLayerMapping(stock).apply(h, rgb: rgb)
-        let curves = PhotoFilmMaterialProcessor.layerCurves(self, amount: effects.layerResponse)
+        let curves = PhotoFilmMaterialProcessor.layerCurves(self, amount: effects.layerResponse, revised: effects.revised)
         let loss = PhotoFilmReciprocity.offset(self, effects: effects)
         let paper = PhotoFilmMaterialProcessor.paper(self, effects: effects), tail = PhotoFilmMaterialProcessor.paperTail(self, effects: effects)
         let weights = SIMD3<Double>(0.2126, 0.7152, 0.0722)
-        let extraSilver = effects.silverRetention / 100
+        let extraSilver = effects.extraSilver, anchored = effects.revised ? extraSilver : 0
         func layerDensity(_ ev: Double, _ curve: SIMD4<Double>) -> Double {
             func softplus(_ x: Double) -> Double { max(x, 0) + log1p(exp(-abs(x))) }
             return curve.w * (softplus(curve.z * (ev - curve.x)) - softplus(curve.z * (ev - curve.y))) / (curve.z * (curve.y - curve.x))
@@ -723,7 +730,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         if effects.scannerProfile != .off {
             return PhotoFilmScanner.reference(reversal ? .init(repeating:maxDensity) - d : d, profile:self, effects:effects)
         }
-        let contrast = pow(2, (effects.printContrast - 50) / 50)
+        let contrast = effects.revised ? 1 : pow(2, (effects.printContrast - 50) / 50)
         let fading = PhotoFilmFading.change(self, effects: effects, light: Self.wavelengths.map { _ in 1 })
         if reversal {
             let anchor = -log10(0.18)
@@ -735,7 +742,7 @@ struct PhotoFilmSpectralProfile: Sendable {
                 for i in Self.wavelengths.indices {
                     projected += printSensitivity[i] * printLight[i] * transmittance(i, density: d, dyes: enlargingDyes)
                 }
-                let reference = referencePrintExposure
+                let reference = printExposure(silver: anchored)
                 func printed(_ ev: Double) -> Double {
                     let first = 1 / (1 + exp(-(ev * paper.x + paper.z))), second = 1 / (1 + exp(-(ev * tail.x + tail.y)))
                     return paper.y * (first + tail.z * (second - first))
@@ -750,7 +757,7 @@ struct PhotoFilmSpectralProfile: Sendable {
                 let optical = baseDensity[i] + (monochrome ? d.x : simd_dot(negativeDyes[i], d)) + extraSilver * simd_dot(d, weights)
                 printH += printSensitivity[i] * printLight[i] * pow(10, -optical)
             }
-            let reference = referencePrintExposure, black = printBlack(light: printLight), gamma = printGamma
+            let reference = printExposure(silver: anchored), black = printBlack(light: printLight, silver: anchored), gamma = printGamma
             for c in 0..<3 {
                 var ev = log2(max(printH[c] / reference[c], 1e-12))
                 if black[c] > 0 { ev = -gamma * log2(max((pow(2, -ev / gamma) - black[c]) / (1 - black[c]), 1e-4)) }

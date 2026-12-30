@@ -1,5 +1,5 @@
 #pragma once
-#include "film_internal.hpp"
+#include "film_revision.hpp"
 #include "digital_math.hpp"
 #include "tone_field.hpp"
 namespace photocore::film_cpu {
@@ -105,13 +105,15 @@ public:
         return float(std::clamp(dot(rgb(k),guide(source))+k.a,0.,1.));
     }
 };
-inline double skin_coverage(V v) {
+inline double skin_coverage(V v,bool revised=false) {
     const double sourceLuma=dot(v,w);
     // 僅正規化膚色辨識訊號，照片像素與曝光控制保持原樣。
     v*=std::max(1.,.18/std::max(sourceLuma,.00001));
     const double r=v.x,g=v.y,b=v.z,l=dot(v,w),maxc=std::max({r,g,b}),minc=std::min({r,g,b}),chroma=maxc-minc,saturation=chroma/std::max(maxc,.001),cb=(b-l)*.565,cr=(r-l)*.713;
     double hue=0;if(chroma>.0001){if(maxc==r){hue=(g-b)/chroma;if(hue<0)hue+=6;}else if(maxc==g)hue=(b-r)/chroma+2;else hue=(r-g)/chroma+4;hue*=60;}
-    const double luma=smooth(.0005,.01,sourceLuma)*(1-smooth(.96,1,sourceLuma)),sat=smooth(.015,.080,saturation)*(1-smooth(.76,.96,saturation));
+    const double luma=smooth(.0005,.01,sourceLuma)*(1-smooth(.96,1,sourceLuma)),lit=smooth(.02,.35,sourceLuma),
+        // 修訂後彩度的下限依亮度而定，排除暗部的鬍鬚、頭髮與灰色背景；見 PhotoSkinMaskGenerator.swift。
+        sat=revised?smooth(.18-.15*lit,.42-.28*lit,saturation)*(1-smooth(.93,1,saturation)):smooth(.015,.080,saturation)*(1-smooth(.76,.96,saturation));
     const double normal=smooth(.24,.38,r)*smooth(.10,.18,g)*smooth(.04,.10,b)*smooth(.035,.10,chroma)*smooth(-.03,.07,r-g)*smooth(-.04,.08,r-b)*(1-smooth(.32,.58,std::abs(r-g)))*(1-smooth(.02,.20,g-r));
     const double bright=smooth(.72,.86,r)*smooth(.66,.82,g)*smooth(.54,.72,b)*(1-smooth(.06,.18,std::abs(r-g)))*smooth(-.02,.07,r-b)*smooth(-.02,.07,g-b);
     const double ycbcr=smooth(-.245,-.185,cb)*(1-smooth(.010,.070,cb))*smooth(.015,.070,cr)*(1-smooth(.205,.280,cr));
@@ -119,11 +121,12 @@ inline double skin_coverage(V v) {
     const double hsv=hueWeight*smooth(.05,.18,saturation)*(1-smooth(.72,.92,saturation))*smooth(.12,.24,maxc);
     const double warm=smooth(-.16,.035,r-b)*(1-smooth(.30,.58,std::abs(r-g)))*(1-smooth(.04,.24,g-r));
     // 過度偏紅通常包含唇色；只作保守色彩保護，不宣稱具備語意辨識。
-    const double redProtection=1-smooth(.35,.55,(r-g)/std::max(r+g+b,.00001));
+    // 修訂後放寬上限：暖光下的棕色皮膚在線性光中的彩度可達 0.9，原本會被切成斑塊。
+    const double redness=(r-g)/std::max(r+g+b,.00001),redProtection=revised?1-smooth(.48,.56,redness):1-smooth(.35,.55,redness);
     return std::clamp(luma*sat*std::max({normal,bright,ycbcr,hsv,warm})*hueWeight*redProtection,0.,1.);
 }
-template<class Subject=Image> Image skin_mask(const Image &image,const Subject *subject=nullptr) {
-    auto mask=transform(image,[&](Pixel p,size_t x,size_t y){double v=p.a>0?skin_coverage(straight(p)):0;if(subject)v*=std::clamp(double(mask_value(*subject,y*image.width+x)),0.,1.);return pixel(V(v),1);});
+template<class Subject=Image> Image skin_mask(const Image &image,const Subject *subject=nullptr,bool revised=false) {
+    auto mask=transform(image,[&](Pixel p,size_t x,size_t y){double v=p.a>0?skin_coverage(straight(p),revised):0;if(subject)v*=std::clamp(double(mask_value(*subject,y*image.width+x)),0.,1.);return pixel(V(v),1);});
     const GuidedMask refined(image,mask,std::max(2.,4*std::max(std::min(image.width,image.height)/1600.,.5)),.0004);
     return transform_owned(std::move(mask),[&](Pixel raw,size_t x,size_t y){return pixel(V(std::clamp(double(refined(image.pixels[y*image.width+x],x,y)),0.,1.)*smooth(0,.15,raw.r)),1);});
 }
@@ -172,32 +175,33 @@ inline Pixel skin_log_statistics(Pixel source,double mask) {
     const double y=std::max(0.,dot(straight(source),exact_w)),value=std::log2(y+.00001),weight=source.a*std::clamp(mask,0.,1.);
     return pixel(V(value*weight,value*value*weight,0),weight);
 }
-inline Pixel skin_smoothing_pixel(Pixel source,Pixel fine,Pixel coarse,double mask,double amount,double epsilon) {
+inline Pixel skin_smoothing_pixel(Pixel source,Pixel fine,Pixel coarse,double mask,double amount,double epsilon,bool revised=false) {
     const double weight=std::clamp(mask,0.,1.)*amount;
     if(source.a<=0 || weight<=0 || fine.a<=1e-8 || coarse.a<=1e-8)return source;
     const V color=straight(source);const double y=dot(color,exact_w);if(y<=0)return source;
     const double value=std::log2(y+.00001),mf=double(fine.r)/fine.a,mc=double(coarse.r)/coarse.a;
     const double vf=std::max(0.,double(fine.g)/fine.a-mf*mf),vc=std::max(0.,double(coarse.g)/coarse.a-mc*mc);
     const double fineDelta=(mf-value)*epsilon/(vf+epsilon),coarseDelta=(mc-value)*epsilon/(vc+epsilon);
-    const double attenuation=.12+.23*smooth(.35,.85,vf/std::max(vc,.000001));
+    double attenuation=.12+.23*smooth(.35,.85,vf/std::max(vc,.000001));
+    if(revised)attenuation+=(1-attenuation)*.6*amount;
     double delta=coarseDelta-(1-attenuation)*fineDelta;
-    delta=std::clamp(delta,std::min(0.,mc-value),std::max(0.,mc-value))*weight*(1-smooth(.025,.12,vc));
+    delta=std::clamp(delta,std::min(0.,mc-value),std::max(0.,mc-value))*weight*(revised?1-smooth(.07,.30,vc):1-smooth(.025,.12,vc));
     if(std::abs(delta)<1e-7)return source;
     const double targetY=std::max(0.,std::exp2(value+delta)-.00001);
     return pixel(skin_luminance(color,targetY)*source.a,source.a);
 }
-template<class Mask> Image skin_smooth(Image image,const Mask &mask,double radius,double amount) {
+template<class Mask> Image skin_smooth(Image image,const Mask &mask,double radius,double amount,bool revised=false) {
     auto fine=transform(image,[&](Pixel p,size_t x,size_t y){return skin_log_statistics(p,mask_value(mask,y*image.width+x));}),coarse=fine;
     fine=box_mean(std::move(fine),int(std::clamp(std::round(radius*.35),1.,64.)));
     coarse=box_mean(std::move(coarse),int(std::clamp(std::round(radius*3),2.,64.)));
     // 混合強度連續增加到 100%，不提前封頂；保留既有細紋與結構保護。
-    update_pixels(image,[&](Pixel &p,size_t i){p=skin_smoothing_pixel(p,fine.pixels[i],coarse.pixels[i],mask_value(mask,i),amount*.78,.002+amount*.018);});
+    update_pixels(image,[&](Pixel &p,size_t i){p=skin_smoothing_pixel(p,fine.pixels[i],coarse.pixels[i],mask_value(mask,i),revised?amount*(2-amount):amount*.78,revised?.002+.16*amount*amount:.002+amount*.018,revised);});
     return image;
 }
-template<class Mask> Image skin_enhance(Image image,const Mask &mask,const Json &adjustment,double strength,const Database &database) {
+template<class Mask> Image skin_enhance(Image image,const Mask &mask,const Json &adjustment,double strength,const Database &database,bool revised=false) {
     double white=number(adjustment,"skinWhitening",0,0,100)/100*strength,smoothing=number(adjustment,"skinSmoothing",0,0,100)/100*strength,warm=number(adjustment,"skinWarmth",0,-100,100)/100*strength;
-    const double smoothingRadius=std::max(1.,(.9+smoothing*5.4)*std::max(std::min(image.width,image.height)/1600.,.5));
-    if(smoothing>.005)image=skin_smooth(std::move(image),mask,smoothingRadius,smoothing);
+    const double smoothingRadius=std::max(1.,(.9+smoothing*(revised?17:5.4))*std::max(std::min(image.width,image.height)/1600.,.5));
+    if(smoothing>.005)image=skin_smooth(std::move(image),mask,smoothingRadius,smoothing,revised);
     if(white>.005)update_pixels(image,[&](Pixel &p,size_t i){p=skin_whiten(p,mask_value(mask,i),white);});
     if(std::abs(warm)>.001) {
         const auto balance=database.white_balance_matrix(std::clamp(warm*100,-100.,100.),0);
@@ -220,8 +224,27 @@ template<class Mask> Image skin_white_balance(Image source,const Mask &mask,doub
     update_pixels(source,[&](Pixel &p,size_t i){V color=rgb(p),corrected=color*gain;double m=mask_value(mask,i)*.58*confidence;V result=mix(mix(color,corrected,.16*confidence),corrected,m);p=pixel(color*(1-strength)+result*strength,p.a);});
     return source;
 }
-inline Image denoise(Image source,double amount) {
+inline Image denoise(Image source,double amount,bool revised=false,double frame=1) {
     if(amount<=.005)return source;
+    if(revised) {
+        // 線性光的雜訊隨亮度增加；先轉成近似等量雜訊的平方根編碼，見 PhotoNoiseProcessor.swift。
+        const DenoiseSettings setting(amount,double(std::max(source.width,source.height))/frame);
+        // 分成亮度與兩個色度，色度以三倍的力道過濾。
+        constexpr double k=DenoiseSettings::chroma;
+        auto recode=[](Image image,auto convert){update_pixels(image,[&](Pixel &p,size_t){if(p.a<=0)p={0,0,0,0};else p=pixel(convert(straight(p))*p.a,p.a);});return image;};
+        source=recode(std::move(source),[](V v){
+            for(int c=0;c<3;++c)v[c]=std::copysign(std::sqrt(std::abs(v[c])+.001)-.0316227766,v[c]);
+            const double light=.25*(v.x+v.z)+.5*v.y;
+            return V(light,k*.5*(v.x-v.z),k*(v.y-light));
+        });
+        source=smooth_channels(std::move(source),setting.radius,setting.epsilon);
+        return recode(std::move(source),[](V c){
+            const double orange=c.y/k,green=c.z/k,rest=c.x-green;
+            V v(rest+orange,c.x+green,rest-orange);
+            for(int i=0;i<3;++i){const double u=std::abs(v[i])+.0316227766;v[i]=std::copysign(u*u-.001,v[i]);}
+            return v;
+        });
+    }
     // Swift／C++／Vulkan 共用逐通道自引導降噪，不附加銳化。
     return smooth_channels(std::move(source),2,std::pow(amount*.08,2));
 }

@@ -48,14 +48,28 @@ enum PhotoFilmScanner {
                            black:p.baseSubtraction * pow(2, -d / slope))
     }
 
+    /// 額外的銀使整張片子變濃，掃描時補回曝光（級），讓中灰不變；修訂前不補償。
+    static func silverAnchor(_ p: PhotoFilmSpectralProfile, effects e: PhotoFilmEffects, light: [Double], calibration cal: Calibration) -> Double {
+        let silver = e.extraSilver
+        guard e.revised, silver != 0 else { return 0 }
+        if p.reversal { return -silver * log2(0.18) }
+        let middle = SIMD3<Double>(repeating: p.density(0)), weights = SIMD3<Double>(0.2126, 0.7152, 0.0722)
+        let t = signal(middle, profile: p, light: light, additionalSilver: silver) / cal.base
+        let logD = SIMD3<Double>((0..<3).map { -log10(max(t[$0], 1e-12)) }) - cal.middle, mix = e.scanDensityCorrection / 100
+        let separated = !p.monochrome && mix > 0 ? unmix(logD + cal.middle, profile: p, light: light, calibration: cal) : cal.inverse * logD
+        var stops = simd_dot(logD * (1 - mix) + separated * mix, weights) / cal.slope
+        if cal.black > 0 { stops = log2(max(1e-12, (pow(2, stops) - cal.black) / (1 - cal.black))) }
+        return -stops
+    }
+
     /// FP64 reference for the GPU path; inputs are developed dye densities.
     static func reference(_ density: SIMD3<Double>, profile p: PhotoFilmSpectralProfile,
                           effects e: PhotoFilmEffects) -> SIMD3<Double> {
         let light = PhotoFilmIllumination.spectrum(e.scannerIlluminant, wavelengths: PhotoFilmSpectralProfile.wavelengths)
         let cal = calibration(p, light:light)
-        let flare = pow(e.scanFlare / 100, 2) * 0.005
-        let contrast = pow(2, (e.printContrast - 50) / 50)
-        let silver = e.silverRetention / 100 * simd_dot(density, .init(0.2126, 0.7152, 0.0722))
+        let flare = e.flare
+        let contrast = e.printGrade(monochrome: p.monochrome), anchor = silverAnchor(p, effects: e, light: light, calibration: cal)
+        let silver = e.extraSilver * simd_dot(density, .init(0.2126, 0.7152, 0.0722))
         let fading = PhotoFilmFading.change(p, effects: e, light: light)
         var rgb: SIMD3<Double>
         if p.reversal {
@@ -68,9 +82,10 @@ enum PhotoFilmScanner {
                 }
                 rgb = simd_max(.zero, PhotoFilmSpectralProfile.scannerToRGB * ((scan / white + flare) / (1 + flare)))
             }
-            rgb = .init((0..<3).map { 0.18 * pow(max(rgb[$0], 1e-12) / 0.18 * pow(2,e.printExposure), contrast) })
+            rgb = .init((0..<3).map { 0.18 * pow(max(rgb[$0], 1e-12) / 0.18 * pow(2,e.printExposure + anchor), contrast) })
+            if e.revised { rgb = .init((0..<3).map { PhotoFilmEffects.shouldered(rgb[$0], power: contrast * (1 + e.extraSilver)) }) }
         } else {
-            let t = (signal(density, profile:p, light:light, additionalSilver:e.silverRetention / 100, remaining:fading.remaining) / cal.base + flare) / (1 + flare)
+            let t = (signal(density, profile:p, light:light, additionalSilver:e.extraSilver, remaining:fading.remaining) / cal.base + flare) / (1 + flare)
             let logD = SIMD3<Double>((0..<3).map { -log10(max(t[$0], 1e-12)) }) - cal.middle - fading.shift
             let mix = e.scanDensityCorrection / 100
             let separated = !p.monochrome && mix > 0
@@ -81,7 +96,7 @@ enum PhotoFilmScanner {
                 var stops = delta[$0] / cal.slope
                 // 與 Cineon 轉換相同：在線性曝光中扣除片基，中灰維持不變。
                 if cal.black > 0 { stops = log2(max(1e-12, (pow(2, stops) - cal.black) / (1 - cal.black))) }
-                stops += e.printExposure
+                stops += e.printExposure + anchor
                 return 1 / (1 + exp(-max(-40, min(40, log(0.18 / 0.82) + stops * log(2) * contrast))))
             })
         }
@@ -233,7 +248,7 @@ public enum PhotoPositiveScannerProcessor {
         let style = e.scannerProfile.rendering
         guard let result = kernel.apply(extent: image.extent, roiCallback: { _, rect in rect }, arguments: [
             linear, CIVector(x: 0, y: 1, z: e.scanSaturation / 50, w: 1),
-            CIVector(x: pow(e.scanFlare / 100, 2) * 0.005,
+            CIVector(x: e.flare,
                      y: (e.scanMidtoneWarmth + preset.x) / 100,
                      z: (e.scanHighlightWarmth + preset.y) / 100, w: 0),
             CIVector(x:style.x,y:style.y,z:style.z,w:style.w)

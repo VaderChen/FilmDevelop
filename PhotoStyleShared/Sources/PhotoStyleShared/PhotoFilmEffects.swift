@@ -194,6 +194,10 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
     public var layerCalibration: Double?
     /// 已發行底片的彩度與偏色修訂，見 PhotoFilmColorRevision；nil 與 0 為修訂前的樣貌，未使用時不寫入配方。
     public var colorRevision: Double?
+    /// 效果計算的修訂，見 PhotoFilmEffectsRevision；nil 與 0 為修訂前的計算，未使用時不寫入配方。
+    public var effectsRevision: Double?
+    /// 裁切後的長邊占原圖的比例，算圖時才填入；儲存的配方沒有這個值。
+    public var frameFraction: Double?
     /// 原廠 MTF 曲線的清晰度，見 PhotoFilmSharpness；nil 與 0 為關閉，未使用時不寫入配方。
     public var filmSharpness: Double?
     /// 彩色底片三層獨立、黑白底片隨銀密度增加的顆粒，見 PhotoFilmGrain；nil 與 0 為原本的顆粒，未使用時不寫入配方。
@@ -238,6 +242,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         interimageAmount = other.interimageAmount
         layerCalibration = other.layerCalibration
         colorRevision = other.colorRevision
+        effectsRevision = other.effectsRevision
         filmSharpness = other.filmSharpness
         filmGrain = other.filmGrain
         pushProcessing = other.pushProcessing
@@ -272,6 +277,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         interimageAmount: Double? = nil,
         layerCalibration: Double? = nil,
         colorRevision: Double? = nil,
+        effectsRevision: Double? = nil,
+        frameFraction: Double? = nil,
         filmSharpness: Double? = nil,
         filmGrain: Double? = nil,
         pushProcessing: Double? = nil,
@@ -346,6 +353,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         self.interimageAmount = interimageAmount
         self.layerCalibration = layerCalibration
         self.colorRevision = colorRevision
+        self.effectsRevision = effectsRevision
+        self.frameFraction = frameFraction
         self.filmSharpness = filmSharpness
         self.filmGrain = filmGrain
         self.pushProcessing = pushProcessing
@@ -427,6 +436,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             interimageAmount: interimageAmount.map { bound($0, 0...100, 0) },
             layerCalibration: layerCalibration.map { bound($0, 0...100, 0) },
             colorRevision: colorRevision.map { bound($0, 0...100, 0) },
+            effectsRevision: effectsRevision.map { bound($0, 0...1, 0) },
+            frameFraction: frameFraction.map { bound($0, 0.01...1, 1) },
             filmSharpness: filmSharpness.map { bound($0, 0...100, 0) },
             filmGrain: filmGrain.map { bound($0, 0...100, 0) },
             pushProcessing: pushProcessing.map { bound($0, PhotoFilmPush.range, 0) },
@@ -504,6 +515,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         case interimageAmount = "interimage_amount"
         case layerCalibration = "layer_calibration"
         case colorRevision = "color_revision"
+        case effectsRevision = "effects_revision"
+        case frameFraction = "frame_fraction"
         case filmSharpness = "film_sharpness"
         case filmGrain = "film_grain"
         case pushProcessing = "push_processing"
@@ -590,6 +603,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             interimageAmount: try values.decodeIfPresent(Double.self, forKey: .interimageAmount),
             layerCalibration: try values.decodeIfPresent(Double.self, forKey: .layerCalibration),
             colorRevision: try values.decodeIfPresent(Double.self, forKey: .colorRevision),
+            effectsRevision: try values.decodeIfPresent(Double.self, forKey: .effectsRevision),
+            frameFraction: try values.decodeIfPresent(Double.self, forKey: .frameFraction),
             filmSharpness: try values.decodeIfPresent(Double.self, forKey: .filmSharpness),
             filmGrain: try values.decodeIfPresent(Double.self, forKey: .filmGrain),
             pushProcessing: try values.decodeIfPresent(Double.self, forKey: .pushProcessing),

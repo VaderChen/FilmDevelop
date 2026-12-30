@@ -1,14 +1,17 @@
 #include "pipeline.hpp"
 #include "digital_math.hpp"
+#include "film_revision.hpp"
 #include "plan_fade.hpp"
 namespace photocore::vk {
 using namespace film_cpu;
-Surface Pipeline::digital_print(Surface source,const Effects &e) {
-    if(e.get("print_contrast",50)==50 && e.text("print_illuminant","reference")=="reference" && e.text("view_illuminant","reference")=="reference")return source;
-    auto print=database.light_matrices.at(e.text("print_illuminant","reference")).second,view=database.light_matrices.at(e.text("view_illuminant","reference")).first;
+Surface Pipeline::digital_print(Surface source,const Effects &e,bool monochrome) {
+    const bool current=revised(e);const auto light=print_light(e,monochrome);
+    const double contrast=current?print_grade(e,monochrome):std::exp2((e.get("print_contrast",50)-50)/50);
+    if(contrast==1 && light=="reference" && e.text("view_illuminant","reference")=="reference")return source;
+    auto print=database.light_matrices.at(light).second,view=database.light_matrices.at(e.text("view_illuminant","reference")).first;
     std::vector<float> params;
     for(const auto &matrix:{print,view})for(auto row:matrix)for(int c=0;c<3;++c)params.push_back(float(row[c]));
-    params.push_back(float(std::exp2((e.get("print_contrast",50)-50)/50)));
+    params.push_back(float(contrast));params.push_back(current && contrast!=1?1.f:0.f);
     return unary(50,source,params,"digital-print");
 }
 Surface Pipeline::monochrome_filter(Surface source,const Effects &e,double strength) {
@@ -29,6 +32,10 @@ Surface Pipeline::digital_look(Surface source,const DigitalLook &look) {
     std::vector<float> parameters{float(look.dimension),look.axis.empty()?0.f:1.f,look.output_curve.empty()?0.f:1.f};
     parameters.insert(parameters.end(),look.affine.begin(),look.affine.end());
     unsigned operation=look.affine.empty()?(look.monochrome_curve.empty()?36:51):80;
+    if(operation==36) {
+        parameters.push_back(look.pre.empty()?0.f:1.f);
+        for(double value:look.pre)parameters.push_back(float(value));
+    }
     if(!look.camera.empty()){operation=81;parameters=look.camera;}
     context.dispatch(operation,source,source,source,image,image,parameters,it->second,0,"digital-look");
     for(const auto &stage:look.spatial) {
@@ -51,10 +58,12 @@ Surface Pipeline::digital_look(Surface source,const DigitalLook &look) {
     }
     if(!look.casts.empty()) {
         auto masks=tone_masks(source);
-        std::vector<float> bias(9,0);
+        std::vector<float> bias(10,0);
         for(const auto &cast:look.casts) {
             int region=cast.at("region");auto v=vec(cast.at("bias"));
             for(int c=0;c<3;++c)bias.at(region*3+c)+=float(v[c]);
+            // 各分區共用同一個漸入寬度，依暗部、中間調、亮部的順序套用。
+            bias[9]=float(number(cast,"toe",0,0,1));
         }
         auto out=context.create(source.width,source.height);
         context.dispatch(37,image,masks,image,out,out,bias,table,0,"digital-tone-cast");
@@ -62,22 +71,22 @@ Surface Pipeline::digital_look(Surface source,const DigitalLook &look) {
     }
     return image;
 }
-Surface Pipeline::white_balance(Surface source,const Json &adjustment,double strength) {
+Surface Pipeline::white_balance(Surface source,const Json &adjustment,double strength,bool revised) {
     double warmth=number(adjustment,"whiteBalanceWarmth",0,-100,100)*strength,tint=number(adjustment,"whiteBalanceTint",0,-100,100)*strength;
     if(std::abs(warmth)<=.001 && std::abs(tint)<=.001)return source;
-    auto matrix=database.white_balance_matrix(warmth,tint);std::vector<float> params;
+    auto matrix=revised?WhiteBalance::matrix(database,warmth,tint):database.white_balance_matrix(warmth,tint);std::vector<float> params;
     for(auto row:matrix)for(int c=0;c<3;++c)params.push_back(float(row[c]));
     return unary(48,source,params,"white-balance");
 }
 Surface Pipeline::tone_zones(Surface source,const Json &adjustment,double strength,bool monochrome,const std::string &style) {
     const char *intensities[]={"shadowIntensity","midtoneIntensity","highlightIntensity"};
     const char *warmths[]={"shadowWarmth","midtoneWarmth","highlightWarmth"};
-    Surface masks,result=source;bool initialized=false;
+    Surface masks,result=source;bool initialized=false;const bool current=revised(adjustment);
     for(int region=0;region<3;++region) {
-        double intensity=number(adjustment,intensities[region],0,0,100)*strength,warmth=monochrome?0:number(adjustment,warmths[region],0,-100,100)*strength;
+        double intensity=number(adjustment,intensities[region],0,0,100)*strength,warmth=monochrome?0:number(adjustment,warmths[region],0,-100,100)*(current?1:strength);
         if(intensity<=.001 && std::abs(warmth)<=.001)continue;
         if(!initialized){masks=tone_masks(source);initialized=true;}
-        auto wb=database.white_balance_matrix(warmth,0);const auto &mapping=database.tone_mappings.at(style)[region];
+        auto wb=current?WhiteBalance::matrix(database,warmth,0):database.white_balance_matrix(warmth,0);const auto &mapping=database.tone_mappings.at(style)[region];
         std::vector<float> params{float(region),float(intensity/100)};
         for(auto row:wb)for(int c=0;c<3;++c)params.push_back(float(row[c]));
         for(int r=0;r<3;++r){for(int c=0;c<3;++c)params.push_back(float(mapping.rows[r][c]));params.push_back(float(mapping.bias[r]));}
@@ -98,13 +107,15 @@ Surface Pipeline::lab_adjustment(Surface source,const Json &adjustment) {
     if(vibrance==0 && saturation==0)return source;
     return unary(46,source,{float(vibrance),float(saturation)},"lab-color");
 }
-Surface Pipeline::lens_shading(Surface source,const Json &adjustment,double strength) {
+Surface Pipeline::lens_shading(Surface source,const Json &adjustment,double strength,bool revised) {
     double amount=number(adjustment,"devignette",0,0,100)/100*strength,vignette=number(adjustment,"vignette",0,0,100)/100*strength;
+    // 修訂後的消除暗角已在原片座標完成，這裡只剩暗角。
+    if(revised)amount=0;
     if(amount<=.005 && vignette<=.005)return source;
     if(database.vignette.empty())throw std::runtime_error("缺少暗角曲線");
     if(!vignette_table.buffer)vignette_table=context.upload_floats(database.vignette);
     auto out=context.create(source.width,source.height);
-    context.dispatch(47,source,source,source,out,out,{float(amount>.005?amount:0),float(vignette>.005?vignette*.9:0)},vignette_table,0,"lens-shading");
+    context.dispatch(47,source,source,source,out,out,{float(amount>.005?amount:0),float(!revised && vignette>.005?vignette*.9:0),float(revised?1.8*vignette:0)},vignette_table,0,"lens-shading");
     return out;
 }
 Surface Pipeline::local_tone_curve(Surface source,double contrast,double highlights,double shadows) {

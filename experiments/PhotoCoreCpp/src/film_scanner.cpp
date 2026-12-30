@@ -1,4 +1,4 @@
-#include "film_internal.hpp"
+#include "film_revision.hpp"
 #include "film_sensitivity.hpp"
 
 namespace photocore::film_cpu {
@@ -40,7 +40,7 @@ RowStage scanner_stage(const Effects &e, const Database &data, bool monochrome) 
     const double saturation = e.get("scan_saturation", 50) / 50;
     const double mid = (e.get("scan_midtone_warmth", 0, -100, 100) + style[4]) / 100;
     const double high = (e.get("scan_highlight_warmth", 0, -100, 100) + style[5]) / 100;
-    const double flare = std::pow(e.get("scan_flare") / 100, 2) * .005;
+    const double flare = scan_flare(e);
     return each_pixel([=, &style](Pixel p) {
         V rgb = (film_cpu::rgb(p) / std::max(double(p.a), 1e-6) + flare) / (1 + flare);
         rgb = grade(rgb, saturation, mid, high, style, false);

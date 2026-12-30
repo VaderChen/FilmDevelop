@@ -207,3 +207,35 @@ func jsonObjects(text string) []string {
 	}
 	return result
 }
+
+// ScaleCorrections 把 AI 建議的曝光、白平衡、降噪、暗角與膚色修正依風格強度折算。
+// 新版計算的修正不再隨強度打折；折算後，沒有指定數值的 AI 結果與舊版計算一樣克制。
+// AI 原樣保留的數值是使用者先前的設定，不折算，重複分析才不會越縮越小。
+func ScaleCorrections(recipe, base contract.Recipe) (contract.Recipe, error) {
+	var document, previous object
+	if err := json.Unmarshal(recipe.Adjustment, &document); err != nil {
+		return recipe, err
+	}
+	if err := json.Unmarshal(base.Adjustment, &previous); err != nil {
+		return recipe, err
+	}
+	effects, _ := document["filmEffects"].(object)
+	if revision, _ := effects["effects_revision"].(float64); revision < 1 {
+		return recipe, nil
+	}
+	strength, ok := document["intensity"].(float64)
+	if !ok {
+		return recipe, nil
+	}
+	for _, key := range strings.Fields("exposure contrast whiteBalanceWarmth whiteBalanceTint highlightExposure midtoneExposure shadowExposure highlightWarmth midtoneWarmth shadowWarmth denoise vignette devignette skinWarmth skinWhitening skinSmoothing") {
+		if value, ok := document[key].(float64); ok && previous[key] != value {
+			document[key] = math.Round(value * strength / 100)
+		}
+	}
+	if value, ok := document["brightness"].(float64); ok && previous["brightness"] != value {
+		document["brightness"] = 50 + (value-50)*strength/100
+	}
+	data, err := json.Marshal(document)
+	recipe.Adjustment = data
+	return recipe, err
+}

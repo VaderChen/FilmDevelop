@@ -85,12 +85,13 @@ type ThumbnailResult struct {
 	Height    int    `json:"height"`
 }
 type WhiteBalanceRequest struct {
-	Red      float64 `json:"red"`
-	Green    float64 `json:"green"`
-	Blue     float64 `json:"blue"`
-	Warmth   float64 `json:"warmth"`
-	Tint     float64 `json:"tint"`
-	Strength float64 `json:"strength"`
+	Red             float64  `json:"red"`
+	Green           float64  `json:"green"`
+	Blue            float64  `json:"blue"`
+	Warmth          float64  `json:"warmth"`
+	Tint            float64  `json:"tint"`
+	Strength        float64  `json:"strength"`
+	EffectsRevision *float64 `json:"effectsRevision,omitempty"`
 }
 type FileRequest struct {
 	Path string `json:"path"`

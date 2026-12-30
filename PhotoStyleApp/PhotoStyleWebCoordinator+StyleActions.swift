@@ -226,11 +226,11 @@ extension PhotoStyleWebCoordinator {
         let style = selectedStyle, generation = photoGeneration, customID = selectedCustomFilmID
         let revision = previewRevision
         let adjustment = adjustmentStore.adjustment(for: style)
-        guard adjustment.intensity > 0 else { sendToast("請先提高風格強度，再取樣白平衡。"); return }
+        guard adjustment.intensity > 0 || adjustment.filmEffects.revised else { sendToast("請先提高風格強度，再取樣白平衡。"); return }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let result = PhotoToneProcessor.neutralBalance(sRGB: rgb,
                 warmth: adjustment.whiteBalanceWarmth, tint: adjustment.whiteBalanceTint,
-                strength: adjustment.intensity / 100)
+                strength: adjustment.filmEffects.revised ? 1 : adjustment.intensity / 100, revised: adjustment.filmEffects.revised)
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.photoGeneration == generation, self.selectedStyle == style,
                       self.selectedCustomFilmID == customID, self.previewRevision == revision,
@@ -242,6 +242,7 @@ extension PhotoStyleWebCoordinator {
                     ["style": style.rawValue, "key": "whiteBalanceWarmth", "value": result.warmth],
                     ["style": style.rawValue, "key": "whiteBalanceTint", "value": result.tint]
                 ])
+                if !result.reached { self.sendToast("此處偏色較重，色溫與色偏已調到上限，仍無法完全變成中性灰。") }
                 self.sendState(includeImages: true, externalEdit: true)
             }
         }
@@ -418,7 +419,7 @@ extension PhotoStyleWebCoordinator {
         defer { editHistoryBatchID = previousHistoryBatch }
         // Film edits have a strict shared contract. Reject a malformed batch before
         // changing any style so a bad enum/value cannot partially apply other edits.
-        let filmKeys = Set(["scannerSource", "printRecipe", "paperProfile", "layerResponse", "couplerAmount", "couplerRadius", "interimageAmount", "layerCalibration", "colorRevision", "filmSharpness", "filmGrain", "pushProcessing", "reciprocityData", "dyeFading", "expiredYears", "flashExposure", "flashColor", "takingLight", "filmWidthMM", "grainDistribution", "grainLayering", "emulsionMTF", "paperScatter", "paperWhite", "paperDensityOffset", "reciprocityAmount", "exposureSeconds", "halationBase", "halationRing", "printToner", "tonerAmount", "baseTint", "baseTintAmount", "silverRetention", "developerTemperature", "developerActivity", "scannerProfile", "scannerIlluminant", "scanExposure", "scanContrast", "scanSaturation", "scanDensityCorrection", "scanFlare", "scanMidtoneWarmth", "scanHighlightWarmth", "printIlluminant", "viewIlluminant", "filmColorModel", "printExposure", "printExposureHighlights", "printExposureMidtones", "printExposureShadows", "deepShadowAmount", "printContrast", "developmentAmount", "developmentTime", "developmentDiffusion", "developmentAgitation", "grainMode", "grainSize", "grainClumping", "grainChroma",
+        let filmKeys = Set(["scannerSource", "printRecipe", "paperProfile", "layerResponse", "couplerAmount", "couplerRadius", "interimageAmount", "layerCalibration", "colorRevision", "effectsRevision", "filmSharpness", "filmGrain", "pushProcessing", "reciprocityData", "dyeFading", "expiredYears", "flashExposure", "flashColor", "takingLight", "filmWidthMM", "grainDistribution", "grainLayering", "emulsionMTF", "paperScatter", "paperWhite", "paperDensityOffset", "reciprocityAmount", "exposureSeconds", "halationBase", "halationRing", "printToner", "tonerAmount", "baseTint", "baseTintAmount", "silverRetention", "developerTemperature", "developerActivity", "scannerProfile", "scannerIlluminant", "scanExposure", "scanContrast", "scanSaturation", "scanDensityCorrection", "scanFlare", "scanMidtoneWarmth", "scanHighlightWarmth", "printIlluminant", "viewIlluminant", "filmColorModel", "printExposure", "printExposureHighlights", "printExposureMidtones", "printExposureShadows", "deepShadowAmount", "printContrast", "developmentAmount", "developmentTime", "developmentDiffusion", "developmentAgitation", "grainMode", "grainSize", "grainClumping", "grainChroma",
                             "bloomAmount", "bloomRadius", "bloomThreshold",
                             "halationAmount", "halationRadius", "halationThreshold",
                             "monochromeFilter", "monochromeFilterStrength"]).union(PhotoDeveloperSettings.Control.allCases.map(\.rawValue))
@@ -538,6 +539,7 @@ extension PhotoStyleWebCoordinator {
                 case "interimageAmount": adjustment.filmEffects.interimageAmount = doubleValue(from: value)!
                 case "layerCalibration": adjustment.filmEffects.layerCalibration = doubleValue(from: value)!
                 case "colorRevision": adjustment.filmEffects.colorRevision = doubleValue(from: value)!
+                case "effectsRevision": adjustment.filmEffects.effectsRevision = doubleValue(from: value)!
                 case "filmSharpness": adjustment.filmEffects.filmSharpness = doubleValue(from: value)!
                 case "filmGrain": adjustment.filmEffects.filmGrain = doubleValue(from: value)!
                 case "pushProcessing": adjustment.filmEffects.pushProcessing = doubleValue(from: value)!

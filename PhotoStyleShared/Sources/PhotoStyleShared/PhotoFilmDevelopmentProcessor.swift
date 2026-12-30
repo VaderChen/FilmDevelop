@@ -119,7 +119,7 @@ public enum PhotoFilmDevelopmentProcessor {
 
         init?(size: CGSize, effects: PhotoFilmEffects, strength: Double, stepCount: Int = defaultStepCount) {
             let effects = effects.clamped(), longEdge = max(size.width, size.height)
-            amount = PhotoFilmEffects.effectAmount(effects.developmentAmount) * unit(strength)
+            amount = effects.developmentStrength * unit(strength)
             guard amount > 0, size.width > 0, size.height > 0, longEdge.isFinite else { return nil }
             steps = min(48, max(4, stepCount))
             // Q10=2 的有界相對動力學；不是特定藥水校準。
@@ -132,7 +132,7 @@ public enum PhotoFilmDevelopmentProcessor {
             fieldSize = CGSize(width: size.width * scale, height: size.height * scale)
             // Diffusion distance is in percent of the full-frame long edge at unit
             // time. Heat-equation variances add: each substep has sigma = distance√dt.
-            let sigma = Double(longEdge * scale) * effects.developmentDiffusion / 100 * sqrt(dt)
+            let sigma = Double(longEdge * scale) * effects.developmentDiffusion / 100 * effects.frameScale * sqrt(dt)
             radius = Int(min(24, max(4, ceil(4 * sigma + 4))))
             weights = diffusionWeights(variance: sigma * sigma, radius: radius)
         }

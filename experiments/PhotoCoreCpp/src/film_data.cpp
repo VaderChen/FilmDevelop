@@ -120,6 +120,11 @@ Database::Database(const std::string &folder) {
                 if(look.camera.size()!=20)throw std::runtime_error("相機配方參數數量不符");
                 for(float v:look.camera)if(!std::isfinite(v))throw std::runtime_error("相機配方參數非有限值");
             }
+            if(item.contains("pre")) {
+                look.pre=item.at("pre").get<std::vector<double>>();
+                if(look.pre.size()!=8 || !(look.pre[3]>0) || !(look.pre[7]>0))throw std::runtime_error("風格漸入參數不符");
+                for(double v:look.pre)if(!std::isfinite(v))throw std::runtime_error("風格漸入參數非有限值");
+            }
             digital.emplace(item.at("id").get<std::string>(), std::move(look));
         }
     }

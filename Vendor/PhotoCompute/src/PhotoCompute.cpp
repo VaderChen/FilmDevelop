@@ -1,4 +1,5 @@
 #include "PhotoCompute.h"
+#include "film_revision.hpp"
 #include "film_sensitivity.hpp"
 #include "film_toner.hpp"
 #include "pipeline.hpp"
@@ -16,10 +17,10 @@ class AppBridge {
         e.json["_origin_x"] = number(request,"originX",0,-1e9,1e9);
         e.json["_origin_y"] = number(request,"originY",0,-1e9,1e9);
         const double strength = number(request, "strength", 1, 0, 1);
-        const bool mono = request.value("monochrome", false);
-        if (stage == "denoise") { double amount=number(request.at("adjustment"),"denoise",0,0,100)/100*strength;return amount>.005?p.smooth_channels(image,2,std::pow(amount*.08,2)):image; }
-        if (stage == "skinMask") return p.skin_mask(std::move(image));
-        if (stage == "digitalLook") return p.digital_look(std::move(image), p.database.digital.at(request.at("style").get<std::string>()));
+        const bool mono = request.value("monochrome", false), current = revised(e);
+        if (stage == "denoise") { double amount=number(request.at("adjustment"),"denoise",0,0,100)/100*strength;return amount>.005?p.denoise(image,amount,current,visible_frame(e)):image; }
+        if (stage == "skinMask") return p.skin_mask(std::move(image), {}, current);
+        if (stage == "digitalLook") return p.digital_look(std::move(image), digital_style(p.database, e, request.at("style").get<std::string>()));
         if (stage == "localTone") return p.local_tone(std::move(image), request.at("adjustment"), strength, request.value("hdr", true));
         if (stage == "planTone") return p.plan_tone(std::move(image), request.at("adjustment"), strength, mono);
         if (stage == "tone") return p.local_tone(std::move(image), request.at("adjustment"), strength, false);
@@ -28,11 +29,11 @@ class AppBridge {
             return p.local_tone(std::move(image), settings, strength, request.value("hdr",true));
         }
         if (stage == "labColor") return p.lab_adjustment(std::move(image), request.at("adjustment"));
-        if (stage == "whiteBalance") return p.white_balance(std::move(image), request.at("adjustment"), strength);
+        if (stage == "whiteBalance") return p.white_balance(std::move(image), request.at("adjustment"), strength, current);
         if (stage == "toneZones") return p.tone_zones(std::move(image), request.at("adjustment"), strength, mono, request.at("style").get<std::string>());
-        if (stage == "digitalPrint") return p.digital_print(std::move(image), e);
+        if (stage == "digitalPrint") return p.digital_print(std::move(image), e, mono);
         if (stage == "monochromeFilter") return p.monochrome_filter(std::move(image), e, strength);
-        if (stage == "lensShading") return p.lens_shading(std::move(image), request.at("adjustment"), strength);
+        if (stage == "lensShading") return p.lens_shading(std::move(image), request.at("adjustment"), strength, current);
         if (stage == "calibration") {
             Calibration calibration;calibration.rows=request.at("adjustment").at("colorCalibration").at("rows").get<decltype(calibration.rows)>();
             return p.calibration(std::move(image),calibration);
@@ -68,7 +69,7 @@ class AppBridge {
         if (stage == "lightScatter") return p.light_scatter(std::move(image), e, strength, film);
         if (stage == "emulsion") return p.emulsion(std::move(image), e, request.at("adjustment"), strength, mono, request.value("preview", false), request.value("live", false), film);
         if (stage == "development") return p.develop(std::move(image), e, strength);
-        if (stage == "chemistry") return p.chemistry(std::move(image), e, strength, mono);
+        if (stage == "chemistry") return p.chemistry(std::move(image), e, strength, mono, film);
         if (stage == "spectral" || stage == "character") {
             const auto &profile = p.database.profiles.at(request.at("stock").get<std::string>());
             if (stage == "spectral") return p.spectral(std::move(image), e, strength, profile);
@@ -85,7 +86,7 @@ class AppBridge {
             std::vector<float> params{float(e.get("scan_saturation",50)/50),
                 float((e.get("scan_midtone_warmth",0,-100,100)+s[4])/100),
                 float((e.get("scan_highlight_warmth",0,-100,100)+s[5])/100),
-                float(std::pow(e.get("scan_flare")/100,2)*.005),float(s[0]),float(s[1]),float(s[2]),0};
+                float(scan_flare(e)),float(s[0]),float(s[1]),float(s[2]),0};
             return p.unary(17, image, params, "scanner");
         }
         throw std::invalid_argument("未支援的計算階段：" + stage);
@@ -132,13 +133,13 @@ class AppBridge {
                     images[i+1]=std::move(out);
                 }
             } else if(op.at("stage")=="skinMask" && node.contains("secondary")) {
-                images[i+1]=p.skin_mask(images[source],images[node.at("secondary").get<size_t>()]);
+                images[i+1]=p.skin_mask(images[source],images[node.at("secondary").get<size_t>()],film_cpu::revised(film_cpu::Effects{op.value("effects",film_cpu::Json::object())}));
             } else if(op.at("stage")=="skinWhiteBalance") {
                 images[i+1]=p.skin_white_balance(images[source],images[node.at("secondary").get<size_t>()],film_cpu::number(op,"strength",1,0,1));
             } else if(op.at("stage")=="backgroundBlur") {
                 images[i+1]=p.background_blur(images[source],images[node.at("secondary").get<size_t>()],images[node.at("tertiary").get<size_t>()],film_cpu::number(op.at("adjustment"),"backgroundBlur",0,0,100)/100,op.value("focusedDepth",false));
             } else if(op.at("stage")=="skinEnhancement") {
-                images[i+1]=p.skin_enhance(images[source],images[node.at("secondary").get<size_t>()],op.at("adjustment"),film_cpu::number(op,"strength",1,0,1));
+                images[i+1]=p.skin_enhance(images[source],images[node.at("secondary").get<size_t>()],op.at("adjustment"),film_cpu::number(op,"strength",1,0,1),film_cpu::revised(film_cpu::Effects{op.value("effects",film_cpu::Json::object())}));
             } else images[i+1]=apply(p,images[source],op);
             for (const char *key : {"source", "secondary", "tertiary"}) {
                 if (!node.contains(key) || node.at(key).is_null()) continue;

@@ -13,6 +13,8 @@ for id in ['filmEktachrome100','filmHP5','gr3-negative']:
   case=copy.deepcopy(base[id]);case['case']=id+'-strength-'+str(intensity);case['adjustment']['intensity']=intensity;catalog['styles'].append(case)
 # 高曝光、負值與白平衡不可被數位色彩表截成 0...1。
 looks=json.loads((root/'experiments/PhotoCoreCpp/data/digital-looks/manifest.json').read_text())['styles']
+# 「.revised」是同一風格在新版計算使用的色彩表，不是另一種風格。
+looks=[s for s in looks if s['id'] in base]
 for style in looks:
  for name,parameters in [('high-exposure',{'exposure':100}),('low-exposure',{'exposure':-100}),('high-white-balance',{'exposure':75,'whiteBalanceWarmth':100,'whiteBalanceTint':-100}),('maximum-exposure',{'intensity':100,'exposure':100,'whiteBalanceWarmth':100,'whiteBalanceTint':-100})]:
   case=copy.deepcopy(base[style['id']]);case['case']=style['id']+'-'+name;case['adjustment'].update(parameters);catalog['styles'].append(case)

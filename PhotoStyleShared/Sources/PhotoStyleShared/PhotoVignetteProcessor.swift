@@ -23,10 +23,16 @@ public enum PhotoVignetteProcessor {
     public static func applyVignette(
         to image: CIImage,
         amount: Double,
-        profile: PhotoVignetteProfile
+        profile: PhotoVignetteProfile,
+        revised: Bool = false
     ) -> CIImage {
         let amount = min(max(amount, 0), 1)
         guard amount > 0.005, isUsableExtent(image.extent) else { return image }
+        if revised {
+            let extent = image.extent
+            return falloffKernel?.apply(extent: extent, arguments: [image, CIVector(x: extent.midX, y: extent.midY),
+                2 / hypot(extent.width, extent.height), 1.8 * amount]) ?? image
+        }
 
         let intensity: Double
         let radius: Double
@@ -60,6 +66,15 @@ public enum PhotoVignetteProcessor {
               ]) else { return image }
         return (corrected.matchedToWorkingSpace(from: linearSpace) ?? image).cropped(to: image.extent)
     }
+
+    // 修訂後的暗角以到角落的距離計算，任何長寬比的角落都一樣暗，且不會歸零；3:2 與原本相近。
+    // 系統濾鏡以短邊為單位，寬幅裁切的左右兩側會變成純黑。
+    private static let falloffKernel = CIColorKernel(source: """
+    kernel vec4 cornerFalloff(__sample image, vec2 center, float scale, float power) {
+        float t = min(distance(destCoord(), center) * scale, 1.0);
+        return vec4(image.rgb * pow(cos(1.2 * t), power), image.a);
+    }
+    """)
 
     private static let devignetteKernel = CIColorKernel(source: """
     kernel vec4 exposureCornerCompensation(__sample image, __sample mask, float amount) {

@@ -28,7 +28,7 @@ public enum PhotoFilmMetalStage {
         let e = effects.clamped(), amount = e.emulsionMTF / 100 * min(1, max(0, strength))
         guard amount > 0, let resources else { return nil }
         return { source, destination in
-            let scale = Double(max(source.width, source.height)) / 3000 * 36 / e.filmWidthMM
+            let scale = Double(max(source.width, source.height)) / 3000 * 36 / e.visibleWidthMM
             var parameters = Parameters(source, amount: amount)
             return resources.run(source, destination, &parameters, sigma: .init(1.8, 1.2, 0.8) * scale, texelBytes: 16) { pass in
                 pass.tile(resources.colorRows, to: pass.first, padded: true)
@@ -42,7 +42,7 @@ public enum PhotoFilmMetalStage {
         let e = effects.clamped()
         guard let (amount, sharpness) = PhotoFilmSharpness.active(effects: e, strength: strength, stock: stock), let resources else { return nil }
         return { source, destination in
-            let scale = Double(max(source.width, source.height)) / e.filmWidthMM / 1000
+            let scale = Double(max(source.width, source.height)) / e.visibleWidthMM / 1000
             var parameters = Parameters(source, amount: amount)
             parameters.curve = SIMD3<Float>(sharpness.share)
             let widths = sharpness.pixelWidths(scale: scale)
@@ -65,7 +65,7 @@ public enum PhotoFilmMetalStage {
         let e = effects.clamped(), amount = PhotoFilmEffects.effectAmount(e.bloomAmount) * (strength.isFinite ? min(1, max(0, strength)) : 0)
         guard amount > 0, let resources else { return nil }
         return { source, destination in
-            var sigma = Double(max(source.width, source.height)) * e.bloomRadius / 100, step = 1
+            var sigma = Double(max(source.width, source.height)) * e.bloomRadius / 100 * e.frameScale, step = 1
             while sigma / Double(step) >= 8 { step *= 2 }
             let f = Double(step)
             if step > 1 { sigma = ((sigma * sigma - (f * f - 1) / 12 - f * f / 6) / (f * f)).squareRoot() }
@@ -99,6 +99,7 @@ public enum PhotoFilmMetalStage {
     /// 顯影與顯影劑特性，對應 PhotoFilmDevelopmentProcessor.apply 之後接 PhotoDeveloperChemistryProcessor.apply。
     /// 顯影倍率在讀取來源時直接乘上，兩者只寫一次成品。chemistry 為 nil 時只算顯影；都不需要計算時為 nil。
     public static func development(effects: PhotoFilmEffects, chemistry: PhotoDeveloperSettings?, strength: Double, monochrome: Bool) -> Pass? {
+        let effects = effects.clamped()
         var s = (chemistry ?? .neutral).clamped()
         if monochrome { s.red = 0; s.green = 0; s.blue = 0 }
         let amount = strength.isFinite ? min(1, max(0, strength)) : 0
@@ -126,11 +127,12 @@ public enum PhotoFilmMetalStage {
                     pass.tile(resources.develop, to: destination.memory)
                 }
             }
-            parameters.curve = .init(Float(s.contrast), Float(s.speedEV), Float(s.compensation / 50))
+            let response = PhotoDeveloperResponse(s, longEdge: longEdge, monochrome: monochrome, revised: effects.revised, frame: effects.frame)
+            parameters.curve = .init(response.curve)
             parameters.layers = .init(Float(s.red / 100), Float(s.green / 100), Float(s.blue / 100))
-            parameters.detail = .init(Float(s.grain / 100 * 0.018), Float(s.acutance / 100 * 0.24), monochrome ? 1 : 0)
-            parameters.coordinateScale = Float(3000 / longEdge)
-            let sigma = s.acutance > 0 ? max(0.5, 2 * longEdge / 3000) : 0
+            parameters.detail = .init(response.detail)
+            parameters.coordinateScale = Float(response.coordinateScale)
+            let sigma = s.acutance > 0 ? response.radius : 0
             return resources.run(source, destination, &parameters, sigma: .init(repeating: sigma), texelBytes: 8, prepare: prepare) { pass in
                 if sigma > 0 {
                     pass.tile(resources.density, to: pass.first, padded: true, wide: true)

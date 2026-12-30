@@ -140,6 +140,10 @@ func (a *App) applyAIWith(promptOverride, languageOverride string) error {
 				if err == nil {
 					recipe, err = a.services.MapPlan(result.Text, base)
 				}
+				// 使用者沒有指定數值時，AI 的修正量仍以風格強度折算。
+				if err == nil && !custom {
+					recipe, err = recipes.ScaleCorrections(recipe, base)
+				}
 			}
 		}
 		a.mu.Lock()

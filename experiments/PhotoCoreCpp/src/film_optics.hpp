@@ -1,6 +1,6 @@
 #pragma once
 #include "film_halation.hpp"
-#include "film_internal.hpp"
+#include "film_revision.hpp"
 
 namespace photocore::film_cpu {
 // 與 Swift PhotoEmulsionExposureProcessor 共用的物理座標及取樣規則。
@@ -15,11 +15,13 @@ struct EmulsionSettings {
     // 三個感色層的顆粒各自獨立的程度與各色對比；見 PhotoFilmGrain.swift。
     double separation = 0;
     V gains{1, 1, 1};
-    bool active;
+    double even = 0; // 返照的顆粒對比與影像相同的程度；見 PhotoFilmHalation.evenness
+    bool single = false; // 只有一層乳劑，返照不分紅綠藍；見 PhotoFilmHalation.isSingleLayer
+    bool active, reduces = false; // reduces：寬模糊先縮小再算，只用在修訂後的計算
     EmulsionSettings(std::size_t w, std::size_t h, const Effects &e, const Json &a,
                      double strength, bool mono, bool preview, bool live, const Profile *profile = nullptr) {
-        size = e.get("grain_size", 1, .5, 4) * 36 / e.get("film_width_mm", 36, 8, 120);
-        clumping = e.get("grain_clumping") / 100;
+        size = e.get("grain_size", 1, .5, 4) * 36 / visible_width(e);
+        clumping = film_cpu::grain_clumping(e);
         chroma = mono ? 0 : e.get("grain_chroma") / 100;
         spread = e.get("grain_distribution") / 100;
         layering = e.get("grain_layering") / 100;
@@ -29,7 +31,7 @@ struct EmulsionSettings {
         amounts = V(std::max(grain * (1 - .55 * silver), number(a, "shadowGrain", 0, 0, 100) / 100 * strength),
                     std::max(grain * .75, number(a, "midtoneGrain", 0, 0, 100) / 100 * strength),
                     std::max(grain * (.45 + .55 * silver), number(a, "highlightGrain", 0, 0, 100) / 100 * strength));
-        if (!mono && profile && profile->layer_grain) separation = e.get("film_grain") / 100;
+        if (!mono && profile && profile->layer_grain) separation = e.get("film_grain") / 100 * (revised(e) ? e.get("grain_chroma") / 100 : 1);
         if (separation > 0) gains = layer_gains(*profile->layer_grain);
         halo = strength * std::sqrt(e.get("halation_amount") / 100);
         active = e.text("grain_mode", "emulsion") == "emulsion" &&
@@ -46,9 +48,17 @@ struct EmulsionSettings {
         height = std::size_t(std::ceil(h / scale));
         threshold = light_threshold(e.get("halation_threshold", 75));
         base = e.get("halation_base", 50) / 100;
-        sigma = field * e.get("halation_radius", .1, .01, .3) / 100 * 36 / e.get("film_width_mm", 36, 8, 120);
+        sigma = field * e.get("halation_radius", .1, .01, .3) / 100 * 36 / visible_width(e);
         ring = e.get("halation_ring") / 100;
-        thickness = halation_base_mm * field / e.get("film_width_mm", 36, 8, 120);
+        thickness = halation_base_mm * field / visible_width(e);
+        // 修訂後「紅暈範圍」以預設 0.1 為準縮放光環，玻璃板採用玻璃的厚度；見 PhotoFilmHalation.thickness。
+        reduces = revised(e);
+        even = reduces ? 1 : ring;
+        single = reduces && (mono || (profile && (profile->additive || profile->id == "filmCyanotype" || profile->id == "filmAlbumen")));
+        if (reduces) {
+            const bool glass = profile && (profile->id == "filmCollodion" || profile->id == "filmAlbumen" || profile->id == "filmAutochrome");
+            thickness *= (glass ? halation_glass_mm / halation_base_mm : 1) * e.get("halation_radius", .1, .01, .3) / .1;
+        }
     }
     // 快、中、慢三層的粒徑倍率（面積比 3:1:1/3）及隨曝光改變的捕光倍率；與 Swift sublayer 相同。
     double diameter(std::size_t layer) const {

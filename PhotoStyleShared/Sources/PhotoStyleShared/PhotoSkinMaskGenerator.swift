@@ -7,7 +7,7 @@ public enum PhotoSkinMaskProfile: Sendable {
 
 public enum PhotoSkinMaskGenerator {
     private static let kernel = CIColorKernel(source: """
-        kernel vec4 skinMask(__sample s) {
+        kernel vec4 skinMask(__sample s, float revised) {
             if(s.a<=0.0) return vec4(0.0,0.0,0.0,1.0);
             vec3 rgb = s.rgb / s.a;
             float sourceLuma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
@@ -37,7 +37,10 @@ public enum PhotoSkinMaskGenerator {
             }
 
             float lumaMask = smoothstep(0.0005, 0.01, sourceLuma) * (1.0 - smoothstep(0.96, 1.0, sourceLuma));
-            float saturationMask = smoothstep(0.015, 0.080, saturation) * (1.0 - smoothstep(0.76, 0.96, saturation));
+            // 修訂後彩度的下限依亮度而定：皮膚在線性光中的彩度約 0.7，只有亮部的淺膚會低到 0.2；
+            // 暗部的鬍鬚、頭髮與灰色背景不到 0.4，原本全部放行，美白時會一起變亮。
+            float bright = smoothstep(0.02, 0.35, sourceLuma);
+            float saturationMask = smoothstep(mix(0.015, mix(0.18, 0.03, bright), revised), mix(0.080, mix(0.42, 0.14, bright), revised), saturation) * (1.0 - smoothstep(mix(0.76, 0.93, revised), mix(0.96, 1.0, revised), saturation));
 
             float rgbNormal = smoothstep(0.24, 0.38, r)
                 * smoothstep(0.10, 0.18, g)
@@ -73,7 +76,8 @@ public enum PhotoSkinMaskGenerator {
 
             float skinFamily = max(max(rgbNormal, rgbBright), max(ycbcrFamily, max(hsvFamily, warmFamily)));
             // 亮度正規化不應把非膚色色相擴充進遮罩。
-            float redProtection = 1.0-smoothstep(0.35,0.55,(r-g)/max(r+g+b,0.00001));
+            // 修訂後放寬上限：暖光下的棕色皮膚在線性光中的彩度可達 0.9，原本會被切成斑塊。
+            float redProtection = 1.0-smoothstep(mix(0.35,0.48,revised),mix(0.55,0.56,revised),(r-g)/max(r+g+b,0.00001));
             float m = s.a>0.0 ? clamp(lumaMask * saturationMask * skinFamily * max(hueLow, hueHigh) * redProtection, 0.0, 1.0) : 0.0;
             return vec4(m, m, m, 1.0);
         }
@@ -91,12 +95,12 @@ public enum PhotoSkinMaskGenerator {
         return vec4(m,m,m,1.0);
         """)
 
-    public static func make(from image: CIImage, personMask: CIImage?, profile: PhotoSkinMaskProfile) -> CIImage {
+    public static func make(from image: CIImage, personMask: CIImage?, profile: PhotoSkinMaskProfile, revised: Bool = false) -> CIImage {
         let extent = image.extent
         guard !extent.isEmpty, !extent.isInfinite else { return CIImage.empty() }
         let rawMask: CIImage
         if let kernel,
-           let output = kernel.apply(extent: extent, arguments: [image]) {
+           let output = kernel.apply(extent: extent, arguments: [image, revised ? 1 : 0]) {
             rawMask = output
         } else {
             rawMask = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 1)).cropped(to: extent)
@@ -112,7 +116,7 @@ public enum PhotoSkinMaskGenerator {
 
         let radiusScale = radiusScale(for: extent, profile: profile)
         let refined = PhotoGuidedMaskRefiner.refine(
-            masked, guidedBy: image, radius: max(2, 4 * radiusScale), epsilon: 0.0004
+            masked, guidedBy: image, radius: max(2, 4 * radiusScale), epsilon: 0.0004, revised: revised
         )
         // 平滑遮罩後再次保護原本不可信的像素，避免滲入唇色、眼眉及人物外。
         return protection?.apply(extent: extent, arguments: [refined, masked]) ?? masked

@@ -30,7 +30,8 @@ public enum PhotoBackgroundBlurProcessor {
         personMask: CIImage,
         amount: Double,
         faceCenter: CGPoint? = nil,
-        depthMask: CIImage? = nil
+        depthMask: CIImage? = nil,
+        revised: Bool = false
     ) -> CIImage {
         guard amount.isFinite else { return image }
         let amount = min(max(amount, 0), 1)
@@ -38,7 +39,7 @@ public enum PhotoBackgroundBlurProcessor {
 
         let extent = image.extent
         let radius = blurRadius(for: extent, amount: amount)
-        let softenedMask = refinedSubjectMask(personMask, extent: extent, blurRadius: radius, guidance: image)
+        let softenedMask = refinedSubjectMask(personMask, extent: extent, blurRadius: radius, guidance: image, revised: revised)
             .insertingIntermediate(cache: true)
         guard let backgroundMask = coverageKernel?.apply(extent: extent, arguments: [image, softenedMask]),
               let isolated = backgroundKernel?.apply(extent: extent, arguments: [image, softenedMask]) else {
@@ -96,7 +97,8 @@ public enum PhotoBackgroundBlurProcessor {
         _ subjectMask: CIImage,
         extent: CGRect,
         blurRadius: Double,
-        guidance: CIImage? = nil
+        guidance: CIImage? = nil,
+        revised: Bool = false
     ) -> CIImage {
         guard isUsableExtent(extent) else { return CIImage.empty() }
         let scale = resolutionScale(for: extent)
@@ -104,7 +106,7 @@ public enum PhotoBackgroundBlurProcessor {
             // 直接細化分割遮罩，以 RGB 邊界保護人物；先膨脹再模糊會留下清晰背景光圈。
             return PhotoGuidedMaskRefiner.refine(
                 subjectMask, guidedBy: guidance,
-                radius: max(2, max(4 * scale, blurRadius * 0.35)), epsilon: 0.0001
+                radius: max(2, max(4 * scale, blurRadius * 0.35)), epsilon: 0.0001, revised: revised
             )
         }
         // 沒有引導照片的既有呼叫仍可使用保守的邊緣保護。

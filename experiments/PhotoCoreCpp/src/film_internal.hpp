@@ -131,6 +131,8 @@ inline bool is_measured_paper(const std::string &id) {
 struct DigitalLook {
     int dimension = 0;
     Json casts, spatial;
+    // 修訂後的反差與色偏：彩度、反差、位移、漸入寬度、三色偏移與其漸入寬度；查表前逐像素計算，空的表示沒有。
+    std::vector<double> pre;
     std::vector<float> axis;
     std::vector<float> affine;
     std::vector<float> table;
@@ -169,7 +171,7 @@ struct Database {
 };
 Image develop(Image source, const Effects &e, double strength,
               const std::function<void(const std::string &, const Image &)> &trace = {});
-Image chemistry(Image source, const Effects &e, double strength, bool monochrome);
+Image chemistry(Image source, const Effects &e, double strength, bool monochrome, const Profile *profile = nullptr);
 // 逐像素階段只準備一次設定，之後就地處理任意一列；呼叫端可逐列混合，不必另存整張結果。
 // 傳回的函式參照 profile 與 data，兩者須活得比它久。
 using RowStage = std::function<void(Pixel *row, std::size_t count)>;
@@ -180,7 +182,7 @@ template <class Function> RowStage each_pixel(Function fn) {
 }
 RowStage character_stage(const Effects &effects, const Profile &profile);
 RowStage scanner_stage(const Effects &e, const Database &data, bool monochrome);
-RowStage print_stage(const Effects &effects, const Database &data);
+RowStage print_stage(const Effects &effects, const Database &data, bool monochrome = false);
 // 將一列階段結果與該列原像素混合，寫回 result；未提供時直接採用結果。
 using RowBlend = std::function<void(const Pixel *source, Pixel *result, std::size_t count)>;
 Image spectral(Image source, const Effects &e, double strength, const Profile &profile, const Database &data,
@@ -194,9 +196,14 @@ Image digital_look(Image source, const DigitalLook &look, const RowBlend &blend 
 Image plan_tone(Image source, const Json &adjustment, double strength, bool monochrome, const Database &data);
 Image local_tone(Image source, const Json &adjustment, double strength, bool hdr);
 Image lab_adjustment(Image source, const Json &adjustment);
-Image lens_shading(Image source, const Json &adjustment, double strength, const Database &data);
-Image white_balance(Image source, const Json &adjustment, double strength, const Database &data);
-std::pair<double,double> neutral_balance(V sample, double warmth, double tint, double strength, const Database &data);
+// revised 時只計算暗角；消除暗角須先在原片座標完成。
+Image lens_shading(Image source, const Json &adjustment, double strength, const Database &data, bool revised = false);
+Image white_balance(Image source, const Json &adjustment, double strength, const Database &data, bool revised = false);
+struct NeutralBalance {
+    double warmth, tint;
+    bool reached; // 調整已到上限、仍無法變成中性灰時為 false
+};
+NeutralBalance neutral_balance(V sample, double warmth, double tint, double strength, const Database &data, bool revised = false);
 Image tone_zones(Image source, const Json &adjustment, double strength, bool monochrome, const std::string &style, const Database &data);
 inline V monochrome_weights(const Effects &e,double strength) {
     V filter=w;auto name=e.text("monochrome_filter","none");

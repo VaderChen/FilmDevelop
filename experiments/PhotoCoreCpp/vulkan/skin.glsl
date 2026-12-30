@@ -28,7 +28,8 @@ vec4 rawSkinMask(vec4 s) {
             }
 
             float lumaMask = smoothstep(0.0005, 0.01, sourceLuma) * (1.0 - smoothstep(0.96, 1.0, sourceLuma));
-            float saturationMask = smoothstep(0.015, 0.080, saturation) * (1.0 - smoothstep(0.76, 0.96, saturation));
+            float bright = smoothstep(0.02, 0.35, sourceLuma);
+            float saturationMask = (p[0] > 0 ? smoothstep(mix(0.18, 0.03, bright), mix(0.42, 0.14, bright), saturation) : smoothstep(0.015, 0.080, saturation)) * (1.0 - (p[0] > 0 ? smoothstep(0.93, 1.0, saturation) : smoothstep(0.76, 0.96, saturation)));
 
             float rgbNormal = smoothstep(0.24, 0.38, r)
                 * smoothstep(0.10, 0.18, g)
@@ -64,7 +65,7 @@ vec4 rawSkinMask(vec4 s) {
 
             float skinFamily = max(max(rgbNormal, rgbBright), max(ycbcrFamily, max(hsvFamily, warmFamily)));
             // 亮度正規化不應把非膚色色相擴充進遮罩。
-            float redProtection=1.0-smoothstep(0.35,0.55,(r-g)/max(r+g+b,0.00001));
+            float redness=(r-g)/max(r+g+b,0.00001),redProtection=1.0-(p[0]>0?smoothstep(0.48,0.56,redness):smoothstep(0.35,0.55,redness));
             float m = s.a>0 ? clamp(lumaMask * saturationMask * skinFamily * max(hueLow, hueHigh)*redProtection, 0.0, 1.0) : 0;
             return vec4(m, m, m, 1.0);
 }
@@ -133,8 +134,9 @@ bool skin(uint i) {
             float vf=max(0,fine.g/fine.a-mf*mf),vc=max(0,coarse.g/coarse.a-mc*mc);
             float fineDelta=(mf-value)*p[1]/(vf+p[1]),coarseDelta=(mc-value)*p[1]/(vc+p[1]);
             float attenuation=.12+.23*smoothstep(.35,.85,vf/max(vc,.000001));
+            if(p[2]>0)attenuation=mix(attenuation,1,.6*p[0]);
             float delta=coarseDelta-(1-attenuation)*fineDelta;
-            delta=clamp(delta,min(0,mc-value),max(0,mc-value))*weight*(1-smoothstep(.025,.12,vc));
+            delta=clamp(delta,min(0,mc-value),max(0,mc-value))*weight*(1-(p[2]>0?smoothstep(.07,.30,vc):smoothstep(.025,.12,vc)));
             if(abs(delta)>=1e-7)result=vec4(skinLuminance(color,max(0,exp2(value+delta)-.00001))*px.a,px.a);
         }
     }

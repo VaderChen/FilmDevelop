@@ -296,16 +296,18 @@ struct WhiteBalanceRequest {
  double warmth{};
  double tint{};
  double strength{};
+ std::optional<double> effectsRevision;
 };
 inline void from_json(const nlohmann::json& j, WhiteBalanceRequest& v) {
  if (!j.is_object()) throw std::invalid_argument("契約需要物件");
- for (const auto& field : j.items()) if (field.key() != "red" && field.key() != "green" && field.key() != "blue" && field.key() != "warmth" && field.key() != "tint" && field.key() != "strength") throw std::invalid_argument("未知契約欄位：" + field.key());
+ for (const auto& field : j.items()) if (field.key() != "red" && field.key() != "green" && field.key() != "blue" && field.key() != "warmth" && field.key() != "tint" && field.key() != "strength" && field.key() != "effectsRevision") throw std::invalid_argument("未知契約欄位：" + field.key());
  j.at("red").get_to(v.red);
  j.at("green").get_to(v.green);
  j.at("blue").get_to(v.blue);
  j.at("warmth").get_to(v.warmth);
  j.at("tint").get_to(v.tint);
  j.at("strength").get_to(v.strength);
+ if (j.contains("effectsRevision") && !j.at("effectsRevision").is_null()) v.effectsRevision = j.at("effectsRevision").get<double>(); else v.effectsRevision.reset();
 }
 inline void to_json(nlohmann::json& j, const WhiteBalanceRequest& v) {
  j = nlohmann::json::object();
@@ -315,6 +317,7 @@ inline void to_json(nlohmann::json& j, const WhiteBalanceRequest& v) {
  j["warmth"] = v.warmth;
  j["tint"] = v.tint;
  j["strength"] = v.strength;
+ if (v.effectsRevision) j["effectsRevision"] = *v.effectsRevision; else j["effectsRevision"] = nullptr;
 }
 struct FileRequest {
  std::string path;

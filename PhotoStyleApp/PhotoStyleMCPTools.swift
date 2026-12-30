@@ -33,6 +33,7 @@ enum PhotoStyleMCPTools {
         ranges["interimageAmount"] = 0...100
         ranges["layerCalibration"] = 0...100
         ranges["colorRevision"] = 0...100
+        ranges["effectsRevision"] = 0...1
         ranges["filmSharpness"] = 0...100
         ranges["filmGrain"] = 0...100
         ranges["pushProcessing"] = -1...3
@@ -110,6 +111,7 @@ enum PhotoStyleMCPTools {
             "couplerAmount": "模擬色層間的密度依賴顯影抑制；0 關閉，並非一般彩度。",
             "couplerRadius": "抑制劑影響鄰近區域的近似範圍，以畫面長邊百分比表示；需啟用色層抑制或層間效應。",
             "interimageAmount": "已顯影的色層抑制相鄰色層，提高色彩分離與邊緣反差；均勻灰階維持不變，0 關閉。",
+            "effectsRevision": "各項調整採用的計算版本。1 為新版：顯影、藥水、印相反差、銀鹽密度、顆粒聚集、掃描雜散光、白平衡、降噪、暗角與柔膚的作用更明顯，曝光等修正不隨風格強度減弱，暗部不再斷層，裁切後顆粒與光暈依剩下的底片放大。0 為原本的計算；早先儲存的照片維持不變。",
             "colorRevision": "新選用時採用重新調整過的灰階偏色與掃描彩度：掃描的彩度與同款底片印成相片的結果較一致，中性灰也不再明顯偏黃。0 為修訂前的樣貌，早先儲存的照片維持不變。只有 Portra 160／400／800、Gold 200、SX-70 與 VISION3 四款適用。",
             "layerCalibration": "依 24 色卡的實測反射率修正各感光層的曝光，讓紅色不偏橘、膚色更準；有原廠特性曲線的底片，亮部與暗部的層次也依曲線呈現。中灰不變，0 為校正前的樣貌。",
             "filmWidthMM": "以毫米指定曝光片幅長邊；同樣輸出尺寸下，片幅越大，顆粒及光學散射尺度越小。",
@@ -131,7 +133,7 @@ enum PhotoStyleMCPTools {
             "dyeFading": "模擬彩色照片在暗處存放多年後的褪色。幻燈片依 1964 年 Ektachrome 的實測，青染料最先消失，畫面轉紅；掃描來源選「相片」時依 Kodak Ektacolor 37 相紙的實測，白底也逐漸泛黃；選「底片」時掃描的是負片，依 Vericolor III，變化很小。較新的底片與相紙穩定得多，請視為等效年數。黑白、加色、特藝彩色與即影即有不適用。",
             "reciprocityData": "依各款底片公布的長時間曝光補償表，計算感度下降、偏色與反差。沒有公布的片種取同類底片的平均；特藝彩色、濕版、蛋白相紙、Autochrome 與 Dufaycolor 沿用共用公式。0 為全部使用共用公式；需先提高互易律失效。",
             "halationBase": "增加吸收並減弱基底返照；50 保留既有返照比例，需啟用紅暈。",
-            "halationRing": "依片基厚度與全反射計算返照落點，在強光周圍形成光環；0 為一般柔和紅暈，需啟用紅暈。",
+            "halationRing": "依片基厚度與全反射計算返照落點，在強光周圍形成光環；濕版等玻璃板較厚，光環也大得多。0 為一般柔和紅暈，需啟用紅暈。",
             "printToner": "模擬黑白相片的化學調色，只影響黑白風格：硫化轉為棕褐並變淡，硒偏紫褐並加深最暗處，金偏藍黑，鐵藍轉為藍色並變濃。none 為關閉。",
             "tonerAmount": "影像銀轉換的比例。硫化與鐵藍從亮部開始，未達 100 時暗部仍保留黑色；硒與金整體依比例轉換。",
             "baseTint": "把黑白影像印在預先染色的電影正片上，只影響黑白風格：亮部染成單一顏色，暗部仍是黑色，可與相片調色併用。顏色依 Kodak 1929 年公布的 Sonochrome 主波長、透光率與光譜重建；深色片實際放映會更暗。none 為關閉。",
@@ -147,7 +149,7 @@ enum PhotoStyleMCPTools {
             "developerGreen": "綠色層的反差偏移，0 保留原色；黑白不套用。",
             "developerBlue": "藍色層的反差偏移，0 保留原色；黑白不套用。",
             "developerActivity": "顯影劑相對活性；100 為參考，用於反應速率，不代表實測藥水配方。",
-            "developmentAgitation": "顯影液攪拌／補充程度；越高越能補充局部耗竭。",
+            "developmentAgitation": "顯影液攪拌／補充程度；越高顯影越充分、反差越高，局部耗竭越少；50 為一般攪拌。",
             "grainMode": "統一使用 emulsion：顯影前 Poisson 晶體捕光與分層返照。顆粒量沿用 grain 與各分區 Grain。",
             "grainSize": "顆粒尺寸：原圖長邊 3000 像素時的像素大小；預覽與匯出依原圖比例換算。",
             "grainClumping": "乳劑晶體的聚集程度，調整局部 Poisson 粒子密度變化。",

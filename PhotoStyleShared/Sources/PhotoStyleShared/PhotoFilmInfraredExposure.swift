@@ -42,7 +42,7 @@ public enum PhotoFilmInfraredExposure {
     static func applies(to stock: PhotoFilmStock?) -> Bool { stock == .filmHighSpeedInfrared }
     static func response(_ effects: PhotoFilmEffects, strength: Double, stock: PhotoFilmStock?) -> Response? {
         guard applies(to: stock), strength.isFinite, strength > 0 else { return nil }
-        let amount = min(100, max(0, effects.monochromeFilterStrength)) / 100 * min(1, strength)
+        let amount = effects.clamped().filterAmount(strength: strength)
         let open = visible(.none), filtered = visible(effects.monochromeFilter)
         let light = open.weights * (1 - amount) + filtered.weights * (filtered.amount * amount)
         let total = (1 - amount + filtered.amount * amount + infrared) / metering

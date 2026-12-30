@@ -52,7 +52,7 @@ enum PhotoSkinRetouchProcessor {
         """)
 
     private static let smoothingKernel = PhotoGPUColorKernel.make("naturalSkinSmoothing",
-        parameters: "__sample source, __sample fine, __sample coarse, __sample mask, float amount, float epsilon", body: """
+        parameters: "__sample source, __sample fine, __sample coarse, __sample mask, float amount, float epsilon, float revised", body: """
         float weight=clamp(mask.r,0.0,1.0)*amount;
         if(source.a<=0.0 || weight<=0.0 || fine.a<=0.00000001 || coarse.a<=0.00000001) return source;
         vec3 rgb=source.rgb/source.a;
@@ -64,10 +64,11 @@ enum PhotoSkinRetouchProcessor {
         float coarseDelta=(mc-value)*epsilon/(vc+epsilon);
         // 多尺度差異保留微紋理；高頻只允許有限減弱，不將其一律視為雜訊。
         float attenuation=0.12+0.23*smoothstep(0.35,0.85,vf/max(vc,0.000001));
+        attenuation=mix(attenuation,1.0,revised*0.6*amount);
         float delta=coarseDelta-(1.0-attenuation)*fineDelta;
         // 只朝局部底層靠近，避免殘差重建造成反向銳化與邊界光暈。
         delta=clamp(delta,min(0.0,mc-value),max(0.0,mc-value));
-        float protection=1.0-smoothstep(0.025,0.12,vc);
+        float protection=1.0-smoothstep(mix(0.025,0.07,revised),mix(0.12,0.30,revised),vc);
         delta*=weight*protection;
         if(abs(delta)<0.0000001) return source;
         float targetY=max(0.0,exp2(value+delta)-0.00001);
@@ -80,7 +81,7 @@ enum PhotoSkinRetouchProcessor {
         return output.matchedToWorkingSpace(from: space) ?? image
     }
 
-    static func smooth(_ image: CIImage, mask: CIImage, radius: Double, amount: Double) -> CIImage {
+    static func smooth(_ image: CIImage, mask: CIImage, radius: Double, amount: Double, revised: Bool = false) -> CIImage {
         guard let linear = image.matchedFromWorkingSpace(to: space), let statisticsKernel, let smoothingKernel,
               let statistics = statisticsKernel.apply(extent: image.extent, arguments: [linear, mask]) else { return image }
         // 只需兩張加權統計圖，無需多份 RGB 平滑圖或 CPU 讀回。
@@ -89,7 +90,9 @@ enum PhotoSkinRetouchProcessor {
         let coarse = PhotoBoxMeanFilter.apply(sampled, radius: max(2, min(64, (radius * 3).rounded())))
         // 強度連續增加至滿值，不提前封頂；紋理與結構保護維持原式。
         guard let output = smoothingKernel.apply(extent: image.extent,
-            arguments: [linear, fine, coarse, mask, amount * 0.78, 0.002 + amount * 0.018]) else { return image }
+            arguments: [linear, fine, coarse, mask, revised ? amount * (2 - amount) : amount * 0.78,
+                // 修訂後門檻隨強度平方增加：高段能撫平膚質的明暗起伏，五官與輪廓的變異數遠高於門檻，仍受保護。
+                revised ? 0.002 + 0.16 * amount * amount : 0.002 + amount * 0.018, revised ? 1 : 0]) else { return image }
         return output.matchedToWorkingSpace(from: space) ?? image
     }
 }

@@ -151,6 +151,13 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 			t.Errorf("%s 的拍攝光線標記為 %v", id, light)
 		}
 		delete(style, "supportsTakingLight")
+		// 有分層顆粒的彩色底片，「彩色比例」由 22 改為 100：新版計算以它控制三層顆粒的獨立程度，100 即原本的外觀。
+		if effects["film_grain"] != nil && effects["film_grain"] != float64(0) && style["isMonochrome"] != true && family != "monochrome" && effects["grain_chroma"] != float64(0) {
+			if effects["grain_chroma"] != float64(100) || projected["grainChroma"] != float64(100) {
+				t.Errorf("%s 的彩色比例為 %v", id, effects["grain_chroma"])
+			}
+			effects["grain_chroma"], projected["grainChroma"] = float64(22), float64(22)
+		}
 		if grain := style["supportsFilmGrain"] == true; grain != (film && id != "filmScala200" && id != "filmCyanotype" && id != "filmAlbumen") {
 			t.Errorf("%s 的底片顆粒特性標記為 %v", id, grain)
 		}
@@ -200,6 +207,12 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		delete(style, "supportsColorRevision")
 		delete(effects, "color_revision")
 		delete(projected, "colorRevision")
+		// 新選用的風格一律採用新版計算；早先儲存的照片沒有這個欄位，維持原本的外觀。
+		if effects["effects_revision"] != float64(1) || projected["effectsRevision"] != float64(1) {
+			t.Errorf("%s 的效果計算為 %v，應為 1", id, effects["effects_revision"])
+		}
+		delete(effects, "effects_revision")
+		delete(projected, "effectsRevision")
 		// VISION3 的層間效應已抵銷染料互染，掃描只做部分分色；Ektar 100 取 60，避免綠葉過濃。
 		separation := float64(100)
 		if strings.HasPrefix(id, "filmVision") {

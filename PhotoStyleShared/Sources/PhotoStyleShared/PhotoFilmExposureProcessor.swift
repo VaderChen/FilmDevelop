@@ -17,7 +17,8 @@ public enum PhotoFilmExposureProcessor {
         let developmentInput = effects.developmentAmount > 0 && strength > 0
             ? exposed.insertingIntermediate(cache: true) : exposed
         let developed = PhotoFilmDevelopmentProcessor.apply(to: developmentInput, effects: effects, strength: strength)
-        return PhotoDeveloperChemistryProcessor.apply(to: developed, settings: effects.developerChemistry,
-                                                      strength: strength, monochrome: monochrome)
+        return PhotoDeveloperChemistryProcessor.apply(to: developed, settings: effects.developer(stock: nil),
+                                                      strength: strength, monochrome: monochrome,
+                                                      revised: effects.revised, frame: effects.frame)
     }
 }

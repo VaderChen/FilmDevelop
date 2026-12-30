@@ -42,6 +42,18 @@ public enum PhotoImageEffectsProcessor {
         return output
     }
 
+    private static let toeCastKernel = PhotoGPUColorKernel.make("toeCast",
+        parameters: "__sample source, vec3 bias, float toe", body: """
+        if(source.a<=0.0) return vec4(0.0);
+        vec3 rgb=source.rgb/source.a;
+        return vec4((rgb+bias*(vec3(1.0)-exp(-max(rgb,vec3(0.0))/toe)))*source.a,source.a);
+        """)
+
+    /// 色偏由零漸入：黑維持黑，toe 需大於偏移量才會單調。
+    public static func toeCast(_ image: CIImage, bias: CIVector, toe: Double) -> CIImage {
+        toeCastKernel?.apply(extent: image.extent, arguments: [image, bias, toe]) ?? image
+    }
+
     private static let luminanceKernel = PhotoGPUColorKernel.make("sharpenSource",
         parameters: "__sample source", body: """
         return vec4(vec3(dot(source.rgb,vec3(0.2126,0.7152,0.0722))),source.a);

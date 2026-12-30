@@ -15,6 +15,11 @@ public enum PhotoDeveloperChemistryProcessor {
             float ratio=u<0.001 ? 1.0-u*0.5+u*u*(0.333333333333-u*0.25) : log(1.0+u)/u;
             x+=z*(ratio-1.0);
         }
+        // 修訂後的高光補償：負值；越強越早開始壓縮，滿值時由中灰起。
+        if(curve.z<0.0) {
+            float w=-curve.z, h=max(x-0.3010299956639812*(1.0-w*w*0.04),0.0), v=w*h;
+            x+=h*((v<0.001 ? 1.0-v*0.5+v*v*(0.333333333333-v*0.25) : log(1.0+v)/v)-1.0);
+        }
         return x;
     }
     float developerDensity(float x,float contrast) {
@@ -36,6 +41,20 @@ public enum PhotoDeveloperChemistryProcessor {
     float developerNoise(vec2 p) {
         return 2.0*fract(sin(dot(p,vec2(127.1,311.7))+17.0)*43758.5453)-1.0;
     }
+    // 修訂後的雜訊只用小整數運算，各平台的浮點數結果完全相同；正弦的大角度誤差會讓各平台的顆粒位置不同。
+    vec2 developerRemainder(vec2 v) {
+        vec2 m=vec2(289.0,361.0);
+        return v-m*floor((v+0.5)/m);
+    }
+    vec2 developerPermute(vec2 q) {
+        return developerRemainder(developerRemainder(vec2(34.0,38.0)*q+1.0)*q);
+    }
+    float developerGrain(vec2 cell) {
+        vec2 q=developerPermute(developerRemainder(vec2(cell.x)))+developerRemainder(vec2(cell.y));
+        q=developerPermute(developerRemainder(q))/vec2(289.0,361.0);
+        return 2.0*fract(q.x+q.y)-1.0;
+    }
+    float developerCell(vec2 cell, float scale) { return scale<0.0 ? developerGrain(cell) : developerNoise(cell); }
     """
     private static let responseBody = """
     if(source.a<=0.0) return vec4(0.0);
@@ -51,10 +70,12 @@ public enum PhotoDeveloperChemistryProcessor {
         d+=detail.y*delta/(1.0+abs(delta)/0.08);
     }
     if(detail.x>0.0) {
-        vec2 p=(destCoord()-coordinates.xy)*coordinates.z;
+        vec2 p=(destCoord()-coordinates.xy)*abs(coordinates.z);
         vec2 cell=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
-        float n=mix(mix(developerNoise(cell),developerNoise(cell+vec2(1.0,0.0)),f.x),
-                    mix(developerNoise(cell+vec2(0.0,1.0)),developerNoise(cell+vec2(1.0,1.0)),f.x),f.y);
+        float n=mix(mix(developerCell(cell,coordinates.z),developerCell(cell+vec2(1.0,0.0),coordinates.z),f.x),
+                    mix(developerCell(cell+vec2(0.0,1.0),coordinates.z),developerCell(cell+vec2(1.0,1.0),coordinates.z),f.x),f.y);
+        // 內插使格點之間的起伏變小；除以權重的長度後，每個像素的強度相同，不再隨輸出尺寸改變。
+        if(coordinates.z<0.0) n/=sqrt((f.x*f.x+(1.0-f.x)*(1.0-f.x))*(f.y*f.y+(1.0-f.y)*(1.0-f.y)));
         d+=detail.x*n;
     }
     float target=developerInverse(d);
@@ -95,7 +116,8 @@ public enum PhotoDeveloperChemistryProcessor {
     """).replacingOccurrences(of: "vec", with: "float")
 
     public static func apply(to image: CIImage, settings: PhotoDeveloperSettings,
-                             strength: Double = 1, monochrome: Bool = false) -> CIImage {
+                             strength: Double = 1, monochrome: Bool = false,
+                             revised: Bool = false, frame: Double = 1) -> CIImage {
         var s = settings.clamped()
         if monochrome { s.red = 0; s.green = 0; s.blue = 0 }
         let amount = strength.isFinite ? min(1, max(0, strength)) : 0
@@ -103,18 +125,18 @@ public enum PhotoDeveloperChemistryProcessor {
         guard amount > 0, s != .neutral, !extent.isEmpty, !extent.isInfinite,
               extent.minX.isFinite, extent.minY.isFinite,
               let responseKernel, let linear = image.matchedFromWorkingSpace(to: space) else { return image }
-        let curve = CIVector(x: s.contrast, y: s.speedEV, z: s.compensation / 50)
+        let response = PhotoDeveloperResponse(s, longEdge: max(extent.width, extent.height), monochrome: monochrome, revised: revised, frame: frame)
+        let curve = CIVector(x: response.curve.x, y: response.curve.y, z: response.curve.z)
         let mean: CIImage
         if s.acutance > 0 {
             guard let densityKernel,
                   let field = densityKernel.apply(extent: extent, arguments: [linear, curve]) else { return image }
-            let radius = max(0.5, 2 * max(extent.width, extent.height) / 3000)
-            mean = field.clampedToExtent().applyingGaussianBlur(sigma: radius).cropped(to: extent)
+            mean = field.clampedToExtent().applyingGaussianBlur(sigma: response.radius).cropped(to: extent)
         } else { mean = linear }
         guard let output = responseKernel.apply(extent: extent, arguments: [linear, mean, curve,
             CIVector(x: s.red / 100, y: s.green / 100, z: s.blue / 100),
-            CIVector(x: s.grain / 100 * 0.018, y: s.acutance / 100 * 0.24, z: monochrome ? 1 : 0),
-            CIVector(x: extent.minX, y: extent.minY, z: 3000 / max(extent.width, extent.height)), amount]) else { return image }
+            CIVector(x: response.detail.x, y: response.detail.y, z: response.detail.z),
+            CIVector(x: extent.minX, y: extent.minY, z: response.coordinateScale), amount]) else { return image }
         return (output.matchedToWorkingSpace(from: space) ?? image).cropped(to: extent)
     }
 }

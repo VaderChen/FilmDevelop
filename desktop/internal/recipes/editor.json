@@ -259,6 +259,10 @@
       "filmEffects",
       "color_revision"
     ],
+    "effectsRevision" : [
+      "filmEffects",
+      "effects_revision"
+    ],
     "filmGrain" : [
       "filmEffects",
       "film_grain"
@@ -877,6 +881,12 @@
     "interimageAmount" : {
       "description" : "已顯影的色層抑制相鄰色層，提高色彩分離與邊緣反差；均勻灰階維持不變，0 關閉。",
       "maximum" : 100,
+      "minimum" : 0,
+      "type" : "number"
+    },
+    "effectsRevision" : {
+      "description" : "各項調整採用的計算版本。1 為新版：顯影、藥水、印相反差、銀鹽密度、顆粒聚集、掃描雜散光、白平衡、降噪、暗角與柔膚的作用更明顯，曝光等修正不隨風格強度減弱，暗部不再斷層，裁切後顆粒與光暈依剩下的底片放大。0 為原本的計算；早先儲存的照片維持不變。",
+      "maximum" : 1,
       "minimum" : 0,
       "type" : "number"
     },

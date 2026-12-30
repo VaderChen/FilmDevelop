@@ -1,5 +1,5 @@
 #pragma once
-#include "film_internal.hpp"
+#include "film_revision.hpp"
 
 namespace photocore::film_cpu {
 // 紅外線黑白片真正收到的曝光；公式與資料來源見 PhotoFilmInfraredExposure.swift。
@@ -13,7 +13,7 @@ struct InfraredExposure {
         const auto &data = *profile->infrared;
         active = true;
         amount = std::min(1., strength);
-        const double filter = e.get("monochrome_filter_strength", 100, 0, 100) / 100 * amount;
+        const double filter = e.get("monochrome_filter_strength", 100, 0, 100) / 100 * filter_strength(e, amount);
         const auto &open = data.filters.at("none"), &chosen = data.filters.at(e.text("monochrome_filter", "none"));
         const double total = (1 - filter + chosen.first * filter + data.infrared) / data.metering;
         visible = (open.second * (1 - filter) + chosen.second * (chosen.first * filter)) / total;

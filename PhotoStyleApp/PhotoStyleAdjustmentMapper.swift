@@ -102,6 +102,7 @@ enum PhotoStyleAdjustmentMapper {
             adjustment.dateEnabled = editor.dateEnabled
             adjustment.dateStyle = DateStampStyle(rawValue: editor.dateStyle) ?? baseAdjustment.dateStyle
         }
+        if !usesCustomPrompt, adjustment.filmEffects.revised { adjustment.scaleCorrections(by: adjustment.intensity / 100, keeping: baseAdjustment) }
         return adjustment
     }
 

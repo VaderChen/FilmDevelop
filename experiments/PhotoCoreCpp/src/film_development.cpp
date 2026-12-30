@@ -1,4 +1,4 @@
-#include "film_internal.hpp"
+#include "film_revision.hpp"
 #include <limits>
 #include <optional>
 
@@ -85,7 +85,7 @@ V reference_growth(V active, double rate, double supplied) {
 } // namespace
 Image develop(Image source, const Effects &e, double strength,
               const std::function<void(const std::string &, const Image &)> &trace) {
-    const double amount = std::sqrt(e.get("development_amount") / 100) * strength;
+    const double amount = development_strength(e) * strength;
     if (amount == 0)
         return source;
     const double activity = e.get("developer_activity", 100, 20, 200) / 100 *
@@ -108,7 +108,7 @@ Image develop(Image source, const Effects &e, double strength,
     Image salt(active.width, active.height);
     std::fill(salt.pixels.begin(), salt.pixels.end(), Pixel{1, 1, 1, 1});
     std::vector<float> developer(active.pixels.size(), 1.f), scratch(active.pixels.size());
-    const double sigma = longest * scale * e.get("development_diffusion", .15, .02, 1) / 100 * std::sqrt(dt);
+    const double sigma = longest * scale * e.get("development_diffusion", .15, .02, 1) / 100 * frame_scale(e) * std::sqrt(dt);
     const int radius = int(std::min(24., std::max(4., std::ceil(4 * sigma + 4))));
     const auto weights = diffusion_weights(sigma * sigma, radius);
     for (int step = 0; step < 12; ++step) {
@@ -152,6 +152,11 @@ double log_exposure(double y, V curve) {
         double ratio = u < .001 ? 1 - u * .5 + u * u * (1. / 3 - u * .25) : std::log1p(u) / u;
         x += z * (ratio - 1);
     }
+    // 修訂後的高光補償：負值；越強越早開始壓縮，滿值時由中灰起。
+    if (curve.z < 0) {
+        const double k = -curve.z, h = std::max(x - .3010299956639812 * (1 - k * k * .04), 0.), u = k * h;
+        x += h * ((u < .001 ? 1 - u * .5 + u * u * (1. / 3 - u * .25) : std::log1p(u) / u) - 1);
+    }
     return x;
 }
 float noise(float x, float y) {
@@ -159,25 +164,28 @@ float noise(float x, float y) {
     const float value = std::sin(x * 127.1f + y * 311.7f + 17.0f) * 43758.5453f;
     return 2 * (value - std::floor(value)) - 1;
 }
+// 修訂後的雜訊只用小整數運算，各平台的浮點數結果完全相同。
+float revised_noise(float x, float y) {
+    float sum = 0;
+    for (const auto &[m, k] : {std::pair{289.f, 34.f}, std::pair{361.f, 38.f}}) {
+        auto remainder = [m = m](float v) { return v - m * std::floor((v + .5f) / m); };
+        auto permute = [&, k = k](float q) { return remainder(remainder(k * q + 1) * q); };
+        sum += permute(remainder(permute(remainder(x)) + remainder(y))) / m;
+    }
+    return 2 * (sum - std::floor(sum)) - 1;
+}
 } // namespace
-Image chemistry(Image source, const Effects &e, double strength, bool monochrome) {
-    const Json s = e.json.value("developer_chemistry", Json::object());
-    V curve{number(s, "contrast", 1, .6, 1.5), number(s, "speedEV", 0, -1, 1),
-            number(s, "compensation", 0, 0, 100) / 50};
-    V layers = monochrome ? V(0)
-                          : V(number(s, "red", 0, -20, 20), number(s, "green", 0, -20, 20),
-                              number(s, "blue", 0, -20, 20)) /
-                                100;
-    const double grain = number(s, "grain", 0, 0, 100) / 100 * .018,
-                 acutance = number(s, "acutance", 0, 0, 100) / 100 * .24;
-    if (strength == 0 || (curve.x == 1 && curve.y == 0 && curve.z == 0 && grain == 0 && acutance == 0 &&
-                          layers.x == 0 && layers.y == 0 && layers.z == 0))
+Image chemistry(Image source, const Effects &e, double strength, bool monochrome, const Profile *profile) {
+    const DeveloperResponse response(e, monochrome, profile, double(std::max(source.width, source.height)));
+    if (strength == 0 || response.neutral)
         return source;
+    const V curve = response.curve, layers = response.layers;
+    const double grain = response.grain, acutance = response.acutance;
     // 局部平均只需要密度與覆蓋率，各存一個通道平面。
     std::vector<float> mean;
     BlurredAlpha coverage;
     if (acutance > 0) {
-        const double sigma = std::max(.5, 2 * double(std::max(source.width, source.height)) / 3000);
+        const double sigma = response.radius;
         std::vector<float> scratch;
         mean.resize(source.pixels.size());
         gaussian_channel(scratch, source.width, source.height, sigma, [&](std::size_t y, float *out) {
@@ -189,12 +197,14 @@ Image chemistry(Image source, const Effects &e, double strength, bool monochrome
         });
         coverage = BlurredAlpha(scratch, source, sigma);
     }
-    const double coordinateScale = 3000. / double(std::max(source.width, source.height));
+    const double coordinateScale = std::abs(response.coordinate_scale);
+    const bool evens = response.coordinate_scale < 0;
     const auto sourceWidth = source.width, sourceHeight = source.height;
     // 顆粒雜訊只取決於格點；相鄰像素大多落在同一格或下一格，沿用已算好的格點值。
     struct GrainCell {
         float column = -std::numeric_limits<float>::infinity(), upperLeft = 0, upperRight = 0, lowerLeft = 0, lowerRight = 0;
-        void move(float cx, float cy) {
+        void move(float cx, float cy, bool evens) {
+            auto noise = [&](float x, float y) { return evens ? revised_noise(x, y) : film_cpu::noise(x, y); };
             if (cx == column) return;
             const bool next = cx == column + 1;
             upperLeft = next ? upperRight : noise(cx, cy);
@@ -225,9 +235,11 @@ Image chemistry(Image source, const Effects &e, double strength, bool monochrome
             float fx = xx - cx, fy = yy - cy;
             fx = fx * fx * (3 - 2 * fx);
             fy = fy * fy * (3 - 2 * fy);
-            cell.move(cx, cy);
+            cell.move(cx, cy, evens);
             const float a = cell.upperLeft * (1 - fx) + cell.upperRight * fx, b = cell.lowerLeft * (1 - fx) + cell.lowerRight * fx;
-            d += grain * (a * (1 - fy) + b * fy);
+            // 內插使格點之間的起伏變小；除以權重的長度後，每個像素的強度相同，不再隨輸出尺寸改變。
+            const float even = evens ? std::sqrt((fx * fx + (1 - fx) * (1 - fx)) * (fy * fy + (1 - fy) * (1 - fy))) : 1.f;
+            d += grain * ((a * (1 - fy) + b * fy) / even);
         }
         const double t = std::clamp((d - .08) / 2.4, .00001, .99999);
         const double inverseX = std::log(t / (1 - t)) / (4 * .65 / 2.4);

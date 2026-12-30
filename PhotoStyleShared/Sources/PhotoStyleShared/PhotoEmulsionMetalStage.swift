@@ -32,12 +32,13 @@ extension PhotoFilmMetalStage {
             return autoreleasepool {
                 guard let captured = PhotoEmulsionField.pixels(reduced, extent: extent, settings: plan.settings, context: context, tileEdge: plan.tileEdge) else { return false }
                 var bounced: MTLBuffer?
-                let sigma = Double(plan.fieldLongEdge) * e.halationRadius / 100 * 36 / e.filmWidthMM
+                let sigma = Double(plan.fieldLongEdge) * e.halationRadius / 100 * 36 / e.visibleWidthMM
                 let returning = halo > 0 && ring == 0 && sigma <= 24 ? PhotoEmulsionMetalResources.Halation(sigma: sigma, amount: Float(halo),
-                    threshold: Float(PhotoFilmEffects.linearLightThreshold(e.halationThreshold)), base: Float(e.halationBase / 100)) : nil
+                    threshold: Float(PhotoFilmEffects.linearLightThreshold(e.halationThreshold)), base: Float(e.halationBase / 100),
+                    single: PhotoFilmHalation.isSingleLayer(effects: e, monochrome: monochrome, stock: stock)) : nil
                 if halo > 0, returning == nil {
                     let field = PhotoEmulsionField.image(captured, size: bounds.size)
-                    guard let spread = PhotoEmulsionExposureProcessor.halation(reduced, captured: field, extent: ring > 0 ? bounds : extent, fieldLongEdge: plan.fieldLongEdge, effects: e, halo: halo),
+                    guard let spread = PhotoEmulsionExposureProcessor.halation(reduced, captured: field, extent: ring > 0 ? bounds : extent, fieldLongEdge: plan.fieldLongEdge, effects: e, halo: halo, monochrome: monochrome, stock: stock),
                           let pixels = resources.device.makeBuffer(length: Int(bounds.width) * Int(bounds.height) * 16, options: .storageModeShared) else { return false }
                     context.render(spread.clampedToExtent(), toBitmap: pixels.contents(), rowBytes: Int(bounds.width) * 16, bounds: bounds, format: .RGBAf, colorSpace: nil)
                     bounced = pixels
@@ -45,7 +46,7 @@ extension PhotoFilmMetalStage {
                 let chroma = plan.settings.chroma, clumping = plan.settings.clumping
                 return resources.composite(source, destination, captured: captured, bounced: bounced, halation: returning, field: bounds.size, scale: Double(plan.scale),
                     amounts: .init(Float(unit(amounts.shadows)), Float(unit(amounts.midtones)), Float(unit(amounts.highlights))),
-                    chroma: chroma, clumping: clumping, ring: halo > 0 ? ring : 0, layers: layers)
+                    chroma: chroma, clumping: clumping, ring: halo > 0 ? unit(PhotoFilmHalation.evenness(effects: e)) : 0, layers: layers)
             }
         }
     }
@@ -53,10 +54,10 @@ extension PhotoFilmMetalStage {
 
 private struct PhotoEmulsionMetalResources: @unchecked Sendable {
     let device: MTLDevice, queue: MTLCommandQueue
-    let sample, rows, columns, coefficients, reflect, compose: MTLComputePipelineState
+    let sample, rows, columns, coefficients, reflect, reflectSingle, compose: MTLComputePipelineState
 
     /// 單一高斯的紅暈；光環由多個寬高斯組成，仍交給 Core Image。
-    struct Halation { let sigma: Double, amount: Float, threshold: Float, base: Float }
+    struct Halation { let sigma: Double, amount: Float, threshold: Float, base: Float, single: Bool }
 
     private struct Parameters {
         var image: SIMD2<Int32>, field: SIMD2<Int32>, grid: SIMD2<Int32>
@@ -88,7 +89,7 @@ private struct PhotoEmulsionMetalResources: @unchecked Sendable {
             let width = Int(field.width), height = Int(field.height)
             guard let reflected = device.makeBuffer(length: width * height * 16, options: .storageModePrivate),
                   let encoder = commands.makeComputeCommandEncoder() else { return false }
-            encoder.setComputePipelineState(reflect)
+            encoder.setComputePipelineState(halation.single ? reflectSingle : reflect)
             encoder.setBuffer(captured, offset: 0, index: 0)
             encoder.setBuffer(reflected, offset: 0, index: 1)
             encoder.setBytes(&parameters, length: MemoryLayout<Parameters>.stride, index: 2)
@@ -151,9 +152,25 @@ private struct PhotoEmulsionMetalResources: @unchecked Sendable {
               PhotoEmulsionField.isAvailable, let library = try? device.makeLibrary(source: source, options: nil) else { return nil }
         func state(_ name: String) -> MTLComputePipelineState? { PhotoFilmMetalStage.pipeline(name, library) }
         guard let sample = state("maskSample"), let rows = state("maskRows"), let columns = state("maskColumns"),
-              let coefficients = state("maskCoefficients"), let reflect = state("halationReflect"), let compose = state("emulsionCompose") else { return nil }
-        return .init(device: device, queue: queue, sample: sample, rows: rows, columns: columns, coefficients: coefficients, reflect: reflect, compose: compose)
+              let coefficients = state("maskCoefficients"), let reflect = state("halationReflect"), let reflectSingle = state("halationReflectSingle"), let compose = state("emulsionCompose") else { return nil }
+        return .init(device: device, queue: queue, sample: sample, rows: rows, columns: columns, coefficients: coefficients, reflect: reflect, reflectSingle: reflectSingle, compose: compose)
     }()
+
+    /// 片基返回的光。穿過乳劑的光就是來源減去捕獲量；來源在場的像素中心以雙線性讀取。
+    private static func reflection(_ name: String, _ body: String) -> String {
+        """
+        float4 \(name)Light(float4 source,float4 transmitted,float amount,float threshold,float base) { \(body) }
+        kernel void \(name)(device const float4 *captured [[buffer(0)]], device float4 *output [[buffer(1)]], constant Parameters &k [[buffer(2)]],
+            device const float4 *source [[buffer(3)]], uint2 position [[thread_position_in_grid]]) {
+            int2 at=int2(position); float2 q=float2(float(at.x)+0.5f,float(k.field.y-at.y)-0.5f)/k.fieldScale-0.5f,f=fract(q);
+            int2 a=clamp(int2(floor(q)),int2(0),k.image-1),b=clamp(int2(floor(q))+1,int2(0),k.image-1);
+            device const float4 *low=source+(k.image.y-1-a.y)*k.sourceTexels,*high=source+(k.image.y-1-b.y)*k.sourceTexels;
+            float4 light=mix(mix(low[a.x],low[b.x],f.x),mix(high[a.x],high[b.x],f.x),f.y);
+            int i=at.y*k.field.x+at.x;
+            output[i]=\(name)Light(light,float4(max(light.rgb-captured[i].rgb,float3(0.0f)),light.a),k.halo,k.threshold,k.base);
+        }
+        """
+    }
 
     // 導向濾波的公式、取樣格與視窗同 PhotoFastGuidedFilter.smoothChannels；座標以左下角為原點，點陣第 0 列是頂部。
     private static let source = """
@@ -182,17 +199,8 @@ private struct PhotoEmulsionMetalResources: @unchecked Sendable {
         float3 amounts;
         float4 tones[2], layers;
     };
-    float4 emulsionReturn(float4 source,float4 transmitted,float amount,float threshold,float base) { \(PhotoEmulsionExposureProcessor.returnBody) }
-    // 穿過乳劑的光就是來源減去捕獲量；來源在場的像素中心以雙線性讀取。
-    kernel void halationReflect(device const float4 *captured [[buffer(0)]], device float4 *output [[buffer(1)]], constant Parameters &k [[buffer(2)]],
-        device const float4 *source [[buffer(3)]], uint2 position [[thread_position_in_grid]]) {
-        int2 at=int2(position); float2 q=float2(float(at.x)+0.5f,float(k.field.y-at.y)-0.5f)/k.fieldScale-0.5f,f=fract(q);
-        int2 a=clamp(int2(floor(q)),int2(0),k.image-1),b=clamp(int2(floor(q))+1,int2(0),k.image-1);
-        device const float4 *low=source+(k.image.y-1-a.y)*k.sourceTexels,*high=source+(k.image.y-1-b.y)*k.sourceTexels;
-        float4 light=mix(mix(low[a.x],low[b.x],f.x),mix(high[a.x],high[b.x],f.x),f.y);
-        int i=at.y*k.field.x+at.x;
-        output[i]=emulsionReturn(light,float4(max(light.rgb-captured[i].rgb,float3(0.0f)),light.a),k.halo,k.threshold,k.base);
-    }
+    \(reflection("halationReflect", PhotoEmulsionExposureProcessor.returnBody))
+    \(reflection("halationReflectSingle", PhotoEmulsionExposureProcessor.singleReturnBody))
     // 線性組合的兩個欄位一起平均：先是權重與其平方，之後是斜率與截距。
     struct Pair { float4 a, b; };
     float4 maskAt(device const float4 *source, constant Parameters &k, int2 p) {

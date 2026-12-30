@@ -47,9 +47,9 @@ public struct PhotoFilmGrain {
 
     /// 關閉、黑白或沒有片種時為 nil，沿用原本的程式碼。
     static func active(effects e: PhotoFilmEffects, monochrome: Bool, stock: PhotoFilmStock?) -> PhotoFilmGrain? {
-        let separation = min(1, max(0, (e.filmGrain ?? 0) / 100))
+        let separation = min(1, max(0, (e.filmGrain ?? 0) / 100)) * e.layerIndependence
         guard separation > 0, !monochrome, let ratio = stock.flatMap(layers) else { return nil }
-        return .init(separation: separation, gain: gain(chroma: e.grainChroma / 100, clumping: e.grainClumping / 100, separation: separation, ratio: ratio))
+        return .init(separation: separation, gain: gain(chroma: e.grainChroma / 100, clumping: e.clumping, separation: separation, ratio: ratio))
     }
 
     /// 黑白底片改用銀粒影調分配的份量；彩色底片與沒有片種時為 0。黑白幻燈片的銀集中在暗部，與原本的分配同向，因此也是 0。

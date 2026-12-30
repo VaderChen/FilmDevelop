@@ -90,7 +90,7 @@ Image light_scatter(Image source, const Effects &e, double strength, const Profi
         });
     const double amount = e.get("emulsion_mtf") / 100 * strength;
     if (amount > 0) {
-        double scale = double(std::max(source.width, source.height)) / 3000 * 36 / e.get("film_width_mm", 36, 8, 120);
+        double scale = double(std::max(source.width, source.height)) / 3000 * 36 / visible_width(e);
         // 三個色層的半徑不同，混合只涉及自己的通道，逐通道濾波後即可寫回。
         std::vector<float> scratch;
         for (const auto &[channel, sigma] : {std::pair{&Pixel::r, 1.8 * scale}, std::pair{&Pixel::g, 1.2 * scale}, std::pair{&Pixel::b, .8 * scale}})
@@ -107,14 +107,14 @@ Image light_scatter(Image source, const Effects &e, double strength, const Profi
     }
     const double measured = e.get("film_sharpness") / 100 * strength;
     if (measured > 0 && profile && profile->sharpness)
-        measured_sharpness(source, *profile->sharpness, double(std::max(source.width, source.height)) / e.get("film_width_mm", 36, 8, 120) / 1000, measured);
+        measured_sharpness(source, *profile->sharpness, double(std::max(source.width, source.height)) / visible_width(e) / 1000, measured);
     const double bloom = std::sqrt(e.get("bloom_amount") / 100) * strength;
     if (bloom > 0) {
         const double threshold = light_threshold(e.get("bloom_threshold", 75));
         // 光暈能量只有亮度，由尚未改動的像素即時求得；暫存只需單一通道。
         auto energy = [&](Pixel p) { return float(std::max(dot(max(straight(p), 0), w) - threshold, 0.) * p.a); };
         std::vector<float> scratch;
-        gaussian_channel(scratch, source.width, source.height, std::max(source.width, source.height) * e.get("bloom_radius", .4, .05, 2) / 100,
+        gaussian_channel(scratch, source.width, source.height, std::max(source.width, source.height) * e.get("bloom_radius", .4, .05, 2) / 100 * frame_scale(e),
             [&](std::size_t y, float *out) {
                 const Pixel *row = source.pixels.data() + y * source.width;
                 for (std::size_t x = 0; x < source.width; ++x) out[x] = energy(row[x]);
@@ -135,6 +135,34 @@ static void spread_halation(Image &reflected, const EmulsionSettings &s) {
         return;
     }
     const std::size_t width = reflected.width;
+    // 修訂後的光環可能很寬；半徑超過 48 像素時先減半再模糊，結果的差異遠低於一個色階。
+    const bool wide = s.reduces && halation_components.back().sigma * s.thickness > 48;
+    if (wide) {
+        Image total(width, reflected.height);
+        for (std::size_t k = 0; k <= halation_components.size(); ++k) {
+            const bool core = k == halation_components.size();
+            const double weight = core ? 1 - s.ring : halation_components[k].weight * s.ring;
+            if (weight == 0) continue;
+            double sigma = core ? s.sigma : halation_components[k].sigma * s.thickness;
+            Image part = reflected;
+            for (; sigma > 48 && std::min(part.width, part.height) > 64; sigma /= 2) part = resize_lanczos(part, .5, true);
+            part = gaussian(std::move(part), sigma);
+            const double sx = double(part.width) / double(width), sy = double(part.height) / double(reflected.height);
+            if (core) update_pixels(total, [&](Pixel &p, std::size_t) { p = {std::max(p.r, 0.f), std::max(p.g, 0.f), std::max(p.b, 0.f), 0}; });
+            parallel_rows(total.height, width, [&](std::size_t y) {
+                for (std::size_t x = 0; x < width; ++x) {
+                    Pixel &p = total.pixels[y * width + x];
+                    const V value = bilinear(part, (double(x) + .5) * sx - .5, (double(y) + .5) * sy - .5) * weight;
+                    p.r += float(value.x), p.g += float(value.y), p.b += float(value.z);
+                }
+            });
+        }
+        update_pixels(reflected, [&](Pixel &p, std::size_t i) {
+            const Pixel q = total.pixels[i];
+            p = {std::max(q.r, 0.f), std::max(q.g, 0.f), std::max(q.b, 0.f), p.a};
+        });
+        return;
+    }
     std::vector<float> scratch, plane(reflected.pixels.size()), total(plane.size());
     for (float Pixel::*channel : {&Pixel::r, &Pixel::g, &Pixel::b}) {
         for (std::size_t i = 0; i < plane.size(); ++i) plane[i] = reflected.pixels[i].*channel;
@@ -174,7 +202,7 @@ static Image capture_grain(Image source, const Effects &e, const Json &adjustmen
         }
         transmitted[std::size_t(hits)] = std::exp(-.70 * double(hits));
     }
-    const V reflection = min(V(.65,.16,.035) * exp(V(1,1.8,2.5) * (.5 - s.base)), 1);
+    const V reflection = s.single ? V(std::min(.65 * std::exp(.5 - s.base), 1.)) : min(V(.65,.16,.035) * exp(V(1,1.8,2.5) * (.5 - s.base)), 1);
     const float spread = float(s.spread);
     // 一列網格的顆粒，依格號與格內次序排列。
     auto grain_row = [&](int gy, uint32_t seed, float spacing, int firstCell, int lastCell) {
@@ -288,7 +316,7 @@ static Image capture_grain(Image source, const Effects &e, const Json &adjustmen
         const double grain = amount * .35 / std::max(1., peak);
         double coverage = fraction / absorption;
         // 光環的顆粒對比跟影像相同，平均亮度不變；依據見 PhotoFilmHalation.swift。
-        if (s.ring > 0) coverage += (1 + (coverage - 1) * grain - coverage) * s.ring;
+        if (s.even > 0) coverage += (1 + (coverage - 1) * grain - coverage) * s.even;
         p = pixel((s.separation > 0 ? rgb(p) + (rgb(c) / absorption - rgb(p)) * min(s.gains * grain, 1) : mix(rgb(p), rgb(c) / absorption, grain)) + light * coverage, p.a);
     };
     if (s.scale < 1) {

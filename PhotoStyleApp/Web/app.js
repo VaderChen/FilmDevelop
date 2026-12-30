@@ -523,6 +523,7 @@
       interimageAmount: 0,
       layerCalibration: 0,
       colorRevision: 0,
+      effectsRevision: 0,
       filmSharpness: 0,
       filmGrain: 0,
       pushProcessing: 0,
@@ -1535,16 +1536,18 @@
   }
 
   function renderGlobalAdjustmentCard(adjustment) {
+    var look = state.styles.find(function (style) { return style.id === currentLookID(); });
+    var monochrome = !!(look && look.isMonochrome);
     var controls = [
       renderRange(L.text("曝光"), "exposure", adjustment.exposure == null ? 0 : adjustment.exposure, -100, 100),
-      renderRange(L.text("鮮豔度"), "vibrance", adjustment.vibrance || 0, -100, 100),
-      renderRange(L.text("飽和度"), "saturation", adjustment.saturation || 0, -100, 100),
+      renderRange(L.text("鮮豔度"), "vibrance", adjustment.vibrance || 0, -100, 100, 1, "", null, monochrome),
+      renderRange(L.text("飽和度"), "saturation", adjustment.saturation || 0, -100, 100, 1, "", null, monochrome),
       renderRange(L.text("色溫"), "whiteBalanceWarmth", adjustment.whiteBalanceWarmth == null ? 0 : adjustment.whiteBalanceWarmth, -100, 100),
       renderRange(L.text("色偏"), "whiteBalanceTint", adjustment.whiteBalanceTint == null ? 0 : adjustment.whiteBalanceTint, -100, 100),
       renderRange(L.text("對比"), "contrast", adjustment.contrast == null ? 0 : adjustment.contrast, -100, 100),
       renderRange(L.text("降噪"), "denoise", adjustment.denoise || 0),
       renderRange(L.text("模擬鏡頭模糊"), "backgroundBlur", adjustment.backgroundBlur || 0),
-      renderRange(L.text("膚色冷暖"), "skinWarmth", adjustment.skinWarmth || 0, -100, 100, 1, "", L.text("只調整膚色區域：負值偏冷、正值偏暖，0 為中性。")),
+      renderRange(L.text("膚色冷暖"), "skinWarmth", adjustment.skinWarmth || 0, -100, 100, 1, "", L.text("只調整膚色區域：負值偏冷、正值偏暖，0 為中性。黑白風格不適用。"), monochrome),
       renderRange(L.text("美白"), "skinWhitening", adjustment.skinWhitening || 0),
       renderRange(L.text("磨皮"), "skinSmoothing", adjustment.skinSmoothing || 0)
     ];
@@ -1554,6 +1557,11 @@
     if (adjustment.sourceToneZones) {
       controls.push('<div class="help-label panel-current">' + renderHelp(L.text("LLM 風格參數採分區套用，詳細數值顯示於亮部、中調與暗部的「LLM 區域語意參數」。"), L.text("區域風格參數")) + '</div>');
     }
+    controls.push(
+      renderSelect(L.text("效果計算"), "effectsRevision", String(adjustment.effectsRevision >= 1 ? 1 : 0), [
+        { id: "1", title: L.text("新版") }, { id: "0", title: L.text("舊版") }
+      ], false, L.text("新版讓許多原本看不太出來的調整真正有作用：顯影、藥水、印相反差、銀鹽密度、顆粒聚集、掃描雜散光、白平衡、降噪、暗角與磨皮，而且不再跟著風格強度打折；暗部不再斷層，裁切後顆粒與光暈也依剩下的底片放大。早先儲存的照片停在舊版，外觀不變；切換到新版後可能需要重新微調。"))
+    );
     return renderAdjustmentCard("global", "", controls.join(""));
   }
 
@@ -1591,7 +1599,8 @@
   function renderChemistryAdjustmentCard(adjustment) {
     var selected = state.styles.find(function (style) { return style.id === currentLookID(); });
     var monochrome = !!(selected && selected.isMonochrome);
-    var disabled = !!(selected && selected.filmFamily === "camera");
+    // 舊版計算的藥水只作用在底片與原片；新版對所有風格都有作用。
+    var disabled = !(adjustment.effectsRevision >= 1) && !!(selected && !selected.isOriginal && (!selected.filmFamily || selected.filmFamily === "camera"));
     var value = function (key, fallback) { return adjustment[key] == null ? fallback : adjustment[key]; };
     var tone = [], texture = [], layers = [], process = [];
     tone.push(renderRange(L.text("增感／減感沖洗"), "pushProcessing", value("pushProcessing", 0), -1, 3, 0.5, L.text(" 級"), L.text("以較高（正）或較低（負）的感光度拍攝，再延長或縮短顯影。增感使反差與顆粒增加、暗部細節減少，減感相反；中灰亮度不變。負片依 Kodak Portra 800、Tri-X 400 與 T-MAX 400 的原廠曲線，黑白幻燈片依 Agfa Scala；彩色反轉片沒有公布曲線，為估計值。即影即有、濕版、特藝彩色、加色網屏、反裝底片、藍曬、蛋白相紙與 Agfacolor 不適用。"), !(selected && selected.supportsPushProcessing)));
@@ -1603,14 +1612,16 @@
     layers.push(renderRange(L.text("紅色層反差"), "developerRed", value("developerRed", 0), -20, 20, 0.5, "", L.text("調整此色層在亮部與暗部的反應差異；0 保留原有色彩。"), disabled || monochrome));
     layers.push(renderRange(L.text("綠色層反差"), "developerGreen", value("developerGreen", 0), -20, 20, 0.5, "", L.text("調整此色層在亮部與暗部的反應差異；0 保留原有色彩。"), disabled || monochrome));
     layers.push(renderRange(L.text("藍色層反差"), "developerBlue", value("developerBlue", 0), -20, 20, 0.5, "", L.text("調整此色層在亮部與暗部的反應差異；0 保留原有色彩。"), disabled || monochrome));
-    var developmentHelp = L.text('模擬顯影液消耗與補充，調整局部反差。效果設為 0 時關閉，時間、擴散與攪拌不會生效；提高效果後，時間與擴散影響局部反差，提高攪拌補充會減弱顯影液耗竭效果。');
+    var developmentHelp = L.text('模擬顯影的進行與藥水的消耗。設為 0 時關閉，以下各項都不會生效；提高後，時間越長、溫度越高、藥水越活躍，反差越強。擴散影響明暗交界的範圍，提高攪拌會減弱藥水耗竭造成的局部差異。');
     process.push(renderRange(L.text("顯影效果"), "developmentAmount", value("developmentAmount", 0), 0, 100, 1, "", developmentHelp));
     process.push(renderRange(L.text("顯影時間"), "developmentTime", value("developmentTime", 50)));
     process.push(renderRange(L.text("擴散範圍"), "developmentDiffusion", value("developmentDiffusion", 0.15), 0.02, 1, 0.01, "%"));
     process.push(renderRange(L.text("攪拌補充"), "developmentAgitation", value("developmentAgitation", 50)));
-    process.push(renderRange(L.text("顯影溫度"), "developerTemperature", value("developerTemperature", 20), 10, 40, 1, " °C", L.text("以 20°C 為參考的相對反應速率模型；需啟用顯影效果，不是特定藥水的時間表。Polaroid Spectra 與 669 依原廠 13°C 與 35°C 的曲線直接改變成品：低溫偏暗、高溫偏亮，色調也隨之改變，不需啟用顯影效果。"), false));
-    process.push(renderRange(L.text("顯影劑活性"), "developerActivity", value("developerActivity", 100), 20, 200, 1, "", L.text("顯影劑相對活性；100 為參考，用於反應速率。"), false));
+    process.push(renderRange(L.text("顯影溫度"), "developerTemperature", value("developerTemperature", 20), 10, 40, 1, " °C", L.text("以 20°C 為參考的相對反應速率模型，溫度越高反差越強；需啟用顯影效果，不是特定藥水的時間表。Polaroid Spectra 與 669 依原廠 13°C 與 35°C 的曲線直接改變成品：低溫偏暗、高溫偏亮，色調也隨之改變，不需啟用顯影效果。"), false));
+    process.push(renderRange(L.text("顯影劑活性"), "developerActivity", value("developerActivity", 100), 20, 200, 1, "", L.text("顯影劑的相對活性，100 為參考；越高反差越強。需啟用顯影效果。"), false));
+    var filmOnly = disabled ? '<p class="panel-current">' + escapeHtml(L.text("舊版計算的增減感、顆粒與色層反差只作用在底片與原片。到數位調整的「整體」分頁，把「效果計算」改成新版，這裡就能調整。")) + '</p>' : "";
     return renderAdjustmentCard("chemistry", null, [
+      filmOnly,
       renderFilmSection(L.text("增減感與階調"), tone),
       renderFilmSection(L.text("顆粒與邊緣"), texture),
       renderFilmSection(L.text("色層反差"), layers),
@@ -1626,6 +1637,8 @@
     var printing = [], grain = [], sharpness = [], layers = [], shooting = [], aging = [], glow = [], filter = [], toning = [];
     grain.push(renderRange(L.text("顆粒量"), "grain", value("grain", 0), 0, 100, 1, "", grainHelp));
     var filmStock = !!(selected && selected.filmFamily && selected.filmFamily !== "camera");
+    // 藍曬與蛋白相紙只有一種著色物質，沒有各自獨立的感色層。
+    var singleLayer = filmStock && !selected.supportsFilmGrain;
     var enlarging = filmStock && printsTransparency(adjustment, selected);
     var reversal = filmStock && selected.isReversal && !enlarging;
     var scanning = filmStock && value("scannerProfile", "off") !== "off";
@@ -1634,9 +1647,10 @@
       ? (reversal ? L.text('正片直接觀看，略過印相光源；曝光正值變亮、負值變暗。') : enlarging ? L.text('幻燈片成像、印相與觀看分開計算；曝光正值變亮、負值變暗。') : L.text('負片成像、印相與觀看分開計算；曝光正值變亮、負值變暗。'))
       : L.text('在目前風格上調整印相與觀看光源、曝光及反差；原始參考、0 EV 與反差 50 保留原有外觀。黑白風格維持灰階。');
     if (directFilmScan || reversal) printHelp = L.text("掃描或正片模式在成品上套用印相光源色彩補償；曝光正值變亮、負值變暗。原始參考不改變光源色調。");
+    if (monochrome) printHelp += " " + L.text("黑白相紙不會染上光源的顏色：色溫較低的光反差較柔，較高的光反差較強。");
     printHelp += " " + L.text("高光抑制開啟時，提高 EV 會柔和壓縮高光；降低 EV 依曝光倍率計算。0 EV 保留原有外觀。");
     var lights = state.filmIlluminants;
-    var silverHelp = L.text("底片預設保留片種原有的銀密度；提高數值會額外加入中性銀密度，影響印相及掃描。回到預設只清除額外調整，不會移除底片本身的保留銀。");
+    var silverHelp = L.text("底片預設保留片種原有的銀密度。提高數值讓更多銀留在片上，反差更高、色彩更淡；降低則相反，中灰亮度大致不變。回到預設只清除額外調整，不會移除底片本身的保留銀。");
     printing.push(
       renderSelect(L.text("印相光源"), "printIlluminant", value("printIlluminant", "reference"), lights, false, printHelp),
       renderRange(L.text("銀鹽密度"), "silverRetention", value("silverRetention", 0), -100, 100, 1, "", silverHelp, !filmStock),
@@ -1648,7 +1662,7 @@
     );
     grain.push(renderRange(L.text("顆粒尺寸"), "grainSize", value("grainSize", 1), 0.5, 4, 0.05, " px"));
     grain.push(renderRange(L.text("聚集程度"), "grainClumping", value("grainClumping", 0)));
-    grain.push(renderRange(L.text("彩色比例"), "grainChroma", value("grainChroma", 0), 0, 100, 1, "", null, monochrome));
+    grain.push(renderRange(L.text("彩色比例"), "grainChroma", value("grainChroma", 0), 0, 100, 1, "", L.text("三個感光層各自獨立的顆粒比例；0 為單色顆粒，100 為各層完全獨立，彩色斑點最明顯。需啟用顆粒。"), monochrome || singleLayer));
     grain.push(renderRange(L.text("底片顆粒特性"), "filmGrain", value("filmGrain", 0), 0, 100, 1, "", L.text("彩色底片的三個感光層各有獨立的顆粒，依 Kodak 的分層顆粒曲線，沒有公布資料的片種取相近底片；黑白底片的顆粒隨銀密度增加，亮部比暗部明顯。Autochrome 的彩色斑點來自染色澱粉粒，也由這裡調整，0 為關閉。其他底片 0 為原本的顆粒，需啟用顆粒。黑白幻燈片、藍曬與蛋白相紙不適用。"), !(selected && selected.supportsFilmGrain)));
     grain.push(renderRange(L.text("片幅長邊"), "filmWidthMM", value("filmWidthMM", 36), 8, 120, 1, " mm", L.text("以毫米指定曝光片幅長邊；同樣輸出尺寸下，片幅越大，顆粒及光學散射尺度越小。"), false));
     grain.push(renderRange(L.text("粒徑分布"), "grainDistribution", value("grainDistribution", 0), 0, 100, 1, "", L.text("增加大小晶體的分布寬度，並校正平均覆蓋面積；需啟用顆粒。"), false));
@@ -1660,13 +1674,13 @@
     // 只有修訂過的片種才有新舊之分，其他片種不顯示。
     if (selected && selected.supportsColorRevision) layers.push(renderRange(L.text("色彩修訂"), "colorRevision", value("colorRevision", 0), 0, 100, 1, "", L.text("新選用時採用重新調整過的灰階偏色與掃描彩度：掃描的彩度與同款底片印成相片的結果較一致，中性灰也不再明顯偏黃。0 為修訂前的樣貌，早先儲存的照片維持不變。"), false));
     layers.push(renderRange(L.text("色層抑制"), "couplerAmount", value("couplerAmount", 0), 0, 100, 1, "", L.text("模擬色層間的密度依賴顯影抑制；0 關閉，並非一般彩度。"), !filmStock));
-    layers.push(renderRange(L.text("層間效應"), "interimageAmount", value("interimageAmount", 0), 0, 100, 1, "", L.text("已顯影的色層抑制相鄰色層，提高色彩分離與邊緣反差；均勻灰階維持不變，0 關閉。"), !filmStock || monochrome));
+    layers.push(renderRange(L.text("層間效應"), "interimageAmount", value("interimageAmount", 0), 0, 100, 1, "", L.text("已顯影的色層抑制相鄰色層，提高色彩分離與邊緣反差；均勻灰階維持不變，0 關閉。"), !filmStock || monochrome || singleLayer));
     layers.push(renderRange(L.text("抑制擴散範圍"), "couplerRadius", value("couplerRadius", 0.1), 0, 1, 0.01, "%", L.text("抑制劑影響鄰近區域的範圍，以畫面長邊百分比表示；需啟用色層抑制或層間效應。"), !filmStock));
     shooting.push(renderRange(L.text("拍攝光線"), "takingLight", value("takingLight", 0), -100, 100, 1, "", L.text("底片依日光或鎢絲燈配色；光線不符又沒加濾鏡時會偏色，而且暗部與亮部偏得不一樣。正值偏暖，如日光底片拍鎢絲燈；負值偏藍，如燈光底片拍日光；±100 相當於日光與鎢絲燈互換。依各底片的感光光譜計算，與白平衡不同。黑白與色層特殊的底片不適用。"), !(selected && selected.supportsTakingLight)));
     shooting.push(renderRange(L.text("預先曝光"), "flashExposure", value("flashExposure", 0), 0, 100, 1, "%", L.text("拍攝前後讓整張底片均勻多受一點弱光，電影攝影常用來柔化反差、帶出暗部細節：暗部抬高、反差降低、色彩變淡。數值是補光占中灰曝光的百分比，12 約低三級、25 約低兩級，與業界各自定義的「幾 % flash」不能直接換算。負片會調回中灰亮度，亮部因此略暗；幻燈片與即影即有則整體變亮。"), !filmStock));
     shooting.push(renderRange(L.text("補光色溫"), "flashColor", value("flashColor", 0), -100, 100, 1, "", L.text("補光的顏色，主要留在暗部。正值偏暖，負值偏藍；±100 相當於 Kodak 85B 與 80A 濾鏡。需先提高預先曝光，黑白底片不適用。"), !filmStock || monochrome || value("flashExposure", 0) <= 0));
     shooting.push(renderRange(L.text("互易律失效"), "reciprocityAmount", value("reciprocityAmount", 0), 0, 100, 1, "", L.text("依虛擬曝光時間調整感度與色層響應；0 關閉。"), !filmStock));
-    shooting.push(renderRange(L.text("虛擬曝光秒數"), "exposureSeconds", value("exposureSeconds", 1), 0.0001, 3600, 0.0001, " s", L.text("需先提高互易律失效。曝光越久，底片感度下降越多；採用原廠補償資料時，開始下降的時間依底片而定，多數為 1 秒。不改動原圖 EXIF。"), !filmStock));
+    shooting.push(renderRange(L.text("虛擬曝光秒數"), "exposureSeconds", value("exposureSeconds", 1), 0.0001, 3600, 0.0001, " s", L.text("需先提高互易律失效。曝光越久，底片感度下降越多；採用原廠補償資料時，開始下降的時間依底片而定，多數為 1 秒，Provia 100F、Astia 100F、Velvia 100 與 Acros 100 要到一、兩分鐘，在那之前不會有變化。不改動原圖 EXIF。"), !filmStock));
     shooting.push(renderRange(L.text("原廠補償資料"), "reciprocityData", value("reciprocityData", 0), 0, 100, 1, "", L.text("依各款底片公布的長時間曝光補償表，計算感度下降、偏色與反差。沒有公布的片種取同類底片的平均；特藝彩色、濕版、蛋白相紙、Autochrome 與 Dufaycolor 沿用共用公式。0 為全部使用共用公式；需先提高互易律失效。"), !(selected && selected.supportsReciprocityData)));
     aging.push(renderRange(L.text("底片過期"), "expiredYears", value("expiredYears", 0), 0, 60, 1, L.text(" 年"), L.text("模擬沒拍過的底片放了多年才使用。天然輻射會讓底片在拍照前就先受一點光：暗部變灰、反差與感度下降、暗部顆粒變粗並帶偏色，亮部幾乎不變；感度越高越明顯，冷藏也擋不住。數值依 NASA 兩次太空任務量測十款底片的結果求得，天然背景取每年 0.1 rad；高溫與潮濕造成的變質沒有數據，未計入。掃描來源為「底片」時先扣掉一半灰霧（設計值，模擬沖印店的修正），「相片」則不扣。即影即有、特藝彩色與歷史製程不適用。"), !(selected && selected.supportsExpiry)));
     aging.push(renderRange(L.text("染料褪色"), "dyeFading", value("dyeFading", 0), 0, 40, 1, L.text(" 年"), L.text("模擬彩色照片在暗處存放多年後的褪色。幻燈片依 1964 年 Ektachrome 的實測，青染料最先消失，畫面轉紅；掃描來源選「相片」時依 Kodak Ektacolor 37 相紙的實測，白底也逐漸泛黃；選「底片」時掃描的是負片，依 Vericolor III，變化很小。較新的底片與相紙穩定得多，請視為等效年數。黑白、加色、特藝彩色與即影即有不適用。"), !(selected && selected.supportsDyeFading)));
@@ -1683,7 +1697,7 @@
       renderRange(L.text("亮部門檻"), "halationThreshold", value("halationThreshold", 75))
     ].join('')));
     glow.push(renderRange(L.text("基底抗暈"), "halationBase", value("halationBase", 50), 0, 100, 1, "", L.text("增加吸收並減弱基底返照；50 保留既有返照比例，需啟用紅暈。"), false));
-    glow.push(renderRange(L.text("紅暈光環"), "halationRing", value("halationRing", 0), 0, 100, 1, "", L.text("依片基厚度與全反射計算返照落點，在強光周圍形成光環；0 為一般柔和紅暈，需啟用紅暈。"), false));
+    glow.push(renderRange(L.text("紅暈光環"), "halationRing", value("halationRing", 0), 0, 100, 1, "", L.text("依片基厚度與全反射計算返照落點，在強光周圍形成光環；濕版等玻璃板較厚，光環也大得多。0 為一般柔和紅暈，需啟用紅暈。"), false));
     var filterHelp = L.text('調整原圖各色轉為灰階的明暗關係，選用黑白風格或黑白底片時生效。先選擇濾鏡色彩，再調整濃度；無濾鏡或濃度 0 時不套用。');
     filter.push(renderSelect(L.text("濾鏡色彩"), "monochromeFilter", value("monochromeFilter", "none"), [
       { id: "none", title: L.text("無濾鏡") }, { id: "yellow", title: L.text("黃色 · 柔和對比") },
@@ -1749,7 +1763,7 @@
     }
     printRecipeControls.push(renderRange(L.text("紙基散射"), "paperScatter", value("paperScatter", 0), 0, 100, 1, "", L.text("印相後的紙基散射會保留於相片掃描；直接掃描底片與正片不套用。"), disabled));
     printRecipeControls.push(renderRange(L.text("紙白反射率"), "paperWhite", value("paperWhite", 100), 80, 100, 1, "", L.text("光學印相紙白的相對反射率；100 不額外降低紙白。"), disabled));
-    printRecipeControls.push(renderRange(L.text("紙黑密度偏移"), "paperDensityOffset", value("paperDensityOffset", 0), -1, 1, 0.01, "", L.text("調整相片材料最大密度；正值使紙黑更深，相片掃描也會保留此效果。"), disabled));
+    printRecipeControls.push(renderRange(L.text("紙黑密度偏移"), "paperDensityOffset", value("paperDensityOffset", 0), -1, 1, 0.01, "", L.text("調整相片材料的最大密度；正值使紙黑更深、暗部反差略增，相片掃描也會保留此效果。"), disabled));
     return renderFilmSection(L.text("相片印製"), printRecipeControls, "print-recipe-controls");
   }
 
@@ -1825,10 +1839,10 @@
   }
 
   var adjustmentHelpText = {
-  "intensity": "控制目前風格的套用程度；數值越高效果越強，預設為 50。",
+  "intensity": "控制風格本身的套用程度；數值越高風格越明顯。曝光、白平衡、降噪、暗角與膚色等修正不受影響，會完整作用；「效果計算」選舊版時，修正會依同一比例減弱。",
   "exposure": "調整整體明暗；正值變亮，負值變暗，0 不補償。",
-  "vibrance": "優先調整較淡的色彩，減少已濃郁色彩的變化；0 保留原色。",
-  "saturation": "調整整體色彩濃度；負值降低、正值提高，−100 移除此步驟的色彩。",
+  "vibrance": "優先調整較淡的色彩，減少已濃郁色彩的變化；0 保留原色。黑白風格不適用。",
+  "saturation": "調整整體色彩濃度；負值降低、正值提高，−100 移除此步驟的色彩。黑白風格不適用。",
   "whiteBalanceWarmth": "調整整體色溫；正值偏暖，負值偏冷，0 保留目前白平衡。",
   "whiteBalanceTint": "調整白平衡的綠色與洋紅色偏移，協助修正光源偏色；0 不偏移。",
   "contrast": "調整整體明暗反差；正值加強，負值柔化，0 保留基準。",
@@ -1841,12 +1855,12 @@
   "grainSize": "調整顆粒尺寸，以長邊 3000 像素為基準；數值越高顆粒越大。",
   "grainClumping": "調整顆粒聚集程度；提高數值讓顆粒較集中成團。",
   "grainChroma": "調整顆粒中的彩色成分；0 為中性顆粒，黑白底片停用此項。",
-  "developmentTime": "調整模擬顯影的作用時間，影響局部階調；需先提高顯影效果。",
+  "developmentTime": "調整模擬顯影的時間；越長反差越強，越短越柔和。需先提高顯影效果。",
   "developmentDiffusion": "調整顯影影響的擴散範圍，以原圖長邊百分比表示；需啟用顯影效果。",
-  "developmentAgitation": "提高攪拌補充會減弱顯影液耗竭造成的局部差異；需啟用顯影效果。",
+  "developmentAgitation": "攪拌越勤，顯影越充分，反差越高，顯影液耗竭造成的局部差異也越小；0 接近靜置顯影，反差柔和。需啟用顯影效果。",
   "bloomRadius": "調整柔光擴散範圍，以原圖長邊百分比表示；需先提高柔光強度。",
   "bloomThreshold": "控制哪些亮部產生柔光；降低可涵蓋更多區域，提高則集中於更亮的部分。",
-  "halationRadius": "調整紅暈擴散範圍，以原圖長邊百分比表示；需先提高紅暈強度。",
+  "halationRadius": "調整紅暈擴散範圍，以原圖長邊百分比表示；開啟紅暈光環時，光環的大小也一起改變。需先提高紅暈強度。",
   "halationThreshold": "控制哪些亮部產生紅暈；降低可涵蓋更多亮部，提高則集中於最亮區域。",
   "monochromeFilterStrength": "調整黑白濾鏡對各種原色明暗的影響；0 不套用，需先選擇濾鏡色彩。",
   "frameEnabled": "在輸出照片周圍加入外框；關閉後不加入外框。",
@@ -2858,7 +2872,7 @@
         var defaults = state.adjustmentDefaults || {};
         var key = row.dataset.resetAdjustment;
         // 選用欄位不寫入配方，宿主的預設值因此沒有它們。
-        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, colorRevision: 0, filmSharpness: 0, filmGrain: 0, pushProcessing: 0, reciprocityData: 0, dyeFading: 0, expiredYears: 0, flashExposure: 0, flashColor: 0, takingLight: 0, halationRing: 0, tonerAmount: 100, baseTintAmount: 100 }[key] : defaults[key];
+        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, colorRevision: 0, effectsRevision: 0, filmSharpness: 0, filmGrain: 0, pushProcessing: 0, reciprocityData: 0, dyeFading: 0, expiredYears: 0, flashExposure: 0, flashColor: 0, takingLight: 0, halationRing: 0, tonerAmount: 100, baseTintAmount: 100 }[key] : defaults[key];
         if (key === 'vignetteBalance') value = vignetteBalance(defaults);
         var plan = /^(highlight|midtone|shadow)Plan(.+)$/.exec(key);
         if (plan) {
@@ -2967,7 +2981,9 @@
           return;
         }
         if (key === "cropAspectRatio") beginCropEditing();
-        updateLocalAdjustment(key, select.value);
+        // 選單值是文字，配方欄位是數值。
+        var selectValue = key === "effectsRevision" ? Number(select.value) : select.value;
+        updateLocalAdjustment(key, selectValue);
         if (key === "cropAspectRatio") {
           state.cropEditing = select.value !== "original";
           var cropValues = { cropAspectRatio: select.value, cropScale: 100,
@@ -2977,7 +2993,7 @@
           if (!state.cropEditing) flushCropAdjustment();
           resetPreviewZoom();
         } else {
-          post("updateAdjustment", { style: state.selectedStyle, key: key, value: select.value });
+          post("updateAdjustment", { style: state.selectedStyle, key: key, value: selectValue });
         }
         render();
         if (key === "cropAspectRatio") focusCropEditor();

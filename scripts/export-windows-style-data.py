@@ -34,11 +34,23 @@ var spatial: [[String: Any]] = []
 var splitToneCurve=false
 var toneCurve: [String:Any] = [:]
 var toeCurve: ((CIImage)->CIImage)?
+// 修訂後的風格另存一份，識別碼加上 .revised；反差與色偏的漸入是解析式，拆到查表之前計算，表內只留系統濾鏡。
+var revised=false
+var splitPre=false
+var pre: [Double]=[]
 typealias SharedEffects=PhotoImageEffectsProcessor // 別名避開下方的來源取代
 // 逐通道的趾部反差與色調曲線一樣，拆成獨立的輸出曲線，不烘焙進三維表。
 func recordToe(_ image:CIImage,contrast:Double,brightness:Double,toe:Double)->CIImage {
+ if revised {
+  guard splitPre else {return SharedEffects.toeContrast(image,contrast:contrast,brightness:brightness,toe:toe)}
+  pre += [contrast,0.5*(contrast-1)-brightness,toe];return image
+ }
  toeCurve={SharedEffects.toeContrast($0,contrast:contrast,brightness:brightness,toe:toe)}
  return splitToneCurve ? image:toeCurve!(image)
+}
+func recordToeCast(_ image:CIImage,bias:CIVector,toe:Double)->CIImage {
+ guard splitPre else {return SharedEffects.toeCast(image,bias:bias,toe:toe)}
+ pre += [bias.x,bias.y,bias.z,toe];return image
 }
 func recordSharpen(_ image:CIImage,sharpness:Double)->CIImage {
  image.recordSpatial("CISharpenLuminance",parameters:[kCIInputSharpnessKey:sharpness])
@@ -56,16 +68,25 @@ enum Reference {
  enum ToneRegion {case shadows,midtones,highlights}
  static let renderContext=CIContext(options:[.workingColorSpace:CGColorSpace(name:CGColorSpace.extendedLinearSRGB)!,.workingFormat:CIFormat.RGBAf])
  static func applyColorControls(to image:CIImage,saturation:Double,brightness:Double,contrast:Double)->CIImage {
-  image.applyingFilter("CIColorControls",parameters:[kCIInputSaturationKey:saturation,kCIInputBrightnessKey:brightness,kCIInputContrastKey:contrast])
+  if splitPre {precondition(pre.isEmpty && brightness==0 && contrast==1);pre=[saturation];return image}
+  return image.applyingFilter("CIColorControls",parameters:[kCIInputSaturationKey:saturation,kCIInputBrightnessKey:brightness,kCIInputContrastKey:contrast])
  }
- static func applyToneRegionColorCast(to image:CIImage,masks:PhotoToneMasks,region:ToneRegion,redBias:Double,greenBias:Double,blueBias:Double,opacity:Double)->CIImage {
-  casts.append(["region":region == .shadows ? 0 : (region == .midtones ? 1 : 2),"bias":[redBias*opacity,greenBias*opacity,blueBias*opacity]]);return image
+ static func applyToneRegionColorCast(to image:CIImage,masks:PhotoToneMasks,region:ToneRegion,redBias:Double,greenBias:Double,blueBias:Double,opacity:Double,toe:Double=0)->CIImage {
+  var cast:[String:Any]=["region":region == .shadows ? 0 : (region == .midtones ? 1 : 2),"bias":[redBias*opacity,greenBias*opacity,blueBias*opacity]]
+  if toe>0 {cast["toe"]=toe}
+  casts.append(cast);return image
+ }
+ // 黑白濾鏡的濃度由呼叫端在兩份完成的影調之間混合，這裡一律沒有濾鏡。
+ struct Adjustment {let filmEffects=PhotoFilmEffects.neutral}
+ static let adjustment=Adjustment(),strength=1.0
+ static func applyMonochrome(to image:CIImage,style:String)->CIImage {
+  style == "japaneseBWStrong" ? image.applyingFilter("CIPhotoEffectNoir") : image.applyingFilter("CIColorControls",parameters:[kCIInputSaturationKey:0])
  }
  static func look(_ style:String,_ correctedBaseImage:CIImage) throws ->CIImage {
- let styleBaseImage = style == "japaneseBWStrong" ? correctedBaseImage.applyingFilter("CIPhotoEffectNoir") : correctedBaseImage.applyingFilter("CIColorControls",parameters:[kCIInputSaturationKey:0])
+ let styleBaseImage = applyMonochrome(to:correctedBaseImage,style:style)
  let filtered:CIImage
 '''+look+'\n}\n'+functions+'\n}\n'
-code=code.replace('PhotoImageEffectsProcessor.toeContrast(','recordToe(').replace('.applyingFilter("CIToneCurve"','.recordCurve("CIToneCurve"').replace('.applyingFilter("CIBloom"','.recordSpatial("CIBloom"').replace('PhotoImageEffectsProcessor.sharpenLuminance(','recordSharpen(')
+code=code.replace('PhotoImageEffectsProcessor.toeContrast(','recordToe(').replace('PhotoImageEffectsProcessor.toeCast(','recordToeCast(').replace('.applyingFilter("CIToneCurve"','.recordCurve("CIToneCurve"').replace('.applyingFilter("CIBloom"','.recordSpatial("CIBloom"').replace('PhotoImageEffectsProcessor.sharpenLuminance(','recordSharpen(')
 code+='''
 @main enum Export {
  static func main() throws {
@@ -81,16 +102,19 @@ code+='''
   let data=pixels.withUnsafeBytes{Data($0)}
   let input=CIImage(bitmapData:data,bytesPerRow:width*16,size:CGSize(width:width,height:height),format:.RGBAf,colorSpace:space)
   let ids=["autoDetection","japaneseColor1","japaneseColor2","japaneseBWStrong","japaneseBWStandard","japaneseBWSoft","fujiProvia","fujiClassicChrome","fujiClassicNeg"]+PhotoCameraProfile.all.map(\\.id)
+   + ["japaneseBWStrong","japaneseBWStandard","fujiClassicChrome","fujiClassicNeg"].map{$0+".revised"}
   let folder=URL(fileURLWithPath:CommandLine.arguments[1]);var styles:[[String:Any]]=[]
   for id in ids {
-   casts=[];spatial=[];splitToneCurve=false;toneCurve=[:];toeCurve=nil
+   casts=[];spatial=[];splitToneCurve=false;toneCurve=[:];toeCurve=nil;splitPre=false;pre=[]
+   revised=id.hasSuffix(".revised")
+   let look=revised ? String(id.dropLast(8)):id
    var result:CIImage
    if let camera=PhotoCameraProfile.profile(id:id) {result=PhotoCameraProcessor.apply(to:input,profile:camera)}
-   else {result=try Reference.look(id,input)}
+   else {result=try Reference.look(look,input)}
    // 色調曲線在色彩混合之後執行；不可把夾限邊界一起烘焙進低解析三維表。
    if !casts.isEmpty || toeCurve != nil {
-    casts=[];spatial=[];splitToneCurve=true
-    result=try Reference.look(id,input)
+    casts=[];spatial=[];splitToneCurve=true;splitPre=revised;pre=[]
+    result=try Reference.look(look,input)
    }
    var values=[Float](repeating:0,count:pixels.count)
    context.render(result,toBitmap:&values,rowBytes:width*16,bounds:input.extent,format:.RGBAf,colorSpace:space)
@@ -113,13 +137,18 @@ code+='''
     spatial[i]["kernel"]=kernel
    }
    var metadata:[String:Any] = ["id":id,"file":name,"dimension":n,"casts":casts,"spatial":spatial]
+   if splitPre {
+    if pre.count==4 {pre += [0,0,0,1]}
+    precondition(pre.count==8);metadata["pre"]=pre
+   }
    func sample(_ pixels:[Float],_ width:Int,_ height:Int) throws -> [Float] {
     let savedCasts=casts,savedSpatial=spatial
+    pre=[]
     defer {casts=savedCasts;spatial=savedSpatial}
     let image=CIImage(bitmapData:pixels.withUnsafeBytes{Data($0)},bytesPerRow:width*16,size:CGSize(width:width,height:height),format:.RGBAf,colorSpace:space)
     let result:CIImage
     if let camera=PhotoCameraProfile.profile(id:id) {result=PhotoCameraProcessor.apply(to:image,profile:camera)}
-    else {result=try Reference.look(id,image)}
+    else {result=try Reference.look(look,image)}
     var sampled=[Float](repeating:0,count:pixels.count)
     context.render(result,toBitmap:&sampled,rowBytes:width*16,bounds:image.extent,format:.RGBAf,colorSpace:space)
     return sampled
@@ -138,7 +167,7 @@ code+='''
      let image=CIImage(bitmapData:pixels.withUnsafeBytes{Data($0)},bytesPerRow:width*16,size:CGSize(width:width,height:height),format:.RGBAf,colorSpace:space)
      let result:CIImage
      if let camera=PhotoCameraProfile.profile(id:id) {result=PhotoCameraProcessor.apply(to:image,profile:camera)}
-     else {result=try Reference.look(id,image)}
+     else {result=try Reference.look(look,image)}
      var sampled=[Float](repeating:0,count:pixels.count)
      context.render(result,toBitmap:&sampled,rowBytes:width*16,bounds:image.extent,format:.RGBAf,colorSpace:space)
      return sampled
@@ -178,9 +207,11 @@ code+='''
      let bounded=try sample(clamped,probe.count/4,1)
      if zip(measured,bounded).contains(where:{abs($0-$1)>0.00001}) {
       // 中央保留 65 個 sRGB 節點；外側延伸至線性 -1...25，避免曝光／白平衡截斷。
-      var encoded=(0..<16).map{-pow(Double(16-$0)/16,2)}
-      encoded += (0...64).map{Double($0)/64}
-      encoded += (1...48).map{1+3*pow(Double($0)/48,2)}
+      // 漸入已拆出時，表內只剩平緩的系統濾鏡，節點可以減半。
+      let below=splitPre ? 8:16,core=splitPre ? 40:64,above=splitPre ? 16:48
+      var encoded=(0..<below).map{-pow(Double(below-$0)/Double(below),2)}
+      encoded += (0...core).map{Double($0)/Double(core)}
+      encoded += (1...above).map{1+3*pow(Double($0)/Double(above),2)}
       let axis=encoded.map{v in v<0 ? -linear(-v):linear(v)},n=axis.count
       let width=n*8,count=n*n*n,height=(count+width-1)/width
       var extended=[Float](repeating:1,count:width*height*4)

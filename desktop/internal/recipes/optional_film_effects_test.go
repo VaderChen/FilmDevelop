@@ -97,7 +97,7 @@ func TestBaseTint(t *testing.T) {
 	}
 }
 
-// 新版底片預設含有感光層校正、原廠清晰度、底片顆粒特性、色彩修訂與原廠的長時間曝光資料；既有配方沒有這些欄位，必須照常開啟且維持未使用。
+// 新版底片預設含有感光層校正、原廠清晰度、底片顆粒特性、色彩修訂、新版效果計算與原廠的長時間曝光資料；既有配方沒有這些欄位，必須照常開啟且維持未使用。
 func TestLayerCalibrationKeepsSavedRecipes(t *testing.T) {
 	library, err := New()
 	if err != nil {
@@ -107,14 +107,14 @@ func TestLayerCalibrationKeepsSavedRecipes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fields, err := library.Project(recipe); err != nil || fields["layerCalibration"] != float64(100) || fields["filmSharpness"] != float64(100) || fields["filmGrain"] != float64(100) || fields["colorRevision"] != float64(100) {
-		t.Fatal("新選用的底片應採用感光層校正、原廠清晰度、底片顆粒特性與色彩修訂", err)
+	if fields, err := library.Project(recipe); err != nil || fields["layerCalibration"] != float64(100) || fields["filmSharpness"] != float64(100) || fields["filmGrain"] != float64(100) || fields["colorRevision"] != float64(100) || fields["effectsRevision"] != float64(1) {
+		t.Fatal("新選用的底片應採用感光層校正、原廠清晰度、底片顆粒特性、色彩修訂與新版效果計算", err)
 	}
 	var document map[string]any
 	if err := json.Unmarshal(recipe.Adjustment, &document); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"layer_calibration", "film_sharpness", "film_grain", "reciprocity_data", "color_revision"} {
+	for _, key := range []string{"layer_calibration", "film_sharpness", "film_grain", "reciprocity_data", "color_revision", "effects_revision"} {
 		delete(document["filmEffects"].(map[string]any), key)
 	}
 	recipe.Adjustment, _ = json.Marshal(document)
@@ -128,7 +128,7 @@ func TestLayerCalibrationKeepsSavedRecipes(t *testing.T) {
 		if err != nil {
 			t.Fatal(name, "既有配方失敗：", err)
 		}
-		for _, key := range []string{"layer_calibration", "film_sharpness", "film_grain", "reciprocity_data", "color_revision"} {
+		for _, key := range []string{"layer_calibration", "film_sharpness", "film_grain", "reciprocity_data", "color_revision", "effects_revision"} {
 			if strings.Contains(string(opened.Adjustment), key) {
 				t.Fatal(name, "既有配方不應自動加上 ", key)
 			}

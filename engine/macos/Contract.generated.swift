@@ -86,6 +86,7 @@ struct WhiteBalanceRequest: Codable {
  var warmth: Double
  var tint: Double
  var strength: Double
+ var effectsRevision: Double?
 }
 struct FileRequest: Codable {
  var path: String

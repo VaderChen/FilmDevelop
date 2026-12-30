@@ -41,7 +41,8 @@ Image FilmProcessor::process(Image source, const std::string &path,
         throw std::invalid_argument("effects 必須為物件");
     for (const auto &item : recipe.at("effects").items()) {
         if (!e.json.contains(item.key()) && item.key() != "print_exposure_highlights" &&
-            item.key() != "print_exposure_midtones" && item.key() != "print_exposure_shadows")
+            item.key() != "print_exposure_midtones" && item.key() != "print_exposure_shadows" &&
+            item.key() != "effects_revision" && item.key() != "frame_fraction")
             throw std::invalid_argument("未知底片參數：" + item.key());
         const auto &value = item.value();
         if (e.json.contains(item.key()) && !value.is_null()) {
@@ -77,7 +78,7 @@ Image FilmProcessor::process(Image source, const std::string &path,
     auto image = develop(std::move(source), e, strength, stage);
     if (stage)
         stage("development", image);
-    image = chemistry(std::move(image), e, strength, p.mono);
+    image = chemistry(std::move(image), e, strength, p.mono, &p);
     if (stage)
         stage("chemistry", image);
     image = spectral(std::move(image), e, strength, p, db);

@@ -99,7 +99,7 @@ bool optics(uint i,uint x,uint y) {
     if(work.op==31) {
         vec4 source=canonicalSource(coord,p[0]);
         float luma=dot(max(straight(source),vec3(0)),W),gate=smoothGate(p[2],p[2]+.25,luma);
-        vec3 reflectance=min(vec3(1),vec3(.65,.16,.035)*exp(-vec3(1,1.8,2.5)*(p[3]-.5)));
+        vec3 reflectance=p[4]>0?vec3(min(1,.65*exp(.5-p[3]))):min(vec3(1),vec3(.65,.16,.035)*exp(-vec3(1,1.8,2.5)*(p[3]-.5)));
         dst[i]=vec4(max(source.rgb-b[i].rgb,vec3(0))*reflectance*(p[1]*gate),source.a);return true;
     }
     if(work.op==35) { dst[i]=sampleA(ivec2(x,y+work.ah-work.height));return true; }

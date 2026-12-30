@@ -1,5 +1,6 @@
 #include "digital_math.hpp"
 #include "camera_math.hpp"
+#include "film_revision.hpp"
 #include "plan_fade.hpp"
 #include "tone_field.hpp"
 #include <optional>
@@ -9,7 +10,15 @@ V table_pixel(const DigitalLook &look, int x, int y, int z) {
     auto i=std::size_t((z*look.dimension+y)*look.dimension+x)*4;
     return {look.table[i],look.table[i+1],look.table[i+2]};
 }
+// 色偏由零漸入：黑維持黑。
+V toe_cast(V color, const V &bias, double toe) { return color + bias * (V(1) - exp(max(color, 0) * (-1 / toe))); }
 V lookup(const DigitalLook &look, V color) {
+    if(!look.pre.empty()) {
+        const auto &k=look.pre;
+        color=mix(V(dot(color,{.2125,.7154,.0721})),color,k[0]);
+        for(int c=0;c<3;++c)color[c]=color[c]>=0?k[1]*color[c]-k[2]*(1-std::exp(-color[c]/k[3])):color[c]*(k[1]-k[2]/k[3]);
+        color=toe_cast(color,{k[4],k[5],k[6]},k[7]);
+    }
     auto finish=[&](V result){
     if(!look.output_curve.empty())for(int c=0;c<3;++c) {
         double v=std::abs(result[c]);v=(v<=.0031308?12.92*v:1.055*std::pow(v,1/2.4)-.055)*(result[c]<0?-1:1);
@@ -77,12 +86,14 @@ Pixel restore(Pixel source,Pixel adjusted) {
     return pixel(result*source.a,source.a);
 }
 }
-RowStage print_stage(const Effects &e,const Database &data) {
-    if(e.get("print_contrast",50)==50 && e.text("print_illuminant","reference")=="reference" && e.text("view_illuminant","reference")=="reference")return [](Pixel *,size_t){};
-    auto print=data.light_matrices.at(e.text("print_illuminant","reference")).second,view=data.light_matrices.at(e.text("view_illuminant","reference")).first;
-    double contrast=std::exp2((e.get("print_contrast",50)-50)/50);
+RowStage print_stage(const Effects &e,const Database &data,bool monochrome) {
+    const bool current=revised(e);const auto light=print_light(e,monochrome);
+    const double contrast=current?print_grade(e,monochrome):std::exp2((e.get("print_contrast",50)-50)/50);
+    if(contrast==1 && light=="reference" && e.text("view_illuminant","reference")=="reference")return [](Pixel *,size_t){};
+    auto print=data.light_matrices.at(light).second,view=data.light_matrices.at(e.text("view_illuminant","reference")).first;
     return each_pixel([=](Pixel p) {
         V v=multiply(print,straight(p));for(int c=0;c<3;++c)v[c]=std::copysign(.18*std::pow(std::abs(v[c])/.18,contrast),v[c]);
+        if(current && contrast!=1)v=contrast_shoulder(v,contrast);
         return pixel(multiply(view,v)*p.a,p.a);
     });
 }
@@ -94,9 +105,9 @@ Image monochrome_filter(Image source,const Effects &e,double strength) {
 }
 Image digital_look(Image source,const DigitalLook &look,const RowBlend &blend) {
     auto develop=[&](Pixel p){return pixel(lookup(look,straight(p))*p.a,p.a);};
-    struct Cast {int region;V bias;};
+    struct Cast {int region;V bias;double toe;};
     std::vector<Cast> casts;
-    for(const auto &cast:look.casts)casts.push_back({cast.at("region").get<int>(),vec(cast.at("bias"))});
+    for(const auto &cast:look.casts)casts.push_back({cast.at("region").get<int>(),vec(cast.at("bias")),number(cast,"toe",0,0,1)});
     std::optional<ToneMasks> masks;
     if(!casts.empty())masks.emplace(source);
     // result 為該列的風格結果；加上色偏並混合後寫回原位置。
@@ -104,7 +115,10 @@ Image digital_look(Image source,const DigitalLook &look,const RowBlend &blend) {
         Pixel *row=source.pixels.data()+y*source.width;
         if(reader) {
             const auto *mask=reader->read(y,row,source.width);
-            for(size_t x=0;x<source.width;++x)for(const auto &cast:casts)result[x]=pixel(rgb(result[x])+cast.bias*double(mask[x][size_t(cast.region)])*result[x].a,result[x].a);
+            for(size_t x=0;x<source.width;++x)for(const auto &cast:casts) {
+                const V bias=cast.bias*double(mask[x][size_t(cast.region)]);
+                result[x]=pixel(cast.toe>0?toe_cast(straight(result[x]),bias,cast.toe)*result[x].a:rgb(result[x])+bias*result[x].a,result[x].a);
+            }
         }
         if(blend)blend(row,result.data(),result.size());
         std::copy(result.begin(),result.end(),row);
@@ -138,24 +152,25 @@ Image digital_look(Image source,const DigitalLook &look,const RowBlend &blend) {
     }
     return finish([&](size_t y,std::vector<Pixel> &result){std::copy_n(output.pixels.data()+y*output.width,output.width,result.data());});
 }
-Image white_balance(Image source,const Json &adjustment,double strength,const Database &data) {
+Image white_balance(Image source,const Json &adjustment,double strength,const Database &data,bool revised) {
     double warmth=number(adjustment,"whiteBalanceWarmth",0,-100,100)*strength,tint=number(adjustment,"whiteBalanceTint",0,-100,100)*strength;
     if(std::abs(warmth)<=.001 && std::abs(tint)<=.001)return source;
-    auto matrix=data.white_balance_matrix(warmth,tint);
+    auto matrix=revised?WhiteBalance::matrix(data,warmth,tint):data.white_balance_matrix(warmth,tint);
     update_pixels(source,[&](Pixel &p,size_t){p=pixel(multiply(matrix,rgb(p)),p.a);});
     return source;
 }
-std::pair<double,double> neutral_balance(V sample,double warmth,double tint,double strength,const Database &data) {
+NeutralBalance neutral_balance(V sample,double warmth,double tint,double strength,const Database &data,bool revised) {
     if(!std::isfinite(strength) || strength<=0 || strength>1 || !std::isfinite(warmth) || !std::isfinite(tint))throw std::invalid_argument("白平衡取樣參數不符");
     for(int c=0;c<3;++c) {
         if(!std::isfinite(sample[c]) || sample[c]<=.02 || sample[c]>=.99)throw std::invalid_argument("白平衡樣本太暗或過曝");
         sample[c]=sample[c]<=.04045?sample[c]/12.92:std::pow((sample[c]+.055)/1.055,2.4);
     }
-    auto m=data.white_balance_matrix(warmth*strength,tint*strength);
+    auto balance=[&](double w,double t){return revised?WhiteBalance::matrix(data,w*strength,t*strength):data.white_balance_matrix(w*strength,t*strength);};
+    auto m=balance(warmth,tint);
     double determinant=dot(m[0],cross(m[1],m[2]));
     auto c0=cross(m[1],m[2])/determinant,c1=cross(m[2],m[0])/determinant,c2=cross(m[0],m[1])/determinant;
     V base=c0*sample.x+c1*sample.y+c2*sample.z;
-    auto loss=[&](double w,double t){auto v=multiply(data.white_balance_matrix(w*strength,t*strength),base);double r=std::log(std::max(v.x,1e-8)/std::max(v.y,1e-8)),b=std::log(std::max(v.z,1e-8)/std::max(v.y,1e-8));return r*r+b*b;};
+    auto loss=[&](double w,double t){auto v=multiply(balance(w,t),base);double r=std::log(std::max(v.x,1e-8)/std::max(v.y,1e-8)),b=std::log(std::max(v.z,1e-8)/std::max(v.y,1e-8));return r*r+b*b;};
     double w=warmth,t=tint,best=loss(w,t);
     for(double step:{40.,10.,2.5,.5,.1})for(int i=0;i<5;++i) {
         double nextW=w,nextT=t;
@@ -166,17 +181,18 @@ std::pair<double,double> neutral_balance(V sample,double warmth,double tint,doub
         if(nextW==w && nextT==t)break;
         w=nextW;t=nextT;
     }
-    return {w,t};
+    // 通道比仍差 4% 以上代表調整已到上限，由介面提示。
+    return {w,t,best<.04*.04};
 }
 Image tone_zones(Image source,const Json &adjustment,double strength,bool monochrome,const std::string &style,const Database &data) {
     const char *intensities[]={"shadowIntensity","midtoneIntensity","highlightIntensity"};
     const char *warmths[]={"shadowWarmth","midtoneWarmth","highlightWarmth"};
     struct Zone {int region;Matrix balance;const ToneMapping *mapping;double amount;};
-    std::vector<Zone> zones;
+    std::vector<Zone> zones;const bool current=revised(adjustment);
     for(int region=0;region<3;++region) {
-        double intensity=number(adjustment,intensities[region],0,0,100)*strength,warmth=monochrome?0:number(adjustment,warmths[region],0,-100,100)*strength;
+        double intensity=number(adjustment,intensities[region],0,0,100)*strength,warmth=monochrome?0:number(adjustment,warmths[region],0,-100,100)*(current?1:strength);
         if(intensity<=.001 && std::abs(warmth)<=.001)continue;
-        zones.push_back({region,data.white_balance_matrix(warmth,0),&data.tone_mappings.at(style)[region],intensity/100});
+        zones.push_back({region,current?WhiteBalance::matrix(data,warmth,0):data.white_balance_matrix(warmth,0),&data.tone_mappings.at(style)[region],intensity/100});
     }
     if(zones.empty())return source;
     const ToneMasks masks(source);
@@ -214,8 +230,19 @@ Image lab_adjustment(Image source,const Json &adjustment) {
     update_pixels(source,[&](Pixel &p,size_t){p=p.a>0?pixel(lab_color(straight(p),vibrance,saturation)*p.a,p.a):Pixel{0,0,0,0};});
     return source;
 }
-Image lens_shading(Image source,const Json &adjustment,double strength,const Database &data) {
+Image lens_shading(Image source,const Json &adjustment,double strength,const Database &data,bool revised) {
     double amount=number(adjustment,"devignette",0,0,100)/100*strength,vignette=number(adjustment,"vignette",0,0,100)/100*strength;
+    if(revised) {
+        // 以到角落的距離計算：任何長寬比的角落都一樣暗，且不會歸零；見 PhotoVignetteProcessor.swift。
+        if(vignette<=.005)return source;
+        const double scale=2/std::hypot(double(source.width),double(source.height));
+        parallel_rows(source.height,source.width,[&](size_t y) {for(size_t x=0;x<source.width;++x) {
+            auto &p=source.pixels[y*source.width+x];
+            const double t=std::min(1.,std::hypot(x+.5-source.width*.5,y+.5-source.height*.5)*scale);
+            p=pixel(rgb(p)*std::pow(std::cos(1.2*t),1.8*vignette),p.a);
+        }});
+        return source;
+    }
     if(amount<=.005 && vignette<=.005)return source;
     if(vignette>.005 && data.vignette.empty())throw std::runtime_error("缺少暗角曲線");
     double r0=std::min(source.width,source.height)*.32,r1=std::max(source.width,source.height)*.78;

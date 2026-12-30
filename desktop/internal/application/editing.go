@@ -116,16 +116,25 @@ func (a *App) sampleWhiteBalance(message object) error {
 		}
 	}
 	strength, _ := ui["intensity"].(float64)
+	// 新版計算的白平衡不隨風格強度打折。
+	effectsRevision, _ := ui["effectsRevision"].(float64)
+	if effectsRevision >= 1 {
+		strength = 100
+	}
 	if strength <= 0 {
 		return errors.New("請先提高風格強度，再取樣白平衡。")
 	}
 	warmth, _ := ui["whiteBalanceWarmth"].(float64)
 	tint, _ := ui["whiteBalanceTint"].(float64)
-	data, err := a.services.Native(a.ctx, "whiteBalance", contract.WhiteBalanceRequest{Red: rgb[0], Green: rgb[1], Blue: rgb[2], Warmth: warmth, Tint: tint, Strength: strength / 100}, nil)
+	// 引擎須以照片目前採用的計算版本求解，套用後才會剛好是中性灰。
+	data, err := a.services.Native(a.ctx, "whiteBalance", contract.WhiteBalanceRequest{Red: rgb[0], Green: rgb[1], Blue: rgb[2], Warmth: warmth, Tint: tint, Strength: strength / 100, EffectsRevision: &effectsRevision}, nil)
 	if err != nil {
 		return err
 	}
-	var result struct{ Warmth, Tint float64 }
+	var result struct {
+		Warmth, Tint float64
+		Reached      *bool
+	}
 	if err = json.Unmarshal(data, &result); err != nil {
 		return err
 	}
@@ -142,6 +151,9 @@ func (a *App) sampleWhiteBalance(message object) error {
 		return err
 	}
 	a.preview()
+	if result.Reached != nil && !*result.Reached {
+		a.toast(errors.New("此處偏色較重，色溫與色偏已調到上限，仍無法完全變成中性灰。"))
+	}
 	return nil
 }
 func (a *App) colorCalibration(clear bool) error {

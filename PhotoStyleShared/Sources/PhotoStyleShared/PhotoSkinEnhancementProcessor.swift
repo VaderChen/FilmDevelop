@@ -12,7 +12,8 @@ public enum PhotoSkinEnhancementProcessor {
         whitening: Double,
         smoothing: Double,
         profile: PhotoSkinEnhancementProfile,
-        warmth: Double = 0
+        warmth: Double = 0,
+        revised: Bool = false
     ) -> CIImage {
         let whitening = clamped(whitening)
         let smoothing = clamped(smoothing)
@@ -21,8 +22,9 @@ public enum PhotoSkinEnhancementProcessor {
 
         var output = image
         if smoothing > 0.005 {
-            let radius = (0.9 + smoothing * 5.4) * radiusScale(for: image.extent, profile: profile)
-            output = PhotoSkinRetouchProcessor.smooth(output, mask: skinMask, radius: max(1, radius), amount: smoothing)
+            // 修訂後的視窗約為原本的三倍：膚質的明暗起伏大於毛孔，原本的範圍太小而幾乎沒有作用。
+            let radius = (revised ? 0.9 + smoothing * 17 : 0.9 + smoothing * 5.4) * radiusScale(for: image.extent, profile: profile)
+            output = PhotoSkinRetouchProcessor.smooth(output, mask: skinMask, radius: max(1, radius), amount: smoothing, revised: revised)
         }
 
         if whitening > 0.005 {

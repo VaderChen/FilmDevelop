@@ -8,19 +8,26 @@ public enum PhotoTemperatureProfile: Sendable {
 public enum PhotoToneProcessor {
     /// Fit the existing temperature/tint controls to a display-referred neutral sample.
     public static func neutralBalance(sRGB: [Double], warmth: Double, tint: Double,
-                                      strength: Double) -> (warmth: Double, tint: Double)? {
+                                      strength: Double, revised: Bool = false) -> (warmth: Double, tint: Double, reached: Bool)? {
         guard sRGB.count == 3, sRGB.allSatisfy({ $0.isFinite && $0 > 0.02 && $0 < 0.99 }),
               strength > 0, strength <= 1 else { return nil }
         let space = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
         let context = CIContext(options: [.workingColorSpace: space, .outputColorSpace: space])
         let sample = CIImage(color: CIColor(red: sRGB[0], green: sRGB[1], blue: sRGB[2]))
             .cropped(to: CGRect(x: 0, y: 0, width: 1, height: 1))
-        let base = sample.applyingFilter("CITemperatureAndTint", parameters: [
-            "inputNeutral": CIVector(x: 6500 - warmth * strength * 18, y: -tint * strength * 0.6),
-            "inputTargetNeutral": CIVector(x: 6500, y: 0)
-        ])
+        // 先還原目前的設定。修訂後色溫的反向轉換就是負值；色調由系統濾鏡對調中性點。
+        let base = revised
+            ? PhotoWhiteBalance.apply(to: sample, warmth: -warmth * strength, tint: 0).applyingFilter("CITemperatureAndTint", parameters: [
+                "inputNeutral": CIVector(x: 6500, y: -PhotoWhiteBalance.tint(tint * strength) * 0.6),
+                "inputTargetNeutral": CIVector(x: 6500, y: 0)
+            ])
+            : sample.applyingFilter("CITemperatureAndTint", parameters: [
+                "inputNeutral": CIVector(x: 6500 - warmth * strength * 18, y: -tint * strength * 0.6),
+                "inputTargetNeutral": CIVector(x: 6500, y: 0)
+            ])
         func loss(_ w: Double, _ t: Double) -> Double {
-            let image = applyTemperatureAndTint(to: base, warmth: w * strength, tint: t * strength, profile: .app)
+            let image = revised ? PhotoWhiteBalance.apply(to: base, warmth: w * strength, tint: t * strength)
+                : applyTemperatureAndTint(to: base, warmth: w * strength, tint: t * strength, profile: .app)
             var pixel = [Float](repeating: 0, count: 4)
             context.render(image, toBitmap: &pixel, rowBytes: 16, bounds: sample.extent, format: .RGBAf, colorSpace: space)
             let r = log(max(1e-8, Double(pixel[0])) / max(1e-8, Double(pixel[1])))
@@ -40,7 +47,8 @@ public enum PhotoToneProcessor {
                 w = nextW; t = nextT
             }
         }
-        return (w, t)
+        // 通道比仍差 4% 以上代表調整已到上限，由介面提示。
+        return (w, t, best < 0.04 * 0.04)
     }
 
     public static func applyExposure(to image: CIImage, ev: Double, renderContext: CIContext? = nil) -> CIImage {

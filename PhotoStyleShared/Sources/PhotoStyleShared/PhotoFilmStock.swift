@@ -61,6 +61,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     var isPrintedNegative: Bool { self == .filmAgfacolor }
     /// 黑白負片接觸印在自製相紙上；顏色來自色料本身，三層沒有感色的分別。
     var isContactPrint: Bool { self == .filmCyanotype || self == .filmAlbumen }
+    /// 拍在玻璃板上的製程；蛋白相紙由濕版底版接觸印製。
+    var isGlassPlate: Bool { self == .filmCollodion || self == .filmAlbumen || self == .filmAutochrome }
     /// 成品就是拍攝的那張底片，沒有印片或掃描可以重新平衡中灰。SX-70 沿用負片的算圖方式，但實際上是直接觀看的相片。
     var isViewedDirectly: Bool { self == .filmPolaroidSX70 || (isReversal && !isPrintedNegative && !isContactPrint) }
     /// 能放進放大機的彩色幻燈片。即影即有、藍曬與蛋白相紙本身就是相片；黑白幻燈片沒有對應的彩色相紙。
@@ -164,6 +166,11 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
             effects.printToner = .sepia; effects.tonerAmount = 35
         default: break
         }
+        if isGlassPlate {
+            // 紅暈預設關閉；開啟時依玻璃板的厚度形成光環。Autochrome 裝片時背後墊黑卡紙，保留抗暈。
+            effects.halationRing = 100
+            if self != .filmAutochrome { effects.halationBase = 0 }
+        }
         let material = materialDefaults
         effects.grainDistribution = material.distribution
         // 有原廠或同級資料的片種直接重現資料表的清晰度，不再疊加藝術柔化。
@@ -175,10 +182,13 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmLomoPurple, .filmAerochrome: effects.filmGrain = 0
         default: effects.filmGrain = 100
         }
+        // 有分層顆粒資料的片種，三層原本就完全獨立；修訂後由「彩色比例」控制，100 即為這個狀態。
+        if PhotoFilmGrain.layers(self) != nil, effects.filmGrain != 0 { effects.grainChroma = 100 }
         effects.layerResponse = material.layers
         effects.couplerAmount = material.coupler
         if supportsLayerCalibration { effects.layerCalibration = 100 }
         if supportsColorRevision { effects.colorRevision = 100 }
+        effects.effectsRevision = 1
         // 互易律失效預設關閉；提高後直接採用這款底片的補償表。
         effects.reciprocityData = 100
         // 這是新增選用時的藝術預設；舊配方解碼不補套片種預設。

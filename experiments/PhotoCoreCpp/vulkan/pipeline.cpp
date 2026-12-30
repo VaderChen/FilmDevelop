@@ -3,6 +3,7 @@
 #include "film_interimage.hpp"
 #include "film_mosaic.hpp"
 #include "film_sensitivity.hpp"
+#include "film_unmix.hpp"
 #include <filesystem>
 #include <optional>
 namespace photocore::vk {
@@ -92,7 +93,7 @@ Surface Pipeline::resize(Surface src, double scale, bool clamp_edges) {
     return src;
 }
 Surface Pipeline::develop(Surface source, const Effects &e, double strength) {
-    double amount = std::sqrt(e.get("development_amount") / 100) * strength;
+    double amount = development_strength(e) * strength;
     if (amount == 0)
         return source;
     double activity = e.get("developer_activity", 100, 20, 200) / 100 *
@@ -106,7 +107,7 @@ Surface Pipeline::develop(Surface source, const Effects &e, double strength) {
     // 鹽與藥水一開始處處充足，理由見 film_development.cpp。
     auto salt = unary(6, active, {}, "development-initial-salt");
     auto developer = unary(6, active, {}, "development-initial-developer");
-    double sigma = longest * scale * e.get("development_diffusion", .15, .02, 1) / 100 * std::sqrt(dt),
+    double sigma = longest * scale * e.get("development_diffusion", .15, .02, 1) / 100 * frame_scale(e) * std::sqrt(dt),
            variance = sigma * sigma, half = variance / 2, leading = 1;
     int radius = int(std::min(24., std::max(4., std::ceil(4 * sigma + 4))));
     std::vector<double> weights(radius + 1);
@@ -150,27 +151,20 @@ Surface Pipeline::develop(Surface source, const Effects &e, double strength) {
                      floats({scale, double(developer.width), double(developer.height)}), table, 0, "development-composite");
     return out;
 }
-Surface Pipeline::chemistry(Surface source, const Effects &e, double strength, bool mono) {
-    const Json s = e.json.value("developer_chemistry", Json::object());
-    V curve{number(s, "contrast", 1, .6, 1.5), number(s, "speedEV", 0, -1, 1),
-            number(s, "compensation", 0, 0, 100) / 50};
-    V layers = mono ? V(0)
-                    : V(number(s, "red", 0, -20, 20), number(s, "green", 0, -20, 20),
-                        number(s, "blue", 0, -20, 20)) /
-                          100;
-    double grain = number(s, "grain", 0, 0, 100) / 100 * .018,
-           acutance = number(s, "acutance", 0, 0, 100) / 100 * .24;
-    if (strength == 0 || (curve.x == 1 && curve.y == 0 && curve.z == 0 && grain == 0 && acutance == 0 &&
-                          layers.x == 0 && layers.y == 0 && layers.z == 0))
+Surface Pipeline::chemistry(Surface source, const Effects &e, double strength, bool mono, const Profile *profile) {
+    const DeveloperResponse r(e, mono, profile, double(std::max(source.width, source.height)));
+    if (strength == 0 || r.neutral)
         return source;
+    // 舊版把裁切位移加進顆粒座標，與另外兩個後端不同；修訂後一律從裁切後的角落起算。
+    const bool local = r.coordinate_scale < 0;
     auto params =
-        floats({curve.x, curve.y, curve.z, strength, grain, acutance,
-                3000. / std::max(source.width, source.height), double(mono), layers.x, layers.y, layers.z,
-                e.get("_origin_x",0,-1e9,1e9), e.get("_origin_y",0,-1e9,1e9)});
+        floats({r.curve.x, r.curve.y, r.curve.z, strength, r.grain, r.acutance,
+                r.coordinate_scale, double(mono), r.layers.x, r.layers.y, r.layers.z,
+                local ? 0 : e.get("_origin_x",0,-1e9,1e9), local ? 0 : e.get("_origin_y",0,-1e9,1e9)});
     Surface mean = source;
-    if (acutance > 0)
+    if (r.acutance > 0)
         mean = gaussian(unary(11, source, params, "chemistry-density"),
-                        std::max(.5, 2 * double(std::max(source.width, source.height)) / 3000),
+                        r.radius,
                         "chemistry-gaussian");
     auto out = context.create(source.width, source.height);
     context.dispatch(12, source, mean, source, out, out, params, table, 0, "chemistry");
@@ -218,29 +212,32 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     ex.protect_highlights = e.json.value("highlightProtectionEnabled", true);
     source = exposure(source, ex);
     bool scanning = e.text("scanner_profile", "off") != "off";
-    auto &printLight = db.lights.at(e.text("print_illuminant", "reference"));
+    const std::string printIlluminant = print_light(e, p.mono);
+    auto &printLight = db.lights.at(printIlluminant);
     auto &viewLight = db.lights.at(e.text("view_illuminant", "reference"));
     auto &scanLight = db.lights.at(e.text("scanner_illuminant", "reference"));
     auto &filter = db.filters.at(e.text("monochrome_filter", "none"));
-    double filterAmount = p.mono ? e.get("monochrome_filter_strength", 100) / 100 * strength : 0,
-           coupler = e.get("coupler_amount") / 100,
-           contrast = std::pow(2, (e.get("print_contrast", 50) - 50) / 50);
+    double filterAmount = p.mono ? e.get("monochrome_filter_strength", 100) / 100 * filter_strength(e, strength) : 0,
+           coupler = e.get("coupler_amount") / 100, silver = extra_silver(e), grading = print_grade(e, p.mono);
+    const bool current = revised(e);
     const FilmCurve film = film_curve(e, p);
     const PrintPaper printing = print_paper(e, p, db);
     const FilmDensities densities = film_densities(film, p, db, e.text("scanner_illuminant", "reference"),
-                                                   e.text("print_illuminant", "reference"), printing);
+                                                   printIlluminant, printing, current ? silver : 0);
+    // 修訂後的反差在相紙的斜率或掃描曲線內完成；見 film_spectral.cpp。
+    const bool develops = current && (scanning || !p.reversal || printing.active);
     const CalibrationData &cal = densities.scan;
     double signature = p.reversal ? 1.35 : (p.family == "cinema" ? .65 : 1),
            layer = p.mono ? 0 : e.get("layer_response") / 100;
     const PaperCurve papers = paper_curve(e, p, db, printing, densities.print_gamma);
     const Curve &paper = papers.first;
     std::string paperProfile = e.text("paper_profile", "reference");
-    double radius = std::max(source.width, source.height) * e.get("coupler_radius", .1, 0, 1) / 100;
+    double radius = std::max(source.width, source.height) * e.get("coupler_radius", .1, 0, 1) / 100 * frame_scale(e);
     // Gaussian 會重用輸入配置，因此先產生獨立副本（乘白色），保留主來源。
     Surface guide = source;
     if (coupler > 0 && radius > 0)
         guide = gaussian(unary(15, source, {1, 1, 1}, "coupler-copy"), radius, "coupler-gaussian");
-    std::vector<float> q(355);
+    std::vector<float> q(357);
     q[0] = float(p.mono);
     q[1] = p.additive ? 2.f : float(p.reversal);
     q[2] = float(scanning);
@@ -258,7 +255,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     const bool enlarging = p.reversal && printing.active;
     V norm;
     for (int k = 0; k < 13; ++k) {
-        V sens = layer_sensitivity(e, p, k) * (1 + (filter[k] - 1) * filterAmount);
+        V sens = layer_sensitivity(e, p, k) * filter_transmission(filter[k], filterAmount, current);
         norm += sens;
         put(q, 24 + k * 3, sens);
         put(q, 63 + k * 3, enlarging ? p.enlarging_dyes[k] : film_dyes(e, p, k));
@@ -270,7 +267,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     }
     put(q, 271, db.scanner_rows);
     put(q, 280, norm);
-    const auto curves = layer_curves(film, p, signature, layer);
+    const auto curves = layer_curves(film, p, signature, layer, current);
     for (int j = 0; j < 3; ++j) {
         const Curve &c = curves[std::size_t(j)];
         q[283 + j] = float(density(film.shift, c));
@@ -280,14 +277,16 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     q[298] = float(density(film.shift, film.curve));
     q[299] = float(coupler);
     q[300] = float(e.get("scan_density_correction", 100) / 100);
-    q[301] = float(std::pow(e.get("scan_flare") / 100, 2) * .005);
-    q[302] = float(contrast);
+    q[301] = float(scan_flare(e));
+    q[302] = float(develops ? 1 : grading);
+    q[355] = float(develops ? grading : 1);
+    q[356] = float(scanning ? silver_anchor(e, p, db, scanLight, densities, film.curve[3]) : 0);
     put(q, 303, cal.base);
     put(q, 306, cal.middle);
     put(q, 309, cal.inverse);
     q[318] = float(cal.slope);
     q[319] = float(db.dimension);
-    q[320] = float(e.get("silver_retention", 0, -100, 100) / 100);
+    q[320] = float(silver);
     put(q, 321, densities.reference);
     q[328] = float(densities.black);
     put(q, 329, densities.print_black);
@@ -321,9 +320,9 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     released = {};
     source = {};
     guide = {};
-    if ((scanning || p.reversal) && !enlarging && e.text("print_illuminant", "reference") != "reference") {
+    if ((scanning || p.reversal) && !enlarging && printIlluminant != "reference") {
         std::vector<float> matrix(10);
-        put(matrix, 0, db.light_matrices.at(e.text("print_illuminant", "reference")).second);
+        put(matrix, 0, db.light_matrices.at(printIlluminant).second);
         matrix[9] = float(p.mono);
         out = unary(14, out, matrix, "illuminant");
     }
@@ -359,7 +358,7 @@ Image Pipeline::process(Image source, const std::string &path, const std::string
     };
     image = develop(std::move(image), e, strength);
     trace("development");
-    image = chemistry(std::move(image), e, strength, p.mono);
+    image = chemistry(std::move(image), e, strength, p.mono, &p);
     trace("chemistry");
     image = spectral(std::move(image), e, strength, p);
     trace("spectral");
@@ -382,7 +381,7 @@ Image Pipeline::process(Image source, const std::string &path, const std::string
               floats({scan.get("scan_saturation", 50) / 50,
                       (scan.get("scan_midtone_warmth", 0, -100, 100) + s[4]) / 100,
                       (scan.get("scan_highlight_warmth", 0, -100, 100) + s[5]) / 100,
-                      std::pow(scan.get("scan_flare") / 100, 2) * .005, s[0], s[1], s[2], double(p.mono)}),
+                      scan_flare(scan), s[0], s[1], s[2], double(p.mono)}),
               "scanner");
     trace("scanner");
     image = unary(18, image, {}, "srgb16");

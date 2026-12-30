@@ -37,13 +37,20 @@ public enum PhotoFilmEffectsProcessor {
         }
         guard let bloomEnergy = energy(threshold: effects.bloomThreshold) else { return image }
         func spread(_ energy: CIImage, radius: Double) -> CIImage {
-            energy.clampedToExtent()
-                .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: longEdge * radius / 100])
+            let sigma = longEdge * radius / 100
+            // 裁切後以底片為準的柔光可能超過 Core Image 能正確模糊的寬度。
+            if effects.revised, sigma > 300 {
+                let origin = CGAffineTransform(translationX: -extent.minX, y: -extent.minY)
+                return PhotoFilmHalation.wideBlur(energy.transformed(by: origin), extent: extent.applying(origin), sigma: sigma)
+                    .transformed(by: origin.inverted())
+            }
+            return energy.clampedToExtent()
+                .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: sigma])
                 .cropped(to: extent)
         }
         guard let scattered = kernels.scatter?.apply(extent: extent, arguments: [
             linear,
-            bloomEnergy, spread(bloomEnergy, radius: effects.bloomRadius),
+            bloomEnergy, spread(bloomEnergy, radius: effects.bloomRadius * effects.frameScale),
             bloom
         ]) else { return image }
         return (scattered.matchedToWorkingSpace(from: linearSRGB) ?? image).cropped(to: extent)
@@ -124,14 +131,17 @@ public enum PhotoFilmEffectsProcessor {
     public static func applyPrint(
         to image: CIImage,
         effects: PhotoFilmEffects,
-        strength: Double = 1
+        strength: Double = 1,
+        monochrome: Bool = false
     ) -> CIImage {
         var e = effects.clamped()
+        let grade = e.printGrade(monochrome: monochrome)
+        e.printIlluminant = e.resolvedPrintLight(monochrome: monochrome)
         let image = applyExposure(to: image, effects: e, strength: strength)
         e.clearPrintExposure()
         let amount = unit(strength)
         guard amount > 0,
-              e.printContrast != 50 ||
+              grade != 1 ||
                 e.printIlluminant != .reference || e.viewIlluminant != .reference,
               let linear = image.matchedFromWorkingSpace(to: linearSRGB) else { return image }
         let printMatrix = illuminantMatrices[e.printIlluminant]!.inverse
@@ -143,7 +153,7 @@ public enum PhotoFilmEffectsProcessor {
         }
         guard let result = kernels.print?.apply(extent: image.extent, arguments:
             [linear] + rows(printMatrix) + rows(viewMatrix) +
-            [CIVector(x: pow(2, e.printExposure), y: pow(2, (e.printContrast - 50) / 50), z: amount, w: e.highlightProtectionEnabled ? 1 : 0)]
+            [CIVector(x: pow(2, e.printExposure), y: e.revised && grade != 1 ? -grade : grade, z: amount, w: e.highlightProtectionEnabled ? 1 : 0)]
         ) else { return image }
         return (result.matchedToWorkingSpace(from: linearSRGB) ?? image).cropped(to: image.extent)
     }
@@ -200,10 +210,11 @@ public enum PhotoFilmEffectsProcessor {
             vec3 source = image.rgb / image.a;
             vec3 rgb = vec3(dot(source, printR), dot(source, printG), dot(source, printB));
             // 反差以線性 18% 灰為中心；保留負通道與 HDR，不裁切到 SDR。
-            rgb = sign(rgb) * 0.18 * pow(abs(rgb) / 0.18, vec3(controls.y));
+            rgb = sign(rgb) * 0.18 * pow(abs(rgb) / 0.18, vec3(abs(controls.y)));
+            if (controls.y < 0.0) { rgb = contrastShoulder(rgb, -controls.y); }
             rgb = vec3(dot(rgb, viewR), dot(rgb, viewG), dot(rgb, viewB));
             return vec4(mix(source, rgb, controls.z) * image.a, image.a);
-            """, helpers: PhotoExposureProtection.kernel)
+            """, helpers: PhotoExposureProtection.kernel + PhotoFilmEffects.shoulder)
         return FilmKernels(extract: extract, scatter: scatter, print: print)
     }()
 }

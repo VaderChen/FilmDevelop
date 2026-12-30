@@ -18,7 +18,7 @@ enum PhotoFilmMosaic {
     static func settings(_ stock: PhotoFilmStock, effects e: PhotoFilmEffects, size: CGSize) -> SIMD2<Double> {
         let diameter = grain(stock) * e.grainSize, amount = min(1, max(0, (e.filmGrain ?? 0) / 100)), longEdge = max(size.width, size.height)
         guard diameter > 0, amount > 0, longEdge > 0, e.grainMode == .emulsion else { return .zero }
-        let cells = e.filmWidthMM / (4 * diameter)
+        let cells = e.visibleWidthMM / (4 * diameter)
         return .init(min(1, cells / longEdge), amount * min(1, longEdge / cells))
     }
 

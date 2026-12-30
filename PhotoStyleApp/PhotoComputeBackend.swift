@@ -12,7 +12,7 @@ enum PhotoComputeBackend: String, Sendable {
     }
 }
 
-enum PhotoComputeStage: String { case development, chemistry, spectral, character, scanner, rawMapping, monochrome, blend }
+enum PhotoComputeStage: String { case development, chemistry, spectral, character, scanner, rawMapping, monochrome, monochromeFilter, blend }
 struct PhotoComputeRequest: Encodable {
     let schema = 1
     let stage: String
@@ -39,7 +39,8 @@ struct PhotoComputePlan: Encodable {
         stock: PhotoFilmStock? = nil, origin: CGPoint = .zero) -> Int {
         if stage == .development && (effects.developmentAmount == 0 || strength == 0) { return source }
         if stage == .chemistry {
-            var chemistry = effects.developerChemistry.clamped()
+            // 修訂後顯影時間與溫度也會改變反差，不能只看藥水設定是否中性。
+            var chemistry = effects.developer(stock: stock)
             if monochrome { chemistry.red = 0; chemistry.green = 0; chemistry.blue = 0 }
             if strength == 0 || chemistry == .neutral { return source }
         }

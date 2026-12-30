@@ -733,6 +733,7 @@ extension StyleAdjustment {
         adjustment.midtoneGrain = 0
         adjustment.shadowGrain = 0
         adjustment.filmEffects = .neutral
+        adjustment.filmEffects.effectsRevision = 1
         adjustment.filmEffects.monochromeFilterStrength = 0
         if style == .original || style.cameraProfile != nil { adjustment.hdrAmount = 0 }
         if style == .original { adjustment.filmEffects.scannerProfile = .neutral }
@@ -742,6 +743,34 @@ extension StyleAdjustment {
 }
 
 extension StyleAdjustment {
+    /// 使用者對照片本身的修正，與所選風格無關；降低風格強度時原片也帶著同一組修正。
+    mutating func copyCorrections(from other: StyleAdjustment) {
+        exposure = other.exposure; contrast = other.contrast; brightness = other.brightness
+        vibrance = other.vibrance; saturation = other.saturation
+        whiteBalanceWarmth = other.whiteBalanceWarmth; whiteBalanceTint = other.whiteBalanceTint
+        highlightExposure = other.highlightExposure; midtoneExposure = other.midtoneExposure; shadowExposure = other.shadowExposure
+        highlightWarmth = other.highlightWarmth; midtoneWarmth = other.midtoneWarmth; shadowWarmth = other.shadowWarmth
+        denoise = other.denoise; vignette = other.vignette; devignette = other.devignette
+        backgroundBlur = other.backgroundBlur
+        skinWarmth = other.skinWarmth; skinWhitening = other.skinWhitening; skinSmoothing = other.skinSmoothing
+        hdrAmount = other.hdrAmount; hdrToneCurve = other.hdrToneCurve
+        filmEffects.printExposure = other.filmEffects.printExposure
+        filmEffects.printExposureHighlights = other.filmEffects.printExposureHighlights
+        filmEffects.printExposureMidtones = other.filmEffects.printExposureMidtones
+        filmEffects.printExposureShadows = other.filmEffects.printExposureShadows
+    }
+
+    /// 沒有指定數值的 AI 建議仍依風格強度折算，修訂後的外觀才與折算前一致。
+    /// AI 原樣保留的數值是使用者先前的設定，不折算，重複分析才不會越縮越小。
+    mutating func scaleCorrections(by amount: Double, keeping base: StyleAdjustment) {
+        for path in [\StyleAdjustment.exposure, \.contrast, \.whiteBalanceWarmth, \.whiteBalanceTint, \.highlightExposure, \.midtoneExposure,
+                     \.shadowExposure, \.highlightWarmth, \.midtoneWarmth, \.shadowWarmth, \.denoise, \.vignette, \.devignette,
+                     \.skinWarmth, \.skinWhitening, \.skinSmoothing] where self[keyPath: path] != base[keyPath: path] {
+            self[keyPath: path] = (self[keyPath: path] * amount).rounded()
+        }
+        if brightness != base.brightness { brightness = 50 + (brightness - 50) * amount }
+    }
+
     func clamped() -> StyleAdjustment {
         func bounded(_ value: Double, to range: ClosedRange<Double>, fallback: Double = 0) -> Double {
             guard value.isFinite else { return fallback }

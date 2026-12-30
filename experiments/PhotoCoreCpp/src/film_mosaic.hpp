@@ -1,5 +1,5 @@
 #pragma once
-#include "film_internal.hpp"
+#include "film_revision.hpp"
 
 namespace photocore::film_cpu {
 // 加色乾版的濾色粒鑲嵌，與 PhotoFilmMosaic.swift、film.comp 的 mosaicGain 同步。
@@ -10,7 +10,7 @@ struct Mosaic {
         const double diameter = p.mosaic_grain * e.get("grain_size", 1, .5, 4), strength = e.get("film_grain") / 100,
                      longEdge = double(std::max(width, height));
         if (!(diameter > 0) || !(strength > 0) || !(longEdge > 0) || e.text("grain_mode", "emulsion") != "emulsion") return;
-        const double cells = e.get("film_width_mm", 36, 8, 120) / (4 * diameter);
+        const double cells = visible_width(e) / (4 * diameter);
         scale = float(std::min(1., cells / longEdge));
         amount = float(strength * std::min(1., longEdge / cells));
     }

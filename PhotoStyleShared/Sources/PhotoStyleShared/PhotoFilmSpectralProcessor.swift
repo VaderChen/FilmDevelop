@@ -31,12 +31,13 @@ public enum PhotoFilmSpectralProcessor {
               let linear = image.matchedFromWorkingSpace(to: linearSRGB) else { return image }
         // 幻燈片印成相片時，放大機的光源直接作用在相紙上。
         let printsTransparency = e.scannerProfile == .off && e.printsTransparency(stock)
-        let compensatesPrintLight = (e.scannerProfile != .off || stock.isReversal) && !printsTransparency && e.printIlluminant != .reference
+        let printIlluminant = e.resolvedPrintLight(monochrome: stock.isMonochrome)
+        let compensatesPrintLight = (e.scannerProfile != .off || stock.isReversal) && !printsTransparency && printIlluminant != .reference
         let amount = strength.isFinite ? min(1, max(0, strength)) : 0
         let filterIndex = PhotoFilmEffects.MonochromeFilter.allCases.firstIndex(of: e.monochromeFilter) ?? 0
         let profile = PhotoFilmSpectralProfile.all[index].calibrated(e.layerCalibration ?? 0).pushed(e.pushProcessing ?? 0).printed(on: e).timed(e).revised(e.colorRevision ?? 0)
         let shift = profile.reversalShift
-        let curves = PhotoFilmMaterialProcessor.layerCurves(profile, amount: e.layerResponse)
+        let curves = PhotoFilmMaterialProcessor.layerCurves(profile, amount: e.layerResponse, revised: e.revised)
         let paper = PhotoFilmMaterialProcessor.paper(profile, effects: e)
         // 黑白片的專業沖印只換曲線，感光層仍取底片自己的表。
         let cinema = PhotoFilmPrintMaterial.cinema(e.paperProfile)
@@ -47,7 +48,7 @@ public enum PhotoFilmSpectralProcessor {
         // 核心內的片種常數是修訂前的數值；修訂後的三層曝光併入曝光損失，彩度以倍率傳入。
         let released = PhotoFilmSpectralProfile.all[index]
         let reciprocity = PhotoFilmReciprocity.offset(profile, effects: e) - (profile.layerEV - released.layerEV)
-        let radius = max(image.extent.width,image.extent.height) * e.couplerRadius / 100
+        let radius = max(image.extent.width,image.extent.height) * e.couplerRadius / 100 * e.frameScale
         let guide = e.couplerAmount > 0 && radius > 0
             ? linear.clampedToExtent().applyingFilter("CIGaussianBlur",parameters:[kCIInputRadiusKey:radius]).cropped(to:image.extent) : linear
         let light = PhotoFilmIllumination.spectrum(e.scannerIlluminant, wavelengths: PhotoFilmSpectralProfile.wavelengths)
@@ -59,15 +60,20 @@ public enum PhotoFilmSpectralProcessor {
         let style = deferScannerRendering ? SIMD4<Double>(1, 1, 0, 0) : e.scannerProfile.rendering
         let interimage = PhotoFilmInterimage.strength(profile, effects: e)
         let mosaic = PhotoFilmMosaic.settings(stock, effects: e, size: image.extent.size)
+        // 修訂後的反差在相紙（paper 的斜率）或掃描曲線內完成，輸出不再套用次方；直接觀看的幻燈片除外。
+        let silver = e.revised ? e.extraSilver : 0, scanning = e.scannerProfile != .off
+        let grade = e.printGrade(monochrome: profile.monochrome), develops = e.revised && (scanning || !stock.isReversal || printsTransparency)
+        let anchor = scanning ? PhotoFilmScanner.silverAnchor(profile, effects: e, light: light, calibration: calibration) : 0
+        let filterAmount = e.filterAmount(strength: amount)
         let settings: [Any] = [Double(index),
-            CIVector(x: Double(PhotoFilmEffects.Illuminant.allCases.firstIndex(of: e.printIlluminant)!),
+            CIVector(x: Double(PhotoFilmEffects.Illuminant.allCases.firstIndex(of: printIlluminant)!),
                      y: Double(PhotoFilmEffects.Illuminant.allCases.firstIndex(of: e.viewIlluminant)!), z: e.highlightProtectionEnabled ? 1 : 0),
-            CIVector(x: 0, y: pow(2, (e.printContrast - 50) / 50),
-                     z: e.monochromeFilterStrength / 100 * amount, w: Double(filterIndex)),
+            CIVector(x: 0, y: develops ? 1 : grade,
+                     z: e.revised ? -filterAmount : filterAmount, w: Double(filterIndex)),
             CIVector(x:e.scannerProfile == .off ? 0 : 1,
                      y:Double(PhotoFilmEffects.Illuminant.allCases.firstIndex(of:e.scannerIlluminant)!),
-                     z:calibration.slope, w:pow(e.scanFlare / 100, 2) * 0.005),
-            CIVector(x:0, y:1, z:deferScannerRendering ? 1 : e.scanSaturation/50, w:e.scanDensityCorrection/100),
+                     z:calibration.slope, w:e.flare),
+            CIVector(x:anchor, y:develops ? grade : 1, z:deferScannerRendering ? 1 : e.scanSaturation/50, w:e.scanDensityCorrection/100),
             CIVector(x:0, y:deferScannerRendering ? 0 : (e.scanMidtoneWarmth + warmth.x)/100, z:deferScannerRendering ? 0 : (e.scanHighlightWarmth + warmth.y)/100, w:(e.layerCalibration ?? 0)/100),
             CIVector(x:style.x,y:style.y,z:style.z,w:profile.scannerChroma / released.scannerChroma),
             vector(calibration.base), vector(calibration.middle), scanRows[0], scanRows[1], scanRows[2],
@@ -75,11 +81,11 @@ public enum PhotoFilmSpectralProcessor {
             CIVector(x:curves[1].x,y:curves[1].y,z:curves[1].z,w:curves[1].w),
             CIVector(x:curves[2].x,y:curves[2].y,z:curves[2].z,w:curves[2].w),
             CIVector(x:paper.x,y:paper.y,z:paper.z,w:paper.w),
-            vector(reciprocity), e.couplerAmount/100, e.silverRetention/100,
+            vector(reciprocity), e.couplerAmount/100, e.extraSilver,
             CIVector(x:profile.toe,y:profile.shoulder,z:profile.bend,w:profile.maxDensity),
             CIVector(x:profile.layerGain.x,y:profile.layerGain.y,z:profile.layerGain.z,w:shift),
-            vector(profile.referencePrintExposure), CIVector(x:profile.density(0),y:calibration.black,z:profile.printGamma,w:Double(printMaterial * 13)),
-            vector(profile.printBlack(light: PhotoFilmIllumination.spectrum(e.printIlluminant, wavelengths: PhotoFilmSpectralProfile.wavelengths))),
+            vector(profile.printExposure(silver: silver)), CIVector(x:profile.density(0),y:calibration.black,z:profile.printGamma,w:Double(printMaterial * 13)),
+            vector(profile.printBlack(light: PhotoFilmIllumination.spectrum(printIlluminant, wavelengths: PhotoFilmSpectralProfile.wavelengths), silver: silver)),
             vector(PhotoFilmMaterialProcessor.paperTail(profile, effects: e)),
             CIVector(x:layers.x,y:layers.y,z:layers.z,w:layers.w), profile.printLayers == nil ? 0 : PhotoFilmMaterialProcessor.printScale(profile),
             // 鑲嵌以影像左上角為原點，與其他平台相同。
@@ -247,6 +253,7 @@ public enum PhotoFilmSpectralProcessor {
         \(PhotoFilmScanner.metal)
         \(PhotoFilmScanner.inversionMetal)
         \(PhotoFilmMosaic.metal)
+        \(PhotoFilmEffects.shoulder.replacingOccurrences(of: "vec3", with: "float3"))
         float3 spOutputTone(float3 rgb, float4 controls, float protection) {
             rgb = 0.18f * pow(max(rgb, float3(0)) / 0.18f, float3(controls.y));
             return rgb;
@@ -301,7 +308,7 @@ public enum PhotoFilmSpectralProcessor {
             int filterBase = clamp(int(controls.w), 0, 4) * 13;
             float3 h = float3(0.0), norm = float3(0.0);
             for (int k = 0; k < 13; ++k) {
-                float transmission = mode.x > 0.5 ? mix(1.0, spFilters[filterBase + k], controls.z) : 1.0;
+                float transmission = mode.x > 0.5 ? (controls.z < 0.0f ? pow(spFilters[filterBase + k], -controls.z) : mix(1.0, spFilters[filterBase + k], controls.z)) : 1.0;
                 float3 sensitivity = mix(spSensitivity[base + k], spCalibrated[base + k], scanLook.w) * transmission;
                 float radiance = k < 3 ? bands0[k] : (k < 6 ? bands1[k-3] : (k < 9 ? bands2[k-6] : (k < 12 ? bands3[k-9] : bands4.x)));
                 h += radiance * sensitivity;
@@ -357,6 +364,8 @@ public enum PhotoFilmSpectralProcessor {
                     float3 t=(measured/white+scanSettings.w)/(1+scanSettings.w);
                     positive=mode.x>0.5 ? float3(t.x) : max(float3(0),float3(dot(t,spScanRows[0]),dot(t,spScanRows[1]),dot(t,spScanRows[2])));
                     positive=0.18f*pow(max(positive,float3(1e-12f))/0.18f*exp2(scanTone.x),float3(scanTone.y));
+                    // 保留銀與反差都會使白色偏離白點；兩者都是中性時不經過這裡。
+                    if(scanTone.x!=0.0f || scanTone.y!=1.0f) positive=contrastShoulder(positive,scanTone.y*(1.0f+retainedSilver));
                 } else {
                     float3 t=(measured/scanBase+scanSettings.w)/(1+scanSettings.w);
                     float3 logD=-log10(max(t,float3(1e-12f)))-scanMiddle\(fading ? "-fadeShift" : "");
