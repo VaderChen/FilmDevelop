@@ -36,7 +36,8 @@ public struct PhotoFilmGrain {
         // 加色法只有一層黑白乳劑，但每個濾色片只管一種顏色，三色的顆粒因此互不相關。
         case .filmDufaycolor: return .init(1, 1, 1)
         case .filmHP5, .filmFP4, .filmOrtho80, .filmSFX200, .filmInfrared400, .filmDelta3200, .filmTriX400, .filmAcros100,
-             .filmCollodion, .filmDoubleX, .filmTMax400, .filmTMax100, .filmScala200: return nil
+             .filmCollodion, .filmDoubleX, .filmTMax400, .filmTMax100, .filmScala200,
+             .filmTechnicalPan, .filmCyanotype: return nil
         // 彩色斑點由濾色粒鑲嵌計算，見 PhotoFilmMosaic；乳劑本身的銀粒維持中性。
         case .filmAutochrome: return nil
         }

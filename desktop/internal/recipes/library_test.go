@@ -125,15 +125,26 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		id, family := style["id"].(string), style["filmFamily"].(string)
 		adjustment, projected := style["adjustment"].(object), style["uiAdjustment"].(object)
 		effects := adjustment["filmEffects"].(object)
-		if reversal := style["isReversal"] == true; reversal != (family == "reversal" || id == "filmScala200" || id == "filmAutochrome" || id == "filmDufaycolor" || id == "filmPolaroidSpectra" || id == "filmInstax" || id == "filmPolaroid669") {
+		if reversal := style["isReversal"] == true; reversal != (family == "reversal" || id == "filmScala200" || id == "filmAutochrome" || id == "filmDufaycolor" || id == "filmPolaroidSpectra" || id == "filmInstax" || id == "filmPolaroid669" || id == "filmCyanotype") {
 			t.Errorf("%s 的正片標記為 %v", id, reversal)
 		}
 		delete(style, "isReversal")
-		unsupported := map[string]bool{"filmPolaroidSX70": true, "filmPolaroidSpectra": true, "filmInstax": true, "filmPolaroid669": true, "filmCollodion": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmRedscale": true, "filmAutochrome": true, "filmDufaycolor": true}
+		unsupported := map[string]bool{"filmPolaroidSX70": true, "filmPolaroidSpectra": true, "filmInstax": true, "filmPolaroid669": true, "filmCyanotype": true, "filmCollodion": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmRedscale": true, "filmAutochrome": true, "filmDufaycolor": true}
 		if push := style["supportsPushProcessing"] == true; push != (family != "" && family != "camera" && !unsupported[id]) {
 			t.Errorf("%s 的增感標記為 %v", id, push)
 		}
 		delete(style, "supportsPushProcessing")
+		noSharpness := map[string]bool{"filmInfrared400": true, "filmPolaroidSX70": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmCollodion": true, "filmAutochrome": true, "filmDufaycolor": true, "filmCyanotype": true}
+		noReciprocity := map[string]bool{"filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmCollodion": true, "filmAutochrome": true, "filmDufaycolor": true}
+		film := family != "" && family != "camera"
+		if sharp := style["supportsFilmSharpness"] == true; sharp != (film && !noSharpness[id]) {
+			t.Errorf("%s 的底片清晰度標記為 %v", id, sharp)
+		}
+		if data := style["supportsReciprocityData"] == true; data != (film && !noReciprocity[id]) {
+			t.Errorf("%s 的原廠補償標記為 %v", id, data)
+		}
+		delete(style, "supportsFilmSharpness")
+		delete(style, "supportsReciprocityData")
 		var expected any
 		if family != "" && family != "camera" && id != "filmInfrared400" {
 			expected = float64(100)

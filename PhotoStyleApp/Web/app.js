@@ -1585,7 +1585,7 @@
     var disabled = !!(selected && selected.filmFamily === "camera");
     var value = function (key, fallback) { return adjustment[key] == null ? fallback : adjustment[key]; };
     var sections = ['<div class="film-section">'];
-    sections.push(renderRange(L.text("增感／減感沖洗"), "pushProcessing", value("pushProcessing", 0), -1, 3, 0.5, L.text(" 級"), L.text("以較高（正）或較低（負）的感光度拍攝，再延長或縮短顯影。增感使反差與顆粒增加、暗部細節減少，減感相反；中灰亮度不變。負片依 Kodak Portra 800、Tri-X 400 與 T-MAX 400 的原廠曲線，黑白幻燈片依 Agfa Scala；彩色反轉片沒有公布曲線，為估計值。即影即有、濕版、特藝彩色、加色網屏與反裝底片不適用。"), !(selected && selected.supportsPushProcessing)));
+    sections.push(renderRange(L.text("增感／減感沖洗"), "pushProcessing", value("pushProcessing", 0), -1, 3, 0.5, L.text(" 級"), L.text("以較高（正）或較低（負）的感光度拍攝，再延長或縮短顯影。增感使反差與顆粒增加、暗部細節減少，減感相反；中灰亮度不變。負片依 Kodak Portra 800、Tri-X 400 與 T-MAX 400 的原廠曲線，黑白幻燈片依 Agfa Scala；彩色反轉片沒有公布曲線，為估計值。即影即有、濕版、特藝彩色、加色網屏、反裝底片與藍曬不適用。"), !(selected && selected.supportsPushProcessing)));
     sections.push(renderRange(L.text("顯影反差"), "developerContrast", value("developerContrast", 1), 0.6, 1.5, 0.01, "\u00d7", L.text("調整顯影後的整體階調；1 保留原本反差。"), disabled));
     sections.push(renderRange(L.text("感度補償"), "developerSpeed", value("developerSpeed", 0), -1, 1, 0.05, " EV", L.text("微調感度位置；正值提亮，負值壓暗，與全區曝光分開保存。"), disabled));
     sections.push(renderRange(L.text("高光補償"), "developerCompensation", value("developerCompensation", 0), 0, 100, 1, "", L.text("逐漸壓縮高光，保留較亮區域的層次；0 關閉。"), disabled));
@@ -1646,7 +1646,7 @@
     sections.push(renderRange(L.text("片幅長邊"), "filmWidthMM", value("filmWidthMM", 36), 8, 120, 1, " mm", L.text("以毫米指定曝光片幅長邊；同樣輸出尺寸下，片幅越大，顆粒及光學散射尺度越小。"), false));
     sections.push(renderRange(L.text("粒徑分布"), "grainDistribution", value("grainDistribution", 0), 0, 100, 1, "", L.text("增加大小晶體的分布寬度，並校正平均覆蓋面積；需啟用顆粒。"), false));
     sections.push(renderRange(L.text("乳劑分層"), "grainLayering", value("grainLayering", 0), 0, 100, 1, "", L.text("讓暗部由粗晶體、亮部由細晶體構成，平均亮度不變；0 為各階調粒徑相同，需啟用顆粒。"), false));
-    sections.push(renderRange(L.text("底片清晰度"), "filmSharpness", value("filmSharpness", 0), 0, 100, 1, "", L.text("依原廠資料表的 MTF 曲線重現底片的細節衰減與顯影邊緣效應；沒有公布資料的片種取同級底片。0 關閉。"), !filmStock || ["filmInfrared400", "filmPolaroidSX70", "filmTechnicolor", "filmTechnicolorTwoColor", "filmCollodion", "filmAutochrome", "filmDufaycolor"].indexOf(selected.id) >= 0));
+    sections.push(renderRange(L.text("底片清晰度"), "filmSharpness", value("filmSharpness", 0), 0, 100, 1, "", L.text("依原廠資料表的 MTF 曲線重現底片的細節衰減與顯影邊緣效應；沒有公布資料的片種取同級底片。0 關閉。"), !(selected && selected.supportsFilmSharpness)));
     sections.push(renderRange(L.text("乳劑解析力衰減"), "emulsionMTF", value("emulsionMTF", 0), 0, 100, 1, "", L.text("模擬片種與色層的光學細節衰減；0 保留原始解析力。"), false));
     sections.push('</div><div class="film-section">');
     sections.push(renderRange(L.text("色層感光差異"), "layerResponse", value("layerResponse", 0), 0, 100, 1, "", L.text("各感色層使用獨立暗部、斜率與高光曲線；0 保留原曲線。"), !filmStock || monochrome));
@@ -1656,7 +1656,7 @@
     sections.push(renderRange(L.text("抑制擴散範圍"), "couplerRadius", value("couplerRadius", 0.1), 0, 1, 0.01, "%", L.text("抑制劑影響鄰近區域的範圍，以畫面長邊百分比表示；需啟用色層抑制或層間效應。"), !filmStock));
     sections.push(renderRange(L.text("互易律失效"), "reciprocityAmount", value("reciprocityAmount", 0), 0, 100, 1, "", L.text("依虛擬曝光時間調整感度與色層響應；0 關閉。"), !filmStock));
     sections.push(renderRange(L.text("虛擬曝光秒數"), "exposureSeconds", value("exposureSeconds", 1), 0.0001, 3600, 0.0001, " s", L.text("需先提高互易律失效。曝光越久，底片感度下降越多；採用原廠補償資料時，開始下降的時間依底片而定，多數為 1 秒。不改動原圖 EXIF。"), !filmStock));
-    sections.push(renderRange(L.text("原廠補償資料"), "reciprocityData", value("reciprocityData", 0), 0, 100, 1, "", L.text("依各款底片公布的長時間曝光補償表，計算感度下降、偏色與反差。沒有公布的片種取同類底片的平均；特藝彩色、濕版、Autochrome 與 Dufaycolor 沿用共用公式。0 為全部使用共用公式；需先提高互易律失效。"), !filmStock || ["filmTechnicolor", "filmTechnicolorTwoColor", "filmCollodion", "filmAutochrome", "filmDufaycolor"].indexOf(selected.id) >= 0));
+    sections.push(renderRange(L.text("原廠補償資料"), "reciprocityData", value("reciprocityData", 0), 0, 100, 1, "", L.text("依各款底片公布的長時間曝光補償表，計算感度下降、偏色與反差。沒有公布的片種取同類底片的平均；特藝彩色、濕版、Autochrome 與 Dufaycolor 沿用共用公式。0 為全部使用共用公式；需先提高互易律失效。"), !(selected && selected.supportsReciprocityData)));
     var bloomHelp = L.text('讓明亮邊緣泛出中性的柔和光暈。強度設為 0 時關閉，提高強度即可啟用。範圍為原圖長邊的百分比，提高範圍會擴大光暈；降低亮部門檻可涵蓋更多亮部，提高門檻則集中於最亮區域。');
     sections.push('</div><div class="film-section">');
     sections.push(renderRange(L.text("柔光強度"), "bloomAmount", value("bloomAmount", 0), 0, 100, 1, "", bloomHelp));

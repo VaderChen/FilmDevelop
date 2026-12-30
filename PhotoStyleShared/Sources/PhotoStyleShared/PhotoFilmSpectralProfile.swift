@@ -166,7 +166,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmPro400H, .filmSuperia400, .filmPhoenix200, .filmTriX400, .filmAcros100,
              .filmReala100, .filmDoubleX, .filmTMax400, .filmVelvia100, .filmEternaVivid160,
              .filmSuperia1600, .filmTMax100, .filmVerita200D, .filmUltra100, .filmScala200,
-             .filmVista200:
+             .filmVista200, .filmTechnicalPan, .filmCyanotype:
             break
         case .filmEktachrome7239: dyeWidth = 1.06
         // 只在不使用原廠感光資料時採用；平時的染料見 PhotoFilmDyeData。
@@ -295,6 +295,9 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmTMax100:
             toe = -7.4; shoulder = 5.2; bend = 1.1; printSlope = 1.16
             monoWeights = .init(0.04, 0.46, 0.50)
+        case .filmTechnicalPan:
+            toe = -7.3; shoulder = 4.8; bend = 1.15; printSlope = 1.20
+            monoWeights = .init(0.38, 0.28, 0.34)
         // 印相反差依負片斜率換算：0.44 × gamma ÷ 每級密度，與 VISION3 的平均一致。
         case .filmVerita200D:
             toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 0.95; scannerChroma = 1.24
@@ -328,6 +331,12 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmPolaroid669:
             reversal = true; toe = -0.894; shoulder = -0.394; bend = 0.939; maxDensity = 2.157
             layerCurves = [.init(-0.304, 0.196, 1.054, 1.551), .init(-0.894, -0.394, 0.939, 2.157), .init(-2.268, 2.205, 1.134, 1.546)]
+        // 藍曬：FP4 PLUS 底片（ID-11，G 0.62）接觸印在明膠上膠紙的 Herschel 配方上（Ware，Cyanomicon，圖 9.1，扣除紙白 0.06）。
+        // 印相曝光取透明片基剛好印到最深（log H −0.30）的時間，是傳統的定時方法；中灰的紅色反射密度為 0.74（L* 約 64）。
+        // 三條曲線的意義見 PhotoFilmDyeData；中灰的合計量固定，與其他正片相同。
+        case .filmCyanotype:
+            reversal = true; toe = -1.767; shoulder = -0.319; bend = 1.046; maxDensity = 2.865
+            layerCurves = [.init(-1.543, 1.588, 1.947, 1.471), .init(-1.767, -0.319, 1.046, 2.865), .init(0.300, 3.212, 0.660, 0.997)]
         case .filmAerochrome:
             reversal = true; toe = -4.2; shoulder = 1.5; bend = 1.4; maxDensity = 3.4
         case .filmCrossProcess, .filmGold200, .filmCineStill800T, .filmPolaroidSX70:
@@ -377,6 +386,8 @@ struct PhotoFilmSpectralProfile: Sendable {
         // Double-X 為 D-96 6.5 分鐘（gamma 0.66），T-MAX 400 為 D-76 8 分鐘；由曲線推得的感度為 ISO 254 與 350。
         // T-MAX 100 為 D-76 6.5 分鐘，由 6 與 7.5 分鐘兩條曲線內插；推得 ISO 91。
         case .filmTMax100: measuredCurve = .init(-4.43, 5.30, 2.31, 2.31)
+        // Technidol 9 分鐘；曲線推得 ISO 26 與斜率 0.655，原廠標示 EI 25 與 0.65。
+        case .filmTechnicalPan: measuredCurve = .init(-4.42, 3.32, 2.26, 1.91)
         case .filmDoubleX: measuredCurve = .init(-4.41, 6.58, 2.49, 2.70)
         case .filmTMax400: measuredCurve = .init(-3.26, 7.79, 0.88, 2.86)
         // ILFOTEC DD-X 9 分鐘；感度為 ISO 1000，以 EI 3200 曝光等於欠曝 1.68 級。只擬合到中灰以上 5 級。
@@ -423,8 +434,8 @@ struct PhotoFilmSpectralProfile: Sendable {
                                 widths: .init(46, 38, 35) * dyeWidth)
         }
         calibratedDyes = PhotoFilmDyeData.measured(stock) ?? negativeDyes
-        // 濾色片就是底片本身，沒有可退回的近似染料。
-        if additive { negativeDyes = calibratedDyes }
+        // 濾色片與普魯士藍就是成品本身，沒有可退回的近似染料。
+        if additive || stock == .filmCyanotype { negativeDyes = calibratedDyes }
         // Independent print material, deliberately not the negative's dyes or
         // sensitivity. Equal-dye density is neutral because each row sums to 1.
         printSensitivity = Self.normalizeChannels(Self.wavelengths.map { lambda in

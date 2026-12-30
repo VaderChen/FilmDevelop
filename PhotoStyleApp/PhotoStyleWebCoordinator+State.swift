@@ -151,6 +151,8 @@ extension PhotoStyleWebCoordinator {
             "filmFamily": style.libraryFamily,
             "isReversal": style.filmStock?.isReversal ?? false,
             "supportsPushProcessing": style.filmStock?.supportsPushProcessing ?? false,
+            "supportsFilmSharpness": style.filmStock?.supportsFilmSharpness ?? false,
+            "supportsReciprocityData": style.filmStock?.supportsReciprocityData ?? false,
             "filmFamilyTitle": style == .original ? "原始影像" : (style.libraryFamilyTitle),
             "filmAlgorithm": style.libraryAlgorithm,
             "prompt": stylePromptStore.prompt(for: style, language: promptLanguage),

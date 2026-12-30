@@ -16,6 +16,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     case filmVerita200D, filmEktachrome7239, filmUltra100, filmScala200
     case filmVista200, filmAutochrome, filmDufaycolor
     case filmPolaroidSpectra, filmInstax, filmPolaroid669
+    case filmTechnicalPan, filmCyanotype
 
     public var title: String { descriptor.title }
     public var subtitle: String { descriptor.subtitle }
@@ -30,9 +31,9 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
              .filmAstia100F, .filmEktachrome7239: return "reversal"
         case .filmHP5, .filmFP4, .filmOrtho80, .filmSFX200, .filmInfrared400, .filmDelta3200,
              .filmTriX400, .filmAcros100, .filmCollodion, .filmDoubleX, .filmTMax400, .filmTMax100,
-             .filmScala200: return "monochrome"
+             .filmScala200, .filmTechnicalPan: return "monochrome"
         case .filmBleachBypass, .filmCrossProcess, .filmLomoPurple,
-             .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmAutochrome, .filmDufaycolor: return "creative"
+             .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmAutochrome, .filmDufaycolor, .filmCyanotype: return "creative"
         case .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669: return "instant"
         }
     }
@@ -52,12 +53,15 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     /// 加色法：單一黑白乳劑隔著彩色濾色片網屏拍攝，沖成正片後再隔著同一片網屏觀看。
     var isAdditive: Bool { self == .filmAutochrome || self == .filmDufaycolor }
     /// 成品就是正片：不經印相，也沒有負片片基可反解。
-    public var isReversal: Bool { family == "reversal" || isMonochromeReversal || isAdditive || (family == "instant" && self != .filmPolaroidSX70) }
-    /// 能否以增感或減感沖洗。即影即有、濕版、特藝彩色與反裝底片沒有對應的沖洗方式。
+    public var isReversal: Bool { family == "reversal" || isMonochromeReversal || isAdditive || (family == "instant" && self != .filmPolaroidSX70) || self == .filmCyanotype }
+    /// 有沒有自己或同級底片的清晰度與長時間曝光資料；沒有時對應的調整不起作用，介面依此停用。
+    public var supportsFilmSharpness: Bool { PhotoFilmSharpness.measured(self) != nil }
+    public var supportsReciprocityData: Bool { PhotoFilmReciprocity.nodes(self) != nil }
+    /// 能否以增感或減感沖洗。即影即有、濕版、特藝彩色、反裝底片與藍曬沒有對應的沖洗方式。
     public var supportsPushProcessing: Bool {
         switch self {
         case .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmCollodion, .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale,
-             .filmAutochrome, .filmDufaycolor: return false
+             .filmAutochrome, .filmDufaycolor, .filmCyanotype: return false
         default: return true
         }
     }
@@ -67,7 +71,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     public var defaultStrength: Double {
         switch self {
         case .filmAerochrome, .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmCollodion,
-             .filmAutochrome, .filmDufaycolor: return 100
+             .filmAutochrome, .filmDufaycolor, .filmCyanotype: return 100
         default: return 50
         }
     }
@@ -114,6 +118,10 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmPolaroidSpectra, .filmInstax, .filmPolaroid669:
             effects.filmWidthMM = self == .filmPolaroidSpectra ? 92 : (self == .filmInstax ? 99 : 95)
             effects.developmentAmount = 0
+        // 4×5 吋底片接觸印相，沒有放大；影像在紙的纖維裡，沒有銀鹽顯影。
+        case .filmCyanotype:
+            effects.filmWidthMM = 120
+            effects.developmentAmount = 0
         case .filmSuperia400: effects.interimageAmount = 45
         case .filmRedscale: effects.interimageAmount = 20
         case .filmCollodion:
@@ -151,7 +159,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     var hasMeasuredCurve: Bool {
         switch self {
         case .filmVelvia50, .filmVelvia100, .filmProvia100F, .filmEktachrome100, .filmKodachrome64, .filmAstia100F,
-             .filmEktachrome7239, .filmScala200, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669: return true
+             .filmEktachrome7239, .filmScala200, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmCyanotype: return true
         default: return false
         }
     }
@@ -208,6 +216,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmAutochrome: return (20, 14, 0, 0)
         case .filmDufaycolor: return (16, 10, 0, 0)
         case .filmPolaroidSpectra, .filmInstax, .filmPolaroid669: return (8, 12, 0, 0)
+        case .filmTechnicalPan: return (4, 1, 0, 0)
+        case .filmCyanotype: return (4, 10, 0, 0)
         }
     }
 
@@ -247,6 +257,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmPolaroidSpectra: return "依原廠曲線與實測染料重建的即影即有；反差強、寬容度窄，亮部很快全白，黑色偏淺並微微偏紫，細節柔軟。"
         case .filmInstax: return "依原廠曲線與染料光譜重建的即影即有；色彩乾淨、黑色較深並微微偏紫，亮部很快全白，細節柔軟。"
         case .filmPolaroid669: return "依原廠曲線與實測染料重建的撕拉片；反差柔和，亮部偏奶油黃、暗部偏紫，黑色偏淺，沖洗溫度影響明顯。"
+        case .filmTechnicalPan: return "依原廠資料重建的超微粒黑白片；顆粒幾乎看不見、線條極銳利，紅色與膚色偏亮、藍色偏沉，層次平順。"
+        case .filmCyanotype: return "依實測光譜與公布曲線重建的藍曬；黑白底片接觸印相，暗部是飽滿的普魯士藍，中間調偏淺，亮部回到紙白。"
         case .filmOrtho80: return "藍綠感光、抑制紅色響應，再經銀鹽與印相雙曲線。"
         case .filmSFX200: return "加重紅色感光的黑白雙曲線，讓紅色物體呈現較亮階調。"
         case .filmInfrared400: return "提亮綠葉、壓暗藍天，強調明暗分離。"
@@ -295,6 +307,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmPolaroidSpectra: method = "integral instant print with published layer sensitivities, curves and sharpness and measured dye spectra; strong contrast with a narrow exposure range, highlights that reach white quickly, shallow blacks with a faint violet tint and soft detail"
         case .filmInstax: method = "integral instant print rebuilt from the published layer sensitivities, curves and dye spectra; clean color, fairly deep blacks with a faint violet tint, highlights that reach white quickly and soft detail"
         case .filmPolaroid669: method = "peel-apart instant print rebuilt from published layer curves and measured dye spectra; gentle contrast, creamy yellow highlights, violet shadows and shallow blacks, strongly affected by processing temperature"
+        case .filmTechnicalPan: method = "ultra-fine-grain extended-red panchromatic monochrome with published sensitivity, curve and sharpness; almost no grain, very crisp edges, luminous reds and skin, deeper blues and smooth tones"
+        case .filmCyanotype: method = "Prussian-blue contact print rebuilt from published cyanotype curves and measured pigment reflectance; saturated deep blue shadows, light midtones and clean paper-white highlights"
         case .filmOrtho80: method = "orthochromatic monochrome, blue/green sensitive, dark red objects"
         case .filmSFX200: method = "extended-red monochrome RGB approximation"
         case .filmInfrared400: method = "creative infrared-like monochrome RGB approximation; no recovered infrared data"
@@ -379,6 +393,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmPolaroidSpectra: return .init("Polaroid Spectra", "即影即有・強反差窄寬容", ["E7DCC6", "A9604A", "3F6A78"], 6, 0.6, 8)
         case .filmInstax: return .init("Fujifilm Instax", "即影即有・乾淨色彩微紫暗部", ["EFE9DD", "B5654F", "4A6C93"], 6, 0.6, 8)
         case .filmPolaroid669: return .init("Polaroid 669", "撕拉片・奶油亮部紫暗部", ["E9DDBE", "9C6A55", "5A5470"], 6, 0.6, 8)
+        case .filmTechnicalPan: return .init("Technical Pan", "超微粒・紅敏細膩", ["E4E2DD", "95938F", "2C2C2E"], 27, 0.5, 4)
+        case .filmCyanotype: return .init("Cyanotype", "藍曬・普魯士藍單色", ["EEF1EF", "6F9DBB", "1F4A73"], 3, 0.5, 6)
         }
     }
 }

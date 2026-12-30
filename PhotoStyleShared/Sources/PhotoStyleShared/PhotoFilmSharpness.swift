@@ -55,6 +55,8 @@ struct PhotoFilmSharpness {
         case .filmTMax400: return .init(0.350, 27.7, (0.526, 1.59, 5.92))
         case .filmDoubleX: return .init(0.283, 60.0, (0.429, 2.68, 8.36))
         case .filmTMax100: return .init(0.161, 41.8, (1.000, 1.74, 3.00))
+        // P-255，Technidol 8 分鐘。
+        case .filmTechnicalPan: return .init(0.254, 45.8, (0.256, 0.50, 3.00))
         // 以下沒有公布 MTF，取同級底片的數值。ACROS 的解像力（60／200 線）與 T-MAX 100（63／200 線）相當。
         case .filmAcros100: return measured(.filmTMax100)
         case .filmHP5, .filmSFX200, .filmDelta3200: return measured(.filmTriX400)
@@ -64,7 +66,7 @@ struct PhotoFilmSharpness {
         case .filmBleachBypass: return measured(.filmVision500T)
         case .filmCrossProcess: return measured(.filmEktachrome100)
         case .filmInfrared400, .filmPolaroidSX70, .filmTechnicolor, .filmTechnicolorTwoColor, .filmCollodion,
-             .filmAutochrome, .filmDufaycolor: return nil
+             .filmAutochrome, .filmDufaycolor, .filmCyanotype: return nil
         }
     }
 

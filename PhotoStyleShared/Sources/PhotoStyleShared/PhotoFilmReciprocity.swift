@@ -73,7 +73,8 @@ enum PhotoFilmReciprocity {
         case .filmScala200: return [.init(0.5, 0), .init(1, 0.5), .init(10, 1), .init(100, 2)]
         // HARMAN 2017 年各片的指數；Ortho Plus 不在表內，取第三方轉載的 1.25。
         case .filmHP5, .filmPhoenix200: return power(1.31)
-        case .filmFP4: return power(1.26)
+        // 藍曬以 FP4 PLUS 的底片計算；印相的曝光時間另由紙張決定。
+        case .filmFP4, .filmCyanotype: return power(1.26)
         case .filmDelta3200: return power(1.33)
         case .filmSFX200: return power(1.43)
         case .filmOrtho80: return power(1.25)
@@ -84,6 +85,11 @@ enum PhotoFilmReciprocity {
                     .init(1, 1, contrast: 1.05), .init(10, 2, contrast: 1.12), .init(100, 3, contrast: 1.19)]
         case .filmTMax100: return [.init(0.0001, 1.0 / 3), .init(0.001, 0), .init(0.1, 0), .init(1, 1.0 / 3), .init(10, 0.5), .init(100, 1)]
         case .filmTMax400: return [.init(1, 0), .init(10, 1.0 / 3), .init(100, 1.5)]
+        // Kodak P-255：10 秒加 1/2 級、100 秒加 1 又 1/2 級；另建議 1 秒起縮短顯影 10%，1/1,000 與 1/10,000 秒延長 20、30%。
+        // 同一份資料的 Technidol 曲線，斜率與時間的 0.30 次方成正比，換算成反差倍率。
+        case .filmTechnicalPan:
+            return [.init(0.0001, 0, contrast: 0.92), .init(0.001, 0, contrast: 0.95), .init(0.01, 0), .init(0.1, 0),
+                    .init(1, 0, contrast: 1.03), .init(10, 0.5, contrast: 1.03), .init(100, 1.5, contrast: 1.03)]
         // Kodak 5222：一秒以內不需補償；更久沿用同代 Tri-X 每十倍時間 1 級的幅度。
         case .filmDoubleX: return [.init(1, 0), .init(10, 1, contrast: 1.07), .init(100, 2, contrast: 1.14)]
         // 沒有公布數值；Tri-X 400、Agfapan APX 100 與 400 三款傳統黑白片的補償相同。

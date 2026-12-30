@@ -1388,7 +1388,9 @@
       "supportsScanner": true,
       "filmFamily": "negative",
       "subtitle": "柔和膚色・細緻日光負片",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "",
@@ -1510,7 +1512,9 @@
       "supportsScanner": true,
       "subtitle": "自然人像・均衡階調",
       "filmFamily": "negative",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "filmPortra400",
@@ -1632,7 +1636,9 @@
       "supportsScanner": true,
       "filmFamily": "negative",
       "subtitle": "低光氛圍・柔暖顆粒",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "",
@@ -1754,7 +1760,9 @@
       "supportsScanner": true,
       "subtitle": "鮮明色彩・細緻風景",
       "filmFamily": "negative",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "",
@@ -1876,7 +1884,9 @@
       "supportsScanner": true,
       "filmFamily": "cinema",
       "subtitle": "日光電影・細膩高光",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "filmVision50D",
@@ -1998,7 +2008,9 @@
       "supportsScanner": true,
       "filmFamily": "cinema",
       "subtitle": "日光電影・寬容層次",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "filmVision500T",
@@ -2120,7 +2132,9 @@
       "supportsScanner": true,
       "filmFamily": "cinema",
       "subtitle": "鎢光電影・冷暖分離",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "",
@@ -2242,7 +2256,9 @@
       "supportsScanner": true,
       "filmFamily": "cinema",
       "subtitle": "鎢光夜景・豐富暗部",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "",
@@ -2365,7 +2381,9 @@
       "filmFamily": "reversal",
       "subtitle": "中性反轉・清透層次",
       "isReversal": true,
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "",
@@ -2489,7 +2507,9 @@
       "filmFamily": "reversal",
       "subtitle": "濃郁反轉・深邃風景",
       "isReversal": true,
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "",
@@ -2613,7 +2633,9 @@
       "filmFamily": "reversal",
       "subtitle": "自然反轉・平衡色階",
       "isReversal": true,
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "",
@@ -2735,7 +2757,9 @@
       "filmFamily": "monochrome",
       "subtitle": "全色黑白・紀實顆粒",
       "supportsScanner": true,
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "filmHP5",
@@ -2857,7 +2881,9 @@
       "supportsScanner": true,
       "filmFamily": "monochrome",
       "subtitle": "全色黑白・精細層次",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "",
@@ -2979,7 +3005,9 @@
       "supportsScanner": true,
       "filmFamily": "monochrome",
       "subtitle": "正色黑白・紅色深沉",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "",
@@ -3101,7 +3129,9 @@
       "supportsScanner": true,
       "filmFamily": "monochrome",
       "subtitle": "延伸紅感・明亮紅色",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "",
@@ -3221,7 +3251,8 @@
       "supportsScanner": true,
       "filmFamily": "monochrome",
       "subtitle": "紅外線意象・亮葉深空",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "",
@@ -3343,7 +3374,9 @@
       "supportsScanner": true,
       "filmFamily": "creative",
       "subtitle": "保留銀・深黑強反差",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "",
@@ -3465,7 +3498,9 @@
       "supportsScanner": true,
       "filmFamily": "creative",
       "subtitle": "交叉沖洗・色彩交錯",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "",
@@ -3587,7 +3622,9 @@
       "supportsScanner": true,
       "filmFamily": "negative",
       "subtitle": "暖金日常・鮮明懷舊",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "",
@@ -3709,7 +3746,9 @@
       "supportsScanner": true,
       "filmFamily": "cinema",
       "subtitle": "鎢光夜景・亮部紅暈",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "",
@@ -3829,7 +3868,8 @@
       "isOriginal": false,
       "supportsScanner": true,
       "filmFamily": "instant",
-      "subtitle": "即影即有・暖色柔階"
+      "subtitle": "即影即有・暖色柔階",
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "",
@@ -3951,7 +3991,9 @@
       "supportsScanner": true,
       "filmFamily": "monochrome",
       "subtitle": "高感黑白・粗顆粒柔階",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "mergedInto": "",
@@ -4659,7 +4701,9 @@
       "supportsScanner": true,
       "filmFamily": "creative",
       "subtitle": "綠轉紫・超現實變色",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -4783,7 +4827,9 @@
       "supportsScanner": true,
       "title": "Kodachrome 64",
       "isReversal": true,
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -4906,7 +4952,9 @@
       "subtitle": "清透粉彩・柔和膚色",
       "supportsScanner": true,
       "title": "PRO 400H",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -5029,7 +5077,9 @@
       "subtitle": "鮮明日常・偏綠暗部",
       "supportsScanner": true,
       "title": "Superia X-TRA 400",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -5151,7 +5201,9 @@
       "subtitle": "經典紀實・粗顆粒",
       "supportsScanner": true,
       "title": "Tri-X 400",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -5273,7 +5325,9 @@
       "subtitle": "極細黑白・紅色沉穩",
       "supportsScanner": true,
       "title": "Neopan ACROS 100",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -5397,7 +5451,9 @@
       "subtitle": "高反差・亮部紅暈",
       "supportsScanner": true,
       "title": "HARMAN Phoenix 200",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -5520,7 +5576,9 @@
       "supportsScanner": true,
       "title": "Aerochrome",
       "isReversal": true,
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -5643,7 +5701,9 @@
       "supportsScanner": true,
       "title": "Astia 100F",
       "isReversal": true,
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -6005,7 +6065,9 @@
       "mergedInto": "",
       "subtitle": "反裝底片・深紅橘黃",
       "supportsScanner": true,
-      "title": "Redscale"
+      "title": "Redscale",
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -6250,7 +6312,9 @@
       "subtitle": "忠實自然・細緻負片",
       "supportsScanner": true,
       "title": "Reala 100",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -6372,7 +6436,9 @@
       "subtitle": "黑白電影・扎實對比",
       "supportsScanner": true,
       "title": "Double-X 5222",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -6494,7 +6560,9 @@
       "subtitle": "平板顆粒・自然層次",
       "supportsScanner": true,
       "title": "T-MAX 400",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -6617,7 +6685,9 @@
       "supportsScanner": true,
       "title": "Velvia 100",
       "isReversal": true,
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -6740,7 +6810,9 @@
       "subtitle": "鎢光電影・濃郁通透",
       "supportsScanner": true,
       "title": "ETERNA Vivid 160",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -6863,7 +6935,9 @@
       "subtitle": "高感日常・粗顆粒",
       "supportsScanner": true,
       "title": "Superia 1600",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -6985,7 +7059,9 @@
       "subtitle": "極細平板・銳利線條",
       "supportsScanner": true,
       "title": "T-MAX 100",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -7108,7 +7184,9 @@
       "subtitle": "日光電影・扎實暖膚",
       "supportsScanner": true,
       "title": "VERITA 200D",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -7232,7 +7310,9 @@
       "supportsScanner": true,
       "title": "Ektachrome VNF 7239",
       "isReversal": true,
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -7355,7 +7435,9 @@
       "subtitle": "極豔負片・飽滿紅綠",
       "supportsScanner": true,
       "title": "Agfa Ultra 100",
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -7478,7 +7560,9 @@
       "supportsScanner": true,
       "title": "Agfa Scala 200x",
       "isReversal": true,
-      "supportsPushProcessing": true
+      "supportsPushProcessing": true,
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -7601,7 +7685,9 @@
       "subtitle": "假日負片・暖紅濃綠",
       "supportsPushProcessing": true,
       "supportsScanner": true,
-      "title": "Agfa Vista 200"
+      "title": "Agfa Vista 200",
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -7965,7 +8051,9 @@
       "mergedInto": "",
       "subtitle": "即影即有・強反差窄寬容",
       "supportsScanner": true,
-      "title": "Polaroid Spectra"
+      "title": "Polaroid Spectra",
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -8087,7 +8175,9 @@
       "mergedInto": "",
       "subtitle": "即影即有・乾淨色彩微紫暗部",
       "supportsScanner": true,
-      "title": "Fujifilm Instax"
+      "title": "Fujifilm Instax",
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
     },
     {
       "adjustment": {
@@ -8209,7 +8299,255 @@
       "mergedInto": "",
       "subtitle": "撕拉片・奶油亮部紫暗部",
       "supportsScanner": true,
-      "title": "Polaroid 669"
+      "title": "Polaroid 669",
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
+    },
+    {
+      "adjustment": {
+        "backgroundBlur": 0,
+        "brightness": 50,
+        "contrast": 0,
+        "cropAspectRatio": "original",
+        "cropHeight": 100,
+        "cropHorizontalPosition": 0,
+        "cropRotation": 0,
+        "cropScale": 100,
+        "cropVerticalPosition": 0,
+        "cropWidth": 100,
+        "dateEnabled": false,
+        "dateStyle": "numeric",
+        "denoise": 0,
+        "devignette": 0,
+        "exposure": 0,
+        "filmEffects": {
+          "bloom_amount": 0,
+          "bloom_radius": 0.4,
+          "bloom_threshold": 75,
+          "color_model": "spectral",
+          "coupler_amount": 0,
+          "coupler_radius": 0.1,
+          "deep_shadow_amount": 0,
+          "developer_activity": 100,
+          "developer_chemistry": {
+            "acutance": 32,
+            "blue": 0,
+            "compensation": 24,
+            "contrast": 1.03,
+            "grain": 2,
+            "green": 0,
+            "red": 0,
+            "speedEV": 0
+          },
+          "developer_temperature": 20,
+          "development_agitation": 50,
+          "development_amount": 12,
+          "development_diffusion": 0.15,
+          "development_time": 50,
+          "emulsion_mtf": 0,
+          "exposure_seconds": 1,
+          "film_grain": 100,
+          "film_sharpness": 100,
+          "film_width_mm": 36,
+          "grain_chroma": 0,
+          "grain_clumping": 4,
+          "grain_distribution": 4,
+          "grain_mode": "emulsion",
+          "grain_size": 0.5,
+          "halation_amount": 0,
+          "halation_base": 50,
+          "halation_radius": 0.1,
+          "halation_threshold": 75,
+          "layer_calibration": 100,
+          "layer_response": 0,
+          "monochrome_filter": "none",
+          "monochrome_filter_strength": 100,
+          "paper_density_offset": 0,
+          "paper_profile": "reference",
+          "paper_scatter": 0,
+          "paper_white": 100,
+          "print_contrast": 50,
+          "print_exposure": 0,
+          "print_illuminant": "reference",
+          "reciprocity_amount": 0,
+          "reciprocity_data": 100,
+          "scan_contrast": 50,
+          "scan_density_correction": 100,
+          "scan_exposure": 0,
+          "scan_flare": 0,
+          "scan_highlight_warmth": 0,
+          "scan_midtone_warmth": 0,
+          "scan_saturation": 50,
+          "scanner_illuminant": "reference",
+          "scanner_profile": "neutral",
+          "scanner_source": "film",
+          "silver_retention": 0,
+          "view_illuminant": "reference"
+        },
+        "frameEnabled": false,
+        "frameStyle": "whitePaperThin",
+        "grain": 27,
+        "hdrAmount": 0,
+        "highlightExposure": 0,
+        "highlightGrain": 0,
+        "highlightIntensity": 0,
+        "highlightWarmth": 0,
+        "imageScoped": false,
+        "intensity": 50,
+        "midtoneExposure": 0,
+        "midtoneGrain": 0,
+        "midtoneIntensity": 0,
+        "midtoneWarmth": 0,
+        "saturation": 0,
+        "schemaVersion": 12,
+        "shadowExposure": 0,
+        "shadowGrain": 0,
+        "shadowIntensity": 0,
+        "shadowWarmth": 0,
+        "skinSmoothing": 0,
+        "skinWarmth": 0,
+        "skinWhitening": 0,
+        "vibrance": 0,
+        "vignette": 0,
+        "whiteBalanceTint": 0,
+        "whiteBalanceWarmth": 0
+      },
+      "filmAlgorithm": "依原廠資料重建的超微粒黑白片；顆粒幾乎看不見、線條極銳利，紅色與膚色偏亮、藍色偏沉，層次平順。",
+      "filmFamily": "monochrome",
+      "filmFamilyTitle": "黑白底片",
+      "id": "filmTechnicalPan",
+      "isFilmStock": true,
+      "isMonochrome": true,
+      "isOriginal": false,
+      "mergedInto": "",
+      "subtitle": "超微粒・紅敏細膩",
+      "supportsPushProcessing": true,
+      "supportsScanner": true,
+      "title": "Technical Pan",
+      "supportsFilmSharpness": true,
+      "supportsReciprocityData": true
+    },
+    {
+      "adjustment": {
+        "backgroundBlur": 0,
+        "brightness": 50,
+        "contrast": 0,
+        "cropAspectRatio": "original",
+        "cropHeight": 100,
+        "cropHorizontalPosition": 0,
+        "cropRotation": 0,
+        "cropScale": 100,
+        "cropVerticalPosition": 0,
+        "cropWidth": 100,
+        "dateEnabled": false,
+        "dateStyle": "numeric",
+        "denoise": 0,
+        "devignette": 0,
+        "exposure": 0,
+        "filmEffects": {
+          "bloom_amount": 0,
+          "bloom_radius": 0.4,
+          "bloom_threshold": 75,
+          "color_model": "spectral",
+          "coupler_amount": 0,
+          "coupler_radius": 0.1,
+          "deep_shadow_amount": 0,
+          "developer_activity": 100,
+          "developer_chemistry": {
+            "acutance": 0,
+            "blue": 0,
+            "compensation": 0,
+            "contrast": 1,
+            "grain": 0,
+            "green": 0,
+            "red": 0,
+            "speedEV": 0
+          },
+          "developer_temperature": 20,
+          "development_agitation": 50,
+          "development_amount": 0,
+          "development_diffusion": 0.15,
+          "development_time": 50,
+          "emulsion_mtf": 10,
+          "exposure_seconds": 1,
+          "film_grain": 100,
+          "film_width_mm": 120,
+          "grain_chroma": 22,
+          "grain_clumping": 6,
+          "grain_distribution": 4,
+          "grain_mode": "emulsion",
+          "grain_size": 0.5,
+          "halation_amount": 0,
+          "halation_base": 50,
+          "halation_radius": 0.1,
+          "halation_threshold": 75,
+          "layer_calibration": 100,
+          "layer_response": 0,
+          "monochrome_filter": "none",
+          "monochrome_filter_strength": 100,
+          "paper_density_offset": 0,
+          "paper_profile": "reference",
+          "paper_scatter": 0,
+          "paper_white": 100,
+          "print_contrast": 50,
+          "print_exposure": 0,
+          "print_illuminant": "reference",
+          "reciprocity_amount": 0,
+          "reciprocity_data": 100,
+          "scan_contrast": 50,
+          "scan_density_correction": 100,
+          "scan_exposure": 0,
+          "scan_flare": 0,
+          "scan_highlight_warmth": 0,
+          "scan_midtone_warmth": 0,
+          "scan_saturation": 50,
+          "scanner_illuminant": "reference",
+          "scanner_profile": "neutral",
+          "scanner_source": "film",
+          "silver_retention": 0,
+          "view_illuminant": "reference"
+        },
+        "frameEnabled": false,
+        "frameStyle": "whitePaperThin",
+        "grain": 3,
+        "hdrAmount": 0,
+        "highlightExposure": 0,
+        "highlightGrain": 0,
+        "highlightIntensity": 0,
+        "highlightWarmth": 0,
+        "imageScoped": false,
+        "intensity": 100,
+        "midtoneExposure": 0,
+        "midtoneGrain": 0,
+        "midtoneIntensity": 0,
+        "midtoneWarmth": 0,
+        "saturation": 0,
+        "schemaVersion": 12,
+        "shadowExposure": 0,
+        "shadowGrain": 0,
+        "shadowIntensity": 0,
+        "shadowWarmth": 0,
+        "skinSmoothing": 0,
+        "skinWarmth": 0,
+        "skinWhitening": 0,
+        "vibrance": 0,
+        "vignette": 0,
+        "whiteBalanceTint": 0,
+        "whiteBalanceWarmth": 0
+      },
+      "filmAlgorithm": "依實測光譜與公布曲線重建的藍曬；黑白底片接觸印相，暗部是飽滿的普魯士藍，中間調偏淺，亮部回到紙白。",
+      "filmFamily": "creative",
+      "filmFamilyTitle": "特殊底片／製程",
+      "id": "filmCyanotype",
+      "isFilmStock": true,
+      "isMonochrome": false,
+      "isOriginal": false,
+      "isReversal": true,
+      "mergedInto": "",
+      "subtitle": "藍曬・普魯士藍單色",
+      "supportsScanner": true,
+      "title": "Cyanotype",
+      "supportsReciprocityData": true
     }
   ],
   "adjustmentVersion": 12,
