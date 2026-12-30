@@ -36,6 +36,12 @@ struct PhotoFilmSpectralProfile: Sendable {
     /// 套用感光層校正後的感度；layerCalibration 在兩者之間內插，未使用時只讀 sensitivity。
     var calibratedSensitivity: [SIMD3<Double>] = []
     var negativeDyes: [SIMD3<Double>] = []
+    /// 感光層校正時使用的染料；沒有原廠光譜的片種與 negativeDyes 相同。
+    var calibratedDyes: [SIMD3<Double>] = []
+    /// 校正後紅感層的提升量，見 PhotoFilmSensitivityData.redLift。
+    var redLift = 0.0
+    /// 校正後紅感層在葉綠上的減量，見 PhotoFilmSensitivityData.leafCut。
+    var leafCut = 0.0
     var printSensitivity: [SIMD3<Double>] = []
     var printDyes: [SIMD3<Double>] = []
     /// 原廠相紙的特性曲線；nil 為藝術相紙。
@@ -357,14 +363,21 @@ struct PhotoFilmSpectralProfile: Sendable {
                               Self.gaussian(lambda, greenCenter, 27 * sensitivityWidth),
                               Self.gaussian(lambda, 450, 26 * sensitivityWidth))
             })
-        let correction = measured?.calibration ?? PhotoFilmSensitivityData.genericCalibration
         let mono = monochrome
         func finished(_ bands: [SIMD3<Double>]) -> [SIMD3<Double>] {
             if mono { return bands.map { .init(repeating: simd_dot($0, monoWeights)) } }
             return measured.map { Self.normalizeChannels($0.inhibited(bands)) } ?? bands
         }
         sensitivity = finished(layers)
-        let corrected = finished(layers.map { layer in SIMD3((0..<3).map { simd_dot(correction[$0], layer) }) })
+        // 早期片種只在校正後改用原廠光譜，校正為 0 的已存照片不變。
+        let refined = PhotoFilmSensitivityData.refined(stock)
+        let source = refined.map { data in data.red.indices.map { SIMD3(data.red[$0], data.green[$0], data.blue[$0]) } } ?? layers
+        let correction = mono ? PhotoFilmSensitivityData.monochromeCalibration
+            : (refined ?? measured)?.calibration ?? PhotoFilmSensitivityData.genericCalibration
+        let corrected = finished(source.map { layer in SIMD3((0..<3).map { simd_dot(correction[$0], layer) }) })
+        // 紅外底片的紅層感紅外光，沒有這項誤差。
+        redLift = mono || stock == .filmAerochrome ? 0 : PhotoFilmSensitivityData.redLift
+        leafCut = mono || stock == .filmAerochrome ? 0 : PhotoFilmSensitivityData.leafCut
         if stock == .filmInfrared400 {
             // 以可見光模擬的紅外意象，沒有可供校正的感光資料。
             calibratedSensitivity = sensitivity
@@ -379,6 +392,7 @@ struct PhotoFilmSpectralProfile: Sendable {
             Self.normalizedDyes(lambda, centers: .init(635 + dyeShift, 540, 445 - dyeShift),
                                 widths: .init(46, 38, 35) * dyeWidth)
         }
+        calibratedDyes = PhotoFilmDyeData.measured(stock) ?? negativeDyes
         // Independent print material, deliberately not the negative's dyes or
         // sensitivity. Equal-dye density is neutral because each row sums to 1.
         printSensitivity = Self.normalizeChannels(Self.wavelengths.map { lambda in
@@ -403,10 +417,12 @@ struct PhotoFilmSpectralProfile: Sendable {
     /// 套用感光層校正後的曲線。反轉片原廠圖的三層曲線在密度 3 以下幾乎重疊，完整校正時三層增益因此相同；
     /// 負片保留各片種的三層增益。
     func calibrated(_ amount: Double) -> Self {
-        guard amount > 0, let target = measuredCurve else { return self }
+        guard amount > 0 else { return self }
         let mix = min(1, amount / 100)
         func blend(_ from: Double, _ to: Double) -> Double { from + (to - from) * mix }
         var result = self
+        result.negativeDyes = zip(negativeDyes, calibratedDyes).map { $0 + ($1 - $0) * mix }
+        guard let target = measuredCurve else { return result }
         result.toe = blend(toe, target.x); result.shoulder = blend(shoulder, target.y)
         result.bend = blend(bend, target.z); result.maxDensity = blend(maxDensity, target.w)
         if reversal {
@@ -565,6 +581,7 @@ struct PhotoFilmSpectralProfile: Sendable {
             norm += sensor
         }
         h /= norm
+        h.x = PhotoFilmSensitivityData.refineRed(h, lift: redLift * calibration, leaf: leafCut * calibration)
         h = PhotoFilmLayerMapping(stock).apply(h, rgb: rgb)
         let curves = PhotoFilmMaterialProcessor.layerCurves(self, amount: effects.layerResponse)
         let loss = PhotoFilmMaterialProcessor.reciprocityLoss(self, effects: effects)

@@ -23,7 +23,7 @@ import simd
             var item: [String:Any] = ["monochrome":p.monochrome,"reversal":p.reversal,"family":p.stock.family,
                 "curve":[p.toe,p.shoulder,p.bend,p.maxDensity],"paper":[p.printSlope,p.printMaxDensity,p.printBias,p.retainedSilver],
                 "shift":p.reversalShift,"middleDensity":p.density(0),"scannerChroma":p.scannerChroma,
-                "gain":v(p.layerGain),"ev":v(p.layerEV),"sensitivity":p.sensitivity.map(v),"calibratedSensitivity":p.calibratedSensitivity.map(v),"layerMapping":PhotoFilmLayerMapping(p.stock).rawValue,"negativeDyes":p.negativeDyes.map(v),
+                "gain":v(p.layerGain),"ev":v(p.layerEV),"sensitivity":p.sensitivity.map(v),"calibratedSensitivity":p.calibratedSensitivity.map(v),"layerMapping":PhotoFilmLayerMapping(p.stock).rawValue,"negativeDyes":p.negativeDyes.map(v),"leafCut":p.leafCut,"redLift":p.redLift,"calibratedDyes":p.calibratedDyes.map(v),
                 "printSensitivity":p.printSensitivity.map(v),"printDyes":p.printDyes.map(v),"baseDensity":p.baseDensity,
                 "referencePrintExposure":v(p.referencePrintExposure),"negativeGamma":PhotoFilmPrintMaterial.negativeGamma(p.stock),"defaults":try object(p.stock.defaultEffects)]
             if let c=p.measuredCurve { item["measuredCurve"]=[c.x,c.y,c.z,c.w] }
@@ -46,6 +46,7 @@ import simd
             }
             item["calibrations"]=calibrations
             if let (tone,palette)=PhotoFilmCharacterProcessor.recipe(p.stock) {
+                item["characterFades"]=PhotoFilmCharacterProcessor.fades(p.stock)
                 item["character"]=[tone.x,tone.y,palette.x,palette.y,palette.z,palette.w]
             }
             profiles[p.stock.rawValue]=item
@@ -148,7 +149,7 @@ import simd
                         let developed=try snapshot(PhotoFilmDevelopmentProcessor.apply(to:source,effects:e,strength:strength))
                         let chemistry=try snapshot(PhotoDeveloperChemistryProcessor.apply(to:developed,settings:e.developerChemistry,strength:strength,monochrome:stock.isMonochrome))
                         let film=try snapshot(PhotoFilmStockProcessor.apply(to:chemistry,stock:stock,effects:e,strength:strength,deferScannerRendering:true))
-                        let character=try snapshot(PhotoFilmCharacterProcessor.apply(to:film,stock:stock))
+                        let character=try snapshot(PhotoFilmCharacterProcessor.apply(to:film,stock:stock,calibration:e.layerCalibration ?? 0))
                         var scan=e
                         if scan.scannerProfile == .off { scan.scannerProfile = .neutral }
                         if scan.scannerSource == .film || stock.family == "reversal" { scan.scanFlare=0 }

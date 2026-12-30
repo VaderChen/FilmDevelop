@@ -12,13 +12,14 @@ inline V interimage_strength(const Effects &e, const Profile &p, const Curve &cu
     if (!(amount > 0) || p.mono)
         return {};
     const double toe = curve[0], shoulder = curve[1], bend = curve[2], maximum = curve[3];
+    const double target = p.reversal ? std::max(maximum / 2, maximum - 1) : std::min(1., maximum / 2);
     double low = toe - 40, high = shoulder + 40;
     for (int i = 0; i < 60; ++i) {
         const double middle = (low + high) / 2;
-        (density(middle, curve) < std::min(1., maximum / 2) ? low : high) = middle;
+        (density(middle, curve) < target ? low : high) = middle;
     }
     auto sigmoid = [](double x) { return 1 / (1 + std::exp(-x)); };
     const double slope = (sigmoid(bend * (low - toe)) - sigmoid(bend * (low - shoulder))) / (shoulder - toe);
-    return V(.42, .45, .25) * (amount / slope);
+    return (p.reversal ? V(.21, .42, .36) : V(.42, .45, .25)) * (amount / slope);
 }
 } // namespace photocore::film_cpu

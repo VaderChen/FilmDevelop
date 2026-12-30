@@ -158,6 +158,8 @@ public enum PhotoFilmSpectralProcessor {
         tables += array("float3", "spSensitivity", profiles.flatMap(\.sensitivity).map(v3))
         tables += array("float3", "spCalibrated", profiles.flatMap(\.calibratedSensitivity).map(v3))
         tables += array("float3", "spNegativeDyes", profiles.flatMap(\.negativeDyes).map(v3))
+        tables += array("float2", "spRedRefine", profiles.map { "float2(\(f($0.redLift)),\(f($0.leafCut)))" })
+        tables += array("float3", "spCalibratedDyes", profiles.flatMap(\.calibratedDyes).map(v3))
         tables += array("float3", "spPrintSensitivity", (profiles.flatMap(\.printSensitivity) + PhotoFilmPrintMaterial.all.flatMap(\.sensitivity)).map(v3))
         tables += array("float3", "spPrintDyes", (profiles.flatMap(\.printDyes) + PhotoFilmPrintMaterial.all.flatMap(\.dyes)).map(v3))
         tables += array("float", "spBase", profiles.flatMap(\.baseDensity).map(f))
@@ -265,6 +267,9 @@ public enum PhotoFilmSpectralProcessor {
                 norm += sensitivity;
             }
             h /= norm;
+            float2 redRefine = spRedRefine[stock] * scanLook.w;
+            h.x += redRefine.x * max(0.0f, h.x - h.y);
+            h.x *= 1.0f - redRefine.y * smoothstep(0.0f, \(f(PhotoFilmSensitivityData.leafSpan)), (h.y - max(h.x, h.z)) / max(h.y, 1.0e-9f));
             \(PhotoFilmLayerMapping.metal)
             float3 ev = log2(max(h, float3(1.0e-7)) / 0.18) * filmGain.xyz + spEV[stock];
             ev -= reciprocity;
@@ -293,7 +298,7 @@ public enum PhotoFilmSpectralProcessor {
                 float3 material=mode.y>0.5 ? curve.w-density : density;
                 for(int k=0;k<13;++k) {
                     float optical=(mode.y>0.5 ? 0.0f : spBase[base+k])
-                        +(mode.x>0.5 ? material.x : dot(spNegativeDyes[base+k],material))
+                        +(mode.x>0.5 ? material.x : dot(mix(spNegativeDyes[base+k],spCalibratedDyes[base+k],scanLook.w),material))
                         +retainedSilver*dot(material,float3(0.2126f,0.7152f,0.0722f));
                     float3 sensor=spScanner[k]*spLights[scanLight+k];
                     measured+=sensor*exp(-2.302585092994046f*optical);
@@ -349,7 +354,7 @@ public enum PhotoFilmSpectralProcessor {
             }
             float3 scan = float3(0.0);
             for (int k = 0; k < 13; ++k) {
-                float3 dyes = mode.y > 0.5 ? spNegativeDyes[base + k] : spPrintDyes[int(scanDensity.w) + k];
+                float3 dyes = mode.y > 0.5 ? mix(spNegativeDyes[base + k], spCalibratedDyes[base + k], scanLook.w) : spPrintDyes[int(scanDensity.w) + k];
                 scan += spScanner[k] * spLights[viewLight + k] * exp(-2.302585092994046 * dot(dyes, density));
             }
             float3 result = float3(dot(scan, spScanRows[0]), dot(scan, spScanRows[1]), dot(scan, spScanRows[2]));

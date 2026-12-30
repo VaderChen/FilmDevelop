@@ -3,6 +3,17 @@ import CoreImage
 /// Output rendering recipes applied only to film looks, before the user's intensity mix.
 /// Point operations remain on the GPU; no readback or full-frame analysis is needed.
 public enum PhotoFilmCharacterProcessor {
+    /// 曲線、感光光譜與染料都採用原廠資料的正片，反差與彩度已由底片本身決定；再套用這裡的調色會重複計算，
+    /// 因此隨感光層校正淡出。紅外片的可見光端是推測值，仍保留。
+    static func fades(_ stock: PhotoFilmStock) -> Bool {
+        PhotoFilmDyeData.measured(stock) != nil && stock != .filmAerochrome
+    }
+    static func recipe(_ stock: PhotoFilmStock, calibration: Double) -> (SIMD2<Double>, SIMD4<Double>)? {
+        guard let (tone, palette) = recipe(stock) else { return nil }
+        let keep = fades(stock) ? 1 - min(1, max(0, calibration / 100)) : 1
+        if keep == 1 { return (tone, palette) }
+        return keep == 0 ? nil : (.init(1, 0) + (tone - .init(1, 0)) * keep, .init(1, 1, 0, 0) + (palette - .init(1, 1, 0, 0)) * keep)
+    }
     static func recipe(_ stock: PhotoFilmStock) -> (SIMD2<Double>, SIMD4<Double>)? {
         // Tone: luminance contrast, midtone warmth.
         // Palette: warm/cool hue saturation, shadow/highlight warmth.
@@ -92,8 +103,8 @@ public enum PhotoFilmCharacterProcessor {
         return vec4((vec3(y)+d*max(0.0,scale))*alpha,alpha);
         """)
 
-    public static func apply(to image: CIImage, stock: PhotoFilmStock) -> CIImage {
-        guard let (tone, palette) = recipe(stock), let kernel,
+    public static func apply(to image: CIImage, stock: PhotoFilmStock, calibration: Double = 0) -> CIImage {
+        guard let (tone, palette) = recipe(stock, calibration: calibration), let kernel,
               let linear = image.matchedFromWorkingSpace(to: space),
               let result = kernel.apply(extent: image.extent, arguments: [
                 linear, CIVector(x:tone.x,y:tone.y),

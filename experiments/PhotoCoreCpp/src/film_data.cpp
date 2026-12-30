@@ -213,6 +213,9 @@ Database::Database(const std::string &folder) {
         p.calibrated = v13(j.at("calibratedSensitivity"));
         p.mapping = j.at("layerMapping");
         p.negative = v13(j.at("negativeDyes"));
+        p.calibrated_dyes = v13(j.at("calibratedDyes"));
+        p.red_lift = j.at("redLift");
+        p.leaf_cut = j.at("leafCut");
         p.print_sensitivity = v13(j.at("printSensitivity"));
         p.print_dyes = v13(j.at("printDyes"));
         p.base = scalar13(j.at("baseDensity"));
@@ -237,6 +240,7 @@ Database::Database(const std::string &folder) {
             if (p.push.size() != 4) throw std::runtime_error("增感資料不合法");
         }
         p.character = j.value("character", std::vector<double>{});
+        p.character_fades = j.value("characterFades", false);
         p.defaults = j.at("defaults");
         for (const auto &cal : j.at("calibrations").items()) {
             const auto &c = cal.value();

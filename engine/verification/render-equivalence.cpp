@@ -12,6 +12,10 @@
 #include <set>
 using namespace photocore;
 using Json=nlohmann::json;
+// 片種調色後來多了效果參數；兩份來源各用自己的簽章。
+template<class P> auto filmCharacter(Image image,const film_cpu::Effects &effects,const P &profile,int)
+    -> decltype(film_cpu::character(std::move(image),effects,profile)) {return film_cpu::character(std::move(image),effects,profile);}
+template<class P> Image filmCharacter(Image image,const film_cpu::Effects &,const P &profile,long) {return film_cpu::character(std::move(image),profile);}
 // 以全域配置器記錄同時存活的位元組數；與負載及作業系統的分頁回收無關，每次結果相同。
 // 消毒器有自己的配置器，因此只在量測版本啟用。
 #ifdef FILMDEVELOP_TRACK_MEMORY
@@ -256,7 +260,7 @@ int main(int argc,char **argv) {try {
         // 管線會先歸零底片印相曝光；直接呼叫才會涵蓋非零曝光與各種紙面後處理。
         for(const char *id:{"filmPortra400","filmVelvia50","filmHP5"})for(const Json &effects:std::vector<Json>{{{"coupler_amount",70},{"coupler_radius",.6}},
             {{"print_exposure",1.3},{"coupler_amount",40}},{{"print_exposure",-.8},{"print_exposure_shadows",.5},{"paper_white",88}},{{"paper_scatter",60},{"print_contrast",70}},{{"scanner_profile","neutral"},{"print_exposure_highlights",-2}}})
-            direct(std::string("spectral/")+id+"/"+effects.dump(),[&]{return film_cpu::character(film_cpu::spectral(edges,film_cpu::Effects{effects},.7,data.profiles.at(id),data),data.profiles.at(id));});
+            direct(std::string("spectral/")+id+"/"+effects.dump(),[&]{return filmCharacter(film_cpu::spectral(edges,film_cpu::Effects{effects},.7,data.profiles.at(id),data),film_cpu::Effects{effects},data.profiles.at(id),0);});
     }
     std::cout<<Json{{"cases",report}}.dump(1)<<'\n';return 0;
 } catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}}

@@ -83,7 +83,7 @@ Image FilmProcessor::process(Image source, const std::string &path,
     image = spectral(std::move(image), e, strength, p, db);
     if (stage)
         stage("spectral", image);
-    image = character(std::move(image), p);
+    image = character(std::move(image), e, p);
     if (stage)
         stage("character", image);
     Effects scan = e;

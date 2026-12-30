@@ -5,7 +5,7 @@
   "dimension": 141,
   "sources": {
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoToneProcessor.swift": "2b4da5281be1981df9bc38d1f6c1bd709822501b1665a94dec4b67bbd23648b9",
-    "PhotoStyleApp/PhotoStyleProcessor.swift": "65af9a299c4e510e00233622b6bd63c7ba9d8725e52b169d10fe493ec56cece2",
+    "PhotoStyleApp/PhotoStyleProcessor.swift": "f3be420904d937d54cf1c6d97b3037a607622dbe3cb4132cdc1390ba826a415b",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoVignetteProcessor.swift": "afbb1647d22a52b6e060a5947b3e728dedbaf2f74e0c4388d43ad11535d1b9b0"
   },
   "sha256": "7991e5ff2baab674591bc724232049b98884e10cb90068dbf3ec830142106023",
@@ -24,7 +24,7 @@
     "fujiClassicChrome-2.f32": "2cf6333b9499197c06a5884af89349efa151d3e192c42e11507c96e68e33c189",
     "fujiClassicChrome-0.f32": "97cc2818f594e49db29835ba9e5240d33b6a4381e7f0839d15ef230fabc933d6",
     "fujiClassicNeg-1.f32": "db88019cfe413e86a6bbff827f32f02307cbbff67976c0db0a097fb30830276b",
-    "frame-sampling.json": "25f0860f55eda91728ee28fb52efa66568f9343e10126cebd850ea0f9e1aab7c",
+    "frame-sampling.json": "108bc08ca4f066c679a3dbf79ff30562c3d8543abf80b62df95e7a86afad1f88",
     "autoDetection-0.f32": "989f78c28c688d0232f970ccccc80d314d621e27a7e9bcc6e867188ad402a064",
     "fujiClassicNeg-0.f32": "9f8a3414ea1eafbb37c63ecaef820e129c30f71cba17b430dc86e2ee61de8ace",
     "fujiProvia-2.f32": "612e10261d9240a78105b3869d0c6f7879c4fec8d437a415258c1b804100e6b4",

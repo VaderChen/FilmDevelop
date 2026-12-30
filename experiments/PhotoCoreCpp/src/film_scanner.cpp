@@ -1,4 +1,5 @@
 #include "film_internal.hpp"
+#include "film_sensitivity.hpp"
 
 namespace photocore::film_cpu {
 namespace {
@@ -51,12 +52,11 @@ RowStage scanner_stage(const Effects &e, const Database &data, bool monochrome) 
 Image scanner(Image source, const Effects &e, const Database &data, bool monochrome) {
     return apply_stage(std::move(source), scanner_stage(e, data, monochrome));
 }
-RowStage character_stage(const Profile &p) {
-    if (p.character.empty())
+RowStage character_stage(const Effects &e, const Profile &p) {
+    auto recipe = character_recipe(e, p);
+    if (recipe.empty())
         return [](Pixel *, std::size_t) {};
-    if (p.character.size() != 6)
-        throw std::runtime_error("底片風格參數長度不符");
-    return each_pixel([&p, &r = p.character](Pixel px) {
+    return each_pixel([&p, r = std::move(recipe)](Pixel px) {
         if (px.a <= 0)
             return Pixel{0, 0, 0, 0};
         V color = max(straight(px), 0);
@@ -79,7 +79,7 @@ RowStage character_stage(const Profile &p) {
         return pixel(fit_chroma(color, y) * px.a, px.a);
     });
 }
-Image character(Image source, const Profile &p) {
-    return apply_stage(std::move(source), character_stage(p));
+Image character(Image source, const Effects &e, const Profile &p) {
+    return apply_stage(std::move(source), character_stage(e, p));
 }
 } // namespace photocore::film_cpu

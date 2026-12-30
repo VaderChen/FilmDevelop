@@ -1,4 +1,5 @@
 #include "PhotoCompute.h"
+#include "film_sensitivity.hpp"
 #include "film_toner.hpp"
 #include "pipeline.hpp"
 #include <cstring>
@@ -67,9 +68,9 @@ class AppBridge {
         if (stage == "spectral" || stage == "character") {
             const auto &profile = p.database.profiles.at(request.at("stock").get<std::string>());
             if (stage == "spectral") return p.spectral(std::move(image), e, strength, profile);
-            if (profile.character.empty()) return image;
-            if (profile.character.size() != 6) throw std::runtime_error("底片特性資料不完整");
-            std::vector<float> params(profile.character.begin(), profile.character.end());
+            const auto recipe = character_recipe(e, profile);
+            if (recipe.empty()) return image;
+            std::vector<float> params(recipe.begin(), recipe.end());
             params.push_back(float(profile.mono));
             return p.unary(16, image, params, "character");
         }

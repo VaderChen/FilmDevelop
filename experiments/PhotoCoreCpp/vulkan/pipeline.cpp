@@ -242,7 +242,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     Surface guide = source;
     if (coupler > 0 && radius > 0)
         guide = gaussian(unary(15, source, {1, 1, 1}, "coupler-copy"), radius, "coupler-gaussian");
-    std::vector<float> q(336);
+    std::vector<float> q(338);
     q[0] = float(p.mono);
     q[1] = float(p.reversal);
     q[2] = float(scanning);
@@ -262,7 +262,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
         V sens = layer_sensitivity(e, p, k) * (1 + (filter[k] - 1) * filterAmount);
         norm += sens;
         put(q, 24 + k * 3, sens);
-        put(q, 63 + k * 3, p.negative[k]);
+        put(q, 63 + k * 3, film_dyes(e, p, k));
         q[102 + k] = float(p.base[k]);
         put(q, 115 + k * 3, printing.sensitivity(p)[k] * printLight[k]);
         put(q, 154 + k * 3, printing.dyes(p)[k]);
@@ -295,6 +295,8 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     put(q, 329, densities.print_black);
     q[332] = float(densities.print_gamma);
     put(q, 333, papers.tail);
+    q[336] = float(red_lift(e, p));
+    q[337] = float(leaf_cut(e, p));
     auto out = context.create(source.width, source.height);
     const V interimage = interimage_strength(e, p, film.curve);
     Surface released = source;
@@ -352,11 +354,9 @@ Image Pipeline::process(Image source, const std::string &path, const std::string
     trace("chemistry");
     image = spectral(std::move(image), e, strength, p);
     trace("spectral");
-    if (!p.character.empty()) {
-        if (p.character.size() != 6)
-            throw std::runtime_error("底片風格參數長度不符");
+    if (const auto character = character_recipe(e, p); !character.empty()) {
         std::vector<float> params;
-        for (auto v : p.character)
+        for (auto v : character)
             params.push_back(float(v));
         params.push_back(float(p.mono));
         image = unary(16, image, params, "character");

@@ -175,11 +175,12 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
             });
         guideAlpha = BlurredAlpha(scratch, source, radius);
     }
-    std::array<V, 13> sensitivity;
+    std::array<V, 13> sensitivity, dyes;
     V norm;
     for (std::size_t k = 0; k < 13; ++k) {
         sensitivity[k] = layer_sensitivity(e, p, k) * (1 + (filter[k] - 1) * filterAmount);
         norm += sensitivity[k];
+        dyes[k] = film_dyes(e, p, k);
     }
     // 感光元件與光源的乘積、白點都與像素無關，只算一次。
     const auto scanSensor = sensor_weights(db, scanLight), viewSensor = sensor_weights(db, viewLight);
@@ -200,13 +201,16 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                 color[c] = 0;
         return clamp(color, 0, 65536);
     };
+    const double lift = red_lift(e, p), leaf = leaf_cut(e, p);
     auto layer_exposure = [&](const V &color) {
         const auto bands = db.spectrum(color);
         V h;
         for (std::size_t k = 0; k < 13; ++k) {
             h += sensitivity[k] * bands[k];
         }
-        return map_layers(p.mapping, h / norm, color);
+        h = h / norm;
+        h.x = refine_red(h, lift, leaf);
+        return map_layers(p.mapping, h, color);
     };
     auto develop = [&](const V &ev) {
         V d;
@@ -283,7 +287,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
             Bands exponent;
             for (std::size_t k = 0; k < 13; ++k)
                 exponent[k] = -2.302585092994046 * ((p.reversal ? 0 : p.base[k]) +
-                                                   (p.mono ? material.x : dot(p.negative[k], material)) + retained);
+                                                   (p.mono ? material.x : dot(dyes[k], material)) + retained);
             const Bands transmitted = transmittance(exponent);
             V measured;
             for (std::size_t k = 0; k < 13; ++k)
@@ -337,7 +341,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
             else {
                 Bands exponent;
                 for (std::size_t k = 0; k < 13; ++k)
-                    exponent[k] = -2.302585092994046 * dot(p.reversal ? p.negative[k] : printing.dyes(p)[k], d);
+                    exponent[k] = -2.302585092994046 * dot(p.reversal ? dyes[k] : printing.dyes(p)[k], d);
                 const Bands transmitted = transmittance(exponent);
                 V signal;
                 for (std::size_t k = 0; k < 13; ++k)

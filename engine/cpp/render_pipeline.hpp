@@ -184,7 +184,7 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       if (!digital) input = film_cpu::chemistry(std::move(input), e, strength, mono);
       // 以下階段的結果只與同一像素混合，逐像素完成即可就地寫回，不另存第二張影像。
       if (profile) {
-        const auto character = film_cpu::character_stage(*profile);
+        const auto character = film_cpu::character_stage(e, *profile);
         input = film_cpu::spectral(std::move(input), e, strength, *profile, database, [&](const Pixel *base, Pixel *developed, size_t count) {
           character(developed, count);
           for (size_t i = 0; i < count; ++i) {

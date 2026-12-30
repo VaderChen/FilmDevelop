@@ -584,7 +584,8 @@ enum PhotoStyleProcessor {
                 }
                 filtered = try compute.apply(.character, to: developed, effects: adjustment.filmEffects,
                     strength: strength, monochrome: style.isMonochrome, stock: stock) {
-                    PhotoFilmCharacterProcessor.apply(to: developed, stock: stock)
+                    PhotoFilmCharacterProcessor.apply(to: developed, stock: stock,
+                        calibration: adjustment.filmEffects.layerCalibration ?? 0)
                 }
             } else if let camera = style.cameraProfile {
                 filtered = PhotoCameraProcessor.apply(to: monochromeSource, profile: camera)

@@ -92,12 +92,15 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmReala100: effects.interimageAmount = 35
         case .filmSuperia1600: effects.interimageAmount = 40
         case .filmEternaVivid160: effects.interimageAmount = 45
-        // 色彩延伸層讓三層彼此抑制得更強。
-        case .filmVelvia100: effects.interimageAmount = 20
+        // E-6 反轉片：原廠曲線與染料單獨算出的彩度已接近或高於 US5576158 量測 18 款市售片的平均（紅 0.83、膚 0.85），
+        // Astia、E100 與 Velvia 100 不再加；Provia 與 7239 取 25，落在平均與上限（1.02、1.08）之間。
+        // Velvia 50 取 25，維持 Fujifilm 自述「極高彩度」、高於 Provia 與 Astia 的順序；紅色略高於量測上限。
+        case .filmProvia100F, .filmEktachrome7239, .filmVelvia50: effects.interimageAmount = 25
+        // K-14 沖洗沒有可用的量測；估計值，讓平均彩度落在 Provia 100F 與 Velvia 50 之間。
+        case .filmKodachrome64: effects.interimageAmount = 40
         case .filmVerita200D: effects.interimageAmount = 45
         case .filmUltra100: effects.interimageAmount = 50
         case .filmSuperia400: effects.interimageAmount = 45
-        case .filmKodachrome64: effects.interimageAmount = 25
         case .filmRedscale: effects.interimageAmount = 20
         case .filmCollodion:
             // 大尺寸玻璃版幾乎沒有顆粒；影像銀呈暖褐色。

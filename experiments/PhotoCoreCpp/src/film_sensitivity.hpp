@@ -7,6 +7,36 @@ inline V layer_sensitivity(const Effects &e, const Profile &p, std::size_t band)
     const double amount = e.get("layer_calibration") / 100;
     return amount > 0 ? p.sensitivity[band] + (p.calibrated[band] - p.sensitivity[band]) * amount : p.sensitivity[band];
 }
+// 紅感層提升：補足 RGB 還原光譜在 650 nm 以上低估的反射，中性灰不變。
+inline double red_lift(const Effects &e, const Profile &p) { return p.red_lift * e.get("layer_calibration") / 100; }
+// 葉綠素在 675 nm 的吸收不會出現在還原光譜中，綠感層明顯較高時減少紅感層；中性灰不變。
+inline double leaf_cut(const Effects &e, const Profile &p) { return p.leaf_cut * e.get("layer_calibration") / 100; }
+inline double refine_red(const V &h, double lift, double leaf) {
+    const double red = h.x + lift * std::max(0., h.x - h.y);
+    return red * (1 - leaf * smooth(0, .2, (h.y - std::max(red, h.z)) / std::max(h.y, 1e-9)));
+}
+// 正片直接觀看染料；校正時內插到原廠光譜的染料。
+inline V film_dyes(const Effects &e, const Profile &p, std::size_t band) {
+    const double amount = e.get("layer_calibration") / 100;
+    return amount > 0 ? p.negative[band] + (p.calibrated_dyes[band] - p.negative[band]) * amount : p.negative[band];
+}
+// 片種調色參數；三項原廠資料齊全的正片隨感光層校正淡出，完全淡出時為空。
+inline std::vector<double> character_recipe(const Effects &e, const Profile &p) {
+    if (p.character.empty())
+        return {};
+    if (p.character.size() != 6)
+        throw std::runtime_error("底片風格參數長度不符");
+    const double keep = p.character_fades ? 1 - std::clamp(e.get("layer_calibration") / 100, 0., 1.) : 1;
+    if (keep == 1)
+        return p.character;
+    if (keep == 0)
+        return {};
+    const double identity[]{1, 0, 1, 1, 0, 0};
+    std::vector<double> r(6);
+    for (std::size_t i = 0; i < 6; ++i)
+        r[i] = identity[i] + (p.character[i] - identity[i]) * keep;
+    return r;
+}
 // 顯影前把三層感光量重新分配；color 為線性場景色。
 inline V map_layers(int mapping, const V &h, const V &color) {
     if (mapping == 1) {

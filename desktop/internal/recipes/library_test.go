@@ -143,6 +143,16 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		}
 		delete(effects, "layer_calibration")
 		delete(projected, "layerCalibration")
+		// 移植前的片種只有 Provia 與 Velvia 50 預設帶層間效應。
+		var coupling any
+		if id == "filmProvia100F" || id == "filmVelvia50" {
+			coupling = float64(25)
+		}
+		if effects["interimage_amount"] != coupling || projected["interimageAmount"] != coupling {
+			t.Errorf("%s 的層間效應為 %v，應為 %v", id, effects["interimage_amount"], coupling)
+		}
+		delete(effects, "interimage_amount")
+		delete(projected, "interimageAmount")
 		if original, changed := softening[id]; changed {
 			if effects["film_sharpness"] != float64(100) || projected["filmSharpness"] != float64(100) ||
 				effects["emulsion_mtf"] != float64(0) || projected["emulsionMTF"] != float64(0) {

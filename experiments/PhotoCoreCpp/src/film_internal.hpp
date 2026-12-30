@@ -65,7 +65,13 @@ struct Profile {
     V gain, ev, reference;
     // 感光層的重新分配：0 無、1 LomoChrome Purple、2 紅外假色、3 雙色法、4 反裝底片。
     int mapping = 0;
-    std::array<V, 13> sensitivity{}, calibrated{}, negative{}, print_sensitivity{}, print_dyes{};
+    std::array<V, 13> sensitivity{}, calibrated{}, negative{}, calibrated_dyes{}, print_sensitivity{}, print_dyes{};
+    // 校正後紅感層的提升量，乘在紅感層高出綠感層的部分。
+    double red_lift = 0;
+    // 紅感層在葉綠上的減量；見 PhotoFilmSensitivityData.leafCut。
+    double leaf_cut = 0;
+    // 三項原廠資料齊全的正片，片種調色隨感光層校正淡出。
+    bool character_fades = false;
     std::array<double, 13> base{};
     // 負片在中灰的真實反差，以及印到各原廠相紙時的中灰基準。
     double negative_gamma = .55;
@@ -127,14 +133,14 @@ template <class Function> RowStage each_pixel(Function fn) {
         for (std::size_t i = 0; i < count; ++i) row[i] = fn(row[i]);
     };
 }
-RowStage character_stage(const Profile &profile);
+RowStage character_stage(const Effects &effects, const Profile &profile);
 RowStage scanner_stage(const Effects &e, const Database &data, bool monochrome);
 RowStage print_stage(const Effects &effects, const Database &data);
 // 將一列階段結果與該列原像素混合，寫回 result；未提供時直接採用結果。
 using RowBlend = std::function<void(const Pixel *source, Pixel *result, std::size_t count)>;
 Image spectral(Image source, const Effects &e, double strength, const Profile &profile, const Database &data,
                const RowBlend &blend = {});
-Image character(Image source, const Profile &profile);
+Image character(Image source, const Effects &effects, const Profile &profile);
 Image scanner(Image source, const Effects &e, const Database &data, bool monochrome);
 Image light_scatter(Image source, const Effects &e, double strength, const Profile *profile = nullptr);
 Image emulsion(Image source, const Effects &e, const Json &adjustment, double strength,

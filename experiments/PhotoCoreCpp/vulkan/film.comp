@@ -13,7 +13,7 @@
 // calibration base/middle/inverse/slope[303:319]、LUT dimension[319]、silver[320]、reference[321:324]、
 // 層間效應強度[324:327]、只輸出釋放量[327]（C 為擴散後的釋放量）、掃描扣除的片基[328]、
 // 印相扣除的片基[329:332]、相紙每級曝光[332]、
-// 原廠相紙的第二種乳劑（斜率、偏移、比例）[333:336]。
+// 原廠相紙的第二種乳劑（斜率、偏移、比例）[333:336]、紅感層提升[336]、葉綠減量[337]。
 layout(local_size_x = 64) in;
 layout(std430, binding = 0) readonly buffer InA { vec4 a[]; };
 layout(std430, binding = 1) readonly buffer InB { vec4 b[]; };
@@ -277,6 +277,8 @@ vec4 spectral(vec4 px, uint i) {
     for (int k = 0; k < 13; ++k)
         h += pv(24 + k * 3) * band(color, k);
     h /= pv(280);
+    h.r += p[336] * max(0, h.r - h.g);
+    h.r *= 1 - p[337] * smoothGate(0, .2, (h.g - max(h.r, h.b)) / max(h.g, 1e-9));
     // 感光層的重新分配，與 film_sensitivity.hpp 同步。
     if (p[3] > 3.5) {
         h = vec3(1.1 * h.x + .4 * h.z, .21 * h.y + .11 * h.z, .03 * h.z);
