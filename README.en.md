@@ -8,7 +8,7 @@ Give your photos a film look you love. Pick a film, adjust exposure, color and g
 
 ## Get the app
 
-[Download for Mac and Windows](https://github.com/VaderChen/FilmDevelop/releases/latest). Version **1.26.1228 build 2019**; Windows is labeled **Beta**.
+[Download for Mac and Windows](https://github.com/VaderChen/FilmDevelop/releases/latest). Version **1.26.1230 build 0845**; Windows is labeled **Beta**.
 
 Mac requires Apple Silicon and macOS 14+. Open the DMG and drag FilmDevelop into Applications. This release’s DMG and included app are Developer ID signed, Apple notarized and stapled. Windows requires Windows 10/11 x64 and WebView2. Fully extract the x64 portable ZIP and run FilmDevelop.exe. The VC++ x64 Runtime is included; the app is not Authenticode signed.
 
@@ -19,14 +19,18 @@ The old Swift Mac app can upgrade through Check for Updates. The FilmYourPhoto b
 <!-- release-summary:start -->
 ## What changed
 
-Compared with: **1.26.1227 build 1704**。
+Compared with: **1.26.1228 build 2019**。
 
-- **Fixed · macOS**：Fix the main program being marked as requiring macOS 27.0; it now matches the documented macOS 14. Packaging checks this automatically from now on.
-- **Improved · macOS**：Exports are much faster and use less memory. Measured with a 24-megapixel NEF on an M4: film exports drop from about 5.5 to 1.3 seconds and peak memory falls by about 28–41%. Original differs only by rounding in a few pixel values (at most 1/65535); film and digital looks differ imperceptibly, by less than 0.02 of 255 levels on average.
-- **Improved · macOS**：Previews respond faster while you adjust sliders. With the same photo and Ektar 100, each update while dragging drops from about 350 to 80 ms, and from about 660 to 170 ms after release.
-- **Added**：Add print toning for black-and-white styles: sulfide turns sepia, selenium leans purple-brown with deeper blacks, gold leans blue-black and iron blue turns blue, with an adjustable amount. It is off by default and affects black-and-white styles only. The hues approximate manufacturers’ descriptions and are not measured values.
-- **Added**：Add three film-texture controls, all 0 by default so existing recipes are unaffected: Emulsion layering gives coarser grain in shadows and finer grain in highlights, Interimage effect increases color separation and edge contrast, and Halation ring forms a ring around strong highlights.
-- **Improved**：The built-in LibRaw decoder now demosaics on multiple threads, so RAW files open and export faster with identical decoded output.
+- **Added**：Add 23 film looks: Kodachrome 64, Velvia 100, Astia 100F, Ektachrome 7239, Pro 400H, Superia 400/1600, Reala 100, ETERNA Vivid 160, VERITA 200D, Agfa Ultra 100, Phoenix 200, Tri-X 400, T-MAX 100/400, ACROS 100, Double-X, Agfa Scala 200x, Aerochrome, three-strip and two-color Technicolor, Redscale and wet plate. Most are built from manufacturer data sheets; Technicolor, Redscale and wet plate have no measured data and follow published process descriptions.
+- **Improved**：Film simulation now follows manufacturers' published characteristic curves, spectral sensitivities, dyes, resolving power and granularity, bringing reds, skin and foliage closer to that data. Newly selected films use it automatically, adjustable with Layer sensitivity correction, Film sharpness and Film grain character; saved photos keep their look.
+- **Added**：Add Push/pull processing (−1 to +3 stops) and three photo materials based on manufacturer data: Kodak Endura color paper, ILFORD Multigrade fiber paper and Kodak 2383 print film. All are off by default.
+- **Improved**：Nikon High Efficiency (HE/HE*) NEF files now decode directly, without Adobe DNG Converter. The built-in LibRaw decoder adds color support for 23 camera models and fixes the magenta cast on Canon EOS R6 Mark III and EOS C50, monochrome cameras that could not be opened, overly dark DNG files from some cinema cameras, and black DNG borders.
+- **Improved**：Brightness and color from the built-in LibRaw decoder are now closer to the macOS system rendering. Photos you have already edited keep their original rendering; newly opened or reset photos use the new one. Note: adjustments saved to RAW photos with this version cannot be read by older versions of the app.
+- **Fixed**：Fix the Provia Film look crushing shadows to black and producing color fringes beside saturated edges. Saved photos that use this look will appear brighter.
+- **Fixed**：Fix a semi-transparent dark line at the edge of cropped photos, bright or dark lines along film borders, leftover color specks in shadows after lowering saturation, and abrupt steps in highly saturated yellows and cyans.
+- **Improved · macOS**：Film exports are about one third faster again, and RAW files open about 0.3 seconds sooner. Measured with a 24-megapixel NEF on an M4: an Ektar 100 export drops from about 1.06 to 0.71 seconds, and first opening from about 0.98 to 0.66 seconds.
+- **Fixed · Windows**：Fix thin color-tinted lines that local development added along light–dark edges, and small-radius bloom and halation that were too weak.
+- **Fixed**：A damaged AI model file now prompts you to download it again instead of stopping the image engine.
 
 [Full changelog](CHANGELOG.en.md)
 <!-- release-summary:end -->
@@ -43,8 +47,8 @@ Compared with: **1.26.1227 build 1704**。
 | Feature | What you can do |
 | --- | --- |
 | Film collection and custom looks | Pick favorites, reorder them and adjust strength; rename, duplicate, import and export custom films. |
-| Development and texture | Adjust time, temperature, agitation, contrast, grain, glow and halation; explore color layers, emulsion, reciprocity, retained silver and black-and-white print toning. |
-| Scanning and printing | Choose scanner simulations, film or paper scanning, glossy, matte or warm fiber paper, and adjust print lighting and warmth. |
+| Development and texture | Adjust time, temperature, agitation, contrast, grain, glow and halation; explore color layers, emulsion, film sharpness, push/pull processing, reciprocity, retained silver and black-and-white print toning. |
+| Scanning and printing | Choose scanner simulations, film or paper scanning, glossy, matte or warm fiber paper, manufacturer paper and print-film simulations, and adjust print lighting and warmth. |
 | RAW, exposure and color | Keep Original exposure and white balance, with lens correction for supported RAW files; use the white-balance eyedropper, zone exposure, contrast, vibrance, saturation and HDR. |
 | Portraits and detail | Skin smoothing, whitening and warmth, background and lens blur, noise reduction and vignette compensation. |
 | Live preview | Hover over films to try them, zoom into details, compare with the original and view the RGB histogram. |

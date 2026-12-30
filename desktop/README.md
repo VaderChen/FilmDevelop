@@ -1,6 +1,6 @@
 # Go 桌面宿主與跨平台進度
 
-更新日期：2026-12-28，版本 **1.26.1228 build 2019**。`run.command` 建置並開啟 **Go／Wails 主程序＋Swift／C++ 影像引擎**。Go 共用 UI、照片、配方、設定、資料移轉、模型、MCP、更新與匯出流程；macOS 使用 Swift／Apple 框架及 C++，Windows 使用 C++／WIC／Vulkan。
+更新日期：2026-12-30，版本 **1.26.1230 build 0845**。`run.command` 建置並開啟 **Go／Wails 主程序＋Swift／C++ 影像引擎**。Go 共用 UI、照片、配方、設定、資料移轉、模型、MCP、更新與匯出流程；macOS 使用 Swift／Apple 框架及 C++，Windows 使用 C++／WIC／Vulkan。
 
 macOS 支援 Apple Silicon、macOS 14 以上；Windows 支援 10／11 x64，版本文字附 **Beta**。兩平台均已接通底片、編輯、RAW 備援、AI 分析與修復、匯出及資料移轉；平台差異與實測界線列於文末。
 
@@ -14,7 +14,9 @@ build 1004 加入液化、Shift＋滾輪筆刷大小調整與共用下拉選單�
 
 build 1704 降低 macOS 匯出與預覽的記憶體峰值，並加快 Windows 沒有可用 Vulkan 時的 CPU 運算；配方、操作與輸出不變。量測方法、修改與限制見[運算與記憶體最佳化](../engine/verification/cpu-pipeline-optimization.md)。
 
-本版大幅縮短 macOS 底片匯出與預覽時間、再降低記憶體峰值，修正主程式的最低系統版本標示，並新增黑白相片調色、乳劑分層、層間效應與紅暈光環（預設皆不啟用）。量測、輸出差異與驗證範圍見 [RESTORATION](RESTORATION.md)。
+build 2019 大幅縮短 macOS 底片匯出與預覽時間、再降低記憶體峰值，修正主程式的最低系統版本標示，並新增黑白相片調色、乳劑分層、層間效應與紅暈光環（預設皆不啟用）。
+
+本版改依原廠資料計算底片（特性曲線、感光光譜、染料、解析力與顆粒度），新增 23 款底片、增感／減感沖洗與三種相片材料；內建 LibRaw 解析可直接解碼 Nikon HE／HE*，亮度與色彩對齊系統顯影。舊照片外觀不變，例外與驗證範圍見 [RESTORATION](RESTORATION.md)。
 
 ## 分工
 

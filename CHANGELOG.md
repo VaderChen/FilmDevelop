@@ -4,6 +4,23 @@
 
 <!-- 由 scripts/release_notes.py 產生；請修改 history.json。 -->
 
+## 1.26.1230 build 0845
+
+相較版本：**1.26.1228 build 2019**。
+
+- **新增**：新增 23 款底片風格：Kodachrome 64、Velvia 100、Astia 100F、Ektachrome 7239、Pro 400H、Superia 400／1600、Reala 100、ETERNA Vivid 160、VERITA 200D、Agfa Ultra 100、Phoenix 200、Tri-X 400、T-MAX 100／400、ACROS 100、Double-X、Agfa Scala 200x、Aerochrome、Technicolor 三色與雙色、Redscale 與濕版。多數依原廠資料表建立；Technicolor、Redscale 與濕版沒有量測資料，依公開的製程說明設計。
+- **改善**：底片模擬改依原廠公布的特性曲線、感光光譜、染料、解析力與顆粒度資料計算，紅色、膚色與綠葉更符合原廠資料。新選用的底片自動套用，可用「感光層校正」「底片清晰度」「底片顆粒特性」調整程度；已存照片的外觀不變。
+- **新增**：新增「增感／減感沖洗」（−1 至 +3 級），以及三種依原廠資料的相片材料：Kodak Endura 彩色相紙、ILFORD Multigrade 纖維紙與 Kodak 2383 電影拷貝片。預設皆不啟用。
+- **改善**：Nikon 高效率（HE／HE*）NEF 可直接解碼，不再需要 Adobe DNG Converter。內建 LibRaw 解析新增 23 款機型的色彩支援，並修正 Canon EOS R6 Mark III／EOS C50 偏洋紅、單色機型無法開啟、部分電影機 DNG 過暗與 DNG 黑邊。
+- **改善**：內建 LibRaw 解析的亮度與色彩更接近 macOS 系統顯影。已編輯過的照片維持原本的顯影，新開啟或重設後的照片使用新版。請注意：以本版調整過的 RAW 照片，其調整紀錄無法用舊版程式讀取。
+- **修正**：修正「底片 Provia」風格的暗部被壓成死黑，以及飽和顏色邊緣旁出現的色邊；使用這個風格的已存照片會變亮。
+- **修正**：修正裁切後邊緣的半透明暗線、底片畫面四邊的亮線與暗邊、降低彩度後暗部殘留的色點，以及高飽和黃、青色的不連續跳階。
+- **改善 · macOS**：底片匯出再快約三分之一，開啟 RAW 約快 0.3 秒。以 2,400 萬像素 NEF 在 M4 上量測：Ektar 100 匯出約 1.06 → 0.71 秒，首次開啟約 0.98 → 0.66 秒。
+- **修正 · Windows**：修正局部顯影在明暗交界處多出的偏色細線，以及小範圍柔光與紅暈偏弱。
+- **修正**：AI 模型檔案損壞時改為提示重新下載，不再使影像引擎中止。
+
+[原始碼差異](https://github.com/VaderChen/FilmDevelop/compare/v1.26.1228-build-2019...v1.26.1230-build-0845) · [驗證紀錄](https://github.com/VaderChen/FilmDevelop/blob/v1.26.1230-build-0845/desktop/RESTORATION.md)
+
 ## 1.26.1228 build 2019
 
 相較版本：**1.26.1227 build 1704**。
