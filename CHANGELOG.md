@@ -4,6 +4,20 @@
 
 <!-- 由 scripts/release_notes.py 產生；請修改 history.json。 -->
 
+## 1.26.1230 build 1827
+
+相較版本：**1.26.1230 build 0845**。
+
+- **新增**：新增 10 款底片風格：Autochrome、Dufaycolor、Agfacolor、Agfa Vista 200、Technical Pan、Polaroid Spectra、Polaroid 669、Fujifilm Instax、Cyanotype（藍曬）與 Albumen Print（蛋白相紙）。Vista 200、Technical Pan 與即影即有依原廠資料；其他依論文與實測光譜重建，沒有公布的部分（如 Autochrome 的反差、Agfacolor 的層間抑制）為設計值。
+- **新增**：新增「底片過期」與「染料褪色」：前者依 NASA 的量測模擬底片存放多年累積的灰霧，後者依實測速率模擬彩色照片老化後的偏色。預設皆不啟用，沒有適用資料的底片會停用。
+- **新增**：新增「預先曝光」：讓整張底片均勻多受一點弱光，柔化反差、抬高暗部，並可選擇補光的冷暖。預設不啟用。
+- **新增**：黑白風格新增「正片染色」：重現默片時代印在染色片基上的 16 種顏色，依 Kodak 1929 年公布的資料重建，可與相片調色併用。預設不啟用。
+- **改善**：長時間曝光可改用各款底片的原廠補償表計算感度下降與偏色；「虛擬曝光秒數」改為快門刻度，每格約 1/3 級。
+- **修正**：重新點選目前的底片時，不再多出一步沒有變化的復原，也不再清掉重做紀錄。
+- **修正**：修正英、日、韓文介面的單位「級」一直顯示中文，並停用對目前底片沒有作用的滑桿。
+
+[原始碼差異](https://github.com/VaderChen/FilmDevelop/compare/v1.26.1230-build-0845...v1.26.1230-build-1827) · [驗證紀錄](https://github.com/VaderChen/FilmDevelop/blob/v1.26.1230-build-1827/desktop/RESTORATION.md)
+
 ## 1.26.1230 build 0845
 
 相較版本：**1.26.1228 build 2019**。

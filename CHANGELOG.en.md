@@ -4,6 +4,20 @@
 
 <!-- 由 scripts/release_notes.py 產生；請修改 history.json。 -->
 
+## 1.26.1230 build 1827
+
+Compared with: **1.26.1230 build 0845**。
+
+- **Added**：Add 10 film looks: Autochrome, Dufaycolor, Agfacolor, Agfa Vista 200, Technical Pan, Polaroid Spectra, Polaroid 669, Fujifilm Instax, Cyanotype and Albumen Print. Vista 200, Technical Pan and the instant films follow manufacturer data; the others are rebuilt from papers and measured spectra, with design values where nothing was published, such as Autochrome contrast and Agfacolor interlayer inhibition.
+- **Added**：Add Expired film and Dye fading. The first uses NASA measurements to simulate the fog film gathers over years of storage; the second uses measured rates to simulate how color photos shift as they age. Both are off by default and disabled for films without suitable data.
+- **Added**：Add Pre-flash: a weak, even extra exposure over the whole film that softens contrast and lifts shadows, with adjustable warm or cool light. Off by default.
+- **Added**：Add Base tint for black-and-white looks: 16 silent-era colors from prints made on pre-tinted film, rebuilt from data Kodak published in 1929. It can be combined with photo toning and is off by default.
+- **Improved**：Long exposures can now use each film’s published compensation table for speed loss and color shift. Virtual exposure duration now moves in shutter-speed steps of about 1/3 stop.
+- **Fixed**：Selecting the current film again no longer adds an empty undo step or clears the redo history.
+- **Fixed**：Fix the “stops” unit always appearing in Chinese in the English, Japanese and Korean interface, and disable sliders that have no effect on the current film.
+
+[Source comparison](https://github.com/VaderChen/FilmDevelop/compare/v1.26.1230-build-0845...v1.26.1230-build-1827) · [Validation record](https://github.com/VaderChen/FilmDevelop/blob/v1.26.1230-build-1827/desktop/RESTORATION.md)
+
 ## 1.26.1230 build 0845
 
 Compared with: **1.26.1228 build 2019**。

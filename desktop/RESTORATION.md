@@ -1111,3 +1111,15 @@ PhotoStyleShared 的 Swift 測試仍有 3 個測試共 16 項既有失敗，與�
 兩個平台的成品來源均為 `add6583`；封裝後僅更新本驗證文件。Release 隨附 `SHA256SUMS.txt` 與 `release-validation.json`。
 
 PhotoStyleShared 的 Swift 測試仍有 3 個測試共 16 項既有失敗，與本輪修改無關。Windows 仍為未簽 Authenticode 的 Beta。本輪沒有在 macOS 14–26 實機測試，也沒有執行 MLX／GGUF 模型推論。
+
+## 1.26.1230 build 1827：10 款新底片、底片老化與補光、默片染色（2026-12-30）
+
+相較 build 0845：
+
+- **新底片**：Agfa Vista 200、Technical Pan、Polaroid Spectra、Polaroid 669 與 Fujifilm Instax 依原廠資料表；Autochrome、Dufaycolor、藍曬、蛋白相紙與 Agfacolor 依論文與實測光譜。Autochrome 與 Dufaycolor 的反差、Agfacolor 的層間抑制（以 1943 年的色卡求得）沒有公布值，為設計值。都沒有與實際沖洗的成品逐色比對。
+- **底片過期**：灰霧與輻射劑量的關係取自 NASA TM-104817 與 CR-188427 的十款底片；天然背景取每年 0.1 rad。高溫與潮濕造成的變質未計入，掃描時扣除一半灰霧為設計值。
+- **染料褪色**：幻燈片依 1964 年 Ektachrome、相紙依 Ektacolor 37、負片依 Vericolor III 的資料。其他片種借用同類的速率。
+- **正片染色**：主波長、透光率與光譜取自 Jones 1929（Kodak Sonochrome）；原文沒有飽和度，由染料光譜推算。最亮的色版固定為 1，不模擬深色片放映時變暗；三種藍綠色超出 sRGB，已收進色域。
+- **預先曝光**：百分比是補光占中灰曝光的比例，與業界沒有共同定義的「幾 % flash」不能換算。
+- **舊照片**：以 build 0845 正式 DMG 內的引擎比較 61 款既有風格各 3 組設定。Vulkan 183 組逐位元相同；macOS 180 組逐位元相同，兩款日系黑白共 3 組有最多 1／255 的捨入差。
+- **隨機設定測試**：600 組隨機但合法的設定，macOS 與 Vulkan 沒有算圖錯誤，平均差最大 0.09／255。其中 2 組極端反差有 0.1～0.5% 的像素差到 21～53 階，是微小的運算誤差被放大，沒有跳階。預覽與完整輸出另比對 136 組，低頻平均差最大 1.61／255。
