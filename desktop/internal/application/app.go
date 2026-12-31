@@ -768,7 +768,8 @@ func (a *App) handle(message object) error {
 			return a.batchPhotos(paths, "reset", "")
 		}
 		a.mu.Lock()
-		a.clearHistory()
+		// 一次按鍵會清掉整張照片的調整，必須能夠復原。
+		before := a.snapshot()
 		a.manual = storage.ManualAdjustments{PrintControls: []string{}, HasCompleteHistory: true}
 		a.rawRendering = currentRAWRendering
 		a.recipes = clone(a.defaults)
@@ -777,6 +778,7 @@ func (a *App) handle(message object) error {
 		a.customBase = nil
 		a.subjectMask = nil
 		a.forceSubject = false
+		a.recordChange(before)
 		err = a.refreshUI()
 		a.mu.Unlock()
 		if err != nil {

@@ -41,10 +41,6 @@ func (a *App) restore(s editSnapshot) error {
 	return a.refreshUI()
 }
 
-func (a *App) clearHistory() {
-	a.undo, a.redo, a.historyGroup = nil, nil, ""
-}
-
 // 配方 JSON 只以完整新值取代，歷史記錄可共用不可變的補片位元組。
 func copyRecipes(source map[string]contract.Recipe) map[string]contract.Recipe {
 	result := make(map[string]contract.Recipe, len(source))
@@ -53,8 +49,17 @@ func copyRecipes(source map[string]contract.Recipe) map[string]contract.Recipe {
 	}
 	return result
 }
-func (a *App) pushHistory() {
-	a.undo = append(a.undo, a.snapshot())
+func (a *App) pushHistory() { a.recordHistory(a.snapshot()) }
+
+// 恢復預設值與貼上可能與目前狀態完全相同；沒有改變時不留空的復原紀錄，也不清除重做。
+func (a *App) recordChange(before editSnapshot) {
+	a.historyGroup = ""
+	if !reflect.DeepEqual(before, a.snapshot()) {
+		a.recordHistory(before)
+	}
+}
+func (a *App) recordHistory(before editSnapshot) {
+	a.undo = append(a.undo, before)
 	if len(a.undo) > 100 {
 		// Delete 清空淘汰項目的底層槽位，讓配方與大型修復資料可被回收。
 		a.undo = slices.Delete(a.undo, 0, len(a.undo)-100)

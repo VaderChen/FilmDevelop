@@ -227,3 +227,12 @@ func TestArchivedFilmsJoinSidebarSelection(t *testing.T) {
 		t.Fatal("移轉的底片沒有加入側欄清單", err, saved)
 	}
 }
+
+func TestFilmNamesKeepJapaneseVoicing(t *testing.T) {
+	if filmNameKey("カラー") == filmNameKey("ガラー") || filmNameKey("ハレ") == filmNameKey("パレ") {
+		t.Fatal("不同的日文名稱被視為同名")
+	}
+	if filmNameKey("ガラー") != filmNameKey("カ\u3099ラー") || filmNameKey("Café") != filmNameKey("CAFE") {
+		t.Fatal("相同名稱的不同寫法應視為同名")
+	}
+}

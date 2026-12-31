@@ -3,6 +3,7 @@ package exifmeta
 import (
 	"encoding/binary"
 	"math"
+	"strings"
 )
 
 type field struct {
@@ -26,6 +27,8 @@ func (m *Metadata) FillProperties(properties map[string]any) {
 	if m.root == nil {
 		*m = empty()
 	}
+	// 原檔已有標準 EXIF 時，只在廠商註記裡的序號與擁有者不另外寫出，成品不會比原檔多公開這些資料。
+	partial := len(m.photo) > 0
 	groups := []map[string]any{properties}
 	for _, name := range []string{"{TIFF}", "{Exif}", "{ExifAux}"} {
 		if group, ok := properties[name].(map[string]any); ok {
@@ -38,7 +41,7 @@ func (m *Metadata) FillProperties(properties map[string]any) {
 			target directory
 		}{{rootFields, m.root}, {photoFields, m.photo}} {
 			for _, f := range set.fields {
-				if _, ok := set.target[f.tag]; ok {
+				if _, ok := set.target[f.tag]; ok || partial && personal(f.tag) {
 					continue
 				}
 				v := group[f.name]
@@ -74,6 +77,18 @@ func (m *Metadata) FillProperties(properties map[string]any) {
 		}
 	}
 }
+func personal(tag uint16) bool { return tag == 42032 || tag == 42033 || tag == 42037 }
+
+// Plausible 排除解碼器以特殊數字表示「未知」的光圈、焦距、快門與感光度。
+func Plausible(name string, n float64) bool {
+	switch name {
+	case "FNumber", "ApertureValue", "MaxApertureValue":
+		return n > 0 && n < 1000
+	case "ExposureTime", "FocalLength", "ISOSpeedRatings", "FocalLenIn35mmFilm":
+		return n > 0 && n < 1e7
+	}
+	return math.Abs(n) != 0x7fffffff && n != 0xffffffff
+}
 func propertyEntry(f field, value any, order binary.ByteOrder) (entry, bool) {
 	e := entry{tag: f.tag, kind: f.kind}
 	if value == nil {
@@ -81,6 +96,7 @@ func propertyEntry(f field, value any, order binary.ByteOrder) (entry, bool) {
 	}
 	if f.kind == 2 {
 		s, ok := value.(string)
+		s = strings.TrimRight(s, " \x00")
 		if !ok || len(s) == 0 || len(s) > 65500 {
 			return e, false
 		}
@@ -97,7 +113,7 @@ func propertyEntry(f field, value any, order binary.ByteOrder) (entry, bool) {
 	}
 	for _, v := range values {
 		n, ok := v.(float64)
-		if !ok || math.IsNaN(n) || math.IsInf(n, 0) {
+		if !ok || math.IsNaN(n) || math.IsInf(n, 0) || !Plausible(f.name, n) {
 			return e, false
 		}
 		b := make([]byte, typeSize[f.kind])

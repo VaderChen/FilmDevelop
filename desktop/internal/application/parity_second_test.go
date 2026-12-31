@@ -99,7 +99,6 @@ func TestReselectingUnchangedFilmKeepsHistory(t *testing.T) {
 func TestSwiftSecondParityResetHistoryAndStaleStyle(t *testing.T) {
 	a, _ := restoredParityApp(t)
 	a.selected = "filmPortra400"
-	a.pushHistory()
 	a.historyGroup = "舊手勢"
 	if err := a.handle(object{"action": "resetAdjustments", "style": "original"}); err != nil {
 		t.Fatal(err)
@@ -111,8 +110,15 @@ func TestSwiftSecondParityResetHistoryAndStaleStyle(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.workers.Wait()
-	if len(a.undo) != 0 || len(a.redo) != 0 || a.historyGroup != "" {
-		t.Fatal("恢復預設仍留下復原／重做紀錄")
+	if a.selected != "original" || len(a.undo) != 1 || a.historyGroup != "" {
+		t.Fatal("恢復預設值應只留下一筆復原紀錄", a.selected, len(a.undo))
+	}
+	if err := a.handle(object{"action": "undoEdit"}); err != nil {
+		t.Fatal(err)
+	}
+	a.workers.Wait()
+	if a.selected != "filmPortra400" {
+		t.Fatal("恢復預設值後無法復原")
 	}
 }
 

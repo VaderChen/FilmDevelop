@@ -25,9 +25,23 @@ type Metadata struct {
 	order            binary.ByteOrder
 }
 
-func empty() Metadata                  { return Metadata{directory{}, directory{}, directory{}, binary.LittleEndian} }
-func (m Metadata) Empty() bool         { return len(m.root)+len(m.photo)+len(m.gps) == 0 }
-func (m Metadata) NeedsFallback() bool { return len(m.photo) == 0 }
+func empty() Metadata          { return Metadata{directory{}, directory{}, directory{}, binary.LittleEndian} }
+func (m Metadata) Empty() bool { return len(m.root)+len(m.photo)+len(m.gps) == 0 }
+
+// 有些 RAW 只把鏡頭或 ISO 記在廠商註記（匯出時不搬移），標準 EXIF 缺少主要拍攝資料時改由原生解碼補上。
+func (m Metadata) NeedsFallback() bool {
+	for _, tag := range []uint16{271, 272} {
+		if _, ok := m.root[tag]; !ok {
+			return true
+		}
+	}
+	for _, tag := range []uint16{33434, 33437, 34855, 36867, 37386, 42036} {
+		if _, ok := m.photo[tag]; !ok {
+			return true
+		}
+	}
+	return false
+}
 func rootCapture(tag uint16) bool {
 	switch tag {
 	case 270, 271, 272, 305, 306, 315, 316, 33432, 40091, 40092, 40093, 40094, 40095:

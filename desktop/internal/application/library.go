@@ -357,7 +357,8 @@ func (a *App) selectStyle(id string) error {
 func filmNameKey(value string) string {
 	value = cases.Fold().String(norm.NFD.String(value))
 	return strings.Map(func(r rune) rune {
-		if unicode.Is(unicode.Mn, r) {
+		// 日文濁點與半濁點在分解後也是附加符號，但「カ」與「ガ」是不同的字，不能視為同名。
+		if unicode.Is(unicode.Mn, r) && r != 0x3099 && r != 0x309a {
 			return -1
 		}
 		return r

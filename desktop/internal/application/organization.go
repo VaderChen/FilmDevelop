@@ -553,11 +553,7 @@ func (a *App) batchPhotos(paths []string, operation, directory string) error {
 					if err == nil {
 						a.mu.Lock()
 						if path == a.source {
-							if operation == "reset" {
-								a.clearHistory()
-							} else {
-								a.pushHistory()
-							}
+							before := a.snapshot()
 							a.recipes = clone(a.defaults)
 							for id, r := range next.Recipes {
 								a.recipes[id] = r
@@ -574,6 +570,7 @@ func (a *App) batchPhotos(paths []string, operation, directory string) error {
 							if next.Manual != nil {
 								a.manual = clone(*next.Manual)
 							}
+							a.recordChange(before)
 							err = a.refreshUI()
 							currentChanged = true
 						}

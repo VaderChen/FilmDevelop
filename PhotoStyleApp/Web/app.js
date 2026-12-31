@@ -1489,7 +1489,7 @@
       (groups.length ? groups.map(function (group) {
         return '<section class="exif-group"><h3>' + escapeHtml(L.text(group.title)) + '</h3><dl>' +
           group.rows.map(function (row) { return '<div class="exif-row"><dt>' + escapeHtml(L.text(row.label)) +
-            '</dt><dd>' + escapeHtml(row.value) + '</dd></div>'; }).join("") + '</dl></section>';
+            '</dt><dd>' + escapeHtml(row.localized ? L.text(row.value) : row.value) + '</dd></div>'; }).join("") + '</dl></section>';
       }).join("") : '<p>' + escapeHtml(L.text(payload.message || "此檔案沒有可顯示的 EXIF 資訊。")) + '</p>') +
       '</div><div class="prompt-dialog-actions"><button class="button primary" data-exif-close>' + escapeHtml(L.text("關閉視窗")) + '</button></div>';
     dialog.querySelectorAll("[data-exif-close]").forEach(function (button) {
