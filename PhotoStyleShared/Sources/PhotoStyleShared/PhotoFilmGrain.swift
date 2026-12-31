@@ -36,7 +36,7 @@ public struct PhotoFilmGrain {
         // 特藝彩色以各自獨立的黑白底片記錄分色，每條底片的顆粒相同。
         case .filmTechnicolor, .filmTechnicolorTwoColor: return .init(1, 1, 1)
         // 加色法只有一層黑白乳劑，但每個濾色片只管一種顏色，三色的顆粒因此互不相關。
-        case .filmDufaycolor: return .init(1, 1, 1)
+        case .filmDufaycolor, .filmPaget: return .init(1, 1, 1)
         case .filmHP5, .filmFP4, .filmOrtho80, .filmSFX200, .filmInfrared400, .filmDelta3200, .filmTriX400, .filmAcros100,
              .filmCollodion, .filmDoubleX, .filmTMax400, .filmTMax100, .filmScala200,
              .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmPalladium, .filmHighSpeedInfrared, .filmPortra400BW, .filmTMaxP3200, .filmPolaroid667, .filmPolaroid55,

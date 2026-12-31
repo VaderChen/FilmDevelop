@@ -1117,7 +1117,7 @@
       "type" : "number"
     },
     "reciprocityData" : {
-      "description" : "依各款底片公布的長時間曝光補償表，計算感度下降、偏色與反差。沒有公布的片種取同類底片的平均；特藝彩色、濕版、蛋白相紙、Autochrome 與 Dufaycolor 沿用共用公式。0 為全部使用共用公式；需先提高互易律失效。",
+      "description" : "依各款底片公布的長時間曝光補償表，計算感度下降、偏色與反差。沒有公布的片種取同類底片的平均；特藝彩色、濕版、蛋白相紙、Autochrome、Dufaycolor 與 Paget 沿用共用公式。0 為全部使用共用公式；需先提高互易律失效。",
       "maximum" : 100,
       "minimum" : 0,
       "type" : "number"

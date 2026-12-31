@@ -28,6 +28,11 @@ enum PhotoFilmColorRevision {
     /// 平均 ΔE 由 500T 17.9、200T 10.2、250D 13.7、50D 9.8 降到約 9～10。最佳倍率為 1.30、1.05、1.25、1.00，
     /// 再微調到讓四款與鄰近片種仍分得出來的組合。
     /// Reala 100 搭配分色校正 60：膚色原本偏紅約 9°，修訂後與原景相差 2° 以內；彩度提高兩成，補回分色降低的部分並靠近印片。
+    ///
+    /// Redscale 原本是設計值：白色只到 L* 65 的橘色，要再多 4 級曝光才轉黃。改以實拍的統計求解（維基共享資源 21 張、7 位拍攝者，
+    /// 略過 3 張曝光過度或太暗的），目標是灰階在各亮度的色調：L* 31 為 a* 18、b* 20，L* 55 為 26、41，L* 71 為 10、60，L* 79 為 1、65；
+    /// 其中一張以七種曝光拍攝同一景，天空由 L* 50 的紅橘色（a* 30）轉到 L* 78 的黃色（a* 2），L* 55～79 與跨拍攝者的中位數相差 4 以內。
+    /// 綠感層多得 1.1 級曝光，等於常見的「以較低感光度拍攝」；修訂後中灰亮度不變，白色為 L* 82 的淡黃。
     static func values(_ p: PhotoFilmSpectralProfile) -> Values? {
         switch p.stock {
         case .filmPortra160: return .init(chroma: 1.25, layerEV: p.layerEV)
@@ -40,6 +45,7 @@ enum PhotoFilmColorRevision {
         case .filmVision200T: return .init(chroma: 1.00, layerEV: p.layerEV)
         case .filmVision500T: return .init(chroma: 1.25, layerEV: p.layerEV)
         case .filmReala100: return .init(chroma: 1.22, layerEV: p.layerEV)
+        case .filmRedscale: return .init(chroma: 0.86, layerEV: .init(0.43, 1.10, 0), paper: .init(1.45, 2.6))
         // 三款 ILFORD 黑白片：掃描的中灰斜率與印在相紙上相同。Delta 3200 原廠反差圖的平均斜率為 0.60，與一般底片相近；
         // 紙黑也與其他黑白片一致。
         case .filmFP4: return .init(chroma: p.scannerChroma, layerEV: p.layerEV, paper: .init(1.41, p.printMaxDensity))

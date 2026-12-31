@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """從現有 Swift 風格匯出跨平台色彩表；空間效果另外保留，不能烘焙進色彩表。"""
-import argparse,hashlib,json,re,subprocess
+import argparse,array,hashlib,json,re,shutil,subprocess
 from pathlib import Path
 from swift_package_product import build_product
 root=Path(__file__).resolve().parents[1]
@@ -259,7 +259,21 @@ code+='''
 source=build/'Export.swift';source.write_text(code)
 modules,objects=build_product(root/'PhotoStyleShared',root/'build/swift-tools/shared','PhotoStyleShared')
 cmd=['xcrun','swiftc','-O','-parse-as-library','-I',modules,str(source),*objects,'-o',str(build/'export')]
-subprocess.run(cmd,check=True);subprocess.run([str(build/'export'),str(output)],check=True)
+subprocess.run(cmd,check=True)
+# 同一份濾鏡每次執行的最後幾位可能不同；差異在捨入範圍內時保留原檔，已發行的成品才會逐位元不變。
+fresh=build/'fresh';shutil.rmtree(fresh,ignore_errors=True);fresh.mkdir()
+subprocess.run([str(build/'export'),str(fresh)],check=True)
+def rounding(a,b):
+ if not b.exists() or a.stat().st_size!=b.stat().st_size:return False
+ x,y=array.array('f',a.read_bytes()),array.array('f',b.read_bytes())
+ return all(abs(p-q)<=2e-6 for p,q in zip(x,y))
+changed=[]
+for file in sorted(fresh.iterdir()):
+ if file.suffix=='.f32' or file.suffix=='.rgba32f':
+  if rounding(file,output/file.name):continue
+  changed.append(file.name)
+ shutil.copyfile(file,output/file.name)
+print('內容有變的色彩表：',changed or '無')
 data=json.loads(manifest.read_text());data['sources']=fingerprint
 for style in data['styles']:
  style['sha256']=hashlib.sha256((output/style['file']).read_bytes()).hexdigest()

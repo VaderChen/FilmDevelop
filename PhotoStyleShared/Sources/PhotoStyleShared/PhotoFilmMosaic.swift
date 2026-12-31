@@ -11,7 +11,7 @@ import Foundation
 /// 不看抽到的結果，平均值才不受影響。
 /// 影像比格子粗時一個像素涵蓋多格，起伏依面積的平方根縮小；比格子細時由相鄰四格內插，並補回內插減少的起伏。
 enum PhotoFilmMosaic {
-    /// 濾色粒的直徑（mm）。澱粉粒約 10–15 µm，取 12 µm。Dufaycolor 是規則的網格，沒有隨機的疏密。
+    /// 濾色粒的直徑（mm）。澱粉粒約 10–15 µm，取 12 µm。Dufaycolor 與 Paget 是規則的網格，沒有隨機的疏密。
     static func grain(_ stock: PhotoFilmStock) -> Double { stock == .filmAutochrome ? 0.012 : 0 }
 
     /// x 為每像素的格數（不超過 1），y 為起伏的份量；份量 0 表示不計算。

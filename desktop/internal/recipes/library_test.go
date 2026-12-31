@@ -129,17 +129,17 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		id, family := style["id"].(string), style["filmFamily"].(string)
 		adjustment, projected := style["adjustment"].(object), style["uiAdjustment"].(object)
 		effects := adjustment["filmEffects"].(object)
-		if reversal := style["isReversal"] == true; reversal != (family == "reversal" || id == "filmScala200" || id == "filmAutochrome" || id == "filmDufaycolor" || id == "filmPolaroidSpectra" || id == "filmInstax" || id == "filmPolaroid669" || id == "filmPolaroid600" || id == "filmPolaroid667" || id == "filmPolaroid55" || id == "filmCyanotype" || id == "filmAlbumen" || id == "filmPalladium" || id == "filmAgfacolor") {
+		if reversal := style["isReversal"] == true; reversal != (family == "reversal" || id == "filmScala200" || id == "filmAutochrome" || id == "filmDufaycolor" || id == "filmPaget" || id == "filmPolaroidSpectra" || id == "filmInstax" || id == "filmPolaroid669" || id == "filmPolaroid600" || id == "filmPolaroid667" || id == "filmPolaroid55" || id == "filmCyanotype" || id == "filmAlbumen" || id == "filmPalladium" || id == "filmAgfacolor") {
 			t.Errorf("%s 的正片標記為 %v", id, reversal)
 		}
 		delete(style, "isReversal")
-		unsupported := map[string]bool{"filmPolaroid667": true, "filmPolaroid55": true, "filmPolaroidSX70": true, "filmPolaroidSpectra": true, "filmInstax": true, "filmPolaroid669": true, "filmPolaroid600": true, "filmCyanotype": true, "filmAlbumen": true, "filmPalladium": true, "filmCollodion": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmRedscale": true, "filmAutochrome": true, "filmDufaycolor": true, "filmAgfacolor": true}
+		unsupported := map[string]bool{"filmPolaroid667": true, "filmPolaroid55": true, "filmPolaroidSX70": true, "filmPolaroidSpectra": true, "filmInstax": true, "filmPolaroid669": true, "filmPolaroid600": true, "filmCyanotype": true, "filmAlbumen": true, "filmPalladium": true, "filmCollodion": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmRedscale": true, "filmAutochrome": true, "filmDufaycolor": true, "filmPaget": true, "filmAgfacolor": true}
 		if push := style["supportsPushProcessing"] == true; push != (family != "" && family != "camera" && !unsupported[id]) {
 			t.Errorf("%s 的增感標記為 %v", id, push)
 		}
 		delete(style, "supportsPushProcessing")
-		noSharpness := map[string]bool{"filmInfrared400": true, "filmPolaroidSX70": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmCollodion": true, "filmAutochrome": true, "filmDufaycolor": true, "filmCyanotype": true, "filmAlbumen": true, "filmPalladium": true, "filmAgfacolor": true}
-		noReciprocity := map[string]bool{"filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmCollodion": true, "filmAutochrome": true, "filmDufaycolor": true, "filmAlbumen": true}
+		noSharpness := map[string]bool{"filmInfrared400": true, "filmPolaroidSX70": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmCollodion": true, "filmAutochrome": true, "filmDufaycolor": true, "filmPaget": true, "filmCyanotype": true, "filmAlbumen": true, "filmPalladium": true, "filmAgfacolor": true}
+		noReciprocity := map[string]bool{"filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmCollodion": true, "filmAutochrome": true, "filmDufaycolor": true, "filmPaget": true, "filmAlbumen": true}
 		film := family != "" && family != "camera"
 		if sharp := style["supportsFilmSharpness"] == true; sharp != (film && !noSharpness[id]) {
 			t.Errorf("%s 的底片清晰度標記為 %v", id, sharp)
@@ -170,18 +170,18 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 			t.Errorf("%s 的彩色相紙標記為 %v", id, color)
 		}
 		delete(style, "printsOnColorPaper")
-		noDyes := map[string]bool{"filmPolaroid667": true, "filmPolaroid55": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmAutochrome": true, "filmDufaycolor": true, "filmCyanotype": true, "filmAlbumen": true, "filmPalladium": true, "filmCollodion": true, "filmPolaroidSX70": true, "filmPolaroidSpectra": true, "filmInstax": true, "filmPolaroid669": true, "filmPolaroid600": true}
+		noDyes := map[string]bool{"filmPolaroid667": true, "filmPolaroid55": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmAutochrome": true, "filmDufaycolor": true, "filmPaget": true, "filmCyanotype": true, "filmAlbumen": true, "filmPalladium": true, "filmCollodion": true, "filmPolaroidSX70": true, "filmPolaroidSpectra": true, "filmInstax": true, "filmPolaroid669": true, "filmPolaroid600": true}
 		if fading := style["supportsDyeFading"] == true; fading != (film && family != "monochrome" && !noDyes[id]) {
 			t.Errorf("%s 的染料褪色標記為 %v（%s）", id, fading, family)
 		}
 		delete(style, "supportsDyeFading")
-		noExpiry := map[string]bool{"filmPolaroid667": true, "filmPolaroid55": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmAutochrome": true, "filmDufaycolor": true, "filmCyanotype": true, "filmAlbumen": true, "filmPalladium": true, "filmCollodion": true, "filmPolaroidSX70": true, "filmPolaroidSpectra": true, "filmInstax": true, "filmPolaroid669": true, "filmPolaroid600": true}
+		noExpiry := map[string]bool{"filmPolaroid667": true, "filmPolaroid55": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmAutochrome": true, "filmDufaycolor": true, "filmPaget": true, "filmCyanotype": true, "filmAlbumen": true, "filmPalladium": true, "filmCollodion": true, "filmPolaroidSX70": true, "filmPolaroidSpectra": true, "filmInstax": true, "filmPolaroid669": true, "filmPolaroid600": true}
 		if expiry := style["supportsExpiry"] == true; expiry != (film && !noExpiry[id]) {
 			t.Errorf("%s 的底片過期標記為 %v", id, expiry)
 		}
 		delete(style, "supportsExpiry")
 		instant := map[string]bool{"filmPolaroidSpectra": true, "filmInstax": true, "filmPolaroid669": true, "filmPolaroid600": true, "filmCyanotype": true, "filmAlbumen": true, "filmPalladium": true}
-		if printable := style["supportsTransparencyPrint"] == true; printable != (style["isMonochrome"] != true && !instant[id] && (family == "reversal" || id == "filmAutochrome" || id == "filmDufaycolor" || id == "filmAgfacolor")) {
+		if printable := style["supportsTransparencyPrint"] == true; printable != (style["isMonochrome"] != true && !instant[id] && (family == "reversal" || id == "filmAutochrome" || id == "filmDufaycolor" || id == "filmPaget" || id == "filmAgfacolor")) {
 			t.Errorf("%s 的幻燈片印相標記為 %v", id, printable)
 		}
 		delete(style, "supportsTransparencyPrint")
@@ -204,7 +204,7 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		delete(effects, "layer_calibration")
 		delete(projected, "layerCalibration")
 		// 修訂過彩度、灰階偏色或印相反差的片種預設採用修訂後的樣貌，其他片種不寫入這個欄位。
-		revisedFilms := map[string]bool{"filmPortra160": true, "filmPortra400": true, "filmPortra800": true, "filmGold200": true, "filmPolaroidSX70": true, "filmVision50D": true, "filmVision250D": true, "filmVision200T": true, "filmVision500T": true, "filmReala100": true, "filmFP4": true, "filmDelta3200": true, "filmOrtho80": true}
+		revisedFilms := map[string]bool{"filmPortra160": true, "filmPortra400": true, "filmPortra800": true, "filmGold200": true, "filmPolaroidSX70": true, "filmVision50D": true, "filmVision250D": true, "filmVision200T": true, "filmVision500T": true, "filmReala100": true, "filmFP4": true, "filmDelta3200": true, "filmOrtho80": true, "filmRedscale": true}
 		var revision any
 		if revisedFilms[id] {
 			revision = float64(100)
@@ -350,8 +350,8 @@ func TestMergedFilmsPointToVisibleFilms(t *testing.T) {
 			t.Errorf("%s 的配方必須保留：%v", id, err)
 		}
 	}
-	if visible != 38 {
-		t.Errorf("選單上有 %d 款底片，應為 38 款", visible)
+	if visible != 39 {
+		t.Errorf("選單上有 %d 款底片，應為 39 款", visible)
 	}
 }
 

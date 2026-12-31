@@ -98,6 +98,7 @@ enum PhotoStyle: String, CaseIterable, Identifiable {
     case filmLomoMetropolis
     case filmSwitchAzure
     case filmPalladium
+    case filmPaget
 
     /// 精簡收藏入口；舊識別碼與配方保留，避免改變已儲存照片及自訂底片。
     ///

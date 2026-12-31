@@ -181,7 +181,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmEktachrome7239: dyeWidth = 1.06
         // 只在不使用原廠感光資料時採用；平時的染料見 PhotoFilmDyeData。
         case .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmPolaroid600: dyeWidth = 1.2
-        case .filmAutochrome, .filmDufaycolor: additive = true
+        case .filmAutochrome, .filmDufaycolor, .filmPaget: additive = true
         }
         scannerChroma = 1 / (dyeWidth * dyeWidth)
         // Kodak 2018 原廠比較圖：Portra 160 < 400 < 800 < Ektar 彩度。
@@ -382,6 +382,9 @@ struct PhotoFilmSpectralProfile: Sendable {
             reversal = true; toe = -2.9; shoulder = 0.7; bend = 1.2; maxDensity = 2.4
         case .filmDufaycolor:
             reversal = true; toe = -2.9; shoulder = 0.75; bend = 1.2; maxDensity = 2.8
+        // 最大密度使最暗處落在 L* 7～8，與存世原作的 1% 分位相同；中間調的斜率與 Autochrome 相同。
+        case .filmPaget:
+            reversal = true; toe = -2.5; shoulder = 0.6; bend = 1.2; maxDensity = 2.05
         // 即影即有：扣除白底後，以實測染料把儀器讀到的反射密度反算成各層的染料量，再逐層擬合；加權誤差為 0.003～0.015。
         // 擬合強制通過中灰（染料量 0.745），否則引擎把中灰平移成中性時，偏差會留在亮部成為多餘的偏色。
         // Polaroid T-990（21°C）、Fujifilm AF3-077E（25°C）、Polaroid T-88（21°C）。
@@ -682,8 +685,10 @@ struct PhotoFilmSpectralProfile: Sendable {
         }
         guard stock == .filmRedscale else { return neutral }
         // 反裝底片的三層密度相差很大，放大時會以濾色片修正一部分偏色；全部修正就失去原本的橙紅。
+        // 濾色固定以修訂前的曝光偏移計算，與其他平台預先算好的數值相同；跟著修訂重算會抵銷一部分曝光，相紙的中灰偏暗。
         let gray = PhotoFilmLayerMapping(stock).apply(.init(repeating: 0.18), rgb: .init(repeating: 0.18))
-        let layers = SIMD3<Double>((0..<3).map { density(log2(gray[$0] / 0.18) * layerGain[$0] + layerEV[$0]) })
+        let releasedEV = Self.all.first { $0.stock == stock }?.layerEV ?? layerEV
+        let layers = SIMD3<Double>((0..<3).map { density(log2(gray[$0] / 0.18) * layerGain[$0] + releasedEV[$0]) })
         let cast = Self.wavelengths.indices.reduce(SIMD3<Double>.zero) { h, i in
             h + printSensitivity[i] * pow(10, -(simd_dot(negativeDyes[i], layers) + baseDensity[i]))
         }

@@ -12,7 +12,7 @@ import CoreImage
 /// 不是特定底片的量測。
 enum PhotoFilmHalation {
     static let baseThicknessMM = 0.13
-    /// 濕版、蛋白相紙的底版與 Autochrome 是玻璃板，厚約 2 mm，光環也隨之大得多。
+    /// 濕版、蛋白相紙的底版、Autochrome 與 Paget 是玻璃板，厚約 2 mm，光環也隨之大得多。
     static let glassThicknessMM = 2.0
     /// 光環計算採用的片基厚度。修訂後「紅暈範圍」以預設 0.1 為準等比例縮放，否則全為光環時這個參數完全沒有作用。
     static func thickness(effects e: PhotoFilmEffects, stock: PhotoFilmStock?) -> Double {
@@ -20,7 +20,7 @@ enum PhotoFilmHalation {
         return (stock?.isGlassPlate == true ? glassThicknessMM : baseThicknessMM) * e.halationRadius / 0.1
     }
     /// 只有一層乳劑的底片，各色的光都曝在同一層，返照不分紅綠藍。黑白底片原本套用彩色負片的感色層順序，
-    /// 紅暈的亮度只有四成；Autochrome 與 Dufaycolor 的彩色濾鏡後面也是單一乳劑，光環是中性的。
+    /// 紅暈的亮度只有四成；Autochrome、Dufaycolor 與 Paget 的彩色濾鏡後面也是單一乳劑，光環是中性的。
     static func isSingleLayer(effects e: PhotoFilmEffects, monochrome: Bool, stock: PhotoFilmStock?) -> Bool {
         e.revised && (monochrome || stock?.isContactPrint == true || stock?.isAdditive == true)
     }
