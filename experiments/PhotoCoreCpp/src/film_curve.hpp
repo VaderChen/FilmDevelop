@@ -69,7 +69,8 @@ inline Heat heat(const Effects &e, const Profile &p) {
 inline double color_revision(const Effects &e, const Profile &p) { return p.revision ? std::min(1., e.get("color_revision") / 100) : 0; }
 inline double scan_chroma(const Effects &e, const Profile &p) {
     const double mix = color_revision(e, p);
-    return mix > 0 ? p.chroma + (p.revision->first - p.chroma) * mix : p.chroma;
+    const double chroma = mix > 0 ? p.chroma + (p.revision->first - p.chroma) * mix : p.chroma;
+    return p.tone && revised(e) ? chroma * p.tone->chroma : chroma;
 }
 inline V layer_ev(const Effects &e, const Profile &p) {
     const double mix = color_revision(e, p);
@@ -140,8 +141,8 @@ inline FilmCurve film_curve(const Effects &e, const Profile &p) {
     result.gain = result.gain * reciprocity(e, p).contrast;
     if (!p.temperature.empty())
         result.gain = result.gain * heat(e, p).gain;
-    if (p.tone && revised(e)) // 保留長曝與溫度的倍率
-        result.gain = result.gain * V(p.tone->gain.x / p.gain.x, p.tone->gain.y / p.gain.y, p.tone->gain.z / p.gain.z);
+    if (p.tone && p.tone->gain && revised(e)) // 保留長曝與溫度的倍率
+        result.gain = result.gain * V(p.tone->gain->x / p.gain.x, p.tone->gain->y / p.gain.y, p.tone->gain->z / p.gain.z);
     return result;
 }
 // 三層的特性曲線；layer 為分層響應的強度。與 PhotoFilmMaterialProcessor.layerCurves 同步。

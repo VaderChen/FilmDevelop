@@ -27,7 +27,7 @@
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoExposureScale.swift": "1c826a63fdc9ec9c6cfe97dab933bc57c1b132181314007dd666a30cb1df8d30",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFastGuidedFilter.swift": "1cf2bceaa199e2588d1f601a3ab58ce374ec9f2600adc37d0139e252e01248e0",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmCharacterProcessor.swift": "9c956ff4c2835958602ad578b60f21809a77fc02eccabd7dbb1c7d67eb4247b3",
-    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmColorRevision.swift": "7edcf688b73ffc4f971ee4f71b583da12c9a7b6bf86882618e43ed9e88f09b52",
+    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmColorRevision.swift": "e3f6f7774ad6bfe9aa025a8ed481a1730e0d23888cb10c8fe19081762ea4278b",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmDeveloperDefaults.swift": "e604a72e28193da1e1df0d95aeb8c4ebd8639096891a5bad04ae18b1739b166f",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmDevelopmentField.swift": "00441d1cc4994cbfde45582125721dc51aae8ab8e76421c3532aae4c13a76f44",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmDevelopmentProcessor.swift": "32c51a13b9bee756d24d5adbc3edd8163db14c36e2ccc13a6ab6a7cc6cd51dbf",
@@ -94,11 +94,11 @@
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoTransferTable.swift": "42691f3842da17b1a56adaddecc25111f040613da6a6ec77b4e32ac677d72a4b",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoVignetteProcessor.swift": "d400d1ae702f29db5d6521624e17035fd3fe278a894565a4ba9d821f509a902a",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoWhiteBalance.swift": "4950775ff851ba8a49f58fef2d46c49623865b1ba4f607709cba6823fd974f43",
-    "experiments/PhotoCoreCpp/tools/film_reference.swift": "5dc99f9660b26a319fc14b8e9e5f52ffebb9f28fbd82360d473958c3682c918f"
+    "experiments/PhotoCoreCpp/tools/film_reference.swift": "23ed5bbc8c19faeb5b6c730ea2b61b7ddb476f5937567f3f3a3ee00aa55e4a7f"
   },
   "swift_version": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)\nTarget: arm64-apple-macosx27.2.0",
   "assets_sha256": {
     "spectral-table.f32": "450cf86eebf4d514d659a125dca35e869df1e9df3ea0e31b56f48255471fb780",
-    "film-profiles.json": "d69145885414c3fcb04eb463cacc889bed21c9c78ff9a34e8385b09c088822cf"
+    "film-profiles.json": "9d107e1b43f3db3a3204a3b050bbb9c9e8b096543f42ee47ce3467dca77b8796"
   }
 }

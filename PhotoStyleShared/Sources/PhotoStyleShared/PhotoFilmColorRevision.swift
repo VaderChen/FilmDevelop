@@ -54,9 +54,11 @@ enum PhotoFilmColorRevision {
         /// 印相斜率與最大密度。
         let paper: SIMD2<Double>
         /// 三層曝光偏移的倍率：斜率提高會把同樣的偏移放大成更重的偏色。
-        let cast: Double
-        /// 三層的反差，取代 PhotoFilmSpectralProfile.layerGain。
-        let gain: SIMD3<Double>
+        var cast = 1.0
+        /// 三層的反差，取代 PhotoFilmSpectralProfile.layerGain；nil 表示不變。
+        var gain: SIMD3<Double>? = nil
+        /// 掃描彩度的倍率：斜率提高會連帶提高彩度，用來維持已對照相片調好的彩度。
+        var chroma = 1.0
     }
 
     /// nil 表示不變。
@@ -64,8 +66,23 @@ enum PhotoFilmColorRevision {
     /// 沒有曲線，但標示「中等反差」；同系列的 T-779 資料表把中等反差定義為斜率 1.10～1.70。取中間的 1.4，加上預設的顯影補償後約 1.2，保留較柔的特色；最大密度為設計值。
     /// 原本三層的反差各不相同（0.93、0.86、1.04），斜率提高後亮部變成粉紫色；改為大致相同，藍層略低，亮部呈奶油色，
     /// 與 T-779 亮部偏黃的方向一致。
+    ///
+    /// 彩色負片：黑白片掃描的中灰斜率約為負片斜率的 1.6～1.8 倍，彩色片裡卻有六款只有 1.1～1.4 倍，同一種掃描器對同樣反差的負片給出不同的成品，
+    /// 風格強度 100 時白色只到 164～187，照片像蒙了一層灰。這裡提高到 1.6 倍。
+    /// 12 張照片與「同一張負片印在 Endura 或 2383」相比，平均 ΔE 全部變小：Portra 160 12.7→8.2、Portra 400 11.6→9.7、
+    /// PRO 400H 13.1→9.4、Reala 100 14.7→10.2、VISION3 500T 8.9→6.0、250D 8.3→6.2。
+    /// 5247 與 5248 也只有 1.4 倍，但白色已與修訂後的 500T 相當，再提高會與 VISION3 幾乎分不出來（平均 ΔE 3.9 與 3.3），維持不變。
     static func tone(_ stock: PhotoFilmStock) -> Tone? {
-        stock == .filmPolaroidSX70 ? .init(paper: .init(2.0, 1.8), cast: 0.6, gain: .init(0.95, 0.94, 0.91)) : nil
+        switch stock {
+        case .filmPolaroidSX70: .init(paper: .init(2.0, 1.8), cast: 0.6, gain: .init(0.95, 0.94, 0.91))
+        case .filmPortra160: .init(paper: .init(1.14, 2.6), chroma: 0.80)
+        case .filmPortra400: .init(paper: .init(1.10, 2.6), chroma: 0.91)
+        case .filmPro400H: .init(paper: .init(1.15, 2.6), chroma: 0.95)
+        case .filmReala100: .init(paper: .init(1.32, 2.6), chroma: 0.87)
+        case .filmVision250D: .init(paper: .init(1.19, 2.6), chroma: 0.88)
+        case .filmVision500T: .init(paper: .init(1.24, 2.6), chroma: 0.82)
+        default: nil
+        }
     }
 
     static func applies(to stock: PhotoFilmStock) -> Bool { values(.init(stock: stock)) != nil }
@@ -75,10 +92,13 @@ extension PhotoFilmSpectralProfile {
     /// 配方選用的修訂：色彩修訂依用量內插，影調隨「效果計算」的版本。
     func revised(_ effects: PhotoFilmEffects) -> Self {
         var result = revised(effects.colorRevision ?? 0)
-        guard effects.revised, let tone = PhotoFilmColorRevision.tone(stock), let released = Self.all.first(where: { $0.stock == stock }) else { return result }
+        guard effects.revised, let tone = PhotoFilmColorRevision.tone(stock) else { return result }
         result.printSlope = tone.paper.x; result.printMaxDensity = tone.paper.y
         result.layerEV *= tone.cast
-        result.layerGain *= tone.gain / released.layerGain // 保留長曝與溫度的倍率
+        result.scannerChroma *= tone.chroma
+        if let gain = tone.gain, let released = Self.all.first(where: { $0.stock == stock }) {
+            result.layerGain *= gain / released.layerGain // 保留長曝與溫度的倍率
+        }
         return result
     }
 

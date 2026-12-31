@@ -263,7 +263,8 @@ Database::Database(const std::string &folder) {
         if (j.contains("paperRevision")) p.paper_revision = {j.at("paperRevision").at(0), j.at("paperRevision").at(1)};
         if (j.contains("tone")) {
             const auto &t = j.at("tone");
-            p.tone = Profile::Tone{t.at("paper").at(0), t.at("paper").at(1), t.at("cast"), vec(t.at("gain"))};
+            p.tone = Profile::Tone{t.at("paper").at(0), t.at("paper").at(1), t.at("cast"), t.at("chroma"), {}};
+            if (t.contains("gain")) p.tone->gain = vec(t.at("gain"));
         }
         if (j.contains("takingLight")) p.taking_light = {vec(j.at("takingLight").at(0)), vec(j.at("takingLight").at(1))};
         if (j.contains("storageFog"))
