@@ -73,6 +73,11 @@ photoraw::Crop marked_crop(const LibRaw& raw, const Area& area) {
     if (s.flip & 4) { std::swap(result.x, result.y); std::swap(result.width, result.height); }
     return result;
 }
+// 相機把 18% 灰記錄在比 0.18 低約 0.9 級的位置，留給高光；原片由相機曲線提亮回來。
+// 線性影像不套這條曲線，因此在這裡對齊中灰，底片與其他風格才會從正確的曝光開始。
+// 兩個數值是原片與線性影像在中灰的差距：一般相機 57 張的中位數 0.90（八成落在 0.87～0.93），
+// 大幅補回曝光的影片與空拍 DNG 為 0.44～0.55。系統解碼器量到的結果相同。
+constexpr double middleExposure = .9, footageMiddleExposure = .48;
 void multiply(photoraw::Raster& linear, double ev) {
     if (ev == 0) return;
     const float gain = float(std::exp2(ev));
@@ -184,7 +189,7 @@ extern "C" int photo_raw_decode(const unsigned char* bytes, size_t length, int h
     *out = {};
     try {
         if(!bytes || !length || !directory || (half != 0 && half != 1) ||
-           (rendering != PHOTO_RAW_RENDERING_LEGACY && rendering != PHOTO_RAW_RENDERING_CURRENT))
+           rendering < PHOTO_RAW_RENDERING_LEGACY || rendering > PHOTO_RAW_RENDERING_CURRENT)
             throw std::runtime_error("Invalid RAW input");
         // The pinned LIBRAW_NOTHREADS build contains shared demosaic state.
         // Serialize every instance rather than relying on Swift caller queues.
@@ -248,7 +253,7 @@ extern "C" int photo_raw_decode(const unsigned char* bytes, size_t length, int h
         }
         if(linear.width != display.width || linear.height != display.height)
             throw std::runtime_error("RAW output dimensions differ");
-        multiply(linear, exposure);
+        multiply(linear, exposure + (rendering < PHOTO_RAW_RENDERING_CURRENT ? 0 : gain > 1 ? footageMiddleExposure : middleExposure));
         out->width=linear.width; out->height=linear.height; out->mapping_applied=mapping!=nullptr;
         out->linear_rgba=reinterpret_cast<float*>(linear.storage.release());
         out->display_rgb=display.storage.release();

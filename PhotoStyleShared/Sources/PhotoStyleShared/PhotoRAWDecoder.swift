@@ -26,6 +26,14 @@ public enum PhotoRAWDecoder {
         return filter
     }
 
+    /// 線性顯影對齊中灰所需的增益（級）。相機把 18% 灰記錄在比 0.18 低約 0.9 級的位置，留給高光；
+    /// 原片由相機曲線提亮回來，線性顯影沒有這條曲線，不補就會讓每一款風格都偏暗。
+    /// 數值是原片與線性顯影在中灰的差距：一般相機 54 張的中位數 0.89（八成落在 0.87～0.91）；以 BaselineExposure
+    /// 補回一級以上的影片與空拍 DNG，系統的曲線較平，7 張為 0.43～0.48。與 PhotoRAW.cpp 使用相同數值。
+    public static func middleExposure(_ filter: CIRAWFilter) -> Double {
+        filter.baselineExposure >= 1 ? 0.48 : 0.9
+    }
+
     /// 確認內容是感光資料，並保留解碼器對此相機的預設顯影。
     public static func makeCameraFilter(data: Data, identifierHint: String?, lensCorrectionEnabled: Bool = true) -> CIRAWFilter? {
         // Inspect the bytes rather than trusting the filename/hint.

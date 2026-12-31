@@ -222,7 +222,7 @@ Decoded Codec::decode(const std::string &path, unsigned maxPixel,
                       bool thumbnail, const std::string &backend, int rawRendering) {
   if (backend != "system" && backend != "software")
     throw Failure("invalidRequest", "RAW 解析選項不符");
-  if (rawRendering < 0 || rawRendering > 1)
+  if (rawRendering < 0 || rawRendering > 2)
     throw Failure("invalidRequest", "RAW 顯影版本不符");
   const bool raw = isRawFile(path);
   if (raw && backend == "software")

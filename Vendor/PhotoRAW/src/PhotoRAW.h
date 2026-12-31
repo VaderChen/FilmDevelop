@@ -6,7 +6,7 @@ extern "C" {
 // 已編輯的照片沿用建立時的顯影方式，外觀不隨版本改變；新照片使用 CURRENT。
 // LEGACY：沒有相機 mapping 的機型維持 LibRaw 固定顯影。
 // CURRENT：補上各機型的基準曝光、以通用 mapping 顯示原片，並套用 DNG 標示的有效畫面。
-enum { PHOTO_RAW_RENDERING_LEGACY = 0, PHOTO_RAW_RENDERING_CURRENT = 1 };
+enum { PHOTO_RAW_RENDERING_LEGACY = 0, PHOTO_RAW_RENDERING_BASELINE = 1, PHOTO_RAW_RENDERING_CURRENT = 2 };
 typedef struct PhotoRAWPixels {
     float *linear_rgba;
     unsigned char *display_rgb;

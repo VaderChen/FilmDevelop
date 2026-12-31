@@ -29,7 +29,7 @@ type Document struct {
 	SharedLiquify       *json.RawMessage   `json:"sharedLiquify,omitempty"`
 	CustomID            string             `json:"customFilmID,omitempty"`
 	CustomBase          *contract.Recipe   `json:"customBase,omitempty"`
-	// RAWRendering 記錄軟體解碼的顯影版本；沒有這個欄位的既有編輯維持當時的外觀。
+	// RAWRendering 記錄 RAW 的顯影版本；沒有這個欄位的既有編輯維持當時的外觀。
 	RAWRendering int                        `json:"rawRendering,omitempty"`
 	Version      int                        `json:"version"`
 	Selected     string                     `json:"selected"`

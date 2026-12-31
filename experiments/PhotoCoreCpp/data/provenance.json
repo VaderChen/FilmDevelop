@@ -76,7 +76,7 @@
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoPlanFadeProcessor.swift": "0eddd8498d135f636de372f26999f54307b8ff8a177134e4d8a81802dbb463d8",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoPlanToneProcessor.swift": "54347476ca30722e09721f34db996b51860ece4ed10c8e610556c3c72ff67b4e",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoPrintToner.swift": "ea8a3ef89352b30b768235fb76ca77a8c79e1ddab6470595232d55efb10d0093",
-    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoRAWDecoder.swift": "a3d64d16eb1f0d7fb5df45b941768a3e33936a393c1fa83f8ee582947e071428",
+    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoRAWDecoder.swift": "06a84ed03510fc466e9a81337a8acf3947b5a3df3e9cb2f331edebe8266fbf43",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoRAWDynamicRangeProcessor.swift": "cfe4ff5cc70c99b7a2c68dbc3d138977faa0cef2283cbfa43f6505dfd16756c7",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoRepairPatch.swift": "edbb9ab5c21de9c6f4031e455c2cace3d4aa61fe980ceb7624af425535b1a87a",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoSharedResources.swift": "a9ffbdd18795c9674bd3e2f876f78a39631797b3e4648cabe0cf2bf1fd5d92e6",

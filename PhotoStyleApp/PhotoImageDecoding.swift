@@ -14,8 +14,8 @@ struct PhotoRAWDecodeRequest {
     let url: URL
     let lensCorrection: Bool
     let purpose: PhotoRAWDecodePurpose
-    /// 軟體解碼的顯影方式：0 沿用舊照片的外觀，1 補上機型曝光與通用色彩對照。
-    var softwareRendering = 0
+    /// 0 沿用舊照片的外觀；1 讓軟體解碼補上機型曝光與通用色彩對照；2 再把線性顯影的中灰對齊原片。
+    var rawRendering = 0
     var rendition = PhotoRAWRendition.all
     /// 僅供 .preview：系統解碼完成後只留下這些長邊的處理圖。
     var processingSizes: [CGFloat] = []
@@ -27,14 +27,14 @@ protocol PhotoRAWDecodeProvider {
 struct PhotoSystemRAWProvider: PhotoRAWDecodeProvider {
     let route = "mac-native-raw"
     func decode(_ request: PhotoRAWDecodeRequest) -> PhotoImage? {
-        PhotoImageDecoder.decodeRAWImage(data: request.data, url: request.url, lensCorrection: request.lensCorrection, rendition: request.rendition,
+        PhotoImageDecoder.decodeRAWImage(data: request.data, url: request.url, lensCorrection: request.lensCorrection, rawRendering: request.rawRendering, rendition: request.rendition,
                                          processingSizes: request.purpose == .preview ? request.processingSizes : [])
     }
 }
 struct PhotoSoftwareRAWProvider: PhotoRAWDecodeProvider {
     let route = "portable-libraw"
     func decode(_ request: PhotoRAWDecodeRequest) -> PhotoImage? {
-        PhotoImageDecoder.decodeSoftwareRAWImage(data: request.data, purpose: request.purpose, rendering: request.softwareRendering)
+        PhotoImageDecoder.decodeSoftwareRAWImage(data: request.data, purpose: request.purpose, rendering: request.rawRendering)
     }
 }
 extension PhotoBackendRouter {
@@ -44,16 +44,16 @@ extension PhotoBackendRouter {
         case .software: return PhotoSoftwareRAWProvider()
         }
     }
-    static func decodeRAW(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = [], softwareRendering: Int = 0) -> PhotoImage? {
-        let request = PhotoRAWDecodeRequest(data: data, url: url, lensCorrection: lensCorrection, purpose: purpose, softwareRendering: softwareRendering, rendition: rendition, processingSizes: processingSizes)
+    static func decodeRAW(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = [], rawRendering: Int = 0) -> PhotoImage? {
+        let request = PhotoRAWDecodeRequest(data: data, url: url, lensCorrection: lensCorrection, purpose: purpose, rawRendering: rawRendering, rendition: rendition, processingSizes: processingSizes)
         if let result = raw(backend).decode(request) { return result }
         let alternative: PhotoRAWBackend = backend == .system ? .software : .system
         guard var fallback = raw(alternative).decode(request) else { return nil }
         fallback.softwareRAWFallback = backend == .software
         return fallback
     }
-    static func decode(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = [], softwareRendering: Int = 0, exactTransfer: Bool = false) -> PhotoImage? {
-        PhotoImageDecoder.decode(data: data, url: url, backend: backend, lensCorrection: lensCorrection, purpose: purpose, rendition: rendition, processingSizes: processingSizes, softwareRendering: softwareRendering, exactTransfer: exactTransfer)
+    static func decode(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = [], rawRendering: Int = 0, exactTransfer: Bool = false) -> PhotoImage? {
+        PhotoImageDecoder.decode(data: data, url: url, backend: backend, lensCorrection: lensCorrection, purpose: purpose, rendition: rendition, processingSizes: processingSizes, rawRendering: rawRendering, exactTransfer: exactTransfer)
     }
 }
 
@@ -65,7 +65,7 @@ enum PhotoImageDecoder {
         rawExtensions.contains(url.pathExtension.lowercased())
             || UTType(filenameExtension: url.pathExtension)?.conforms(to: .rawImage) == true
     }
-    static func decode(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = [], softwareRendering: Int = 0, exactTransfer: Bool = false) -> PhotoImage? {
+    static func decode(data: Data, url: URL, backend: PhotoRAWBackend, lensCorrection: Bool, purpose: PhotoRAWDecodePurpose = .completeWithPreview, rendition: PhotoRAWRendition = .all, processingSizes: [CGFloat] = [], rawRendering: Int = 0, exactTransfer: Bool = false) -> PhotoImage? {
         let correctLens = lensCorrection
         let selectedBackend = backend
         let isRAWFile = hasRAWExtension(url)
@@ -73,14 +73,14 @@ enum PhotoImageDecoder {
             // Nikon NEF can be reported as public.tiff with a tiny embedded JPEG
             // at index zero. Decode camera RAW before accepting that raster image.
             if sourceContainsRAWData(source) || isRAWFile {
-                return PhotoBackendRouter.decodeRAW(data: data, url: url, backend: selectedBackend, lensCorrection: correctLens, purpose: purpose, rendition: rendition, processingSizes: processingSizes, softwareRendering: softwareRendering)
+                return PhotoBackendRouter.decodeRAW(data: data, url: url, backend: selectedBackend, lensCorrection: correctLens, purpose: purpose, rendition: rendition, processingSizes: processingSizes, rawRendering: rawRendering)
             }
             if let image = decodeImageSource(source, exactTransfer: exactTransfer) {
                 return image
             }
         }
 
-        if let image = PhotoBackendRouter.decodeRAW(data: data, url: url, backend: selectedBackend, lensCorrection: correctLens, purpose: purpose, rendition: rendition, processingSizes: processingSizes, softwareRendering: softwareRendering) { return image }
+        if let image = PhotoBackendRouter.decodeRAW(data: data, url: url, backend: selectedBackend, lensCorrection: correctLens, purpose: purpose, rendition: rendition, processingSizes: processingSizes, rawRendering: rawRendering) { return image }
         if isRAWFile { return nil }
 
         if let image = PhotoImage(data: data, exactTransfer: exactTransfer) {
@@ -125,16 +125,16 @@ enum PhotoImageDecoder {
         return type.conforms(to: .rawImage)
     }
 
-    static func decodeRAWImage(data: Data, url: URL, lensCorrection: Bool, rendition: PhotoRAWRendition = .all,
+    static func decodeRAWImage(data: Data, url: URL, lensCorrection: Bool, rawRendering: Int = 0, rendition: PhotoRAWRendition = .all,
                                processingSizes: [CGFloat] = []) -> PhotoImage? {
         if !processingSizes.isEmpty {
-            return decodeRAWPreviews(data: data, url: url, lensCorrection: lensCorrection, sizes: processingSizes, rendition: rendition)
+            return decodeRAWPreviews(data: data, url: url, lensCorrection: lensCorrection, rawRendering: rawRendering, sizes: processingSizes, rendition: rendition)
         }
         // RAW 濾鏡及其 GPU 暫存約為成品的兩倍；每份顯影完成就釋放，不跨到下一份或後續階段。
         // 畫布讓 GPU 直接寫入成品記憶體，不必另留一份原尺寸貼圖再讀回。
         let canvas = PhotoRAWCanvas()
         func sceneLinear() -> (image: PhotoImage, extent: CGRect)? {
-            releasingDecodeResources { decodeSceneLinear(data: data, url: url, lensCorrection: lensCorrection, context: $0, canvas: canvas) }
+            releasingDecodeResources { decodeSceneLinear(data: data, url: url, lensCorrection: lensCorrection, rawRendering: rawRendering, context: $0, canvas: canvas) }
         }
         func cameraDisplay(_ extent: CGRect, canvas: PhotoRAWCanvas) -> PhotoImage? {
             releasingDecodeResources {
@@ -168,7 +168,7 @@ enum PhotoImageDecoder {
     /// 一般編輯只使用縮小後的處理圖。RAW 直接算入一塊共享記憶體，縮圖由 GPU 讀同一塊，
     /// 兩份顯影輪流使用：不回讀成影像再上傳，也不會同時存在兩張原尺寸像素。
     /// 只要求其中一份時，另一份由呼叫端稍後補上，照片可以提早約一次解碼的時間顯示。
-    private static func decodeRAWPreviews(data: Data, url: URL, lensCorrection: Bool, sizes: [CGFloat],
+    private static func decodeRAWPreviews(data: Data, url: URL, lensCorrection: Bool, rawRendering: Int, sizes: [CGFloat],
                                           rendition: PhotoRAWRendition) -> PhotoImage? {
         let canvas = PhotoRAWCanvas()
         func packaged(_ previews: [PhotoImage], extent: CGRect, rendition: PhotoRAWRendition) -> PhotoImage {
@@ -192,7 +192,7 @@ enum PhotoImageDecoder {
         // 先釋放 RAW 濾鏡的 GPU 暫存才縮圖；兩者重疊會讓開啟照片的峰值更高。
         func linear() -> (previews: [PhotoImage], extent: CGRect)? {
             releasingDecodeResources {
-                decodeSceneLinear(data: data, url: url, lensCorrection: lensCorrection, context: $0, canvas: canvas)
+                decodeSceneLinear(data: data, url: url, lensCorrection: lensCorrection, rawRendering: rawRendering, context: $0, canvas: canvas)
             }.flatMap { scene in
                 canvas.previews(sizes: sizes, of: scene.image).map { ($0, scene.extent) }
             }
@@ -215,7 +215,7 @@ enum PhotoImageDecoder {
         autoreleasepool { body(PhotoImageRenderPrecision.makeContext()) }
     }
 
-    private static func decodeSceneLinear(data: Data, url: URL, lensCorrection: Bool, context: CIContext, canvas: PhotoRAWCanvas? = nil)
+    private static func decodeSceneLinear(data: Data, url: URL, lensCorrection: Bool, rawRendering: Int, context: CIContext, canvas: PhotoRAWCanvas? = nil)
         -> (image: PhotoImage, extent: CGRect)? {
         let identifierHint = UTType(filenameExtension: url.pathExtension)?.identifier
         let rawFilter = PhotoRAWDecoder.makeSceneLinearFilter(
@@ -227,13 +227,18 @@ enum PhotoImageDecoder {
         // KVC keeps that Objective-C nil optional instead of trapping during Swift bridging.
         guard let rawFilter,
               rawFilter.value(forKey: "properties") is NSDictionary,
-              let output = rawFilter.outputImage,
+              var output = rawFilter.outputImage,
               output.extent.minX.isFinite,
               output.extent.minY.isFinite,
               output.extent.width.isFinite,
               output.extent.height.isFinite,
               !output.extent.isEmpty else {
             return nil
+        }
+
+        if rawRendering >= 2 {
+            // 不用 filter.exposure：部分 DNG 會因此先截掉高光。
+            output = output.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: PhotoRAWDecoder.middleExposure(rawFilter)])
         }
 
         // Finish RAW decoding before any preview, statistics or development

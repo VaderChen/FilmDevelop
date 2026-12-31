@@ -25,6 +25,7 @@ func TestRAWRenderingKeepsExistingEdits(t *testing.T) {
 		{"升級前已編輯", "a.nef", &storage.Document{Selected: "filmPortra400", Recipes: edited}, 0},
 		{"升級前選用預設底片", "a.CR3", &storage.Document{Selected: "filmPortra400"}, 0},
 		{"升級後已編輯", "a.nef", &storage.Document{Selected: "filmPortra400", Recipes: edited, RAWRendering: 1}, 1},
+		{"目前版本已編輯", "a.nef", &storage.Document{Selected: "filmPortra400", Recipes: edited, RAWRendering: 2}, 2},
 		{"較新版本寫入的紀錄", "a.nef", &storage.Document{Selected: "filmPortra400", Recipes: edited, RAWRendering: 9}, currentRAWRendering},
 		{"一般照片", "a.jpg", &storage.Document{Selected: "filmPortra400", Recipes: edited}, currentRAWRendering},
 	} {
@@ -80,7 +81,7 @@ func TestRAWRenderingTravelsWithPhoto(t *testing.T) {
 	for _, item := range []struct {
 		path, key string
 		want      int
-	}{{old, oldKey, 0}, {fresh, freshKey, 1}} {
+	}{{old, oldKey, 0}, {fresh, freshKey, currentRAWRendering}} {
 		if err := a.OpenImage(item.path); err != nil {
 			t.Fatal(err)
 		}
@@ -94,7 +95,7 @@ func TestRAWRenderingTravelsWithPhoto(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.workers.Wait()
-	if seen["old.nef"] != 0 || seen["new.nef"] != 1 {
+	if seen["old.nef"] != 0 || seen["new.nef"] != currentRAWRendering {
 		t.Fatal("批次匯出混用了顯影版本", seen)
 	}
 	for _, step := range []struct {

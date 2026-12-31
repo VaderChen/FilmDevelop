@@ -324,14 +324,14 @@ struct WorkerFailure: Error {
             throw WorkerFailure(code: "invalidRequest", message: "RAW 解析設定不符")
         }
         let rendering = input.rawRendering ?? 0
-        guard (0...1).contains(rendering) else { throw WorkerFailure(code: "invalidRequest", message: "RAW 顯影版本不符") }
+        guard (0...2).contains(rendering) else { throw WorkerFailure(code: "invalidRequest", message: "RAW 顯影版本不符") }
         // 明確選擇 LibRaw 時，由 Go 補足缺少的感光解碼器，避免悄悄改用另一套色彩處理。
         if backend == .software, PhotoSoftwareRAWDecoder.probe(data: data)["supported"] as? Bool == false {
             throw WorkerFailure(code: "rawConversionRequired", message: "此 RAW 壓縮方式需要補充解碼器")
         }
         guard let image = PhotoBackendRouter.decode(data: data, url: url, backend: backend,
                                                    lensCorrection: input.lensCorrection, purpose: purpose, rendition: rendition,
-                                                   processingSizes: processingSizes, softwareRendering: rendering, exactTransfer: exactTransfer) else {
+                                                   processingSizes: processingSizes, rawRendering: rendering, exactTransfer: exactTransfer) else {
             if PhotoSoftwareRAWDecoder.probe(data: data)["supported"] as? Bool == false {
                 throw WorkerFailure(code: "rawConversionRequired", message: "此 RAW 壓縮方式需要補充解碼器")
             }

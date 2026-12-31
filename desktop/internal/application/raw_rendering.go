@@ -5,9 +5,10 @@ import (
 	"github.com/VaderChen/FilmDevelop/internal/storage"
 )
 
-// 軟體解碼的顯影版本。1：補上各機型的基準曝光、通用色彩對照與 DNG 標示的有效畫面。
+// RAW 的顯影版本。1：軟體解碼補上各機型的基準曝光、通用色彩對照與 DNG 標示的有效畫面。
+// 2：兩種解碼都把線性顯影的中灰對齊原片；之前底片與其他風格套在 RAW 上會暗約一級。
 // 已編輯的照片維持建立時的版本，升級 App 不會改變成品；還沒編輯或重設過的照片使用最新版本。
-const currentRAWRendering = 1
+const currentRAWRendering = 2
 
 func rawRenderingFor(path string, doc *storage.Document) int {
 	if !photos.IsRAW(path) || doc == nil || doc.Fresh ||
