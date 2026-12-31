@@ -434,6 +434,20 @@ func (a *App) photoDocument(ctx context.Context, path string) (string, *storage.
 	}
 	return key, saved, nil
 }
+
+// 沒有開啟過的照片沿用相框與日期的偏好，批次輸出才會與開啟後看到的相同。
+func (a *App) exportRecipe(doc *storage.Document) (contract.Recipe, error) {
+	recipe, ok := doc.Recipes[doc.Selected]
+	if !ok {
+		a.mu.Lock()
+		recipe = clone(a.defaults[doc.Selected])
+		if doc.Fresh {
+			recipe = a.newPhotoRecipes()[doc.Selected]
+		}
+		a.mu.Unlock()
+	}
+	return a.services.NormalizeRecipe(recipe)
+}
 func (a *App) batchPhotos(paths []string, operation, directory string) error {
 	if err := a.persist(); err != nil {
 		return err
@@ -489,6 +503,7 @@ func (a *App) batchPhotos(paths []string, operation, directory string) error {
 						doc.Recipes[id] = r
 					}
 					if doc.CustomBase != nil {
+						doc.CustomBase.RepairPatches = json.RawMessage(`[]`)
 						doc.CustomBase.Liquify = nil
 					}
 					a.mu.Lock()
@@ -498,15 +513,10 @@ func (a *App) batchPhotos(paths []string, operation, directory string) error {
 					next := &storage.Document{Version: 1, Selected: "original", Recipes: map[string]contract.Recipe{}, Manual: &storage.ManualAdjustments{PrintControls: []string{}, HasCompleteHistory: true}}
 					if operation == "apply" {
 						next = clone(copied)
-						var patches json.RawMessage
-						var liquify *json.RawMessage
-						for _, r := range doc.Recipes {
-							if string(r.RepairPatches) != "[]" {
-								patches = r.RepairPatches
-							}
-							if r.Liquify != nil {
-								liquify = r.Liquify
-							}
+						// 其他底片可能留著較早的紀錄，以目標照片目前使用的底片為準。
+						patches, liquify := doc.Recipes[doc.Selected].RepairPatches, doc.Recipes[doc.Selected].Liquify
+						if string(patches) == "[]" {
+							patches = nil
 						}
 						if len(patches) > 0 || liquify != nil {
 							// 修復與液化屬於目標照片，不能由另一張照片的配方覆蓋。
@@ -523,6 +533,9 @@ func (a *App) batchPhotos(paths []string, operation, directory string) error {
 								next.Recipes[id] = r
 							}
 							if next.CustomBase != nil {
+								if len(patches) > 0 {
+									next.CustomBase.RepairPatches = patches
+								}
 								next.CustomBase.Liquify = liquify
 							}
 						}
@@ -586,11 +599,8 @@ func (a *App) batchPhotos(paths []string, operation, directory string) error {
 						}
 					}
 				case "export":
-					recipe, ok := doc.Recipes[doc.Selected]
-					if !ok {
-						recipe = clone(a.defaults[doc.Selected])
-					}
-					recipe, err = a.services.NormalizeRecipe(recipe)
+					var recipe contract.Recipe
+					recipe, err = a.exportRecipe(doc)
 					if err == nil {
 						job := template
 						rendering := rawRenderingFor(path, doc)

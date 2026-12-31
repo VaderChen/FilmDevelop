@@ -421,12 +421,34 @@ func (a *App) applyLibraryImport(plan *archiveImport) error {
 		if err := a.store.PreserveFile(filepath.Join("imports", archiveID, "CustomFilms.json"), raw); err != nil {
 			return err
 		}
+		known := map[string]bool{}
+		for _, film := range a.customFilms {
+			known[film.ID] = true
+		}
 		previous := a.legacyPhotoDirectory
 		a.legacyPhotoDirectory = filepath.Join(parent, "PhotoEdits")
 		err := a.loadUserLibrary()
 		a.legacyPhotoDirectory = previous
 		if err != nil {
 			return err
+		}
+		// 已有側欄清單時，匯入的底片也要加入，否則看起來像沒有匯入。
+		added := []string{}
+		for _, film := range a.customFilms {
+			if !known[film.ID] {
+				added = append(added, film.ID)
+			}
+		}
+		if len(added) > 0 {
+			a.mu.Lock()
+			ui, err := a.commitFilms(a.customFilms, added...)
+			a.mu.Unlock()
+			if err != nil {
+				return err
+			}
+			if ui != nil {
+				a.reply("handleUIPreferences", ui)
+			}
 		}
 	}
 	if err := a.loadPreferences(); err != nil {

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -279,7 +280,7 @@ func (a *App) recipeForLook(id string) (contract.Recipe, bool) {
 	} else {
 		next, current := recipeFields(r), recipeFields(a.recipes[a.selected])
 		if next["sourceToneZones"] == nil {
-			next["exposure"] = current["exposure"]
+			next["exposure"] = carriedExposure(next, current)
 		}
 		next["hdrAmount"] = current["hdrAmount"]
 		if next["hdrToneCurve"] == nil && current["hdrToneCurve"] != nil {
@@ -288,6 +289,25 @@ func (a *App) recipeForLook(id string) (contract.Recipe, bool) {
 		r = withFields(r, next)
 	}
 	return r, true
+}
+
+// 舊版計算的曝光會隨風格強度打折，新版不會；兩種版本互換時換算，照片亮度才不會跟著改變。
+func carriedExposure(next, current object) any {
+	scale := func(fields object) (float64, bool) {
+		effects, _ := fields["filmEffects"].(object)
+		if revision, _ := effects["effects_revision"].(float64); revision >= 1 {
+			return 1, true
+		}
+		intensity, _ := fields["intensity"].(float64)
+		return intensity / 100, false
+	}
+	from, currentRevised := scale(current)
+	to, nextRevised := scale(next)
+	value, ok := current["exposure"].(float64)
+	if !ok || currentRevised == nextRevised || to <= 0 {
+		return current["exposure"]
+	}
+	return math.Round(min(100, max(-100, value*from/to)))
 }
 
 // 忽略 imageScoped：它只標示配方屬於照片，不影響成品。
@@ -395,35 +415,43 @@ func (a *App) saveFilm(name string, recipe contract.Recipe, sourceID string) err
 	if !replaced {
 		next = append(next, f)
 	}
+	updatedUI, err = a.commitFilms(next, id)
+	return err
+}
+
+// 呼叫端持有 mu。底片與側欄勾選一起保存，避免只完成其中一份。
+// 回傳要通知介面的偏好；沒有清單時前端預設全選，回傳 nil。
+func (a *App) commitFilms(next []CustomFilm, added ...string) (object, error) {
 	ui := object{}
-	if _, err = a.store.LoadState("ui-preferences.json", &ui); err != nil {
-		return err
+	if _, err := a.store.LoadState("ui-preferences.json", &ui); err != nil {
+		return nil, err
 	}
 	const enabledKey = "photoStyle.enabledFilms.v2"
-	if raw, exists := ui[enabledKey]; exists {
-		var enabled []string
-		value, valid := raw.(string)
-		if !valid || json.Unmarshal([]byte(value), &enabled) != nil {
-			return errors.New("底片勾選設定格式不符")
+	raw, exists := ui[enabledKey]
+	if !exists {
+		if err := a.store.SaveState("custom-films.json", next); err != nil {
+			return nil, err
 		}
+		a.customFilms = next
+		return nil, nil
+	}
+	var enabled []string
+	value, valid := raw.(string)
+	if !valid || json.Unmarshal([]byte(value), &enabled) != nil {
+		return nil, errors.New("底片勾選設定格式不符")
+	}
+	for _, id := range added {
 		if !contains(enabled, id) {
 			enabled = append(enabled, id)
 		}
-		encoded, _ := json.Marshal(enabled)
-		ui[enabledKey] = string(encoded)
-		// 底片與勾選一起保存，避免只完成其中一份；沒有清單時前端預設全選。
-		err = a.store.CommitStates(map[string]any{"custom-films.json": next, "ui-preferences.json": ui})
-	} else {
-		err = a.store.SaveState("custom-films.json", next)
 	}
-	if err != nil {
-		return err
+	encoded, _ := json.Marshal(enabled)
+	ui[enabledKey] = string(encoded)
+	if err := a.store.CommitStates(map[string]any{"custom-films.json": next, "ui-preferences.json": ui}); err != nil {
+		return nil, err
 	}
 	a.customFilms = next
-	if _, exists := ui[enabledKey]; exists {
-		updatedUI = ui
-	}
-	return nil
+	return ui, nil
 }
 func (a *App) handleLibrary(action string, m object) error {
 	if action == "updateStylePrompt" || action == "resetStylePrompt" {
@@ -502,64 +530,7 @@ func (a *App) handleLibrary(action string, m object) error {
 		if err != nil || path == "" {
 			return err
 		}
-		data, err := readBounded(path, 1048576)
-		if err != nil {
-			return err
-		}
-		var transfer struct {
-			CustomFilm
-			Format  string `json:"format"`
-			Version int    `json:"version"`
-		}
-		if err = json.Unmarshal(data, &transfer); err != nil {
-			return err
-		}
-		if transfer.Format != "FilmDevelop.custom-film" || transfer.Version != 1 || !strings.HasPrefix(transfer.ID, "custom-") {
-			return errors.New("底片格式或版本不符")
-		}
-		r, err := a.services.NormalizeRecipe(filmRecipe(transfer.CustomFilm))
-		if err != nil {
-			return err
-		}
-		// 匯入沿用原 ID；名稱衝突以副本名稱保存，不覆寫另一款底片。
-		a.mu.Lock()
-		next := clone(a.customFilms)
-		f := transfer.CustomFilm
-		f.Adjustment = r.Adjustment
-		if _, err = validName(f.Name, 80); err == nil {
-			for n := 2; ; n++ {
-				collision := false
-				for _, v := range next {
-					if v.ID != f.ID && filmNameKey(v.Name) == filmNameKey(f.Name) {
-						collision = true
-					}
-				}
-				if !collision {
-					break
-				}
-				f.Name = fmt.Sprintf("%.60s (%d)", transfer.Name, n)
-			}
-			replaced := false
-			for i, v := range next {
-				if v.ID == f.ID {
-					next[i] = f
-					replaced = true
-				}
-			}
-			if !replaced {
-				next = append(next, f)
-			}
-			err = a.store.SaveState("custom-films.json", next)
-			if err == nil {
-				a.customFilms = next
-			}
-		}
-		a.mu.Unlock()
-		if err != nil {
-			return err
-		}
-		a.state()
-		return nil
+		return a.importFilm(path)
 	case "exportCustomFilm":
 		if !exists {
 			return errors.New("請先選取自訂底片")
@@ -665,6 +636,67 @@ func (a *App) handleLibrary(action string, m object) error {
 		})
 	}
 	return errors.New("未知底片操作")
+}
+func (a *App) importFilm(path string) error {
+	data, err := readBounded(path, 1048576)
+	if err != nil {
+		return err
+	}
+	var transfer struct {
+		CustomFilm
+		Format  string `json:"format"`
+		Version int    `json:"version"`
+	}
+	if err = json.Unmarshal(data, &transfer); err != nil {
+		return err
+	}
+	if transfer.Format != "FilmDevelop.custom-film" || transfer.Version != 1 || !strings.HasPrefix(transfer.ID, "custom-") {
+		return errors.New("底片格式或版本不符")
+	}
+	r, err := a.services.NormalizeRecipe(filmRecipe(transfer.CustomFilm))
+	if err != nil {
+		return err
+	}
+	// 匯入沿用原 ID；名稱衝突以副本名稱保存，不覆寫另一款底片。
+	var updatedUI object
+	a.mu.Lock()
+	next := clone(a.customFilms)
+	f := transfer.CustomFilm
+	f.Adjustment = r.Adjustment
+	if _, err = validName(f.Name, 80); err == nil {
+		for n := 2; ; n++ {
+			collision := false
+			for _, v := range next {
+				if v.ID != f.ID && filmNameKey(v.Name) == filmNameKey(f.Name) {
+					collision = true
+				}
+			}
+			if !collision {
+				break
+			}
+			f.Name = fmt.Sprintf("%.60s (%d)", transfer.Name, n)
+		}
+		replaced := false
+		for i, v := range next {
+			if v.ID == f.ID {
+				next[i] = f
+				replaced = true
+			}
+		}
+		if !replaced {
+			next = append(next, f)
+		}
+		updatedUI, err = a.commitFilms(next, f.ID)
+	}
+	a.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	if updatedUI != nil {
+		a.reply("handleUIPreferences", updatedUI)
+	}
+	a.state()
+	return nil
 }
 func stringValue(m object, key string) string { v, _ := m[key].(string); return v }
 func writeExclusive(path string, data []byte) error {
