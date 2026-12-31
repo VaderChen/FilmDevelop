@@ -63,6 +63,8 @@ struct PhotoFilmSharpness {
         case .filmTriX400: return .init(0.163, 52.5, (0.873, 3.86, 3.86))
         case .filmTMax400: return .init(0.350, 27.7, (0.526, 1.59, 5.92))
         case .filmTMaxP3200: return .init(0.131, 60.0, (0.723, 1.83, 8.11))
+        // 沒有 MTF 圖；原廠的低反差解析力為 32 線對，P3200 為 40，光學寬度依此放大 1.25 倍。
+        case .filmRecording2475: return .init(0.131, 60.0, (0.723, 2.29, 10.14))
         case .filmDoubleX: return .init(0.283, 60.0, (0.429, 2.68, 8.36))
         case .filmTMax100: return .init(0.161, 41.8, (1.000, 1.74, 3.00))
         // F-13，D-76 10 分鐘。原廠曲線在低頻只到 75～79%，是光線在片基中散開所致，已由紅暈計算；這裡以低頻為 100% 擬合。
@@ -72,7 +74,8 @@ struct PhotoFilmSharpness {
         // 以下沒有公布 MTF，取同級底片的數值。ACROS 的解像力（60／200 線）與 T-MAX 100（63／200 線）相當。
         case .filmAcros100: return measured(.filmTMax100)
         case .filmHP5, .filmSFX200, .filmDelta3200: return measured(.filmTriX400)
-        case .filmFP4, .filmOrtho80: return measured(.filmTMax400)
+        // 只有「顆粒細、解析力優異」的文字說明。
+        case .filmFP4, .filmOrtho80, .filmKonicaInfrared750: return measured(.filmTMax400)
         case .filmGold200, .filmLomoPurple, .filmRedscale, .filmPortra400BW: return measured(.filmPortra400)
         case .filmPhoenix200: return measured(.filmPortra800)
         case .filmBleachBypass: return measured(.filmVision500T)

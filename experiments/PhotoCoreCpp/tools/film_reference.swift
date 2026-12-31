@@ -40,10 +40,10 @@ import simd
                 if let paper=revision.paper { item["paperRevision"]=[paper.x,paper.y] }
             }
             if let light=PhotoFilmTakingLight.extremes[p.stock] { item["takingLight"]=[v(light.cool),v(light.warm)] }
-            if PhotoFilmInfraredExposure.applies(to:p.stock) {
+            if let film=PhotoFilmInfraredExposure.film(p.stock) {
                 typealias I=PhotoFilmInfraredExposure
-                let filters=Dictionary(uniqueKeysWithValues:PhotoFilmEffects.MonochromeFilter.allCases.map { f in let x=I.visible(f); return (f.rawValue,[x.amount]+v(x.weights)) })
-                item["infraredExposure"]=["infrared":I.infrared,"metering":I.metering,"estimate":[I.skyFalloff,I.warmGain,I.foliageGain,I.foliageLimit,I.foliageBlue,I.foliageRed.0,I.foliageRed.1],"filters":filters] as [String:Any]
+                let filters=Dictionary(uniqueKeysWithValues:PhotoFilmEffects.MonochromeFilter.allCases.map { f in let x=film.visible(f); return (f.rawValue,[x.amount]+v(x.weights)) })
+                item["infraredExposure"]=["infrared":film.infrared,"metering":film.metering,"estimate":[I.skyFalloff,I.warmGain,I.foliageGain,I.foliageLimit,I.foliageBlue,I.foliageRed.0,I.foliageRed.1],"filters":filters] as [String:Any]
             }
             if p.stock.isViewedDirectly { item["viewedDirectly"]=true }
             if p.stock.isTransparency { item["transparency"]=true; item["enlargingDyes"]=p.enlargingDyes.map(v) }

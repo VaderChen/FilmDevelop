@@ -913,6 +913,26 @@
       "green": 0,
       "red": 0,
       "speedEV": 0
+    },
+    "filmRecording2475": {
+      "acutance": 14,
+      "blue": 0,
+      "compensation": 22,
+      "contrast": 1,
+      "grain": 28,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
+    },
+    "filmKonicaInfrared750": {
+      "acutance": 18,
+      "blue": 0,
+      "compensation": 14,
+      "contrast": 1,
+      "grain": 8,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
     }
   }
 }

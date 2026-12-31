@@ -30,6 +30,7 @@ public enum PhotoFilmExpiry {
         switch stock {
         case .filmAgfacolor: return 16 // 負片約 13° DIN（Meyer，1961）
         case .filmTechnicalPan: return 25
+        case .filmKonicaInfrared750: return 32
         case .filmVision50D, .filmVelvia50: return 50
         case .filmKodachrome64, .filmEktachrome64T: return 64
         case .filmOrtho80, .filmHighSpeedInfrared: return 80 // HIE 為日光下不加濾鏡的建議感度
@@ -45,7 +46,7 @@ public enum PhotoFilmExpiry {
         case .filmVision500T, .filmCineStill800T, .filmBleachBypass: return 500
         case .filmPortra800: return 800
         case .filmSuperia1600, .filmEktachromeP1600: return 1600
-        case .filmDelta3200, .filmTMaxP3200: return 3200
+        case .filmDelta3200, .filmTMaxP3200, .filmRecording2475: return 3200
         case .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmPolaroid667, .filmPolaroid55, .filmTechnicolor, .filmTechnicolorTwoColor,
              .filmCollodion, .filmAutochrome, .filmDufaycolor, .filmCyanotype, .filmAlbumen: return nil
         }

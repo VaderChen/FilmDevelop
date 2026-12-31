@@ -98,6 +98,8 @@ enum PhotoFilmReciprocity {
         case .filmTMax400: return [.init(1, 0), .init(10, 1.0 / 3), .init(100, 1.5)]
         // Kodak F-4001：1/10,000～1 秒不需補償；更久沒有公布，取同類乳劑的 T-MAX 400。
         case .filmTMaxP3200: return nodes(.filmTMax400)
+        // Kodak 2475 資料表：1、10、100 秒加開 2/3、1 又 1/3、2 又 1/3 級，反差增加 10、20、30%。
+        case .filmRecording2475: return [.init(0.1, 0), .init(1, 2.0 / 3, contrast: 1.10), .init(10, 4.0 / 3, contrast: 1.20), .init(100, 7.0 / 3, contrast: 1.30)]
         // Kodak P-255：10 秒加 1/2 級、100 秒加 1 又 1/2 級；另建議 1 秒起縮短顯影 10%，1/1,000 與 1/10,000 秒延長 20、30%。
         // 同一份資料的 Technidol 曲線，斜率與時間的 0.30 次方成正比，換算成反差倍率。
         case .filmTechnicalPan:
@@ -108,7 +110,7 @@ enum PhotoFilmReciprocity {
         // Kodak 5222：一秒以內不需補償；更久沿用同代 Tri-X 每十倍時間 1 級的幅度。
         case .filmDoubleX: return [.init(1, 0), .init(10, 1, contrast: 1.07), .init(100, 2, contrast: 1.14)]
         // 沒有公布數值；Tri-X 400、Agfapan APX 100 與 400 三款傳統黑白片的補償相同。
-        case .filmInfrared400: return [.init(0.1, 0), .init(1, 1, contrast: 1.05), .init(10, 2, contrast: 1.12), .init(100, 3, contrast: 1.19)]
+        case .filmInfrared400, .filmKonicaInfrared750: return [.init(0.1, 0), .init(1, 1, contrast: 1.05), .init(10, 2, contrast: 1.12), .init(100, 3, contrast: 1.19)]
         // Fujifilm AF3-083E：120 秒以內不需補償，120～1,000 秒加開 1/2 級。
         case .filmAcros100: return [.init(60, 0), .init(120, 0.25), .init(1000, 0.75)]
         // Polaroid T-990 的分層曲線，以最靈敏的 1/50 秒為準。

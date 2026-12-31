@@ -172,7 +172,8 @@ struct PhotoFilmSpectralProfile: Sendable {
              .filmSuperia1600, .filmTMax100, .filmVerita200D, .filmUltra100, .filmScala200,
              .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmAgfacolor, .filmHighSpeedInfrared, .filmEktachrome64T,
              .filmEastman5247, .filmEastman5248, .filmEktachrome100VS, .filmPortra400BW, .filmTMaxP3200,
-             .filmEktachromeP1600, .filmPolaroid667, .filmPolaroid55:
+             .filmEktachromeP1600, .filmPolaroid667, .filmPolaroid55,
+             .filmRecording2475, .filmKonicaInfrared750:
             break
         case .filmEktachrome7239: dyeWidth = 1.06
         // 只在不使用原廠感光資料時採用；平時的染料見 PhotoFilmDyeData。
@@ -307,6 +308,14 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmTechnicalPan:
             toe = -7.3; shoulder = 4.8; bend = 1.15; printSlope = 1.20
             monoWeights = .init(0.38, 0.28, 0.34)
+        case .filmRecording2475:
+            // 印相反差依負片斜率 0.87 決定，掃描與印在專業相紙的中灰斜率相同。
+            toe = -6.6; shoulder = 4.2; bend = 1.2; printSlope = 1.55
+            monoWeights = .init(0.28, 0.30, 0.42)
+        case .filmKonicaInfrared750:
+            // 負片斜率 1.57，是一般黑白片的 2.4 倍，直接印在標準相紙會只剩黑白；取配合軟調相紙的成品反差（設計值），仍高於 HIE。
+            toe = -6.2; shoulder = 4.0; bend = 1.2; printSlope = 1.98
+            monoWeights = .init(0.17, 0.03, 0.80)
         // 負片斜率 0.85，比一般黑白片高約三分之一；印相反差取 HP5 與 Tri-X 的高端。
         case .filmHighSpeedInfrared:
             toe = -6.4; shoulder = 4.7; bend = 1.1; printSlope = 1.30
@@ -443,6 +452,10 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmTMax100: measuredCurve = .init(-4.43, 5.30, 2.31, 2.31)
         // Kodak F-4001，T-MAX 顯影劑 20°C 12 分鐘（EI 3200），由 11 與 13 分鐘內插；中灰為 14.5／3200，擬合誤差為密度 0.008。
         case .filmTMaxP3200: measuredCurve = .init(-3.39, 4.63, 2.55, 2.18)
+        // 原廠給監視攝影的起點：EI 3200、DK-50 20°C 8 分鐘。中灰為 14.5／3200，曲線推得 ISO 1626，擬合誤差為密度 0.015。
+        case .filmRecording2475: measuredCurve = .init(-3.15, 3.78, 1.72, 1.82)
+        // TDSB-701，Konicadol DP（同 D-76）20°C 6 分鐘；推得 ISO 30（標示 32），中灰為 14.5／32，擬合誤差為密度 0.005。
+        case .filmKonicaInfrared750: measuredCurve = .init(-3.23, 1.63, 1.46, 2.53)
         // Kodak F-13 的 D-76 曲線（20°C，CI 約 0.63）；擬合誤差為密度 0.005，中灰斜率 0.85。
         case .filmHighSpeedInfrared: measuredCurve = .init(-2.84, 2.93, 0.92, 1.70)
         // Technidol 9 分鐘；曲線推得 ISO 26 與斜率 0.655，原廠標示 EI 25 與 0.65。

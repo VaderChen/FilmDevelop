@@ -61,7 +61,7 @@ public enum PhotoFilmCharacterProcessor {
         case .filmEktachrome7239: return (.init(0.98, 0.03), .init(0.92, 0.88, 0, 0.02))
         case .filmEktachrome64T: return (.init(1, 0), .init(1, 1, 0, 0))
         case .filmEastman5247, .filmEastman5248, .filmEktachrome100VS, .filmPortra400BW, .filmTMaxP3200,
-             .filmEktachromeP1600, .filmPolaroid667, .filmPolaroid55: return (.init(1, 0), .init(1, 1, 0, 0))
+             .filmEktachromeP1600, .filmPolaroid667, .filmPolaroid55, .filmRecording2475, .filmKonicaInfrared750: return (.init(1, 0), .init(1, 1, 0, 0))
         case .filmUltra100: return (.init(1.06, 0), .init(1.18, 1.22, 0, 0))
         case .filmScala200: return (.init(1.06, 0), .init(1, 1, 0, 0))
         case .filmVista200: return (.init(1.05, 0), .init(1.12, 1.06, 0, 0))

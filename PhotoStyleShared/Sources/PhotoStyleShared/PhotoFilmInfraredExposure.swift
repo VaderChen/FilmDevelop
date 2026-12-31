@@ -11,19 +11,39 @@ import simd
 ///
 /// 在乳劑捕光之前換算，清晰度、紅暈與顆粒才會依底片看到的亮度計算；葉片因此會發光。
 public enum PhotoFilmInfraredExposure {
-    /// 紅外（712 nm 以上）與可見光的曝光比例，不加濾鏡：Kodak F-13 的感光光譜（密度 0.3 與 0.6 的平均）乘上 5500 K 日光。
-    /// 由它算出的濾鏡倍率與同一份資料的建議感度，相差約 1.4～2 倍；那是實際景物的紅外反射高於可見光所致。
-    static let infrared = 0.366
-    /// 依原廠的建議感度拍攝：加 25 號紅濾鏡時為 EI 50，由感光光譜以中性灰推得 36，因此少曝光 0.47 級，替綠葉與膚色留下亮部層次。
-    static let metering = 36.0 / 50
-    /// 每種濾鏡放行的可見光（不加濾鏡為 1），以及以線性 RGB 計算這部分曝光的權重；與 13 波段的計算相差 0.02 級。
-    static func visible(_ filter: PhotoFilmEffects.MonochromeFilter) -> (amount: Double, weights: SIMD3<Double>) {
-        switch filter {
-        case .none: return (1, .init(0.213, 0.066, 0.721))
-        case .yellow: return (0.3712, .init(0.561, 0.159, 0.280))
-        case .orange: return (0.2549, .init(0.798, 0.113, 0.089))
-        case .red: return (0.1977, .init(0.895, 0.025, 0.080))
-        case .green: return (0.1652, .init(0.232, 0.316, 0.452))
+    /// 一款底片的感光比例。
+    struct Film: Sendable {
+        /// 紅外（712 nm 以上）與可見光的曝光比例，不加濾鏡。
+        let infrared: Double
+        /// 依建議感度拍攝時，中性灰的曝光倍率的倒數；1 表示中性灰正好曝成中灰。
+        let metering: Double
+        /// 每種濾鏡放行的可見光（不加濾鏡為 1），以及以線性 RGB 計算這部分曝光的權重。
+        let none, yellow, orange, red, green: (amount: Double, weights: SIMD3<Double>)
+        func visible(_ filter: PhotoFilmEffects.MonochromeFilter) -> (amount: Double, weights: SIMD3<Double>) {
+            switch filter {
+            case .none: return none
+            case .yellow: return yellow
+            case .orange: return orange
+            case .red: return red
+            case .green: return green
+            }
+        }
+    }
+    static func film(_ stock: PhotoFilmStock?) -> Film? {
+        switch stock {
+        // Kodak F-13 的感光光譜（密度 0.3 與 0.6 的平均）乘上 5500 K 日光；權重與 13 波段的計算相差 0.02 級。
+        // 由它算出的濾鏡倍率與同一份資料的建議感度，相差約 1.4～2 倍；那是實際景物的紅外反射高於可見光所致。
+        // 依原廠的建議感度拍攝：加 25 號紅濾鏡時為 EI 50，由感光光譜以中性灰推得 36，因此少曝光 0.47 級，替綠葉與膚色留下亮部層次。
+        case .filmHighSpeedInfrared:
+            return Film(infrared: 0.366, metering: 36.0 / 50, none: (1, .init(0.213, 0.066, 0.721)), yellow: (0.3712, .init(0.561, 0.159, 0.280)),
+                        orange: (0.2549, .init(0.798, 0.113, 0.089)), red: (0.1977, .init(0.895, 0.025, 0.080)), green: (0.1652, .init(0.232, 0.316, 0.452)))
+        // Konica TDSB-701 的日光感光圖：380～515 與 655～805 nm，中間的綠、黃、橙光完全沒有反應。
+        // 原廠建議的曝光（紅濾鏡 f/5.6、1/60 秒）比中性灰的計算多約 1.3 級，原因不明，不採用。這款底片反差高，
+        // 中性灰曝成中灰時綠葉有四分之一全白；少曝光量取與 HIE 相同的 0.47 級（設計值），替綠葉留下層次。
+        case .filmKonicaInfrared750:
+            return Film(infrared: 1.42, metering: 0.72, none: (1, .init(0.174, 0.025, 0.801)), yellow: (0.3155, .init(0.533, 0.021, 0.446)),
+                        orange: (0.1867, .init(0.871, 0, 0.129)), red: (0.1780, .init(0.914, 0, 0.086)), green: (0.1177, .init(0.051, 0.107, 0.842)))
+        default: return nil
         }
     }
     /// 藍天與散射光依紅與藍的比例外推；散射隨波長 0.5～4 次方遞減時，指數都在 0.50～0.57。
@@ -39,14 +59,14 @@ public enum PhotoFilmInfraredExposure {
     static let foliageRed = (-0.9, 0.2)
 
     struct Response { let visible: SIMD3<Double>, infrared: Double }
-    static func applies(to stock: PhotoFilmStock?) -> Bool { stock == .filmHighSpeedInfrared }
+    static func applies(to stock: PhotoFilmStock?) -> Bool { film(stock) != nil }
     static func response(_ effects: PhotoFilmEffects, strength: Double, stock: PhotoFilmStock?) -> Response? {
-        guard applies(to: stock), strength.isFinite, strength > 0 else { return nil }
+        guard let film = film(stock), strength.isFinite, strength > 0 else { return nil }
         let amount = effects.clamped().filterAmount(strength: strength)
-        let open = visible(.none), filtered = visible(effects.monochromeFilter)
+        let open = film.none, filtered = film.visible(effects.monochromeFilter)
         let light = open.weights * (1 - amount) + filtered.weights * (filtered.amount * amount)
-        let total = (1 - amount + filtered.amount * amount + infrared) / metering
-        return Response(visible: light / total, infrared: infrared / total)
+        let total = (1 - amount + filtered.amount * amount + film.infrared) / film.metering
+        return Response(visible: light / total, infrared: film.infrared / total)
     }
     /// 由線性場景色推估近紅外光；中性色的紅外光與可見光相同。
     static func estimate(_ rgb: SIMD3<Double>) -> Double {

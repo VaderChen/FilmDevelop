@@ -14,6 +14,7 @@ import simd
 /// - EASTMAN 5247：Kodak TI0835（1993）；EASTMAN EXR 100T 5248：Kodak H-1-7248（1999）
 /// - Ektachrome E100VS：Kodak E-163（1998）；Portra 400BW：Kodak F-4012（2001）
 /// - Ektachrome P1600：Kodak E-147（2007）；Polaroid 667 與 55：Polaroid T-667、T-55 資料表
+/// - Kodak 2475：Kodak Recording Film 2475 資料表；Konica Infrared 750：Konica TDSB-701
 /// - VERITA 200D：Kodak H-1-5206；Ektachrome 7239：Kodak H-1-5239
 /// - Agfa Ultra 100、Vista 200：Agfa F-AF-E6；Agfa Scala 200x：Agfa F-PF-D4
 /// - PRO 400H、Superia X-TRA 400：Fujifilm Professional Film Data Guide
@@ -96,6 +97,10 @@ struct PhotoFilmSensitivityData: Sendable {
         // Polaroid T-667 與 T-55。由曲線算出的日光濾鏡倍數，T-55 的 8、15、25、47、58 號與原廠相差 0.2 級以內，T-667 在 0.45 級以內。
         case .filmPolaroid667: return [0.0618, 0.137, 0.1842, 0.1046, 0.067, 0.0844, 0.0975, 0.0756, 0.0523, 0.0677, 0.0678, 0, 0]
         case .filmPolaroid55: return [0.1098, 0.0879, 0.1087, 0.0754, 0.0949, 0.1652, 0.156, 0.1285, 0.0735, 0, 0, 0, 0]
+        // Kodak 2475 沒有公布感光光譜；由日光與鎢絲燈下 7 種濾鏡的 14 個倍數反推，起點為延伸紅感的全色片，均方根誤差 0.21 級。
+        case .filmRecording2475: return [0.0408, 0.11, 0.1531, 0.0948, 0.0731, 0.093, 0.0788, 0.0484, 0.0496, 0.0749, 0.0956, 0.0751, 0.0128]
+        // 可見光的部分；看不到 515～655 nm，712 nm 以上由 PhotoFilmInfraredExposure 計算。圖的縱軸沒有刻度，每格取 10 倍（假設）。
+        case .filmKonicaInfrared750: return [0.0637, 0.2794, 0.3462, 0.1314, 0.0139, 0, 0, 0, 0, 0, 0.0006, 0.0201, 0.1448]
         // Kodak P-255，HC-110 沖洗；感度延伸到 690 nm，紅色端比藍色端還高。
         // Kodak F-13 的可見光部分；紅外光另外計算，見 PhotoFilmInfraredExposure。
         case .filmHighSpeedInfrared: return [0.2134, 0.2094, 0.2078, 0.0967, 0.0185, 0.0127, 0.0230, 0.0283, 0.0319, 0.0344, 0.0363, 0.0432, 0.0444]
