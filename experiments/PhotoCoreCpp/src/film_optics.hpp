@@ -54,7 +54,7 @@ struct EmulsionSettings {
         // 修訂後「紅暈範圍」以預設 0.1 為準縮放光環，玻璃板採用玻璃的厚度；見 PhotoFilmHalation.thickness。
         reduces = revised(e);
         even = reduces ? 1 : ring;
-        single = reduces && (mono || (profile && (profile->additive || profile->id == "filmCyanotype" || profile->id == "filmAlbumen")));
+        single = reduces && (mono || (profile && (profile->additive || profile->id == "filmCyanotype" || profile->id == "filmAlbumen" || profile->id == "filmPalladium")));
         if (reduces) {
             const bool glass = profile && (profile->id == "filmCollodion" || profile->id == "filmAlbumen" || profile->id == "filmAutochrome");
             thickness *= (glass ? halation_glass_mm / halation_base_mm : 1) * e.get("halation_radius", .1, .01, .3) / .1;

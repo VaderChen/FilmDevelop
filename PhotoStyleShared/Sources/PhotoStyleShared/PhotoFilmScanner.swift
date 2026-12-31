@@ -100,14 +100,47 @@ enum PhotoFilmScanner {
                 return 1 / (1 + exp(-max(-40, min(40, log(0.18 / 0.82) + stops * log(2) * contrast))))
             })
         }
-        if !p.reversal { rgb = renderIntent(rgb, profile: p) }
+        if !p.reversal { rgb = renderIntent(rgb, profile: p, shoulder: shoulder(p.stock, effects: e)) }
         return grade(rgb, effects:e, monochrome:p.monochrome)
+    }
+
+    /// 掃描亮部的收肩。原本的 S 形曲線從中灰就開始變平，風格強度 100 時照片最亮處（前 2%）的 L* 只有 72～79，
+    /// 同一張負片印在 Endura 上是 80～90，白雲與天空因此發灰。這裡讓中灰以上改用較晚收肩的曲線（次方越大收得越晚，1 為原本的曲線），
+    /// 90% 的白以 `target` 為目標；次方不超過 4，保留 RAW 亮部的層次。中灰以下與中灰的反差完全不變。
+    enum Highlight {
+        static let white = log2(0.9 / 0.18), target = 0.85, limit = 4.0
+
+        static let powers = Dictionary(uniqueKeysWithValues: PhotoFilmSpectralProfile.all.filter { $0.stock.scansLikeColorPaper }.map { ($0.stock, power($0)) })
+
+        /// 依標準沖洗的曲線計算；增減感與顯影不改變掃描器的設定。
+        static func power(_ released: PhotoFilmSpectralProfile) -> Double {
+            var effects = PhotoFilmEffects.neutral
+            effects.colorRevision = 100; effects.effectsRevision = 1
+            let p = released.calibrated(100).revised(effects), middle = p.density(0)
+            var stops = (p.density(white) - middle) / p.slope
+            let base = p.baseSubtraction * pow(2, -middle / p.slope)
+            if base > 0 { stops = log2(max(1e-12, (pow(2, stops) - base) / (1 - base))) }
+            let black = pow(10, -p.printMaxDensity), anchor = (0.18 - black) / (1 - black)
+            // 與 renderIntent 相同：u 為高出中灰的量，goal 為目標扣除紙黑與中灰後的比例。
+            let u = anchor * (pow(2, p.printSlope * stops) - 1), goal = ((target - black) / (1 - black) - anchor) / (1 - anchor)
+            func curve(_ power: Double) -> Double { u / pow(1 + pow(u, power), 1 / power) }
+            var low = 1.0, high = limit
+            if curve(low) >= goal { return low }
+            if curve(high) <= goal { return high }
+            for _ in 0..<60 { let middle = (low + high) / 2; if curve(middle) < goal { low = middle } else { high = middle } }
+            return (low + high) / 2
+        }
+    }
+
+    /// 0 為原本的曲線。
+    static func shoulder(_ stock: PhotoFilmStock, effects e: PhotoFilmEffects) -> Double {
+        e.revised && e.scannerProfile != .off ? Highlight.powers[stock] ?? 0 : 0
     }
 
     /// 負片掃描的輸出意圖：共用片種反差、紙黑與保留銀設定，
     /// 不關閉掃描、不重跑整套光學印相，也不重複套用使用者曝光／反差。
     /// 無保留銀時維持 18% 灰；彩度沿等亮度 RGB 軸壓回色域。
-    static func renderIntent(_ input: SIMD3<Double>, profile p: PhotoFilmSpectralProfile) -> SIMD3<Double> {
+    static func renderIntent(_ input: SIMD3<Double>, profile p: PhotoFilmSpectralProfile, shoulder: Double = 0) -> SIMD3<Double> {
         let weights = SIMD3<Double>(0.2126, 0.7152, 0.0722)
         let black = pow(10, -p.printMaxDensity)
         let anchor = (0.18 - black) / (1 - black)
@@ -117,6 +150,10 @@ enum PhotoFilmScanner {
             if x == 0 { return black }
             if x == 1 { return 1 }
             let z = p.printSlope * (log(x / (1 - x)) - log(0.18 / 0.82)) + bias
+            if shoulder > 0, z > bias {
+                let u = anchor * (exp(min(20, z - bias)) - 1)
+                return black + (1 - black) * (anchor + (1 - anchor) * (u > 1 ? pow(1 + pow(u, -shoulder), -1 / shoulder) : u * pow(1 + pow(u, shoulder), -1 / shoulder)))
+            }
             return black + (1 - black) / (1 + exp(-max(-80, min(80, z))))
         })
         let density = SIMD3<Double>((0..<3).map { -log10(max(rgb[$0], 1e-12)) })
@@ -169,8 +206,18 @@ enum PhotoFilmScanner {
         return fitChroma(rgb * (luma / max(1e-12,simd_dot(rgb,weights))), luminance: luma)
     }
 
-    static let metal = """
-    float3 scanRenderIntent(float3 rgb, float4 paper, float chroma, float mono) {
+    static let metal = metal(highlight: false)
+    private static let shoulderMetal = """
+        for(int c=0;c<3;++c) if(z[c]>bias) {
+            float u=anchor*(exp(min(z[c]-bias,20.0f))-1.0f);
+            float rise=u>1.0f ? pow(1.0f+pow(u,-shoulder),-1.0f/shoulder) : u*pow(1.0f+pow(u,shoulder),-1.0f/shoulder);
+            tone[c]=black+(1.0f-black)*(anchor+(1.0f-anchor)*rise);
+        }
+        """
+
+    /// 亮部收肩只編進獨立的核心：在共用的核心多加一段，編譯器就會重排運算，已儲存的照片會差一個 16 位元階。
+    static func metal(highlight: Bool) -> String { """
+    float3 scanRenderIntent(float3 rgb, float4 paper, float chroma, float mono\(highlight ? ", float shoulder" : "")) {
         float3 w=float3(0.2126,0.7152,0.0722);
         float black=pow(10.0f,-paper.y);
         float anchor=(0.18f-black)/(1.0f-black);
@@ -178,6 +225,7 @@ enum PhotoFilmScanner {
         float3 x=clamp(rgb,float3(1e-12f),float3(1.0f-1e-7f));
         float3 z=paper.x*(log(x/(1.0f-x))-log(0.18f/0.82f))+bias;
         float3 tone=black+(1.0f-black)/(1.0f+exp(-clamp(z,float3(-80),float3(80))));
+        \(highlight ? shoulderMetal : "")
         tone=select(tone,float3(black),rgb<=0.0f);
         tone=select(tone,float3(1.0f),rgb>=1.0f);
         float silver=paper.w*dot(-log10(max(tone,float3(1e-12f))),w);
@@ -220,7 +268,7 @@ enum PhotoFilmScanner {
         rgb*=exp2(float3(0.35,0.10,-0.4)*warmth);
         return scanFitChroma(rgb*(y/max(1.0e-12f,dot(rgb,w))),y);
     }
-    """
+    """ }
 }
 
 

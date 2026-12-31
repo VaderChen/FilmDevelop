@@ -64,7 +64,7 @@ public enum PhotoFilmSpectralProcessor {
         let silver = e.revised ? e.extraSilver : 0, scanning = e.scannerProfile != .off
         let grade = e.printGrade(monochrome: profile.monochrome), develops = e.revised && (scanning || !stock.isReversal || printsTransparency)
         let anchor = scanning ? PhotoFilmScanner.silverAnchor(profile, effects: e, light: light, calibration: calibration) : 0
-        let filterAmount = e.filterAmount(strength: amount)
+        let filterAmount = e.filterAmount(strength: amount), shoulder = PhotoFilmScanner.shoulder(stock, effects: e)
         let settings: [Any] = [Double(index),
             CIVector(x: Double(PhotoFilmEffects.Illuminant.allCases.firstIndex(of: printIlluminant)!),
                      y: Double(PhotoFilmEffects.Illuminant.allCases.firstIndex(of: e.viewIlluminant)!), z: e.highlightProtectionEnabled ? 1 : 0),
@@ -74,7 +74,7 @@ public enum PhotoFilmSpectralProcessor {
                      y:Double(PhotoFilmEffects.Illuminant.allCases.firstIndex(of:e.scannerIlluminant)!),
                      z:calibration.slope, w:e.flare),
             CIVector(x:anchor, y:develops ? grade : 1, z:deferScannerRendering ? 1 : e.scanSaturation/50, w:e.scanDensityCorrection/100),
-            CIVector(x:0, y:deferScannerRendering ? 0 : (e.scanMidtoneWarmth + warmth.x)/100, z:deferScannerRendering ? 0 : (e.scanHighlightWarmth + warmth.y)/100, w:(e.layerCalibration ?? 0)/100),
+            CIVector(x:shoulder, y:deferScannerRendering ? 0 : (e.scanMidtoneWarmth + warmth.x)/100, z:deferScannerRendering ? 0 : (e.scanHighlightWarmth + warmth.y)/100, w:(e.layerCalibration ?? 0)/100),
             CIVector(x:style.x,y:style.y,z:style.z,w:profile.scannerChroma / released.scannerChroma),
             vector(calibration.base), vector(calibration.middle), scanRows[0], scanRows[1], scanRows[2],
             CIVector(x:curves[0].x,y:curves[0].y,z:curves[0].z,w:curves[0].w),
@@ -100,12 +100,12 @@ public enum PhotoFilmSpectralProcessor {
         }
         let result: CIImage
         if interimage == .zero {
-            guard let kernel = printsTransparency ? transparencyPrintKernel : (fades ? fadingKernel : kernel),
+            guard let kernel = printsTransparency ? transparencyPrintKernel : shoulder > 0 ? (fades ? highlightFadingKernel : highlightKernel) : (fades ? fadingKernel : kernel),
                   let output = render(kernel, sources + [guide] + settings + faded) else { return image }
             result = output
         } else {
             // 抑制劑由顯影後的密度釋放，再於乳劑內擴散；先求整張釋放量，模糊後才套用。
-            guard let kernels = interimageKernels, let main = printsTransparency ? transparencyPrintInterimageKernel : (fades ? fadingInterimageKernel : kernels.main), let released = render(kernels.release, sources + [linear] + settings) else { return image }
+            guard let kernels = interimageKernels, let main = printsTransparency ? transparencyPrintInterimageKernel : shoulder > 0 ? (fades ? highlightFadingInterimageKernel : highlightInterimageKernel) : (fades ? fadingInterimageKernel : kernels.main), let released = render(kernels.release, sources + [linear] + settings) else { return image }
             let arrived = radius > 0
                 ? released.clampedToExtent().applyingFilter("CIGaussianBlur",parameters:[kCIInputRadiusKey:radius]).cropped(to:image.extent) : released
             guard let output = render(main, sources + [guide] + settings + faded + [arrived, vector(interimage)]) else { return image }
@@ -129,8 +129,15 @@ public enum PhotoFilmSpectralProcessor {
     static var kernelIsAvailable: Bool { compiled.kernel != nil }
     static var kernelCompilationError: String? { compiled.error }
     /// 先行編譯底片核心。可在解碼照片時於背景呼叫，算圖時便不必等待。
-    public static func prepare() {
-        _ = compiled.error
+    /// 指定片種與設定時，只編譯那張照片會用到的光譜核心。
+    public static func prepare(_ stock: PhotoFilmStock? = nil, effects: PhotoFilmEffects? = nil) {
+        let interimage = (effects?.interimageAmount ?? 0) > 0
+        if let stock, let effects, PhotoFilmScanner.shoulder(stock, effects: effects) > 0 {
+            if interimage { _ = interimageKernels; _ = highlightInterimageKernel } else { _ = highlightKernel }
+        } else {
+            _ = compiled.error
+            if interimage { _ = interimageKernels }
+        }
         _ = PhotoEmulsionExposureProcessor.kernelsAreAvailable
         PhotoFilmMetalStage.prepare()
     }
@@ -159,13 +166,19 @@ public enum PhotoFilmSpectralProcessor {
     static let transparencyPrintKernel = kernel(.standard, fading: true, printing: true)
     static let transparencyPrintInterimageKernel = kernel(.interimage, fading: true, printing: true)
 
-    private static func kernel(_ variant: Variant, fading: Bool = false, printing: Bool = false) -> CIKernel? {
-        try? CIKernel.kernels(withMetalString: source(variant, fading: fading, printing: printing)).first(where: { $0.name == "filmSpectral" })
+    /// 掃描亮部以彩色相紙為準的片種，見 PhotoFilmScanner.Highlight。
+    static let highlightKernel = kernel(.standard, highlight: true)
+    static let highlightFadingKernel = kernel(.standard, fading: true, highlight: true)
+    static let highlightInterimageKernel = kernel(.interimage, highlight: true)
+    static let highlightFadingInterimageKernel = kernel(.interimage, fading: true, highlight: true)
+
+    private static func kernel(_ variant: Variant, fading: Bool = false, printing: Bool = false, highlight: Bool = false) -> CIKernel? {
+        try? CIKernel.kernels(withMetalString: source(variant, fading: fading, printing: printing, highlight: highlight)).first(where: { $0.name == "filmSpectral" })
     }
 
     private enum Variant { case standard, release, interimage }
 
-    private static func source(_ variant: Variant, fading: Bool = false, printing: Bool = false) -> String {
+    private static func source(_ variant: Variant, fading: Bool = false, printing: Bool = false, highlight: Bool = false) -> String {
         func f(_ value: Double) -> String {
             String(format: "%.10ef", locale: Locale(identifier: "en_US_POSIX"), value)
         }
@@ -250,7 +263,7 @@ public enum PhotoFilmSpectralProcessor {
         using namespace metal;
         using namespace coreimage;
         \(tables)\(variant == .interimage ? PhotoFilmInterimage.metal : "")
-        \(PhotoFilmScanner.metal)
+        \(PhotoFilmScanner.metal(highlight: highlight))
         \(PhotoFilmScanner.inversionMetal)
         \(PhotoFilmMosaic.metal)
         \(PhotoFilmEffects.shoulder.replacingOccurrences(of: "vec3", with: "float3"))
@@ -378,7 +391,7 @@ public enum PhotoFilmSpectralProcessor {
                         stops=log2(max((exp2(stops)-scanDensity.y)/(1.0f-scanDensity.y),float3(1e-12f)));
                     stops+=scanTone.x;
                     positive=1/(1+exp(-clamp(-1.516347489f+stops*0.693147181f*scanTone.y,float3(-40),float3(40))));
-                    positive=scanRenderIntent(positive,paper,spScanChroma[stock]*scanStyle.w,mode.x);
+                    positive=scanRenderIntent(positive,paper,spScanChroma[stock]*scanStyle.w,mode.x\(highlight ? ",scanLook.x" : ""));
                 }
                 return float4(spOutputTone(scanGrade(positive,scanTone,scanLook,scanStyle,mode.x),controls,lights.z)*alpha,alpha);
             }

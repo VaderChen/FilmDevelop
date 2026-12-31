@@ -237,7 +237,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     Surface guide = source;
     if (coupler > 0 && radius > 0)
         guide = gaussian(unary(15, source, {1, 1, 1}, "coupler-copy"), radius, "coupler-gaussian");
-    std::vector<float> q(366);
+    std::vector<float> q(367);
     q[0] = float(p.mono);
     q[1] = p.additive ? 2.f : float(p.reversal);
     q[2] = float(scanning);
@@ -254,6 +254,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     q[19] = float(densities.middle);
     put(q, 20, layer_loss(e, p, film.gain));
     q[23] = float(scan_chroma(e, p));
+    q[366] = float(scan_shoulder(e, p));
     const bool enlarging = p.reversal && printing.active;
     V norm;
     for (int k = 0; k < 13; ++k) {

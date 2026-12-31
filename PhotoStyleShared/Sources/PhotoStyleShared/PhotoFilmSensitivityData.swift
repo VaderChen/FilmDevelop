@@ -256,7 +256,7 @@ struct PhotoFilmSensitivityData: Sendable {
                 green: [0, 0, 0, 0.0092, 0.1611, 0.3168, 0.284, 0.1555, 0.0555, 0.0151, 0.0025, 0.0002, 0],
                 blue: [0.0286, 0.1356, 0.2977, 0.2902, 0.1702, 0.0455, 0.0063, 0.0051, 0.0048, 0.0046, 0.0077, 0.0035, 0.0002],
                 calibration: [.init(0.713, 0.253, 0.034), .init(-0.309, 1.392, -0.082), .init(-0.018, 0.032, 0.986)])
-        case .filmCyanotype: // 三層都是同一張 FP4 PLUS 黑白底片
+        case .filmCyanotype, .filmPalladium: // 三層都是同一張 FP4 PLUS 黑白底片
             let film = monochrome(.filmFP4)!
             return .init(red: film, green: film, blue: film, calibration: [.init(1, 0, 0), .init(0, 1, 0), .init(0, 0, 1)])
         // Meyer，Bild und Ton 11/1953，日光型負片的感度示意圖。縱軸沒有標示，以線性判讀：葉片與青綠色塊的色相

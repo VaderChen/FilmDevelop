@@ -495,7 +495,7 @@ struct WorkerFailure: Error {
         } else { required = .all }
         func decode(_ rendition: PhotoRAWRendition, sizes: [CGFloat]) throws -> PhotoImage {
             sourceCacheHit = false
-            if style.filmStock != nil { DispatchQueue.global(qos: .userInitiated).async { PhotoFilmSpectralProcessor.prepare() } }
+            if let stock = style.filmStock { DispatchQueue.global(qos: .userInitiated).async { PhotoFilmSpectralProcessor.prepare(stock, effects: adjustment.filmEffects) } }
             let decoded = try decodeSource(job.input, data: bytes, url: inputURL, purpose: decodePurpose,
                 rendition: rendition, processingSizes: sizes, exactTransfer: exactTransfer)
             cache.info = PreviewCache.SourceInfo(decoded)

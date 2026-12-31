@@ -67,6 +67,9 @@ inline Heat heat(const Effects &e, const Profile &p) {
 }
 // 色彩修訂：在原本與修訂後的掃描彩度、三層曝光與印相反差之間內插，0 時完全不變；與 PhotoFilmColorRevision.swift 同步。
 inline double color_revision(const Effects &e, const Profile &p) { return p.revision ? std::min(1., e.get("color_revision") / 100) : 0; }
+inline double scan_shoulder(const Effects &e, const Profile &p) {
+    return revised(e) && e.text("scanner_profile", "off") != "off" ? p.scan_shoulder : 0;
+}
 inline double scan_chroma(const Effects &e, const Profile &p) {
     const double mix = color_revision(e, p);
     const double chroma = mix > 0 ? p.chroma + (p.revision->first - p.chroma) * mix : p.chroma;

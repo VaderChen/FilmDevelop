@@ -9,18 +9,23 @@ namespace photocore::film_cpu {
 namespace {
 // 相紙的黑點與中灰偏移每張影像只算一次。
 struct PaperTone {
-    double black, bias;
-    explicit PaperTone(const Curve &paper) : black(std::pow(10., -paper[1])) {
-        const double anchor = (.18 - black) / (1 - black);
+    double black, anchor, bias;
+    explicit PaperTone(const Curve &paper) : black(std::pow(10., -paper[1])), anchor((.18 - black) / (1 - black)) {
         bias = std::log(anchor / (1 - anchor));
     }
 };
-V render_intent(V input, const Curve &paper, const PaperTone &intent, double chroma, bool mono) {
+V render_intent(V input, const Curve &paper, const PaperTone &intent, double chroma, bool mono, double shoulder) {
     const double black = intent.black, bias = intent.bias;
     V x = clamp(input, 1e-12, 1 - 1e-7);
     V z = paper[0] * (log(x / (1 - x)) - std::log(.18 / .82)) + bias;
     V tone = black + (1 - black) / (1 + exp(-clamp(z, -80, 80)));
     for (int c = 0; c < 3; ++c) {
+        if (shoulder > 0 && z[c] > bias) {
+            const double u = intent.anchor * (std::exp(std::min(z[c] - bias, 20.)) - 1);
+            const double rise = u > 1 ? std::pow(1 + std::pow(u, -shoulder), -1 / shoulder)
+                                      : u * std::pow(1 + std::pow(u, shoulder), -1 / shoulder);
+            tone[c] = black + (1 - black) * (intent.anchor + (1 - intent.anchor) * rise);
+        }
         if (input[c] <= 0)
             tone[c] = black;
         if (input[c] >= 1)
@@ -87,7 +92,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     const Curve &paper = papers.first;
     const std::string paperProfile = e.text("paper_profile", "reference");
     const V loss = layer_loss(e, p, film.gain), layerShift = layer_ev(e, p);
-    const double chroma = scan_chroma(e, p);
+    const double chroma = scan_chroma(e, p), shoulder = scan_shoulder(e, p);
     const double radius = std::max(source.width, source.height) * e.get("coupler_radius", .1, 0, 1) / 100 * frame_scale(e);
     // 曝光只作用於一列暫存，原像素留到混合完成才覆寫。
     auto exposed_row = [&](std::size_t y) {
@@ -261,7 +266,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                     stops = log2(max((exp(stops * .693147180559945) - densities.black) / (1 - densities.black), 1e-12));
                 if (current) stops = (stops + anchor) * scanContrast;
                 positive = 1 / (1 + exp(-clamp(-1.516347489 + stops * .693147181, -40, 40)));
-                positive = render_intent(positive, paper, paperTone, chroma, p.mono);
+                positive = render_intent(positive, paper, paperTone, chroma, p.mono, shoulder);
             }
             positive = grade(positive, 1, 0, 0, neutralGrade, p.mono);
         } else {

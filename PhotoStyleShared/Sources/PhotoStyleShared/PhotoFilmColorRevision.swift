@@ -65,7 +65,7 @@ enum PhotoFilmColorRevision {
 
     /// nil 表示不變。
     /// SX-70 早期憑印象設定，風格強度 100 時灰階只從 54 到 155，中灰斜率 0.43，整張像蒙了一層灰。Polaroid 的 Time-Zero 資料表（SX-70 相機的底片）
-    /// 沒有曲線，但標示「中等反差」；同系列的 T-779 資料表把中等反差定義為斜率 1.10～1.70。取中間的 1.4，加上預設的顯影補償後約 1.2，保留較柔的特色；最大密度為設計值。
+    /// 沒有曲線，但標示「中等反差」；同系列的 T-779 資料表把中等反差定義為斜率 1.10～1.70。成品（含預設的顯影補償）取中間的 1.4；最大密度為設計值。
     /// 原本三層的反差各不相同（0.93、0.86、1.04），斜率提高後亮部變成粉紫色；改為大致相同，藍層略低，亮部呈奶油色，
     /// 與 T-779 亮部偏黃的方向一致。
     ///
@@ -76,7 +76,7 @@ enum PhotoFilmColorRevision {
     /// 5247 與 5248 也只有 1.4 倍，但白色已與修訂後的 500T 相當，再提高會與 VISION3 幾乎分不出來（平均 ΔE 3.9 與 3.3），維持不變。
     static func tone(_ stock: PhotoFilmStock) -> Tone? {
         switch stock {
-        case .filmPolaroidSX70: .init(paper: .init(2.0, 1.8), cast: 0.6, gain: .init(0.95, 0.94, 0.91))
+        case .filmPolaroidSX70: .init(paper: .init(2.27, 1.8), cast: 0.6, gain: .init(0.95, 0.94, 0.91))
         case .filmPortra160: .init(paper: .init(1.14, 2.6), chroma: 0.80)
         case .filmPortra400: .init(paper: .init(1.10, 2.6), chroma: 0.91)
         case .filmPro400H: .init(paper: .init(1.15, 2.6), chroma: 0.95)

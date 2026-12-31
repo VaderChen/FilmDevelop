@@ -172,7 +172,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmPro400H, .filmSuperia400, .filmPhoenix200, .filmTriX400, .filmAcros100,
              .filmReala100, .filmDoubleX, .filmTMax400, .filmVelvia100, .filmEternaVivid160,
              .filmSuperia1600, .filmTMax100, .filmVerita200D, .filmUltra100, .filmPortraitXPS160, .filmUltra50, .filmScala200,
-             .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmAgfacolor, .filmHighSpeedInfrared, .filmEktachrome64T,
+             .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmPalladium, .filmAgfacolor, .filmHighSpeedInfrared, .filmEktachrome64T,
              .filmEastman5247, .filmEastman5248, .filmEktachrome100VS, .filmPortra400BW, .filmTMaxP3200,
              .filmEktachromeP1600, .filmPolaroid667, .filmPolaroid55,
              .filmRecording2475, .filmKonicaInfrared750, .filmNeopan1600, .filmKodalith:
@@ -421,6 +421,13 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmAlbumen:
             reversal = true; toe = -4.45; shoulder = 0.768; bend = 1.051; maxDensity = 3.5
             layerCurves = [.init(-4.45, 0.768, 1.051, 3.5), .init(-5.469, 2.789, 4, 2.206), .init(-1, 1, 1, 0.01)]
+        // 鈀金印相：FP4 PLUS 底片接觸印相。相紙依 Ware（Journal of Photographic Science 34，1986，表 4，鈀金、相對濕度 55%）：
+        // 最大斜率 0.66、由紙白以上 0.04 到最深的九成共 1.9 個 log H，最大密度取文中 1.3～1.4 的中間值。
+        // 負片的密度範圍依該文 5.6 節配合相紙：透明片基印到最深的九成、全白的景物剛有影調，得反差 1.04；沒有另外調整的參數。
+        // 前兩條相加為影像的金屬，第三條是固定的紙色。
+        case .filmPalladium:
+            reversal = true; toe = -3.745; shoulder = 1.705; bend = 1.487; maxDensity = 2.316
+            layerCurves = [.init(-3.745, 1.705, 1.487, 2.316), .init(0.5, 1.859, 2.548, 0.8), .init(-1, 1, 1, 0.01)]
         // Agfacolor：負片曲線接上電影正片曲線（Behrendt 與 Köllner，1950，圖 1、9）。橫軸沒有刻度，依同廠其他圖面以密度軸
         // 相同的比例判讀，得負片斜率 0.62、正片 1.88；Meyer 與 Roth（1956）有刻度的正片曲線為 1.69 與 1.75，相差約一成。
         // 中灰落在負片趾部以上 1.4 個 log 單位，使暗部仍在直線段，符合原文對正確曝光的說明。

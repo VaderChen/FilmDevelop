@@ -97,6 +97,7 @@ enum PhotoStyle: String, CaseIterable, Identifiable {
     case filmLomoTurquoise
     case filmLomoMetropolis
     case filmSwitchAzure
+    case filmPalladium
 
     /// 精簡收藏入口；舊識別碼與配方保留，避免改變已儲存照片及自訂底片。
     ///
@@ -104,9 +105,8 @@ enum PhotoStyle: String, CaseIterable, Identifiable {
     /// 低於這個值的只留一款，其餘併入最接近的那一款，仍可用「顯示所有底片」叫出。新增底片時也要符合同一個標準。
     var mergedInto: PhotoStyle? {
         switch self {
-        case .filmPortra160, .filmPortra800, .filmGold200, .filmCineStill800T, .filmPro400H,
+        case .filmPortra160, .filmPortra800, .filmCineStill800T, .filmPro400H,
              .filmPortraitXPS160: return .filmPortra400
-        case .filmEktar100: return .filmTechnicolor
         case .filmVision50D, .filmVision250D, .filmVision200T, .filmEternaVivid160, .filmVerita200D,
              .filmEastman5247, .filmEastman5248: return .filmVision500T
         case .filmEktachrome100, .filmProvia100F, .filmKodachrome64, .filmAstia100F, .filmVelvia100,

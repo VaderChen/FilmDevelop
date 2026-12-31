@@ -96,7 +96,7 @@ enum PhotoFilmReciprocity {
             return [.init(0.01, 0, contrast: 0.97), .init(0.04, 0), .init(0.1, 0, contrast: 1.03), .init(1, 0, contrast: 1.07),
                     .init(10, 0.5, contrast: 1.12), .init(100, 1, contrast: 1.17)]
         // 藍曬以 FP4 PLUS 的底片計算；印相的曝光時間另由紙張決定。
-        case .filmFP4, .filmCyanotype: return power(1.26)
+        case .filmFP4, .filmCyanotype, .filmPalladium: return power(1.26)
         case .filmDelta3200: return power(1.33)
         case .filmSFX200: return power(1.43)
         case .filmOrtho80: return power(1.25)

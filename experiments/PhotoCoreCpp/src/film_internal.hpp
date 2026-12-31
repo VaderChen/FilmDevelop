@@ -70,6 +70,8 @@ struct Profile {
     // 由原廠特性曲線圖擬合；沒有資料的片種為全零。
     Curve measured{};
     double shift = 0, middle = 0, chroma = 1;
+    // 「效果計算」新版的掃描亮部收肩；1 為原本的曲線，反轉片為 0。見 PhotoFilmScanner.Highlight。
+    double scan_shoulder = 0;
     V gain, ev, reference;
     // 感光層的重新分配：0 無、1 LomoChrome Purple、2 紅外假色、3 雙色法、4 反裝底片。
     int mapping = 0;

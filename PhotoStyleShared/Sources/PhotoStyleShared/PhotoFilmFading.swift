@@ -28,10 +28,10 @@ public enum PhotoFilmFading {
         var remaining = SIMD3<Double>.one, shift = SIMD3<Double>.zero
     }
 
-    /// 黑白、加色網屏、藍曬與蛋白相紙沒有生色染料；特藝彩色與即影即有使用另一類染料，沒有數據。
+    /// 黑白、加色網屏與接觸印相沒有生色染料；特藝彩色與即影即有使用另一類染料，沒有數據。
     static func applies(to stock: PhotoFilmStock) -> Bool {
         if stock.isMonochrome || stock.isAdditive || stock.family == "instant" { return false }
-        return ![.filmTechnicolor, .filmTechnicolorTwoColor, .filmCyanotype, .filmAlbumen].contains(stock)
+        return ![.filmTechnicolor, .filmTechnicolorTwoColor, .filmCyanotype, .filmAlbumen, .filmPalladium].contains(stock)
     }
 
     /// 底片本身的染料每年損失的比例；相紙另用 paper。

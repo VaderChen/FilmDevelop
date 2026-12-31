@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -106,7 +107,11 @@ func (a *App) handleMCP(ctx context.Context, name string, args object) (object, 
 		return mcp.Text(a.mcpState()), nil
 	case "list_styles":
 		a.mu.Lock()
-		styles := a.stylePayloads()
+		styles := slices.DeleteFunc(a.stylePayloads(), func(raw any) bool {
+			s := raw.(object)
+			// 與選單相同：相近的底片只列代表款，除非使用者選擇顯示所有底片；照片正在使用的一律列出。
+			return s["id"] != a.selected && (s["isHiddenFromCatalog"] == true || s["mergedInto"] != "" && !a.preferences.ShowAllFilms)
+		})
 		a.mu.Unlock()
 		return mcp.Text(object{"styles": styles}), nil
 	case "cancel_ai":

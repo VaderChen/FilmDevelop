@@ -237,6 +237,8 @@ Database::Database(const std::string &folder) {
         p.base = scalar13(j.at("baseDensity"));
         p.negative_gamma = j.at("negativeGamma");
         p.strength_anchor = j.at("strengthAnchor");
+        p.scan_shoulder = j.at("scanShoulder");
+        if (!(p.scan_shoulder == 0 || p.scan_shoulder >= 1)) throw std::runtime_error("掃描亮部曲線不合法");
         if (!(p.strength_anchor > 0)) throw std::runtime_error("底片基準強度不合法");
         if (j.contains("materialReferences"))
             for (const auto &reference : j.at("materialReferences").items())

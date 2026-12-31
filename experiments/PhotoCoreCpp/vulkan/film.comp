@@ -16,7 +16,7 @@
 // 原廠相紙的第二種乳劑（斜率、偏移、比例）[333:336]、紅感層提升[336]、葉綠減量[337]、濾色粒鑲嵌的格數與份量[338:340]、
 // 染料褪色後剩下的比例[340:343]、褪色的中灰修正或相紙泛黃[343:346]、幻燈片印成相片[346]與其相紙的自我遮色[347:350]、
 // 電影拷貝片紅、藍感光層的曝光換算：級數倍率（0 為不換算）與兩層的係數[350:355]、
-// 修訂後在掃描曲線內套用的反差與補回額外銀的曝光（級）[355:357]。
+// 修訂後在掃描曲線內套用的反差與補回額外銀的曝光（級）[355:357]、掃描亮部的收肩（0 為原本的曲線）[366]。
 layout(local_size_x = 64) in;
 layout(std430, binding = 0) readonly buffer InA { vec4 a[]; };
 layout(std430, binding = 1) readonly buffer InB { vec4 b[]; };
@@ -264,6 +264,11 @@ vec3 intent(vec3 inputColor) {
     vec3 z = p[8] * (log(x / (1 - x)) - log(.18 / .82)) + bias,
          tone = black + (1 - black) / (1 + exp(-clamp(z, vec3(-80), vec3(80))));
     for (int j = 0; j < 3; ++j) {
+        if (p[366] > 0 && z[j] > bias) {
+            float u = anchor * (exp(min(z[j] - bias, 20)) - 1);
+            float rise = u > 1 ? pow(1 + pow(u, -p[366]), -1 / p[366]) : u * pow(1 + pow(u, p[366]), -1 / p[366]);
+            tone[j] = black + (1 - black) * (anchor + (1 - anchor) * rise);
+        }
         if (inputColor[j] <= 0)
             tone[j] = black;
         if (inputColor[j] >= 1)
