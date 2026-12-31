@@ -244,7 +244,7 @@ public enum PhotoHDRProcessor {
             .cropped(to: originalExtent)
     }
 
-    private static func resolvedControlPoints(
+    static func resolvedControlPoints(
         _ curve: PhotoStylePlan.HDRToneCurve
     ) -> (
         black: Float,

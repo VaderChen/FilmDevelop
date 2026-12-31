@@ -16,7 +16,7 @@
 // 原廠相紙的第二種乳劑（斜率、偏移、比例）[333:336]、紅感層提升[336]、葉綠減量[337]、濾色粒鑲嵌的格數與份量[338:340]、
 // 染料褪色後剩下的比例[340:343]、褪色的中灰修正或相紙泛黃[343:346]、幻燈片印成相片[346]與其相紙的自我遮色[347:350]、
 // 電影拷貝片紅、藍感光層的曝光換算：級數倍率（0 為不換算）與兩層的係數[350:355]、
-// 修訂後在掃描曲線內套用的反差與補回額外銀的曝光（級）[355:357]、掃描亮部的收肩（0 為原本的曲線）[366]。
+// 修訂後在掃描曲線內套用的反差與補回額外銀的曝光（級）[355:357]、掃描亮部的收肩（0 為原本的曲線）[366]、膚色在紅、藍感光層的修正[367:369]。
 layout(local_size_x = 64) in;
 layout(std430, binding = 0) readonly buffer InA { vec4 a[]; };
 layout(std430, binding = 1) readonly buffer InB { vec4 b[]; };
@@ -337,6 +337,10 @@ vec4 spectral(vec4 px, uint i) {
     h /= pv(280);
     h.r += p[336] * max(0, h.r - h.g);
     h.r *= 1 - p[337] * smoothGate(0, .2, (h.g - max(h.r, h.b)) / max(h.g, 1e-9));
+    if (p[367] != 0 || p[368] != 0) {
+        float warm = color.r / max(color.g, 1e-9), soft = color.g / max(color.b, 1e-9);
+        h.rb *= 1 + vec2(p[367], p[368]) * (smoothGate(1, 1.5, warm) * (1 - smoothGate(3, 5, warm)) * smoothGate(.75, 1.1, soft) * (1 - smoothGate(1.9, 3, soft)));
+    }
     // 感光層的重新分配，與 film_sensitivity.hpp 同步。
     if (p[3] > 5.5) {
         h = vec3(dot(pv(357), h), dot(pv(360), h), dot(pv(363), h));

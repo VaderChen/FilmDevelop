@@ -237,7 +237,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     Surface guide = source;
     if (coupler > 0 && radius > 0)
         guide = gaussian(unary(15, source, {1, 1, 1}, "coupler-copy"), radius, "coupler-gaussian");
-    std::vector<float> q(367);
+    std::vector<float> q(369);
     q[0] = float(p.mono);
     q[1] = p.additive ? 2.f : float(p.reversal);
     q[2] = float(scanning);
@@ -297,6 +297,9 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     put(q, 333, papers.tail);
     q[336] = float(red_lift(e, p));
     q[337] = float(leaf_cut(e, p));
+    const auto skin = skin_lift(e, p);
+    q[367] = float(skin[0]);
+    q[368] = float(skin[1]);
     const film_cpu::Mosaic mosaic(e, p, source.width, source.height);
     q[338] = mosaic.scale;
     q[339] = mosaic.amount;

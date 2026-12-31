@@ -39,7 +39,7 @@
       "development_amount": 0,
       "development_diffusion": 0.15,
       "development_time": 50,
-      "effects_revision": 1,
+      "effects_revision": 2,
       "emulsion_mtf": 0,
       "exposure_seconds": 1,
       "film_width_mm": 36,

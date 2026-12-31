@@ -448,13 +448,14 @@ int main(int argc,char **argv){try{
   skinMask.pixels[y*skinSource.width+x]=film_cpu::pixel(film_cpu::V(x<8?0:(x<16?.5:1)),1);
  }
  double skinMaximum=0;int skinCases=0;
- for(int smoothing:{0,50,100})for(int whitening:{0,50,100}) {
+ for(int revision:{0,1,2})for(int smoothing:{0,50,100})for(int whitening:{0,50,100}) {
   Json adjustment={{"skinSmoothing",smoothing},{"skinWhitening",whitening}};
   Json external={{"schema",1},{"stage","external"},{"input",0}};
+  auto request=operation("skinEnhancement",adjustment);request["effects"]={{"effects_revision",revision}};
   Json plan={{"schema",2},{"nodes",Json::array({
     {{"source",0},{"operation",external}},
-    {{"source",0},{"secondary",1},{"operation",operation("skinEnhancement",adjustment)}}})}};
-  auto cpu=film_cpu::skin_enhance(skinSource,skinMask,adjustment,1,data),gpu=compute(skinSource,plan,{skinMask});
+    {{"source",0},{"secondary",1},{"operation",request}}})}};
+  auto cpu=film_cpu::skin_enhance(skinSource,skinMask,adjustment,1,data,revision>=1,revision>=2),gpu=compute(skinSource,plan,{skinMask});
   double maximum=0;
   for(size_t i=0;i<skinSource.pixels.size();++i) {
    require(gpu.pixels[i].a==skinSource.pixels[i].a,"自然柔膚／美白改變 alpha");
@@ -463,8 +464,34 @@ int main(int argc,char **argv){try{
     if(skinMask.pixels[i].r==0)require(film_cpu::rgb(gpu.pixels[i])[c]==film_cpu::rgb(skinSource.pixels[i])[c],"GPU 改變遮罩外像素");
    }
   }
-  std::cout<<"natural skin smoothing="<<smoothing<<" whitening="<<whitening<<" max="<<maximum<<std::endl;
+  std::cout<<"natural skin revision="<<revision<<" smoothing="<<smoothing<<" whitening="<<whitening<<" max="<<maximum<<std::endl;
   require(maximum<.0001,"自然柔膚／美白 CPU 與 GPU 不一致");skinMaximum=std::max(skinMaximum,maximum);++skinCases;
+ }
+ // 第二版的曝光、亮度、對比、HDR 與彩度：CPU 與 GPU 一致；亮度與對比不推動白點，提高曝光不超出白點。
+ {
+  Image scene(320,200);
+  for(size_t y=0;y<scene.height;++y)for(size_t x=0;x<scene.width;++x) {
+   const double level=std::exp2(-10+10.*x/(scene.width-1)),texture=1+.08*std::sin(x*.9)*std::cos(y*.7);
+   const film_cpu::V tint[]={film_cpu::V(1),film_cpu::V(1,.62,.45),film_cpu::V(.35,.6,1),film_cpu::V(.95,.08,.05)};
+   scene.pixels[y*scene.width+x]=film_cpu::pixel(tint[y*4/scene.height]*std::min(1.,level*(y%50<10?1:texture)),1);
+  }
+  const Json cases[]={{{"exposure",30}},{{"exposure",-40}},{{"highlightExposure",-100}},{{"shadowExposure",100}},{{"midtoneExposure",25},{"highlightExposure",-40},{"shadowExposure",50}},
+   {{"contrast",100}},{{"contrast",-60},{"brightness",80}},{{"brightness",0}},{{"hdrAmount",100}},{{"vibrance",100}},{{"vibrance",-60},{"saturation",80}}};
+  for(auto adjustment:cases) {
+   adjustment["filmEffects"]={{"effects_revision",2}};
+   Image cpu=film_cpu::digital_exposure(scene,adjustment,1,true,true);
+   cpu=film_cpu::local_tone(std::move(cpu),adjustment,1,false);cpu=film_cpu::lab_adjustment(std::move(cpu),adjustment);
+   auto range=adjustment;range["brightness"]=50;range["contrast"]=0;cpu=film_cpu::local_tone(std::move(cpu),range,1,true);
+   Json nodes=Json::array();
+   for(const char *stage:{"digitalExposure","tone","labColor","hdr"}) {
+    auto request=operation(stage,adjustment);request["effects"]=adjustment["filmEffects"];request["displayReferred"]=true;request["exposureShoulder"]=true;
+    nodes.push_back({{"source",nodes.size()},{"operation",request}});
+   }
+   const auto gpu=compute(scene,{{"schema",2},{"nodes",nodes}},{});double maximum=0;
+   for(size_t i=0;i<scene.pixels.size();++i)for(int c=0;c<3;++c)maximum=std::max(maximum,std::abs(film_cpu::rgb(cpu.pixels[i])[c]-film_cpu::rgb(gpu.pixels[i])[c]));
+   std::cout<<"refined edit "<<adjustment.dump().substr(0,90)<<" max="<<maximum<<std::endl;
+   require(maximum<5e-4,"第二版數位修圖 CPU 與 GPU 不一致");
+  }
  }
  Image coverage(35,16);const double alphas[]={0,.001,.1,.5,1};const film_cpu::V color(.4,.25,.12);
  for(size_t y=0;y<coverage.height;++y)for(size_t x=0;x<coverage.width;++x){double a=alphas[x/7];coverage.pixels[y*coverage.width+x]=film_cpu::pixel(color*a,a);}

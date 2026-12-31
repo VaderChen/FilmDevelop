@@ -75,6 +75,37 @@ enum PhotoSkinRetouchProcessor {
         return vec4(skinLuminance(rgb,targetY)*source.a,source.a);
         """, helpers: helpers)
 
+    private static let signalKernel = PhotoGPUColorKernel.make("skinLogLuminance", parameters: "__sample source", body: """
+        float value=log2(max(0.0,dot(source.rgb/max(source.a,1.0e-20),vec3(0.21263900587151027,0.7151686787677559,0.07219231536073371)))+0.00001);
+        return vec4(value,value,value,1.0);
+        """)
+
+    private static let softeningKernel = PhotoGPUColorKernel.make("skinSoftening",
+        parameters: "__sample source, __sample signal, __sample base, __sample mask, float amount", body: """
+        float weight=clamp(mask.r,0.0,1.0)*amount;
+        if(source.a<=0.0 || weight<=0.0) return source;
+        vec3 rgb=source.rgb/source.a;
+        if(dot(rgb,vec3(0.21263900587151027,0.7151686787677559,0.07219231536073371))<=0.0) return source;
+        float detail=signal.r-base.r;
+        float delta=-0.85*weight*detail*exp(-4.0*detail*detail);
+        if(abs(delta)<0.0000001) return source;
+        return vec4(skinLuminance(rgb,max(0.0,exp2(signal.r+delta)-0.00001))*source.a,source.a);
+        """, helpers: helpers)
+
+    /// 第二版磨皮。原本的視窗是固定像素數，半身照的視窗會同時蓋到眼睛、鼻孔與鬍子，變異數超過保護門檻而整張臉都不處理；
+    /// 上限 64 像素又讓原尺寸匯出比預覽弱。這裡改以導向濾波取得膚色底層，範圍是短邊的固定比例，與解析度無關；
+    /// 與底層相差半級以上的是五官、鬍鬚與輪廓，差得越多保留越多。拉到底仍留下約 15% 的紋理，不會像塑膠。
+    static func soften(_ image: CIImage, mask: CIImage, amount: Double, renderContext: CIContext? = nil) -> CIImage {
+        let extent = image.extent
+        guard !extent.isEmpty, !extent.isInfinite, let linear = image.matchedFromWorkingSpace(to: space), let signalKernel, let softeningKernel else { return image }
+        let shift = CGAffineTransform(translationX: -extent.minX, y: -extent.minY), source = linear.transformed(by: shift)
+        guard let signal = signalKernel.apply(extent: source.extent, arguments: [source]) else { return image }
+        let base = PhotoFastGuidedFilter.smooth(signal, maximumSampleShortEdge: 256, epsilon: 0.35, renderContext: renderContext)
+        guard let output = softeningKernel.apply(extent: source.extent, arguments: [source, signal, base, mask.transformed(by: shift), amount])?
+                .transformed(by: shift.inverted()).cropped(to: extent) else { return image }
+        return output.matchedToWorkingSpace(from: space) ?? image
+    }
+
     static func whiten(_ image: CIImage, mask: CIImage, amount: Double) -> CIImage {
         guard let linear = image.matchedFromWorkingSpace(to: space), let whiteningKernel,
               let output = whiteningKernel.apply(extent: image.extent, arguments: [linear, mask, amount]) else { return image }

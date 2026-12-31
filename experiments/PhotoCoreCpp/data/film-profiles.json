@@ -1751,7 +1751,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -2167,6 +2167,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.04564286422609444,
         0.04564286422609444,
@@ -2636,7 +2640,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 0,
@@ -3116,6 +3120,10 @@
         ]
       },
       "shift" : 0.38674179951907783,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.10000000000000001,
         0.10000000000000001,
@@ -3587,7 +3595,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 8,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -4028,6 +4036,10 @@
         ]
       ],
       "shift" : 0.45416200162967657,
+      "skinLift" : [
+        0.017000000000000001,
+        -0.0080000000000000002
+      ],
       "storageFog" : [
         0.068124526957054926,
         0.077586266812201446,
@@ -4498,7 +4510,7 @@
         "development_amount" : 0,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 2,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -4859,6 +4871,10 @@
         ]
       ],
       "shift" : -0.00016611496261154113,
+      "skinLift" : [
+        0,
+        0
+      ],
       "strengthAnchor" : 100
     },
     "filmAstia100F" : {
@@ -5323,7 +5339,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -5817,6 +5833,10 @@
         ]
       },
       "shift" : 0.51922875968262994,
+      "skinLift" : [
+        0.10299999999999999,
+        0.025000000000000001
+      ],
       "storageFog" : [
         0.054336743126302905,
         0.054336743126302905,
@@ -6300,7 +6320,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 14,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -6709,6 +6729,10 @@
         ]
       ],
       "shift" : -0.20770273379378756,
+      "skinLift" : [
+        0.016,
+        0.065000000000000002
+      ],
       "strengthAnchor" : 100,
       "takingLight" : [
         [
@@ -7187,7 +7211,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 50,
@@ -7629,6 +7653,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.048000000000000001,
+        -0.019
+      ],
       "storageFog" : [
         0.30976868289326476,
         0.35279211107288483,
@@ -8101,7 +8129,7 @@
         "development_amount" : 16,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -8549,6 +8577,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.105,
+        -0.017000000000000001
+      ],
       "storageFog" : [
         0.30976868289326476,
         0.35279211107288483,
@@ -9030,7 +9062,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 2,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -9374,6 +9406,10 @@
         ]
       ],
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "strengthAnchor" : 100
     },
     "filmCommercial" : {
@@ -9838,7 +9874,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -10275,6 +10311,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.033644934858764131,
         0.033644934858764131,
@@ -10735,7 +10775,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -11177,6 +11217,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.048000000000000001,
+        -0.019
+      ],
       "storageFog" : [
         0.054336743126302905,
         0.054336743126302905,
@@ -11658,7 +11702,7 @@
         "development_amount" : 0,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 10,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -12034,6 +12078,10 @@
         ]
       ],
       "shift" : 0.00063734804193227442,
+      "skinLift" : [
+        0,
+        0
+      ],
       "strengthAnchor" : 100
     },
     "filmDelta3200" : {
@@ -12507,7 +12555,7 @@
         "development_amount" : 20,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -12920,6 +12968,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.20971953221547082,
         0.20971953221547082,
@@ -13389,7 +13441,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -13805,6 +13857,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.068307201617359856,
         0.068307201617359856,
@@ -14274,7 +14330,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 10,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -14687,6 +14743,10 @@
         ]
       ],
       "shift" : 0.056600158752293295,
+      "skinLift" : [
+        0.027,
+        0.034000000000000002
+      ],
       "strengthAnchor" : 100,
       "takingLight" : [
         [
@@ -15165,7 +15225,7 @@
         "development_amount" : 16,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -15607,6 +15667,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.10000000000000001,
+        -0.049000000000000002
+      ],
       "storageFog" : [
         0.16831821350944509,
         0.19169574316353466,
@@ -16088,7 +16152,7 @@
         "development_amount" : 16,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -16530,6 +16594,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.10000000000000001,
+        0.091999999999999998
+      ],
       "storageFog" : [
         0.15257757469865854,
         0.17376890451791666,
@@ -17011,7 +17079,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -17491,6 +17559,10 @@
         ]
       },
       "shift" : 0.0011748128172335295,
+      "skinLift" : [
+        0.14000000000000001,
+        -0.067000000000000004
+      ],
       "storageFog" : [
         0.044649108554518056,
         0.044649108554518056,
@@ -17974,7 +18046,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -18460,6 +18532,10 @@
         ]
       },
       "shift" : 1.3607971623796162,
+      "skinLift" : [
+        0.106,
+        -0.058999999999999997
+      ],
       "storageFog" : [
         0.054336743126302905,
         0.054336743126302905,
@@ -18943,7 +19019,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -19424,6 +19500,10 @@
         ]
       },
       "shift" : 0.076031756337057166,
+      "skinLift" : [
+        0.108,
+        -0.058999999999999997
+      ],
       "storageFog" : [
         0.054336743126302905,
         0.054336743126302905,
@@ -19907,7 +19987,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -20395,6 +20475,10 @@
         ]
       },
       "shift" : 0.06610893939946938,
+      "skinLift" : [
+        0.13300000000000001,
+        -0.074999999999999997
+      ],
       "storageFog" : [
         0.066819988442469863,
         0.066819988442469863,
@@ -20878,7 +20962,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -21365,6 +21449,10 @@
         ]
       },
       "shift" : -0.0074135086966383712,
+      "skinLift" : [
+        0.087999999999999995,
+        -0.042999999999999997
+      ],
       "storageFog" : [
         0.18403753012497504,
         0.18403753012497504,
@@ -21848,7 +21936,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -22296,6 +22384,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.086999999999999994,
+        -0.024
+      ],
       "storageFog" : [
         0.15257757469865854,
         0.17376890451791666,
@@ -22777,7 +22869,7 @@
         "development_amount" : 16,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -23219,6 +23311,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.088999999999999996,
+        0.072999999999999995
+      ],
       "storageFog" : [
         0.1876305275464554,
         0.21369032303901861,
@@ -23709,7 +23805,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -24122,6 +24218,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.050351602331885285,
         0.050351602331885285,
@@ -24591,7 +24691,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -25039,6 +25139,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.10199999999999999,
+        -0.0030000000000000001
+      ],
       "storageFog" : [
         0.20698739810767061,
         0.23573564784484707,
@@ -25520,7 +25624,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -25989,6 +26093,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.041374473865401801,
         0.041374473865401801,
@@ -26458,7 +26566,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -26867,6 +26975,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.084000000000000005,
         0.084000000000000005,
@@ -27336,7 +27448,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 5,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -27732,6 +27844,10 @@
         ]
       ],
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.084000000000000005,
         0.084000000000000005,
@@ -28201,7 +28317,7 @@
         "development_amount" : 0,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -28610,6 +28726,10 @@
         ]
       },
       "shift" : 0.012660233283270926,
+      "skinLift" : [
+        0.11,
+        0.051999999999999998
+      ],
       "strengthAnchor" : 50,
       "takingLight" : [
         [
@@ -29087,7 +29207,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -29568,6 +29688,10 @@
         ]
       },
       "shift" : 0.37068571475538503,
+      "skinLift" : [
+        0.11,
+        -0.043999999999999997
+      ],
       "storageFog" : [
         0.044649108554518056,
         0.044649108554518056,
@@ -30051,7 +30175,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -30448,6 +30572,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.024800845890020139,
         0.024800845890020139,
@@ -30917,7 +31045,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -31385,6 +31513,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.027646418654994193,
         0.027646418654994193,
@@ -31854,7 +31986,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -32296,6 +32428,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.28080000000000005,
         0.31980000000000003,
@@ -32777,7 +32913,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 0,
@@ -33219,6 +33355,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.28080000000000005,
         0.31980000000000003,
@@ -33718,7 +33858,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -34160,6 +34300,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.28080000000000005,
         0.31980000000000003,
@@ -34641,7 +34785,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -35050,6 +35194,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.15459152530497902,
         0.15459152530497902,
@@ -35528,7 +35676,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -35941,6 +36089,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.041374473865401801,
         0.041374473865401801,
@@ -36410,7 +36562,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 14,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -36824,6 +36976,10 @@
         ]
       ],
       "shift" : -0.35842462348320514,
+      "skinLift" : [
+        0.027,
+        0.034000000000000002
+      ],
       "strengthAnchor" : 100,
       "takingLight" : [
         [
@@ -37302,7 +37458,7 @@
         "development_amount" : 0,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 7,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -37678,6 +37834,10 @@
         ]
       ],
       "shift" : 0.0013326649045770625,
+      "skinLift" : [
+        0,
+        0
+      ],
       "strengthAnchor" : 100
     },
     "filmPhoenix200" : {
@@ -38142,7 +38302,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -38585,6 +38745,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.114,
+        -0.066000000000000003
+      ],
       "storageFog" : [
         0.20698739810767061,
         0.23573564784484707,
@@ -39066,7 +39230,7 @@
         "development_amount" : 0,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -39478,6 +39642,10 @@
         ]
       },
       "shift" : 0.040552225939501474,
+      "skinLift" : [
+        0,
+        0
+      ],
       "strengthAnchor" : 50,
       "viewedDirectly" : true
     },
@@ -39943,7 +40111,7 @@
         "development_amount" : 0,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -40366,6 +40534,10 @@
         ]
       },
       "shift" : 0.0042339494303983427,
+      "skinLift" : [
+        0.115,
+        -0.021999999999999999
+      ],
       "strengthAnchor" : 50,
       "takingLight" : [
         [
@@ -40872,7 +41044,7 @@
         "development_amount" : 0,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -41291,6 +41463,10 @@
         ]
       },
       "shift" : 0.0094495570911558285,
+      "skinLift" : [
+        0,
+        0
+      ],
       "strengthAnchor" : 50,
       "temperature" : [
         [
@@ -41785,7 +41961,7 @@
         "development_amount" : 0,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -42257,6 +42433,10 @@
         ]
       },
       "shift" : 0.040533116680301962,
+      "skinLift" : [
+        0.14299999999999999,
+        -0.037999999999999999
+      ],
       "strengthAnchor" : 50,
       "takingLight" : [
         [
@@ -42763,7 +42943,7 @@
         "development_amount" : 0,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -43228,6 +43408,10 @@
         ]
       },
       "shift" : -0.015401001248446565,
+      "skinLift" : [
+        0.115,
+        -0.021999999999999999
+      ],
       "strengthAnchor" : 50,
       "takingLight" : [
         [
@@ -43734,7 +43918,7 @@
         "development_amount" : 4,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 12,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -44181,6 +44365,10 @@
         ]
       ],
       "shift" : 0,
+      "skinLift" : [
+        0.039,
+        -0.025999999999999999
+      ],
       "strengthAnchor" : 50,
       "takingLight" : [
         [
@@ -44680,7 +44868,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -45128,6 +45316,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.049000000000000002,
+        -0.019
+      ],
       "storageFog" : [
         0.1876305275464554,
         0.21369032303901861,
@@ -45626,7 +45818,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -46074,6 +46266,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.083000000000000004,
+        -0.035000000000000003
+      ],
       "storageFog" : [
         0.28080000000000005,
         0.31980000000000003,
@@ -46564,7 +46760,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -46973,6 +47169,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.26520000000000005,
         0.26520000000000005,
@@ -47451,7 +47651,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -47899,6 +48099,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.095000000000000001,
+        -0.035000000000000003
+      ],
       "storageFog" : [
         0.38093449514730632,
         0.43384206391776547,
@@ -48380,7 +48584,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -48829,6 +49033,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.11600000000000001,
+        -0.019
+      ],
       "storageFog" : [
         0.1876305275464554,
         0.21369032303901861,
@@ -49310,7 +49518,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -49759,6 +49967,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.010999999999999999,
+        0.002
+      ],
       "storageFog" : [
         0.28080000000000005,
         0.31980000000000003,
@@ -50248,7 +50460,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -50735,6 +50947,10 @@
         ]
       },
       "shift" : 1.3305796039131446,
+      "skinLift" : [
+        0.099000000000000005,
+        -0.029000000000000001
+      ],
       "storageFog" : [
         0.054336743126302905,
         0.054336743126302905,
@@ -51227,7 +51443,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -51676,6 +51892,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        -0.012,
+        -0.041000000000000002
+      ],
       "storageFog" : [
         0.15257757469865854,
         0.17376890451791666,
@@ -52165,7 +52385,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -52588,6 +52808,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.20971953221547082,
         0.20971953221547082,
@@ -53066,7 +53290,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -53487,6 +53711,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.28080000000000005,
         0.31980000000000003,
@@ -53956,7 +54184,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -54373,6 +54601,10 @@
         ]
       },
       "shift" : 0.014628365366060823,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.061919307126226251,
         0.061919307126226251,
@@ -54843,7 +55075,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -55252,6 +55484,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.061919307126226251,
         0.061919307126226251,
@@ -55721,7 +55957,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -55736,7 +55972,7 @@
         "halation_base" : 50,
         "halation_radius" : 0.10000000000000001,
         "halation_threshold" : 75,
-        "interimage_amount" : 30,
+        "interimage_amount" : 34,
         "layer_calibration" : 100,
         "layer_response" : 5,
         "monochrome_filter" : "none",
@@ -56177,6 +56413,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.024,
+        0.032000000000000001
+      ],
       "storageFog" : [
         0.28080000000000005,
         0.31980000000000003,
@@ -56658,7 +56898,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -57114,6 +57354,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.052999999999999999,
+        0.0060000000000000001
+      ],
       "storageFog" : [
         0.51677738459092992,
         0.58855202133967011,
@@ -57595,7 +57839,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -58010,6 +58254,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.16831821350944509,
         0.19169574316353466,
@@ -58491,7 +58739,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -58935,6 +59183,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.024800845890020139,
         0.024800845890020139,
@@ -59404,7 +59656,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 8,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -59772,6 +60024,10 @@
         ]
       ],
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "strengthAnchor" : 100,
       "takingLight" : [
         [
@@ -60248,7 +60504,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 12,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -60616,6 +60872,10 @@
         ]
       ],
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "strengthAnchor" : 100
     },
     "filmTMax100" : {
@@ -61080,7 +61340,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -61517,6 +61777,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.04564286422609444,
         0.04564286422609444,
@@ -61986,7 +62250,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -62402,6 +62666,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.084000000000000005,
         0.084000000000000005,
@@ -62871,7 +63139,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -63287,6 +63555,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.20971953221547082,
         0.20971953221547082,
@@ -63756,7 +64028,7 @@
         "development_amount" : 12,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -64200,6 +64472,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0,
+        0
+      ],
       "storageFog" : [
         0.084000000000000005,
         0.084000000000000005,
@@ -64669,7 +64945,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -65118,6 +65394,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.107,
+        -0.039
+      ],
       "storageFog" : [
         0.11247021081358295,
         0.12809107342658058,
@@ -65599,7 +65879,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -66041,6 +66321,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.076999999999999999,
+        -0.001
+      ],
       "storageFog" : [
         0.15257757469865854,
         0.17376890451791666,
@@ -66522,7 +66806,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -67030,6 +67314,10 @@
         ]
       },
       "shift" : 1.0130850993086056,
+      "skinLift" : [
+        0.13100000000000001,
+        -0.048000000000000001
+      ],
       "storageFog" : [
         0.040053493879481109,
         0.040053493879481109,
@@ -67513,7 +67801,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -68013,6 +68301,10 @@
         ]
       },
       "shift" : 0.87115413532208796,
+      "skinLift" : [
+        0.11899999999999999,
+        0.012999999999999999
+      ],
       "storageFog" : [
         0.054336743126302905,
         0.054336743126302905,
@@ -68496,7 +68788,7 @@
         "development_amount" : 16,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -68945,6 +69237,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.075999999999999998,
+        -0.035999999999999997
+      ],
       "storageFog" : [
         0.20698739810767061,
         0.23573564784484707,
@@ -69435,7 +69731,7 @@
         "development_amount" : 16,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -69884,6 +70180,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.092999999999999999,
+        -0.0060000000000000001
+      ],
       "storageFog" : [
         0.11247021081358295,
         0.12809107342658058,
@@ -70374,7 +70674,7 @@
         "development_amount" : 16,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -70823,6 +71123,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.108,
+        -0.002
+      ],
       "storageFog" : [
         0.20698739810767061,
         0.23573564784484707,
@@ -71313,7 +71617,7 @@
         "development_amount" : 16,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -71762,6 +72066,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.104,
+        -0.033000000000000002
+      ],
       "storageFog" : [
         0.22834121683517442,
         0.26005527472894863,
@@ -72260,7 +72568,7 @@
         "development_amount" : 16,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -72709,6 +73017,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.105,
+        -0.017000000000000001
+      ],
       "storageFog" : [
         0.30976868289326476,
         0.35279211107288483,
@@ -73198,7 +73510,7 @@
         "development_amount" : 8,
         "development_diffusion" : 0.14999999999999999,
         "development_time" : 50,
-        "effects_revision" : 1,
+        "effects_revision" : 2,
         "emulsion_mtf" : 0,
         "exposure_seconds" : 1,
         "film_grain" : 100,
@@ -73640,6 +73952,10 @@
         ]
       },
       "shift" : 0,
+      "skinLift" : [
+        0.070999999999999994,
+        0.027
+      ],
       "storageFog" : [
         0.20698739810767061,
         0.23573564784484707,

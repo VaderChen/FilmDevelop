@@ -65,6 +65,8 @@ public enum PhotoFilmSpectralProcessor {
         let grade = e.printGrade(monochrome: profile.monochrome), develops = e.revised && (scanning || !stock.isReversal || printsTransparency)
         let anchor = scanning ? PhotoFilmScanner.silverAnchor(profile, effects: e, light: light, calibration: calibration) : 0
         let filterAmount = e.filterAmount(strength: amount), shoulder = PhotoFilmScanner.shoulder(stock, effects: e)
+        // 膚色的感光層修正，第二版才使用。
+        let skinLift = e.refined ? profile.skinLift * (e.layerCalibration ?? 0) / 100 : .zero
         let settings: [Any] = [Double(index),
             CIVector(x: Double(PhotoFilmEffects.Illuminant.allCases.firstIndex(of: printIlluminant)!),
                      y: Double(PhotoFilmEffects.Illuminant.allCases.firstIndex(of: e.viewIlluminant)!), z: e.highlightProtectionEnabled ? 1 : 0),
@@ -88,6 +90,7 @@ public enum PhotoFilmSpectralProcessor {
             vector(profile.printBlack(light: PhotoFilmIllumination.spectrum(printIlluminant, wavelengths: PhotoFilmSpectralProfile.wavelengths), silver: silver)),
             vector(PhotoFilmMaterialProcessor.paperTail(profile, effects: e)),
             CIVector(x:layers.x,y:layers.y,z:layers.z,w:layers.w), profile.printLayers == nil ? 0 : PhotoFilmMaterialProcessor.printScale(profile),
+            CIVector(x:skinLift.x,y:skinLift.y),
             // 鑲嵌以影像左上角為原點，與其他平台相同。
             CIVector(x:mosaic.x,y:mosaic.y,z:image.extent.minX,w:image.extent.maxY)
         ]
@@ -291,7 +294,7 @@ public enum PhotoFilmSpectralProcessor {
             float4 scanSettings, float4 scanTone, float4 scanLook, float4 scanStyle,
             float3 scanBase, float3 scanMiddle, float3 scanRow0, float3 scanRow1, float3 scanRow2,
             float4 layerR, float4 layerG, float4 layerB, float4 paperControl,
-            float3 reciprocity, float coupler, float retainedSilver, float4 filmCurve, float4 filmGain, float3 printReference, float4 scanDensity, float3 printBlack, float3 paperTail, float4 paperLayers, float paperScale, float4 mosaic, \(fading ? "float3 remaining, float3 fadeShift, " : "")\(variant == .interimage ? "coreimage::sampler release, float3 interimage, " : "")destination dest) {
+            float3 reciprocity, float coupler, float retainedSilver, float4 filmCurve, float4 filmGain, float3 printReference, float4 scanDensity, float3 printBlack, float3 paperTail, float4 paperLayers, float paperScale, float2 skinLift, float4 mosaic, \(fading ? "float3 remaining, float3 fadeShift, " : "")\(variant == .interimage ? "coreimage::sampler release, float3 interimage, " : "")destination dest) {
             float4 image = input.sample(input.transform(dest.coord()));
             float alpha = isfinite(image.a) ? clamp(image.a, 0.0, 1.0) : 0.0;
             if (alpha <= 0.0) { return float4(0.0); }
@@ -332,6 +335,9 @@ public enum PhotoFilmSpectralProcessor {
             float2 redRefine = spRedRefine[stock] * scanLook.w;
             h.x += redRefine.x * max(0.0f, h.x - h.y);
             h.x *= 1.0f - redRefine.y * smoothstep(0.0f, \(f(PhotoFilmSensitivityData.leafSpan)), (h.y - max(h.x, h.z)) / max(h.y, 1.0e-9f));
+            float warm = rgb.x / max(rgb.y, 1.0e-9f), soft = rgb.y / max(rgb.z, 1.0e-9f);
+            float skin = smoothstep(1.0f, 1.5f, warm) * (1.0f - smoothstep(3.0f, 5.0f, warm)) * smoothstep(0.75f, 1.1f, soft) * (1.0f - smoothstep(1.9f, 3.0f, soft));
+            h.xz *= 1.0f + skinLift * skin;
             \(PhotoFilmLayerMapping.metal)
             float3 ev = log2(max(h, float3(1.0e-7)) / 0.18) * filmGain.xyz + spEV[stock];
             ev -= reciprocity;

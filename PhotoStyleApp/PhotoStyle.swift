@@ -767,7 +767,7 @@ extension StyleAdjustment {
         adjustment.midtoneGrain = 0
         adjustment.shadowGrain = 0
         adjustment.filmEffects = .neutral
-        adjustment.filmEffects.effectsRevision = 1
+        adjustment.filmEffects.effectsRevision = PhotoFilmEffects.currentRevision
         adjustment.filmEffects.monochromeFilterStrength = 0
         if style == .original || style.cameraProfile != nil { adjustment.hdrAmount = 0 }
         if style == .original { adjustment.filmEffects.scannerProfile = .neutral }

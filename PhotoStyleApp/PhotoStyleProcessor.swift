@@ -333,6 +333,14 @@ enum PhotoStyleProcessor {
                     // User EV acts on scene light, before film curves or SDR companding.
                     // All four digital exposure controls share a chromaticity-preserving gain.
                     try pipeline.process("digital-exposure") { input in
+                        if effects.refined {
+                            // 底片本身有肩部，RAW 之後另有顯示映射；只有直接成像的照片才在此收住亮部。
+                            func ev(_ slider: Double) -> Double { PhotoExposureScale.ev(fromSlider: slider) }
+                            return PhotoTonalCurveProcessor.applyExposure(to: input, global: ev(adjustment.exposure),
+                                highlights: ev(adjustment.highlightExposure), midtones: ev(adjustment.midtoneExposure), shadows: ev(adjustment.shadowExposure),
+                                displayReferred: !source.requiresRAWDisplayMapping,
+                                shoulder: !source.requiresRAWDisplayMapping && style.filmStock == nil, renderContext: pipeline.context)
+                        }
                         let global = applyExposure(to: input, amount: adjustment.exposure * correction, renderContext: pipeline.context)
                         return PhotoExposureProcessor.apply(to: global,
                             highlightsEV: PhotoExposureScale.ev(fromSlider: adjustment.highlightExposure * correction),
@@ -452,7 +460,7 @@ enum PhotoStyleProcessor {
                 if adjustsSkin, let skinMask {
                     try pipeline.process("skin-enhancement") {
                         PhotoSkinEnhancementProcessor.apply(to: $0, skinMask: skinMask, whitening: whitening,
-                            smoothing: smoothing, profile: .app, warmth: warmth, revised: effects.revised)
+                            smoothing: smoothing, profile: .app, warmth: warmth, revised: effects.revised, refined: effects.refined, renderContext: pipeline.context)
                     }
                 }
                 if let cacheKeys {
@@ -464,14 +472,18 @@ enum PhotoStyleProcessor {
                 let planned = applyPlanToneSemantics(to: $0, style: style, toneZones: adjustment.sourceToneZones, strength: strength, renderContext: pipeline.context)
                 let toned = applyGlobalToneAdjustment(to: planned,
                                                  adjustment: adjustment, strength: correction, renderContext: pipeline.context)
-                return PhotoLabAdjustmentProcessor.apply(to: toned, vibrance: adjustment.vibrance, saturation: adjustment.saturation)
+                return PhotoLabAdjustmentProcessor.apply(to: toned, vibrance: adjustment.vibrance, saturation: adjustment.saturation, refined: effects.refined)
             }
             try pipeline.process("tone-zones", local: [adjustment.shadowIntensity, adjustment.midtoneIntensity,
                 adjustment.highlightIntensity, adjustment.shadowWarmth, adjustment.midtoneWarmth, adjustment.highlightWarmth].allSatisfy { $0 == 0 }) {
                 applyToneZoneAdjustments(to: $0, style: style, adjustment: adjustment, strength: strength, renderContext: pipeline.context)
             }
             try pipeline.process("hdr", local: adjustment.hdrAmount == 0) {
-                PhotoLabAdjustmentProcessor.replacingLightness(of: $0, with:
+                if effects.refined {
+                    return PhotoTonalCurveProcessor.applyHDR(to: $0, curve: adjustment.hdrToneCurve ?? PhotoHDRProcessor.manualCurve,
+                        amount: adjustment.hdrAmount / 100, renderContext: pipeline.context)
+                }
+                return PhotoLabAdjustmentProcessor.replacingLightness(of: $0, with:
                     PhotoHDRProcessor.apply(to: $0, curve: adjustment.hdrToneCurve ?? PhotoHDRProcessor.manualCurve,
                                         amount: adjustment.hdrAmount / 100, renderContext: pipeline.context))
             }
@@ -926,6 +938,9 @@ enum PhotoStyleProcessor {
         let brightnessOffset = (adjustment.brightness.clamped(to: 0...100) - 50) / 50 * strength
         guard abs(contrastOffset) > 0.001 || abs(brightnessOffset) > 0.001 else {
             return image
+        }
+        if adjustment.filmEffects.refined {
+            return PhotoTonalCurveProcessor.applyTone(to: image, contrast: contrastOffset, brightness: brightnessOffset, renderContext: renderContext)
         }
 
         let brightnessAdjusted = abs(brightnessOffset) > 0.001

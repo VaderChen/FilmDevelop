@@ -80,6 +80,8 @@ struct Profile {
     double red_lift = 0;
     // 紅感層在葉綠上的減量；見 PhotoFilmSensitivityData.leafCut。
     double leaf_cut = 0;
+    // 紅、藍感層在膚色上的修正量；見 PhotoFilmSensitivityData.skinLift。
+    std::array<double, 2> skin_lift{};
     // 三項原廠資料齊全的正片，片種調色隨感光層校正淡出。
     bool character_fades = false;
     std::array<double, 13> base{};
@@ -211,6 +213,8 @@ Image digital_look(Image source, const DigitalLook &look, const RowBlend &blend 
 Image plan_tone(Image source, const Json &adjustment, double strength, bool monochrome, const Database &data);
 Image local_tone(Image source, const Json &adjustment, double strength, bool hdr);
 Image lab_adjustment(Image source, const Json &adjustment);
+// 四個曝光滑桿；display_referred 表示來源的 1 就是白，shoulder 表示提高曝光時要收住白點。
+Image digital_exposure(Image source, const Json &adjustment, double strength, bool display_referred, bool shoulder);
 // revised 時只計算暗角；消除暗角須先在原片座標完成。
 Image lens_shading(Image source, const Json &adjustment, double strength, const Database &data, bool revised = false);
 Image white_balance(Image source, const Json &adjustment, double strength, const Database &data, bool revised = false);

@@ -5,6 +5,9 @@
 namespace photocore::film_cpu {
 inline bool revised(const Effects &e) { return e.get("effects_revision", 0, 0, 1) >= 1; }
 inline bool revised(const Json &adjustment) { return revised(Effects{adjustment.value("filmEffects", Json::object())}); }
+// 第二版更換數位修圖的算法（tonal_curve.hpp、skin_soften），並依實測光譜校正底片的膚色（film_sensitivity.hpp 的 skin_lift）。
+inline bool refined(const Effects &e) { return e.get("effects_revision", 0, 0, 2) >= 2; }
+inline bool refined(const Json &adjustment) { return refined(Effects{adjustment.value("filmEffects", Json::object())}); }
 // 濾鏡裝在鏡頭前，修訂後不隨風格強度變淡。
 inline double filter_strength(const Effects &e, double strength) { return revised(e) ? (strength > 0 ? 1. : 0.) : strength; }
 // 裁切後的長邊占原圖的比例，由共用管線在算圖時填入。

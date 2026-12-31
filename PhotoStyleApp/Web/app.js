@@ -1567,9 +1567,9 @@
       controls.push('<div class="help-label panel-current">' + renderHelp(L.text("LLM 風格參數採分區套用，詳細數值顯示於亮部、中調與暗部的「LLM 區域語意參數」。"), L.text("區域風格參數")) + '</div>');
     }
     controls.push(
-      renderSelect(L.text("效果計算"), "effectsRevision", String(adjustment.effectsRevision >= 1 ? 1 : 0), [
-        { id: "1", title: L.text("新版") }, { id: "0", title: L.text("舊版") }
-      ], false, L.text("新版讓許多原本看不太出來的調整真正有作用：顯影、藥水、印相反差、銀鹽密度、顆粒聚集、掃描雜散光、白平衡、降噪、暗角與磨皮，而且不再跟著風格強度打折；暗部不再斷層，裁切後顆粒與光暈也依剩下的底片放大。早先儲存的照片停在舊版，外觀不變；切換到新版後可能需要重新微調。"))
+      renderSelect(L.text("效果計算"), "effectsRevision", String(adjustment.effectsRevision >= 2 ? 2 : adjustment.effectsRevision >= 1 ? 1 : 0), [
+        { id: "2", title: L.text("新版") }, { id: "1", title: L.text("前一版") }, { id: "0", title: L.text("舊版") }
+      ], false, L.text("新版重做曝光、亮度、對比、HDR、鮮豔度與飽和度：提高曝光時天空與皮膚不再整片變白，亮度與對比不再吃掉暗部，亮部能壓回層次而不發灰，HDR 不再泛白，鮮豔度會保護膚色；磨皮只柔化膚質、保留五官，預覽與輸出一致；底片的膚色依實測皮膚光譜校正，不再偏黃。前一版讓顯影、藥水、顆粒、白平衡、降噪、暗角與磨皮等調整真正有作用，也不再跟著風格強度打折。早先儲存的照片停在原本的版本，外觀不變；切換後可能需要重新微調。"))
     );
     return renderAdjustmentCard("global", "", controls.join(""));
   }

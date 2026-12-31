@@ -1,6 +1,6 @@
 import Foundation
 
-/// 效果計算的修訂，由選用欄位 `effects_revision` 控制；新選用風格時帶入 1，已儲存的照片沒有這個欄位，
+/// 效果計算的修訂，由選用欄位 `effects_revision` 控制；新選用風格時帶入目前的版本，已儲存的照片沒有這個欄位，
 /// 一律沿用原本的計算，成品逐位元相同。所有換算集中在此，GPU 核心只在必要處多一條分支。
 ///
 /// 修訂的內容：
@@ -13,8 +13,11 @@ import Foundation
 /// - 強度與濾鏡濃度在 1 以下與 99 以上原本會被當成 0 與 100，改為精確混合。
 ///   片種預設值都在低段，換算刻意讓低段接近原本的數值，只有拉高時才明顯。
 extension PhotoFilmEffects {
-    public static let currentRevision = 1.0
+    public static let currentRevision = 2.0
     public var revised: Bool { (effectsRevision ?? 0) >= 1 }
+    /// 第二版更換數位修圖的算法：曝光、分區曝光、亮度、對比、HDR、飽和度與鮮豔度（PhotoTonalCurveProcessor）、
+    /// 磨皮（PhotoSkinRetouchProcessor.soften），並依實測光譜校正底片的膚色（PhotoFilmSensitivityData.skinLift）。
+    public var refined: Bool { (effectsRevision ?? 0) >= 2 }
 
     // MARK: 裁切
     /// 裁切後的長邊占原圖長邊的比例；算圖時由呼叫端填入，不屬於配方。

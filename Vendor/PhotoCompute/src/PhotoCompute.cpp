@@ -40,6 +40,8 @@ class AppBridge {
         }
         if (stage == "digitalExposure" || stage == "printExposure") {
             Exposure exposure;
+            if(stage=="digitalExposure" && refined(e))
+                return p.digital_exposure(std::move(image),request.at("adjustment"),strength,request.value("displayReferred",true),request.value("exposureShoulder",false));
             if(stage=="digitalExposure") {
                 const auto &a=request.at("adjustment");
                 double ev=slider_to_ev(number(a,"exposure",0,-100,100)*strength);
@@ -139,7 +141,7 @@ class AppBridge {
             } else if(op.at("stage")=="backgroundBlur") {
                 images[i+1]=p.background_blur(images[source],images[node.at("secondary").get<size_t>()],images[node.at("tertiary").get<size_t>()],film_cpu::number(op.at("adjustment"),"backgroundBlur",0,0,100)/100,op.value("focusedDepth",false));
             } else if(op.at("stage")=="skinEnhancement") {
-                images[i+1]=p.skin_enhance(images[source],images[node.at("secondary").get<size_t>()],op.at("adjustment"),film_cpu::number(op,"strength",1,0,1),film_cpu::revised(film_cpu::Effects{op.value("effects",film_cpu::Json::object())}));
+                images[i+1]=p.skin_enhance(images[source],images[node.at("secondary").get<size_t>()],op.at("adjustment"),film_cpu::number(op,"strength",1,0,1),film_cpu::revised(film_cpu::Effects{op.value("effects",film_cpu::Json::object())}),film_cpu::refined(film_cpu::Effects{op.value("effects",film_cpu::Json::object())}));
             } else images[i+1]=apply(p,images[source],op);
             for (const char *key : {"source", "secondary", "tertiary"}) {
                 if (!node.contains(key) || node.at(key).is_null()) continue;

@@ -439,7 +439,7 @@ class Worker {
     auto finish = [&](bool useGPU) {
       filmdevelop::ComputeImage compute;
       if (useGPU) compute = [&](const Image &input, const Json &plan, const std::vector<Image> &auxiliary) { return accelerator().apply(input, plan, auxiliary); };
-      return filmdevelop::render_style(*linear, *source, job, neutral, monochromes, data(), compute, patches,subject,depth,&liquify);
+      return filmdevelop::render_style(*linear, *source, job, neutral, monochromes, data(), compute, patches,subject,depth,&liquify,linear!=source);
     };
     Image image = [&] {
       try { return finish(accelerated); }
@@ -492,11 +492,11 @@ class Worker {
       if(!sameAsOutput && !omitEditor) {
         filmdevelop::ComputeImage compute;
         if(accelerated)compute=[&](const Image &input,const Json &plan,const std::vector<Image> &auxiliary){return accelerator().apply(input,plan,auxiliary);};
-        try { editor=filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),compute,patches,subject,depth,&liquify); }
+        try { editor=filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),compute,patches,subject,depth,&liquify,linear!=source); }
         catch(const Failure &error) {
           if(!accelerated || job.computeBackend!="system")throw;
           gpuFailure=error.what();gpu.reset();gpuProbed=true;accelerated=false;
-          editor=filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),{},patches,subject,depth,&liquify);
+          editor=filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),{},patches,subject,depth,&liquify,linear!=source);
         }
       }
       auto encodePreview = [&](const Image &value) {
@@ -515,11 +515,11 @@ class Worker {
         filmdevelop::ComputeImage compute;
         if(accelerated)compute=[&](const Image &input,const Json &plan,const std::vector<Image> &auxiliary){return accelerator().apply(input,plan,auxiliary);};
         Image canonical=[&] {
-          try { return filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),compute,patches,subject,depth); }
+          try { return filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),compute,patches,subject,depth,nullptr,linear!=source); }
           catch(const Failure &error) {
             if(!accelerated || job.computeBackend!="system")throw;
             gpuFailure=error.what();gpu.reset();gpuProbed=true;accelerated=false;
-            return filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),{},patches,subject,depth);
+            return filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),{},patches,subject,depth,nullptr,linear!=source);
           }
         }();
         result["liquifyImage"]="data:image/jpeg;base64,"+base64(encodePreview(canonical));

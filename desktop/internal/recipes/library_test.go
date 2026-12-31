@@ -223,8 +223,8 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 			adjustment["intensity"], projected["intensity"] = float64(50), float64(50)
 		}
 		// 新選用的風格一律採用新版計算；早先儲存的照片沒有這個欄位，維持原本的外觀。
-		if effects["effects_revision"] != float64(1) || projected["effectsRevision"] != float64(1) {
-			t.Errorf("%s 的效果計算為 %v，應為 1", id, effects["effects_revision"])
+		if effects["effects_revision"] != float64(2) || projected["effectsRevision"] != float64(2) {
+			t.Errorf("%s 的效果計算為 %v，應為 2", id, effects["effects_revision"])
 		}
 		delete(effects, "effects_revision")
 		delete(projected, "effectsRevision")

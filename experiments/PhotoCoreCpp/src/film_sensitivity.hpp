@@ -16,6 +16,15 @@ inline double refine_red(const V &h, double lift, double leaf) {
     const double red = h.x + lift * std::max(0., h.x - h.y);
     return red * (1 - leaf * smooth(0, .2, (h.y - std::max(red, h.z)) / std::max(h.y, 1e-9)));
 }
+// 血紅素在 540–577 nm 的吸收不會出現在還原光譜中，膚色的紅感層因此少曝光；第二版效果計算才修正。
+inline std::array<double, 2> skin_lift(const Effects &e, const Profile &p) {
+    const double amount = refined(e) ? e.get("layer_calibration") / 100 : 0;
+    return {p.skin_lift[0] * amount, p.skin_lift[1] * amount};
+}
+inline double skin_gate(const V &c) {
+    const double warm = c.x / std::max(c.y, 1e-9), soft = c.y / std::max(c.z, 1e-9);
+    return smooth(1, 1.5, warm) * (1 - smooth(3, 5, warm)) * smooth(.75, 1.1, soft) * (1 - smooth(1.9, 3, soft));
+}
 // 正片直接觀看染料；校正時內插到原廠光譜的染料。
 inline V film_dyes(const Effects &e, const Profile &p, std::size_t band) {
     const double amount = e.get("layer_calibration") / 100;

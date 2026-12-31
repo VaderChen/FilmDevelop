@@ -1,6 +1,7 @@
 #include "pipeline.hpp"
 #include "digital_math.hpp"
 #include "film_revision.hpp"
+#include "tonal_curve.hpp"
 #include "plan_fade.hpp"
 namespace photocore::vk {
 using namespace film_cpu;
@@ -105,7 +106,18 @@ Surface Pipeline::tone_zones(Surface source,const Json &adjustment,double streng
 Surface Pipeline::lab_adjustment(Surface source,const Json &adjustment) {
     double vibrance=number(adjustment,"vibrance",0,-100,100)/100,saturation=number(adjustment,"saturation",0,-100,100)/100;
     if(vibrance==0 && saturation==0)return source;
-    return unary(46,source,{float(vibrance),float(saturation)},"lab-color");
+    return unary(refined(adjustment)?102:46,source,{float(vibrance),float(saturation)},"lab-color");
+}
+Surface Pipeline::tonal_curve(Surface source,const std::vector<float> &params,double epsilon) {
+    auto signal=unary(100,source,{},"tonal-signal"),base=guided(signal,epsilon);
+    auto out=context.create(source.width,source.height);
+    context.dispatch(101,source,signal,base,out,out,params,table,0,"tonal-curve");
+    return out;
+}
+Surface Pipeline::digital_exposure(Surface source,const Json &adjustment,double strength,bool displayReferred,bool shoulder) {
+    auto ev=[&](const char *key){return slider_to_ev(number(adjustment,key,0,-100,100)*strength);};
+    const auto curve=TonalCurve::exposures(ev("exposure"),ev("highlightExposure"),ev("midtoneExposure"),ev("shadowExposure"),displayReferred,shoulder);
+    return curve?tonal_curve(std::move(source),curve->parameters(),curve->epsilon):source;
 }
 Surface Pipeline::lens_shading(Surface source,const Json &adjustment,double strength,bool revised) {
     double amount=number(adjustment,"devignette",0,0,100)/100*strength,vignette=number(adjustment,"vignette",0,0,100)/100*strength;
@@ -161,6 +173,12 @@ Surface Pipeline::plan_tone(Surface source,const Json &adjustment,double strengt
     return result;
 }
 Surface Pipeline::local_tone(Surface source,const Json &adjustment,double strength,bool hdr) {
+    if(refined(adjustment)) {
+        const auto tone=TonalCurve::tones(number(adjustment,"contrast",0,-100,100)/100*strength,(number(adjustment,"brightness",50,0,100)-50)/50*strength);
+        if(tone)source=tonal_curve(std::move(source),tone->parameters(),tone->epsilon);
+        const auto range=hdr?TonalCurve::ranges(adjustment):std::nullopt;
+        return range?tonal_curve(std::move(source),range->parameters(),range->epsilon):source;
+    }
     double contrast=number(adjustment,"contrast",0,-100,100)/100*strength,
            brightness=(number(adjustment,"brightness",50,0,100)-50)/50*strength*.06;
     if(std::abs(contrast)>.001 || std::abs(brightness)>.00006) {

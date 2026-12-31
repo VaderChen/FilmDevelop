@@ -2,6 +2,7 @@
 #include "camera_math.hpp"
 #include "film_revision.hpp"
 #include "plan_fade.hpp"
+#include "tonal_curve.hpp"
 #include "tone_field.hpp"
 #include <optional>
 namespace photocore::film_cpu {
@@ -227,6 +228,10 @@ Image tone_zones(Image source,const Json &adjustment,double strength,bool monoch
 Image lab_adjustment(Image source,const Json &adjustment) {
     double vibrance=number(adjustment,"vibrance",0,-100,100)/100,saturation=number(adjustment,"saturation",0,-100,100)/100;
     if(vibrance==0 && saturation==0)return source;
+    if(refined(adjustment)) {
+        update_pixels(source,[&](Pixel &p,size_t){p=p.a>0?pixel(refined_color(straight(p),vibrance,saturation)*p.a,p.a):Pixel{0,0,0,0};});
+        return source;
+    }
     update_pixels(source,[&](Pixel &p,size_t){p=p.a>0?pixel(lab_color(straight(p),vibrance,saturation)*p.a,p.a):Pixel{0,0,0,0};});
     return source;
 }
@@ -365,7 +370,32 @@ Image plan_tone(Image source,const Json &adjustment,double strength,bool monochr
     });
     return source;
 }
+namespace {
+Image tonal_curve(Image source,const std::optional<TonalCurve> &curve) {
+    if(!curve)return source;
+    using Field=GuidedField<1>;
+    const Field base(source.width,source.height,curve->epsilon,[&](size_t i){return Field::Value{TonalCurve::signal(source.pixels[i])};});
+    parallel_bands(source.height,source.width,[&](size_t begin,size_t end) {
+        Field::Reader reader(base);std::vector<Field::Value> signal(source.width),smoothed;
+        for(size_t y=begin;y<end;++y) {
+            Pixel *row=source.pixels.data()+y*source.width;
+            for(size_t x=0;x<source.width;++x)signal[x]={TonalCurve::signal(row[x])};
+            smoothed=signal;reader.read(y,smoothed.data());
+            for(size_t x=0;x<source.width;++x)if(row[x].a>0)row[x]=pixel(curve->apply(rgb(row[x]),signal[x][0],smoothed[x][0]),row[x].a);
+        }
+    });
+    return source;
+}
+}
+Image digital_exposure(Image source,const Json &adjustment,double strength,bool display_referred,bool shoulder) {
+    auto ev=[&](const char *key){return slider_to_ev(number(adjustment,key,0,-100,100)*strength);};
+    return tonal_curve(std::move(source),TonalCurve::exposures(ev("exposure"),ev("highlightExposure"),ev("midtoneExposure"),ev("shadowExposure"),display_referred,shoulder));
+}
 Image local_tone(Image source,const Json &adjustment,double strength,bool hdr) {
+    if(refined(adjustment)) {
+        source=tonal_curve(std::move(source),TonalCurve::tones(number(adjustment,"contrast",0,-100,100)/100*strength,(number(adjustment,"brightness",50,0,100)-50)/50*strength));
+        return hdr?tonal_curve(std::move(source),TonalCurve::ranges(adjustment)):source;
+    }
     const double contrast=number(adjustment,"contrast",0,-100,100)/100*strength,
                  brightness=(number(adjustment,"brightness",50,0,100)-50)/50*strength*.06;
     if(std::abs(contrast)>.001 || std::abs(brightness)>.00006) {

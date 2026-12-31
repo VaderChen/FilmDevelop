@@ -198,10 +198,33 @@ template<class Mask> Image skin_smooth(Image image,const Mask &mask,double radiu
     update_pixels(image,[&](Pixel &p,size_t i){p=skin_smoothing_pixel(p,fine.pixels[i],coarse.pixels[i],mask_value(mask,i),revised?amount*(2-amount):amount*.78,revised?.002+.16*amount*amount:.002+amount*.018,revised);});
     return image;
 }
-template<class Mask> Image skin_enhance(Image image,const Mask &mask,const Json &adjustment,double strength,const Database &database,bool revised=false) {
+// 第二版磨皮：以導向濾波取得膚色底層，範圍是短邊的固定比例；與底層相差半級以上的五官與輪廓保留。見 PhotoSkinRetouchProcessor.swift。
+template<class Mask> Image skin_soften(Image image,const Mask &mask,double amount) {
+    using Field=GuidedField<1>;
+    auto signal=[](Pixel p) {return Field::Value{float(std::log2(std::max(0.,dot(straight(p),exact_w))+.00001))};};
+    const Field base(image.width,image.height,.35,[&](size_t i){return signal(image.pixels[i]);});
+    parallel_bands(image.height,image.width,[&](size_t begin,size_t end) {
+        typename Field::Reader reader(base);std::vector<Field::Value> value(image.width),smoothed;
+        for(size_t y=begin;y<end;++y) {
+            Pixel *row=image.pixels.data()+y*image.width;
+            for(size_t x=0;x<image.width;++x)value[x]=signal(row[x]);
+            smoothed=value;reader.read(y,smoothed.data());
+            for(size_t x=0;x<image.width;++x) {
+                const double weight=std::clamp(double(mask_value(mask,y*image.width+x)),0.,1.)*amount;
+                if(row[x].a<=0 || weight<=0)continue;
+                const V color=straight(row[x]);if(dot(color,exact_w)<=0)continue;
+                const double detail=double(value[x][0])-smoothed[x][0],delta=-.85*weight*detail*std::exp(-4*detail*detail);
+                if(std::abs(delta)>=1e-7)row[x]=pixel(skin_luminance(color,std::max(0.,std::exp2(value[x][0]+delta)-.00001))*row[x].a,row[x].a);
+            }
+        }
+    });
+    return image;
+}
+template<class Mask> Image skin_enhance(Image image,const Mask &mask,const Json &adjustment,double strength,const Database &database,bool revised=false,bool refined=false) {
     double white=number(adjustment,"skinWhitening",0,0,100)/100*strength,smoothing=number(adjustment,"skinSmoothing",0,0,100)/100*strength,warm=number(adjustment,"skinWarmth",0,-100,100)/100*strength;
     const double smoothingRadius=std::max(1.,(.9+smoothing*(revised?17:5.4))*std::max(std::min(image.width,image.height)/1600.,.5));
-    if(smoothing>.005)image=skin_smooth(std::move(image),mask,smoothingRadius,smoothing,revised);
+    if(smoothing>.005 && refined)image=skin_soften(std::move(image),mask,smoothing);
+    else if(smoothing>.005)image=skin_smooth(std::move(image),mask,smoothingRadius,smoothing,revised);
     if(white>.005)update_pixels(image,[&](Pixel &p,size_t i){p=skin_whiten(p,mask_value(mask,i),white);});
     if(std::abs(warm)>.001) {
         const auto balance=database.white_balance_matrix(std::clamp(warm*100,-100.,100.),0);

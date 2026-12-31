@@ -115,7 +115,7 @@ enum PhotoFilmScanner {
         /// 依標準沖洗的曲線計算；增減感與顯影不改變掃描器的設定。
         static func power(_ released: PhotoFilmSpectralProfile) -> Double {
             var effects = PhotoFilmEffects.neutral
-            effects.colorRevision = 100; effects.effectsRevision = 1
+            effects.colorRevision = 100; effects.effectsRevision = PhotoFilmEffects.currentRevision
             let p = released.calibrated(100).revised(effects), middle = p.density(0)
             var stops = (p.density(white) - middle) / p.slope
             let base = p.baseSubtraction * pow(2, -middle / p.slope)

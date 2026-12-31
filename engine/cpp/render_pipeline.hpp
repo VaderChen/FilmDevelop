@@ -19,7 +19,7 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
     const contract::RenderJob &job, const nlohmann::json &neutral,
     const nlohmann::json &monochromes, photocore::film_cpu::Database &database, const ComputeImage &gpu = {},
     const std::vector<RepairPatch> &patches = {}, const photocore::Image *subjectMask = nullptr, const photocore::Image *depthMap = nullptr,
-    const LiquifyMesh *preparedLiquify = nullptr) {
+    const LiquifyMesh *preparedLiquify = nullptr, bool sceneReferred = false) {
     using namespace photocore;
     using Json = nlohmann::json;
     std::optional<LiquifyMesh> ownedLiquify;
@@ -51,7 +51,9 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
         return geometry.apply(fitted);
       };
       auto effects = adjustment.at("filmEffects");
-      const bool current = film_cpu::revised(film_cpu::Effects{effects});
+      const bool current = film_cpu::revised(film_cpu::Effects{effects}), refined = film_cpu::refined(film_cpu::Effects{effects});
+      // 內建解析的 RAW 保留超過白點的亮部；原片使用的是已完成顯示映射的影像。
+      const bool displayReferred = !sceneReferred || style == "original", exposureShoulder = displayReferred && !profile;
       const double strength = film_cpu::number(adjustment, "intensity", 50, 0, 100) / 100;
       // 風格強度只控制風格；曝光、白平衡、降噪、暗角與膚色等修正在修訂後不再跟著打折。
       const double correction = current ? 1 : strength;
@@ -124,6 +126,7 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
             {"effects", settings}, {"strength", corrects ? correction : strength}, {"monochrome", mono},
             {"stock", profile ? profile->id : "original"}, {"style", style}, {"hdr", !job.policy || job.policy->hdr}, {"adjustment", adjustment}, {"preview", job.preview}, {"live", live},
             {"highlightProtection", exposure.protect_highlights}, {"modernExposure", exposure.protect_peak},
+            {"displayReferred", displayReferred}, {"exposureShoulder", exposureShoulder},
             {"originX", geometry.left}, {"originY", geometry.bottom}}}});
           return nodes.size();
         };
@@ -205,13 +208,17 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       if(!adjustsSkin)skinMask.reset();
       input = film_cpu::white_balance(std::move(input), adjustment, correction, database, current);
       input = film_cpu::denoise(std::move(input),film_cpu::number(adjustment,"denoise",0,0,100)/100*correction,current,film_cpu::visible_frame(e));
-      Exposure digitalExposure;
-      double ev = slider_to_ev(film_cpu::number(adjustment, "exposure", 0, -100, 100) * correction);
-      digitalExposure.zones = {ev, ev, ev};
-      input = film_cpu::expose_rows(std::move(input), digitalExposure);
-      digitalExposure.zones = {slider_to_ev(film_cpu::number(adjustment, "highlightExposure", 0, -100, 100) * correction),
-        slider_to_ev(film_cpu::number(adjustment, "midtoneExposure", 0, -100, 100) * correction), slider_to_ev(film_cpu::number(adjustment, "shadowExposure", 0, -100, 100) * correction)};
-      input = film_cpu::expose_rows(std::move(input), digitalExposure);
+      if (refined) {
+        input = film_cpu::digital_exposure(std::move(input), adjustment, correction, displayReferred, exposureShoulder);
+      } else {
+        Exposure digitalExposure;
+        double ev = slider_to_ev(film_cpu::number(adjustment, "exposure", 0, -100, 100) * correction);
+        digitalExposure.zones = {ev, ev, ev};
+        input = film_cpu::expose_rows(std::move(input), digitalExposure);
+        digitalExposure.zones = {slider_to_ev(film_cpu::number(adjustment, "highlightExposure", 0, -100, 100) * correction),
+          slider_to_ev(film_cpu::number(adjustment, "midtoneExposure", 0, -100, 100) * correction), slider_to_ev(film_cpu::number(adjustment, "shadowExposure", 0, -100, 100) * correction)};
+        input = film_cpu::expose_rows(std::move(input), digitalExposure);
+      }
       input = film_cpu::expose_rows(std::move(input), exposure);
       input = film_cpu::light_scatter(std::move(input), e, strength, profile);
       input = film_cpu::emulsion(std::move(input), e, adjustment, strength, mono, job.preview, live, profile);
@@ -269,7 +276,7 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       };
       if (!profile && (!digital || style == "autoDetection")) mixStage(print, false);
       input = calibrateInput(std::move(input), "output");
-      if(skinMask)input=film_cpu::skin_enhance(std::move(input),*skinMask,adjustment,correction,database,current);
+      if(skinMask)input=film_cpu::skin_enhance(std::move(input),*skinMask,adjustment,correction,database,current,refined);
       skinMask.reset();
       input = film_cpu::plan_tone(std::move(input), adjustment, strength, mono, database);
       input = film_cpu::local_tone(std::move(input), adjustment, correction, false);

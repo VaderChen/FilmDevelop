@@ -189,7 +189,87 @@ vec2 localTonePoint(float stops,float contrast,float highlights,float shadows) {
     return vec2(stops*gain+shadows*.75*shadow*protection-highlights*.55*highlight,
         max(0,gain+shadows*.75*(shadow*(shadows<0?localToneSlope(-5.5,-2.8,stops):0)-protection*localToneSlope(-2.3,.9,stops))-highlights*.55*localToneSlope(.4,2.5,stops)));
 }
+// 第二版的曝光、亮度、對比、HDR 與彩度；與 tonal_curve.hpp、PhotoTonalCurveProcessor.swift 同步。
+float tonalSoftplus(float x) { return max(x, 0) + .4 * log(1 + exp(-abs(x) / .4)); }
+float tonalSinh(float u) { return u < .1 ? u * (1 + u * u / 6 * (1 + u * u / 20)) : .5 * (exp(u) - exp(-u)); }
+float tonalValue(float l) {
+    if (p[0] < .5) {
+        float x = l + 2.4739311883324124, dark = tonalSoftplus(x + 4.5) - tonalSoftplus(x + 1), bright = tonalSoftplus(x + .25) - tonalSoftplus(x - 2);
+        float y = l + p[1] + p[2] * dark + p[3] * bright + p[4] + p[5] * smoothGate(1.75, 2.47, x) - p[6] * smoothGate(0, 3.5, -5 - x), over = y - p[7];
+        return over > 0 ? p[7] + over / (1 + p[8] * over) : y;
+    }
+    float v = exp2(l / 2.2);
+    v = v < 1 ? v / ((1 / p[1] - 2) * (1 - v) + 1) : 1 + (v - 1) * (1 - p[1]) / p[1];
+    float extra = max(v - 1, 0) * p[4], inside = min(v, 1), k = abs(p[2]);
+    if (p[2] > 0) {
+        float d = k * .5 * (inside - .482);
+        v = tonalSinh(k * .5 * inside) * p[3] * 2 / (exp(d) + exp(-d)) + extra;
+    } else if (p[2] < 0) {
+        float grow = exp(k * .241), z = inside * .5 * (grow + 1 / grow) / (p[3] + inside * .5 * (grow - 1 / grow));
+        v = 2 * (z < .1 ? z * (1 + z * z * (1. / 3 + z * z / 5)) : .5 * log((1 + z) / (1 - z))) / k + extra;
+    }
+    return 2.2 * log2(max(v, 1e-6));
+}
+float tonalRange(float l) {
+    float v = exp2(l / 1.6);
+    return 1.6 * log2(max(mapLocalHDRTone(v, p[1], p[2], p[3], p[4], p[5]).x, 1e-6));
+}
+vec3 tonalApply(vec3 color, float l, float base) {
+    float d = l - base, target;
+    if (p[0] > 1.5) {
+        float change = tonalRange(base) - base;
+        if (d > 0) change = max(change, tonalRange(l) - l);
+        float moved = l + p[6] * (change + p[9] * d), v = exp2(l / 1.6), rise = exp2(moved / 1.6) - v, room = max(1 - v, 0);
+        target = rise <= 0 ? moved : room > 1e-6 ? 1.6 * log2(v + room * (1 - exp(-rise / room))) : l;
+    } else if (abs(d) >= .45) target = tonalValue(l);
+    else {
+        float side = d < 0 ? base - .45 : base + .45, middle = tonalValue(base), outer = tonalValue(side);
+        float slope = max((tonalValue(side + .015625) - tonalValue(side - .015625)) * 32, 0);
+        target = d < 0 ? hdrDetailSegment((d + .45) / .45, outer, middle, slope, p[9], .45) : hdrDetailSegment(d / .45, middle, outer, p[9], slope, .45);
+    }
+    color *= exp2(target - l);
+    float darker = target - l - (p[0] < .5 ? p[4] : 0), lum = dot(color, EW);
+    if (p[10] <= .5 || darker >= 0 || lum <= 0) return color;
+    float room = lum / max(lum - min(color.r, min(color.g, color.b)), 1e-9);
+    return lum + (color - lum) * max(1, min(exp2(darker / -6), room));
+}
+float tonalSignal(vec3 color) {
+    vec3 v = max(color, vec3(0)), q = v * v;
+    float energy = q.r + q.g + q.b;
+    return log2(max(energy > 1e-12 ? dot(q, v) / energy : 0, 1e-6));
+}
+vec3 refinedColor(vec3 rgb, float vibrance, float saturation) {
+    float y = dot(rgb, EW), fy = labf(y), x = dot(rgb, vec3(.41239079926595934, .35758433938387796, .1804807884018343)), z = dot(rgb, vec3(.01933081871559185, .11919477979462599, .9505321522496607));
+    vec2 ab = vec2(500 * (labf(x / .9504559270516716) - fy), 200 * (fy - labf(z / 1.0890577507598784)));
+    float chroma = length(ab);
+    float skin = vibrance > 0 ? smoothGate(.7880107536, .9781476007, dot(ab, vec2(.6427876097, .7660444431)) / max(chroma, 1e-6)) * (1 - smoothGate(45, 75, chroma)) : 0;
+    float gain = max(0, 1 + saturation) * max(0, 1 + vibrance * (1 - smoothGate(0, 80, chroma)) * (1 - .65 * skin));
+    if (gain <= 1) return labColorRGB(fy, ab * gain);
+    if (y <= 0) return rgb;
+    float lower = min(0, min(rgb.r, min(rgb.g, rgb.b))), upper = max(1, max(rgb.r, max(rgb.g, rgb.b))) + .035, wanted = gain - 1, room = 3 * wanted;
+    vec3 far = labColorRGB(fy, ab * (1 + room));
+    if (min(far.r, min(far.g, far.b)) < lower || max(far.r, max(far.g, far.b)) > upper) {
+        float lo = 0, hi = room;
+        for (int k = 0; k < 12; ++k) {
+            float mid = (lo + hi) * .5;
+            vec3 q = labColorRGB(fy, ab * (1 + mid));
+            if (min(q.r, min(q.g, q.b)) >= lower && max(q.r, max(q.g, q.b)) <= upper) lo = mid; else hi = mid;
+        }
+        room = lo;
+    }
+    float ratio = wanted / max(room, 1e-6);
+    ratio *= ratio;
+    return labColorRGB(fy, ab * (1 + wanted / sqrt(sqrt(1 + ratio * ratio))));
+}
 bool digital(uint i) {
+    if (work.op >= 100 && work.op <= 102) {
+        vec4 q = a[i];
+        if (work.op == 100) q = vec4(vec3(tonalSignal(straight(q))), 1);
+        else if (work.op == 101) { if (q.a > 0) q.rgb = tonalApply(q.rgb, b[i].r, c[i].r); }
+        else q = q.a > 0 ? vec4(refinedColor(q.rgb / q.a, p[0], p[1]) * q.a, q.a) : vec4(0);
+        dst[i] = q;
+        return true;
+    }
     if((work.op<36 || work.op>44) && (work.op<46 || work.op>55) && work.op!=80 && work.op!=81 && work.op!=82 && work.op!=85)return false;
     vec4 px=a[i],result=px;
     if(work.op==80) {

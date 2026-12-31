@@ -144,6 +144,7 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
         return clamp(color, 0, 65536);
     };
     const double lift = red_lift(e, p), leaf = leaf_cut(e, p);
+    const auto skin = skin_lift(e, p);
     const auto *layers = revised_layers(e, p);
     auto layer_exposure = [&](const V &color) {
         const auto bands = db.spectrum(color);
@@ -153,6 +154,11 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
         }
         h = h / norm;
         h.x = refine_red(h, lift, leaf);
+        if (skin[0] != 0 || skin[1] != 0) {
+            const double amount = skin_gate(color);
+            h.x *= 1 + skin[0] * amount;
+            h.z *= 1 + skin[1] * amount;
+        }
         return layers ? V(dot((*layers)[0], h), dot((*layers)[1], h), dot((*layers)[2], h)) : map_layers(p.mapping, h, color);
     };
     auto develop = [&](const V &ev) {

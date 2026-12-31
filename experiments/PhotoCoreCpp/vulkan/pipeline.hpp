@@ -38,7 +38,7 @@ class Pipeline {
     Surface skin_white_balance(Surface, Surface, double);
     Surface background_blur(Surface, Surface, Surface, double, bool);
     Surface bokeh(Surface, double);
-    Surface skin_enhance(Surface, Surface, const film_cpu::Json &, double, bool);
+    Surface skin_enhance(Surface, Surface, const film_cpu::Json &, double, bool, bool refined = false);
     Surface smooth_channels(Surface, double, double);
     Surface denoise(Surface, double, bool, double);
     Surface digital_look(Surface, const film_cpu::DigitalLook &);
@@ -46,6 +46,8 @@ class Pipeline {
     Surface local_tone_curve(Surface, double, double, double);
     Surface local_tone(Surface, const film_cpu::Json &, double, bool);
     Surface lab_adjustment(Surface, const film_cpu::Json &);
+    Surface digital_exposure(Surface, const film_cpu::Json &, double, bool, bool);
+    Surface tonal_curve(Surface, const std::vector<float> &, double);
     Surface white_balance(Surface, const film_cpu::Json &, double, bool = false);
     Surface tone_zones(Surface, const film_cpu::Json &, double, bool, const std::string &);
     Surface digital_print(Surface, const film_cpu::Effects &, bool);

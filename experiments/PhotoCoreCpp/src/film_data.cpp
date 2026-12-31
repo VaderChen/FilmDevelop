@@ -232,6 +232,7 @@ Database::Database(const std::string &folder) {
         p.calibrated_dyes = v13(j.at("calibratedDyes"));
         p.red_lift = j.at("redLift");
         p.leaf_cut = j.at("leafCut");
+        p.skin_lift = j.at("skinLift").get<std::array<double, 2>>();
         p.print_sensitivity = v13(j.at("printSensitivity"));
         p.print_dyes = v13(j.at("printDyes"));
         p.base = scalar13(j.at("baseDensity"));

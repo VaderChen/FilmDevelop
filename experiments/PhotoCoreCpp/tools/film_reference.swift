@@ -23,7 +23,7 @@ import simd
             var item: [String:Any] = ["monochrome":p.monochrome,"reversal":p.reversal,"additive":p.additive,"mosaicGrain":PhotoFilmMosaic.grain(p.stock),"family":p.stock.family,
                 "curve":[p.toe,p.shoulder,p.bend,p.maxDensity],"paper":[p.printSlope,p.printMaxDensity,p.printBias,p.retainedSilver],
                 "shift":p.reversalShift,"middleDensity":p.density(0),"scannerChroma":p.scannerChroma,
-                "gain":v(p.layerGain),"ev":v(p.layerEV),"sensitivity":p.sensitivity.map(v),"calibratedSensitivity":p.calibratedSensitivity.map(v),"layerMapping":PhotoFilmLayerMapping(p.stock).rawValue,"negativeDyes":p.negativeDyes.map(v),"leafCut":p.leafCut,"redLift":p.redLift,"calibratedDyes":p.calibratedDyes.map(v),
+                "gain":v(p.layerGain),"ev":v(p.layerEV),"sensitivity":p.sensitivity.map(v),"calibratedSensitivity":p.calibratedSensitivity.map(v),"layerMapping":PhotoFilmLayerMapping(p.stock).rawValue,"negativeDyes":p.negativeDyes.map(v),"leafCut":p.leafCut,"redLift":p.redLift,"skinLift":[p.skinLift.x,p.skinLift.y],"calibratedDyes":p.calibratedDyes.map(v),
                 "printSensitivity":p.printSensitivity.map(v),"printDyes":p.printDyes.map(v),"baseDensity":p.baseDensity,
                 "referencePrintExposure":v(p.referencePrintExposure),"negativeGamma":PhotoFilmPrintMaterial.negativeGamma(p.stock),"strengthAnchor":p.stock.strengthAnchor,"scanShoulder":PhotoFilmScanner.Highlight.powers[p.stock] ?? 0,"defaults":try object(p.stock.defaultEffects)]
             if let c=p.measuredCurve { item["measuredCurve"]=[c.x,c.y,c.z,c.w] }

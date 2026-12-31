@@ -209,8 +209,9 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
             effects.filmWidthMM = 120
             effects.developmentAmount = 0
         // 富士自述以 Superia 為本的 Classic Neg.「飽和度低於標準的 PROVIA」；公開的實拍照片也介於 Portra 與 Ektar 之間。
-        // 取 30：24 色卡的平均彩度略低於 Ektar 100，與兩者仍一眼分得出來。
-        case .filmSuperia400, .filmSuperia1600: effects.interimageAmount = 30
+        // 取 30 左右：24 色卡的平均彩度略低於 Ektar 100，與兩者仍一眼分得出來。
+        case .filmSuperia400: effects.interimageAmount = 34
+        case .filmSuperia1600: effects.interimageAmount = 30
         case .filmRedscale: effects.interimageAmount = 20
         case .filmCollodion:
             // 大尺寸玻璃版幾乎沒有顆粒；影像銀呈暖褐色。
@@ -240,7 +241,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         effects.couplerAmount = material.coupler
         if supportsLayerCalibration { effects.layerCalibration = 100 }
         if supportsColorRevision { effects.colorRevision = 100 }
-        effects.effectsRevision = 1
+        effects.effectsRevision = PhotoFilmEffects.currentRevision
         // 互易律失效預設關閉；提高後直接採用這款底片的補償表。
         effects.reciprocityData = 100
         // 這是新增選用時的藝術預設；舊配方解碼不補套片種預設。

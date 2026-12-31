@@ -86,7 +86,7 @@ vec3 skinLuminance(vec3 color,float targetY) {
     return result;
 }
 bool skin(uint i) {
-    if(work.op<56 || (work.op>80 && work.op!=83 && work.op!=84 && (work.op<86 || work.op>89)))return false;
+    if(work.op<56 || (work.op>80 && work.op!=83 && work.op!=84 && (work.op<86 || work.op>89) && work.op!=103 && work.op!=104))return false;
     vec4 px=a[i],result=px;
     if(work.op==56)result=rawSkinMask(px);
     else if(work.op==57){vec3 v=max(straight(px),vec3(0));result=vec4(v/(1+v),b[i].r);}
@@ -138,6 +138,15 @@ bool skin(uint i) {
             float delta=coarseDelta-(1-attenuation)*fineDelta;
             delta=clamp(delta,min(0,mc-value),max(0,mc-value))*weight*(1-(p[2]>0?smoothstep(.07,.30,vc):smoothstep(.025,.12,vc)));
             if(abs(delta)>=1e-7)result=vec4(skinLuminance(color,max(0,exp2(value+delta)-.00001))*px.a,px.a);
+        }
+    }
+    else if(work.op==103)result=vec4(vec3(log2(max(0,dot(straight(px),EW))+.00001)),1);
+    // b 為對數亮度，c 的 r 通道為底層、g 通道為遮罩。
+    else if(work.op==104) {
+        float weight=clamp(c[i].g,0,1)*p[0];vec3 color=straight(px);
+        if(px.a>0 && weight>0 && dot(color,EW)>0) {
+            float detail=b[i].r-c[i].r,delta=-.85*weight*detail*exp(-4*detail*detail);
+            if(abs(delta)>=1e-7)result=vec4(skinLuminance(color,max(0,exp2(b[i].r+delta)-.00001))*px.a,px.a);
         }
     }
     else if(work.op==71) {

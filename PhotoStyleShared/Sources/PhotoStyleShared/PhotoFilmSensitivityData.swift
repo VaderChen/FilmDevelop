@@ -86,6 +86,64 @@ struct PhotoFilmSensitivityData: Sendable {
         return red * (1 - leaf * t * t * (3 - 2 * t))
     }
 
+    /// 膚色在紅感層與藍感層的修正量（占該層曝光的比例），綠感層為基準；第二版效果計算才使用。
+    ///
+    /// 血紅素在 540–577 nm 吸收、600 nm 以上幾乎不吸收，由 RGB 還原的平滑光譜沒有這個落差：綠感層多曝光、紅感層少曝光，
+    /// 膚色因此偏黃、彩度少約 15%。以 NIST 100 位受試者的實測反射率（J. Res. NIST 122:26，依深淺分 10 組）乘上原廠感度求解，
+    /// 各組殘差多在 0.03 級以內。有第四感色層的 Fujifilm 負片原本就接近，幾乎不必修正。
+    /// 依實拍求解感光層的片種、單色製程與看不到紅光的片種不使用。
+    static func skinLift(_ stock: PhotoFilmStock) -> SIMD2<Double> {
+        switch stock {
+        case .filmAgfacolor: return .init(0.017, -0.008)
+        case .filmAstia100F: return .init(0.103, 0.025)
+        case .filmAutochrome: return .init(0.016, 0.065)
+        case .filmBleachBypass, .filmCrossProcess: return .init(0.048, -0.019)
+        case .filmCineStill800T, .filmVision500T: return .init(0.105, -0.017)
+        case .filmDufaycolor, .filmPaget: return .init(0.027, 0.034)
+        case .filmEastman5247: return .init(0.1, -0.049)
+        case .filmEastman5248: return .init(0.1, 0.092)
+        case .filmEktachrome100: return .init(0.106, -0.059)
+        case .filmEktachrome100VS: return .init(0.108, -0.059)
+        case .filmEktachrome64T: return .init(0.14, -0.067)
+        case .filmEktachrome7239: return .init(0.133, -0.075)
+        case .filmEktachromeP1600: return .init(0.088, -0.043)
+        case .filmEktar100: return .init(0.087, -0.024)
+        case .filmEternaVivid160: return .init(0.089, 0.073)
+        case .filmGold200: return .init(0.102, -0.003)
+        case .filmInstax: return .init(0.11, 0.052)
+        case .filmKodachrome64: return .init(0.11, -0.044)
+        case .filmPhoenix200: return .init(0.114, -0.066)
+        case .filmPolaroid600, .filmPolaroidSpectra: return .init(0.115, -0.022)
+        case .filmPolaroid669: return .init(0.143, -0.038)
+        case .filmPolaroidSX70: return .init(0.039, -0.026)
+        case .filmPortra160: return .init(0.049, -0.019)
+        case .filmPortra400: return .init(0.083, -0.035)
+        case .filmPortra800: return .init(0.095, -0.035)
+        case .filmPortraitXPS160: return .init(0.116, -0.019)
+        case .filmPro400H: return .init(0.011, 0.002)
+        case .filmProvia100F: return .init(0.099, -0.029)
+        case .filmReala100: return .init(-0.012, -0.041)
+        case .filmSuperia1600: return .init(0.053, 0.006)
+        case .filmSuperia400: return .init(0.024, 0.032)
+        case .filmUltra100: return .init(0.077, -0.001)
+        case .filmUltra50: return .init(0.107, -0.039)
+        case .filmVelvia100: return .init(0.119, 0.013)
+        case .filmVelvia50: return .init(0.131, -0.048)
+        case .filmVerita200D: return .init(0.076, -0.036)
+        case .filmVision200T: return .init(0.108, -0.002)
+        case .filmVision250D: return .init(0.104, -0.033)
+        case .filmVision50D: return .init(0.093, -0.006)
+        case .filmVista200: return .init(0.071, 0.027)
+        default: return .zero
+        }
+    }
+    /// 膚色的範圍：線性光的紅／綠與綠／藍比例。深淺不同的實測膚色都在 0.93 以上；中性灰、綠葉、藍天與飽和的紅、橙為 0。
+    static func skinGate(_ rgb: SIMD3<Double>) -> Double {
+        func gate(_ a: Double, _ b: Double, _ x: Double) -> Double { let t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+        let warm = rgb.x / max(rgb.y, 1e-9), soft = rgb.y / max(rgb.z, 1e-9)
+        return gate(1, 1.5, warm) * (1 - gate(3, 5, warm)) * gate(0.75, 1.1, soft) * (1 - gate(1.9, 3, soft))
+    }
+
     /// ILFORD 黑白片的日光感度，每帶一值、合計為 1。由原廠感光圖判讀，再以 24 色卡的真實反射光譜修正色彩轉光譜的誤差；
     /// 平均曝光誤差約 0.05 級，ORTHO 與 SFX 約 0.1 級。
     /// 原廠圖是鎢絲燈下的楔形光譜圖，縱軸為對數；光源修正量由原廠的濾鏡係數與日光／鎢絲燈感度比反推。

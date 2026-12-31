@@ -49,6 +49,8 @@ struct PhotoFilmSpectralProfile: Sendable {
     var redLift = 0.0
     /// 校正後紅感層在葉綠上的減量，見 PhotoFilmSensitivityData.leafCut。
     var leafCut = 0.0
+    /// 校正後紅、藍感層在膚色上的修正量，見 PhotoFilmSensitivityData.skinLift。
+    var skinLift = SIMD2<Double>()
     /// 顯影前把三層感光量重新分配給染料層的方式。
     var layerMapping = PhotoFilmLayerMapping.none
     var printSensitivity: [SIMD3<Double>] = []
@@ -547,6 +549,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         // 紅外底片的紅層感紅外光，沒有這項誤差。
         redLift = mono || stock == .filmAerochrome ? 0 : PhotoFilmSensitivityData.redLift(stock)
         leafCut = mono || stock == .filmAerochrome ? 0 : PhotoFilmSensitivityData.leafCut(stock)
+        skinLift = PhotoFilmSensitivityData.skinLift(stock)
         layerMapping = .init(stock)
         if stock == .filmInfrared400 {
             // 以可見光模擬的紅外意象，沒有可供校正的感光資料。
@@ -789,6 +792,11 @@ struct PhotoFilmSpectralProfile: Sendable {
         }
         h /= norm
         h.x = PhotoFilmSensitivityData.refineRed(h, lift: redLift * calibration, leaf: leafCut * calibration)
+        if effects.refined {
+            let skin = skinLift * calibration * PhotoFilmSensitivityData.skinGate(rgb)
+            h.x *= 1 + skin.x
+            h.z *= 1 + skin.y
+        }
         h = layerMapping.apply(h, rgb: rgb)
         let curves = PhotoFilmMaterialProcessor.layerCurves(self, amount: effects.layerResponse, revised: effects.revised)
         let loss = PhotoFilmReciprocity.offset(self, effects: effects)
