@@ -4,6 +4,22 @@
 
 <!-- 由 scripts/release_notes.py 產生；請修改 history.json。 -->
 
+## 1.26.1231 build 1707
+
+Compared with: **1.26.1230 build 1827**。
+
+- **Fixed**：Fix RAW photos turning about one stop too dark with every look: midtones now match the original. Photos you have already edited keep their appearance; newly opened or reset photos use the corrected brightness.
+- **Added**：Add 22 film looks. Ten are on the menu: Kodak HIE infrared, Polaroid 600, Polaroid 667, Agfa Ultra 50, Kodalith Ortho, Kodak Commercial Film, LomoChrome Turquoise, LomoChrome Metropolis, HARMAN Switch Azure 125 and Palladium Print. The other 12 are close to existing films and are kept under Show all films. Most follow manufacturer data sheets; LomoChrome and Switch Azure use published sample photos, and Palladium Print uses a research paper and museum originals.
+- **Improved**：The film menu is trimmed to 38 looks that are easy to tell apart; 44 similar ones are folded into a representative film. Every recipe is kept, photos that already use them are unaffected, and Show all films brings them back.
+- **Improved**：Color negative looks are closer to prints on photographic paper: clouds and skies no longer turn gray, color is recalibrated for VISION3, Portra, Gold 200 and others, and SX-70 and three black-and-white films are no longer flat. Only newly chosen films change; saved photos do not.
+- **Improved**：Every adjustment slider was checked, and those that did little or were calculated incorrectly are fixed, including white balance, noise reduction, development time and temperature, print contrast and halation. Sliders that do not apply to the current film are disabled. Saved photos keep the previous calculation.
+- **Added**：Add Taking light, which simulates the color cast of daylight film under tungsten light or tungsten film in daylight. Add Ilfochrome, Kodak 2393 and Fujifilm 3513DI print materials. All are off by default.
+- **Fixed**：Fix copy and paste carrying repair strokes to another photo, pasted adjustments sometimes using an old record from a different film, and batch export missing the remembered frame and date. Reset to Defaults can now be undone.
+- **Fixed**：Fix exported photos sometimes missing the lens name, ISO or camera model, and the EXIF panel showing shutter speeds such as 0.6 seconds incorrectly. Brightening shadows in JPEG, PNG and HEIC photos no longer produces purple and green bands.
+- **Improved**：The film’s Chemicals, Develop and Scan tabs now have section headings. Please note: adjustments made in this version cannot be read by older versions of the app.
+
+[Source comparison](https://github.com/VaderChen/FilmDevelop/compare/v1.26.1230-build-1827...v1.26.1231-build-1707) · [Validation record](https://github.com/VaderChen/FilmDevelop/blob/v1.26.1231-build-1707/desktop/RESTORATION.md)
+
 ## 1.26.1230 build 1827
 
 Compared with: **1.26.1230 build 0845**。

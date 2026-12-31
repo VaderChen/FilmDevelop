@@ -8,7 +8,7 @@ Give your photos a film look you love. Pick a film, adjust exposure, color and g
 
 ## Get the app
 
-[Download for Mac and Windows](https://github.com/VaderChen/FilmDevelop/releases/latest). Version **1.26.1230 build 1827**; Windows is labeled **Beta**.
+[Download for Mac and Windows](https://github.com/VaderChen/FilmDevelop/releases/latest). Version **1.26.1231 build 1707**; Windows is labeled **Beta**.
 
 Mac requires Apple Silicon and macOS 14+. Open the DMG and drag FilmDevelop into Applications. This release’s DMG and included app are Developer ID signed, Apple notarized and stapled. Windows requires Windows 10/11 x64 and WebView2. Fully extract the x64 portable ZIP and run FilmDevelop.exe. The VC++ x64 Runtime is included; the app is not Authenticode signed.
 
@@ -19,15 +19,17 @@ The old Swift Mac app can upgrade through Check for Updates. The FilmYourPhoto b
 <!-- release-summary:start -->
 ## What changed
 
-Compared with: **1.26.1230 build 0845**。
+Compared with: **1.26.1230 build 1827**。
 
-- **Added**：Add 10 film looks: Autochrome, Dufaycolor, Agfacolor, Agfa Vista 200, Technical Pan, Polaroid Spectra, Polaroid 669, Fujifilm Instax, Cyanotype and Albumen Print. Vista 200, Technical Pan and the instant films follow manufacturer data; the others are rebuilt from papers and measured spectra, with design values where nothing was published, such as Autochrome contrast and Agfacolor interlayer inhibition.
-- **Added**：Add Expired film and Dye fading. The first uses NASA measurements to simulate the fog film gathers over years of storage; the second uses measured rates to simulate how color photos shift as they age. Both are off by default and disabled for films without suitable data.
-- **Added**：Add Pre-flash: a weak, even extra exposure over the whole film that softens contrast and lifts shadows, with adjustable warm or cool light. Off by default.
-- **Added**：Add Base tint for black-and-white looks: 16 silent-era colors from prints made on pre-tinted film, rebuilt from data Kodak published in 1929. It can be combined with photo toning and is off by default.
-- **Improved**：Long exposures can now use each film’s published compensation table for speed loss and color shift. Virtual exposure duration now moves in shutter-speed steps of about 1/3 stop.
-- **Fixed**：Selecting the current film again no longer adds an empty undo step or clears the redo history.
-- **Fixed**：Fix the “stops” unit always appearing in Chinese in the English, Japanese and Korean interface, and disable sliders that have no effect on the current film.
+- **Fixed**：Fix RAW photos turning about one stop too dark with every look: midtones now match the original. Photos you have already edited keep their appearance; newly opened or reset photos use the corrected brightness.
+- **Added**：Add 22 film looks. Ten are on the menu: Kodak HIE infrared, Polaroid 600, Polaroid 667, Agfa Ultra 50, Kodalith Ortho, Kodak Commercial Film, LomoChrome Turquoise, LomoChrome Metropolis, HARMAN Switch Azure 125 and Palladium Print. The other 12 are close to existing films and are kept under Show all films. Most follow manufacturer data sheets; LomoChrome and Switch Azure use published sample photos, and Palladium Print uses a research paper and museum originals.
+- **Improved**：The film menu is trimmed to 38 looks that are easy to tell apart; 44 similar ones are folded into a representative film. Every recipe is kept, photos that already use them are unaffected, and Show all films brings them back.
+- **Improved**：Color negative looks are closer to prints on photographic paper: clouds and skies no longer turn gray, color is recalibrated for VISION3, Portra, Gold 200 and others, and SX-70 and three black-and-white films are no longer flat. Only newly chosen films change; saved photos do not.
+- **Improved**：Every adjustment slider was checked, and those that did little or were calculated incorrectly are fixed, including white balance, noise reduction, development time and temperature, print contrast and halation. Sliders that do not apply to the current film are disabled. Saved photos keep the previous calculation.
+- **Added**：Add Taking light, which simulates the color cast of daylight film under tungsten light or tungsten film in daylight. Add Ilfochrome, Kodak 2393 and Fujifilm 3513DI print materials. All are off by default.
+- **Fixed**：Fix copy and paste carrying repair strokes to another photo, pasted adjustments sometimes using an old record from a different film, and batch export missing the remembered frame and date. Reset to Defaults can now be undone.
+- **Fixed**：Fix exported photos sometimes missing the lens name, ISO or camera model, and the EXIF panel showing shutter speeds such as 0.6 seconds incorrectly. Brightening shadows in JPEG, PNG and HEIC photos no longer produces purple and green bands.
+- **Improved**：The film’s Chemicals, Develop and Scan tabs now have section headings. Please note: adjustments made in this version cannot be read by older versions of the app.
 
 [Full changelog](CHANGELOG.en.md)
 <!-- release-summary:end -->
@@ -44,7 +46,7 @@ Compared with: **1.26.1230 build 0845**。
 | Feature | What you can do |
 | --- | --- |
 | Film collection and custom looks | Pick favorites, reorder them and adjust strength; rename, duplicate, import and export custom films. |
-| Development and texture | Adjust time, temperature, agitation, contrast, grain, glow and halation; explore color layers, emulsion, film sharpness, push/pull processing, pre-flash, reciprocity, expired film, dye fading, retained silver, and black-and-white print toning and base tints. |
+| Development and texture | Adjust time, temperature, agitation, contrast, grain, glow and halation; explore color layers, emulsion, film sharpness, push/pull processing, taking light, pre-flash, reciprocity, expired film, dye fading, retained silver, and black-and-white print toning and base tints. |
 | Scanning and printing | Choose scanner simulations, film or paper scanning, glossy, matte or warm fiber paper, manufacturer paper and print-film simulations, and adjust print lighting and warmth. |
 | RAW, exposure and color | Keep Original exposure and white balance, with lens correction for supported RAW files; use the white-balance eyedropper, zone exposure, contrast, vibrance, saturation and HDR. |
 | Portraits and detail | Skin smoothing, whitening and warmth, background and lens blur, noise reduction and vignette compensation. |
