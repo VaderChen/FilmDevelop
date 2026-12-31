@@ -165,23 +165,25 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmKonicaInfrared750: effects.monochromeFilter = .red; effects.monochromeFilterStrength = 100
         case .filmPro400H: effects.interimageAmount = 35
         case .filmReala100: effects.interimageAmount = 35
-        case .filmSuperia1600: effects.interimageAmount = 40
         // 富士自述比一般電影負片更鮮豔：印在 2383 上的平均彩度須高於 VISION3。
         case .filmEternaVivid160: effects.interimageAmount = 75
         // E-6 反轉片：原廠曲線與染料單獨算出的彩度已接近或高於 US5576158 量測 18 款市售片的平均（紅 0.83、膚 0.85），
-        // Astia、E100、Velvia 100 與 64T（紅 0.91、膚 0.87）不再加；Provia 與 7239 取 25，落在平均與上限（1.02、1.08）之間。
-        // Velvia 50 取 25，維持 Fujifilm 自述「極高彩度」、高於 Provia 與 Astia 的順序；紅色略高於量測上限。
-        case .filmProvia100F, .filmEktachrome7239, .filmVelvia50: effects.interimageAmount = 25
+        // Astia、E100、Velvia 100 與 64T（紅 0.91、膚 0.87）不再加；7239 取 25，落在平均與上限（1.02、1.08）之間。
+        case .filmEktachrome7239: effects.interimageAmount = 25
+        // Tim Parkin 以同一場景拍攝並用校色的滾筒掃描比較各款底片：由其中幾款的掃描反推場景，再預測另一款，
+        // Velvia 100、Astia、E100 以 0 最接近，Velvia 50 在 50～70 之間誤差幾乎相同，Provia 約 60～75 最接近；25 時偏光藍天只有實拍的 0.75 倍。
+        case .filmVelvia50: effects.interimageAmount = 50
+        case .filmProvia100F: effects.interimageAmount = 65
         // K-14 沖洗沒有可用的量測；估計值，讓平均彩度落在 Provia 100F 與 Velvia 50 之間。
-        case .filmKodachrome64: effects.interimageAmount = 40
+        case .filmKodachrome64: effects.interimageAmount = 60
         // 柯達自述飽和度高於 VISION3：印在 2383 上須高於同為日光片的 250D。
         case .filmVerita200D: effects.interimageAmount = 90
         // 設計值：以量測的 VISION2、VISION3 印在 2383 上的彩度比對，柯達電影負片的層間效應約需 75；5247 早了一個世代，取 60。
         case .filmEastman5247: effects.interimageAmount = 60
         case .filmEastman5248, .filmVision50D, .filmVision250D, .filmVision200T, .filmVision500T: effects.interimageAmount = 75
-        // 染料、感光光譜與灰階曲線都和 E100 幾乎相同，原廠自述「最鮮豔」的彩度只能來自層間效應。取 EP0898200 中加了抑制劑
-        // 釋放層的高彩度配方（約 100）附近；24 色卡的平均彩度與 Velvia 100 相同，紅、膚的彩度還原率為 1.25、1.11。
-        case .filmEktachrome100VS: effects.interimageAmount = 90
+        // 染料、感光光譜與灰階曲線都和 E100 幾乎相同，原廠自述「最鮮豔」的彩度只能來自層間效應。
+        // 上述同場景掃描以 50～60 最接近；90 時藍、綠比實拍濃約 15%。
+        case .filmEktachrome100VS: effects.interimageAmount = 55
         case .filmUltra100: effects.interimageAmount = 50
         // 原廠把 Ultra 50 列為「極高彩度」、Portrait XPS 160 列為「低彩度」；沒有層間效應的數值，兩者為設計值。
         case .filmUltra50: effects.interimageAmount = 90
@@ -204,7 +206,9 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmCyanotype, .filmAlbumen, .filmPalladium:
             effects.filmWidthMM = 120
             effects.developmentAmount = 0
-        case .filmSuperia400: effects.interimageAmount = 45
+        // 富士自述以 Superia 為本的 Classic Neg.「飽和度低於標準的 PROVIA」；公開的實拍照片也介於 Portra 與 Ektar 之間。
+        // 取 30：24 色卡的平均彩度略低於 Ektar 100，與兩者仍一眼分得出來。
+        case .filmSuperia400, .filmSuperia1600: effects.interimageAmount = 30
         case .filmRedscale: effects.interimageAmount = 20
         case .filmCollodion:
             // 大尺寸玻璃版幾乎沒有顆粒；影像銀呈暖褐色。
@@ -254,6 +258,14 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         effects.developerChemistry = developerDefaults
         // 完整的原廠曲線已含沖洗反差，不再另外加重。
         if hasMeasuredCurve { effects.developerChemistry.contrast = 1 }
+        // Gold 200：原廠曲線只擬合綠感層，紅、藍兩層的反差原是設計值，方向相反，亮部的 b* 達 18。改以公開實拍的近中性色為準
+        // （扣除數位相機照片的同一統計）：暗部與中間調偏暖 10～11、亮部 7、接近白色時約 2。
+        // 強度 50 時白色仍須保持中性，所以亮部只收到略暖於實拍的程度。只放在新選用的配方；
+        // developerDefaults 會補進缺少欄位的舊照片，不能更動。
+        if self == .filmGold200 {
+            effects.developerChemistry.red = -12; effects.developerChemistry.blue = 16
+            effects.scanHighlightWarmth = -10
+        }
         return effects
     }
     /// 特性曲線由原廠圖表擬合的反轉片。

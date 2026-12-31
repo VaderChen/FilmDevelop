@@ -259,8 +259,10 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		delete(projected, "reciprocityData")
 		// 移植前的片種只有 Provia、Velvia 50 與 VISION3 預設帶層間效應。
 		var coupling any
-		if id == "filmProvia100F" || id == "filmVelvia50" {
-			coupling = float64(25)
+		if id == "filmProvia100F" {
+			coupling = float64(65)
+		} else if id == "filmVelvia50" {
+			coupling = float64(50)
 		} else if strings.HasPrefix(id, "filmVision") {
 			coupling = float64(75)
 		}
@@ -300,6 +302,17 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 				t.Errorf("%s 的沖洗反差為 %v，應為 1", id, chemistry["contrast"])
 			}
 			chemistry["contrast"], projected["developerContrast"] = original, original
+		}
+		// Gold 200 的紅、藍層反差與亮部色溫改以公開實拍為準。
+		if id == "filmGold200" {
+			chemistry := effects["developer_chemistry"].(object)
+			if chemistry["red"] != float64(-12) || chemistry["blue"] != float64(16) || effects["scan_highlight_warmth"] != float64(-10) ||
+				projected["developerRed"] != float64(-12) || projected["developerBlue"] != float64(16) || projected["scanHighlightWarmth"] != float64(-10) {
+				t.Errorf("Gold 200 的灰階設定為 %v、%v、%v", chemistry["red"], chemistry["blue"], effects["scan_highlight_warmth"])
+			}
+			chemistry["red"], projected["developerRed"] = 2.5, 2.5
+			chemistry["blue"], projected["developerBlue"] = float64(-2), float64(-2)
+			effects["scan_highlight_warmth"], projected["scanHighlightWarmth"] = float64(0), float64(0)
 		}
 		if amount, changed := grain[id]; changed {
 			if adjustment["grain"] != amount[0] || projected["grain"] != amount[0] {
