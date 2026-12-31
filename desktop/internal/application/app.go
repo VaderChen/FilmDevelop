@@ -668,7 +668,7 @@ func (a *App) handle(message object) error {
 		a.mu.Lock()
 		directory := a.directory.Path
 		a.mu.Unlock()
-		path, err := wruntime.OpenFileDialog(a.ctx, wruntime.OpenDialogOptions{Title: "選取照片", DefaultDirectory: directory, Filters: []wruntime.FileFilter{{DisplayName: "影像", Pattern: photos.FileDialogPattern()}}})
+		path, err := wruntime.OpenFileDialog(a.ctx, wruntime.OpenDialogOptions{Title: a.localizer()("選取照片"), DefaultDirectory: directory, Filters: []wruntime.FileFilter{{DisplayName: a.localizer()("影像"), Pattern: photos.FileDialogPattern()}}})
 		if err != nil || path == "" {
 			return err
 		}
@@ -680,7 +680,7 @@ func (a *App) handle(message object) error {
 		a.mu.Lock()
 		current := a.directory.Path
 		a.mu.Unlock()
-		path, err := a.directoryPicker(a.ctx, wruntime.OpenDialogOptions{Title: "選取照片目錄", DefaultDirectory: current})
+		path, err := a.directoryPicker(a.ctx, wruntime.OpenDialogOptions{Title: a.localizer()("選取照片目錄"), DefaultDirectory: current})
 		if err != nil || path == "" {
 			return err
 		}
@@ -1351,6 +1351,7 @@ func (a *App) export() error {
 	}
 	options := a.exportSettings.saveDialogOptions(a.logicalSourcePath(), a.preferences.ExportDirectory)
 	a.mu.Unlock()
+	options.Title = a.localizer()(options.Title)
 	path, err := wruntime.SaveFileDialog(a.ctx, options)
 	if err != nil || path == "" {
 		return err

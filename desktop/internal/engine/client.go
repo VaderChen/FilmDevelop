@@ -43,7 +43,13 @@ func New(executable string) *Client {
 
 type NativeError struct{ Code, Message string }
 
-func (e *NativeError) Error() string { return e.Code + ": " + e.Message }
+// 代碼供程式判斷；使用者只看說明。
+func (e *NativeError) Error() string {
+	if e.Message == "" {
+		return e.Code
+	}
+	return e.Message
+}
 
 type limitedLog struct{ bytes.Buffer }
 
@@ -202,6 +208,11 @@ func (c *Client) RenderWithStages(ctx context.Context, job contract.RenderJob, s
 }
 
 func (c *Client) render(ctx context.Context, job contract.RenderJob, progress func(float64), stages func(string, float64)) (json.RawMessage, error) {
+	result, err := c.renderOutput(ctx, job, progress, stages)
+	return result, describeDiskFull(err)
+}
+
+func (c *Client) renderOutput(ctx context.Context, job contract.RenderJob, progress func(float64), stages func(string, float64)) (json.RawMessage, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -223,7 +234,7 @@ func (c *Client) render(ctx context.Context, job contract.RenderJob, progress fu
 	}
 	work, err := os.MkdirTemp(filepath.Dir(target), ".filmdevelop-work-")
 	if err != nil {
-		return nil, err
+		return nil, DescribeWriteError(err, filepath.Dir(target))
 	}
 	defer os.RemoveAll(work)
 	snapshot := filepath.Join(work, "source"+filepath.Ext(input))

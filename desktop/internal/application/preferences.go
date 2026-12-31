@@ -189,7 +189,7 @@ func (a *App) setPreference(action string, message object) error {
 	return nil
 }
 func (a *App) chooseExportDirectory() error {
-	path, err := wruntime.OpenDirectoryDialog(a.ctx, wruntime.OpenDialogOptions{Title: "選取預設匯出目錄"})
+	path, err := wruntime.OpenDirectoryDialog(a.ctx, wruntime.OpenDialogOptions{Title: a.localizer()("選取預設匯出目錄")})
 	if err != nil || path == "" {
 		return err
 	}

@@ -527,7 +527,7 @@ func (a *App) handleLibrary(action string, m object) error {
 			return nil
 		})
 	case "importCustomFilm":
-		path, err := wruntime.OpenFileDialog(a.ctx, wruntime.OpenDialogOptions{Title: "匯入自訂底片", Filters: []wruntime.FileFilter{{DisplayName: "底片 JSON", Pattern: "*.json"}}})
+		path, err := wruntime.OpenFileDialog(a.ctx, wruntime.OpenDialogOptions{Title: a.localizer()("匯入自訂底片"), Filters: []wruntime.FileFilter{{DisplayName: a.localizer()("底片 JSON"), Pattern: "*.json"}}})
 		if err != nil || path == "" {
 			return err
 		}
@@ -550,7 +550,7 @@ func (a *App) handleLibrary(action string, m object) error {
 			}
 			return r
 		}, film.Name)
-		path, err := wruntime.SaveFileDialog(a.ctx, wruntime.SaveDialogOptions{Title: "匯出自訂底片", DefaultFilename: name + ".json"})
+		path, err := wruntime.SaveFileDialog(a.ctx, wruntime.SaveDialogOptions{Title: a.localizer()("匯出自訂底片"), DefaultFilename: name + ".json"})
 		if err != nil || path == "" {
 			return err
 		}

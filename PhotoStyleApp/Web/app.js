@@ -4624,9 +4624,10 @@
     toast.textContent = L.text(message);
     toast.hidden = false;
     if (toastTimer) clearTimeout(toastTimer);
+    // 一般提示停留 2.6 秒；批次失敗清單等較長的內容依字數延長，最多 12 秒。
     toastTimer = setTimeout(function () {
       toast.hidden = true;
-    }, 2600);
+    }, Math.min(12000, Math.max(2600, toast.textContent.length * 90)));
   };
 
   window.handleDesktopCommand = function (command) {

@@ -29,18 +29,26 @@ func BuildVersion() string {
 	return version
 }
 
-// 系統選單與畫面按鈕共用前端的編輯提交，再進入同一條 Go 命令佇列。
-func (a *App) Menu() *menu.Menu {
+// 系統選單、原生對話框與複本名稱跟隨介面語言；提示詞語言是另一項設定。
+func (a *App) localizer() func(string) string {
 	a.mu.Lock()
-	language := a.effectivePromptLanguage()
+	language := a.preferences.Language
+	if language == "automatic" || language == "" {
+		language = a.systemLanguage
+	}
 	a.mu.Unlock()
-	label := func(text string) string {
-		index, translated := map[string]int{"english": 0, "japanese": 1, "korean": 2}[language]
+	index, translated := map[string]int{"english": 0, "japanese": 1, "korean": 2}[promptLanguage(language)]
+	return func(text string) string {
 		if values := menuTranslations[text]; translated && len(values) > index && values[index] != "" {
 			return values[index]
 		}
 		return text
 	}
+}
+
+// 系統選單與畫面按鈕共用前端的編輯提交，再進入同一條 Go 命令佇列。
+func (a *App) Menu() *menu.Menu {
+	label := a.localizer()
 	result := menu.NewMenu()
 	if runtime.GOOS == "darwin" {
 		result.Append(menu.AppMenu())

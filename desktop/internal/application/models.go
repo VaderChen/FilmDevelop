@@ -362,7 +362,7 @@ func (a *App) handleModels(action string, m object) error {
 		a.state()
 		return nil
 	case "openModelDirectory":
-		path, err := wruntime.OpenDirectoryDialog(a.ctx, wruntime.OpenDialogOptions{Title: "選取模型目錄", DefaultDirectory: a.modelSettings.Directory})
+		path, err := wruntime.OpenDirectoryDialog(a.ctx, wruntime.OpenDialogOptions{Title: a.localizer()("選取模型目錄"), DefaultDirectory: a.modelSettings.Directory})
 		if err != nil || path == "" {
 			return err
 		}
@@ -398,7 +398,7 @@ func (a *App) handleModels(action string, m object) error {
 			return a.saveModelSettings()
 		})
 	case "openCustomModel":
-		paths, err := wruntime.OpenMultipleFilesDialog(a.ctx, wruntime.OpenDialogOptions{Title: "匯入 GGUF 主模型與 mmproj", Filters: []wruntime.FileFilter{{DisplayName: "GGUF", Pattern: "*.gguf"}}})
+		paths, err := wruntime.OpenMultipleFilesDialog(a.ctx, wruntime.OpenDialogOptions{Title: a.localizer()("匯入 GGUF 主模型與 mmproj"), Filters: []wruntime.FileFilter{{DisplayName: "GGUF", Pattern: "*.gguf"}}})
 		if err != nil || len(paths) == 0 {
 			return err
 		}

@@ -237,7 +237,7 @@ func (a *App) previewMenu(message object) error {
 				a.reply("handleDesktopCommand", "exportImage")
 				return nil
 			}
-			dir, e := wruntime.OpenDirectoryDialog(a.ctx, wruntime.OpenDialogOptions{Title: "選取批次匯出目錄", DefaultDirectory: a.preferences.ExportDirectory})
+			dir, e := wruntime.OpenDirectoryDialog(a.ctx, wruntime.OpenDialogOptions{Title: a.localizer()("選取批次匯出目錄"), DefaultDirectory: a.preferences.ExportDirectory})
 			if e != nil || dir == "" {
 				return e
 			}
@@ -672,9 +672,21 @@ func (a *App) batchPhotos(paths []string, operation, directory string) error {
 		} else if currentChanged && source != "" {
 			a.preview()
 		}
-		a.toast(fmt.Errorf("已完成 %d／%d 張照片。%s", success, len(paths), strings.Join(failures, "\n")))
+		a.toast(batchSummary(success, len(paths), failures))
 	}()
 	return nil
+}
+
+// 失敗的照片各占一行；太多時只列前幾張，避免提示占滿畫面。
+func batchSummary(success, total int, failures []string) error {
+	const shown = 6
+	lines := []string{fmt.Sprintf("已完成 %d／%d 張照片。", success, total)}
+	if len(failures) > shown {
+		lines = append(append(lines, failures[:shown]...), fmt.Sprintf("另有 %d 項未完成。", len(failures)-shown))
+	} else {
+		lines = append(lines, failures...)
+	}
+	return errors.New(strings.Join(lines, "\n"))
 }
 func (a *App) batchProgress(index int, name, stage string, fraction float64, success, failed int) {
 	if math.IsNaN(fraction) || math.IsInf(fraction, 0) {

@@ -466,7 +466,7 @@ func (a *App) exportLibraryArchive() error {
 	if err := a.persist(); err != nil {
 		return err
 	}
-	path, err := wruntime.SaveFileDialog(a.ctx, wruntime.SaveDialogOptions{Title: "匯出照片資料庫", DefaultFilename: "FilmDevelop-library.zip", Filters: []wruntime.FileFilter{{DisplayName: "照片資料庫", Pattern: "*.zip"}}})
+	path, err := wruntime.SaveFileDialog(a.ctx, wruntime.SaveDialogOptions{Title: a.localizer()("匯出照片資料庫"), DefaultFilename: "FilmDevelop-library.zip", Filters: []wruntime.FileFilter{{DisplayName: a.localizer()("照片資料庫"), Pattern: "*.zip"}}})
 	if err != nil || path == "" {
 		return err
 	}
@@ -476,7 +476,7 @@ func (a *App) exportLibraryArchive() error {
 	return err
 }
 func (a *App) importLibraryArchive() error {
-	path, err := wruntime.OpenFileDialog(a.ctx, wruntime.OpenDialogOptions{Title: "選取照片資料庫", Filters: []wruntime.FileFilter{{DisplayName: "照片資料庫", Pattern: "*.zip"}}})
+	path, err := wruntime.OpenFileDialog(a.ctx, wruntime.OpenDialogOptions{Title: a.localizer()("選取照片資料庫"), Filters: []wruntime.FileFilter{{DisplayName: a.localizer()("照片資料庫"), Pattern: "*.zip"}}})
 	if err != nil || path == "" {
 		return err
 	}
@@ -491,7 +491,7 @@ func (a *App) importLibraryArchive() error {
 	}
 	sort.Strings(ids)
 	for _, id := range ids {
-		folder, e := wruntime.OpenDirectoryDialog(a.ctx, wruntime.OpenDialogOptions{Title: "指定照片新位置：" + manifest.Roots[id]})
+		folder, e := wruntime.OpenDirectoryDialog(a.ctx, wruntime.OpenDialogOptions{Title: strings.ReplaceAll(a.localizer()("指定照片新位置：{0}"), "{0}", manifest.Roots[id])})
 		if e != nil {
 			return e
 		}

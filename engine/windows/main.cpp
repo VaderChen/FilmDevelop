@@ -177,9 +177,12 @@ void writeNew(const std::string &path,
   bool okay = WriteFile(file, bytes.data(), static_cast<DWORD>(bytes.size()),
                         &written, nullptr) &&
               written == bytes.size();
+  const DWORD reason = okay ? ERROR_SUCCESS : GetLastError();
   CloseHandle(file);
   if (!okay) {
     DeleteFileW(wide(path).c_str());
+    if (reason == ERROR_DISK_FULL || reason == ERROR_HANDLE_DISK_FULL)
+      throw Failure("diskFull", "磁碟空間不足。請清出空間，或改用其他位置。");
     throw Failure("encodeFailed", "成品寫入不完整");
   }
 }

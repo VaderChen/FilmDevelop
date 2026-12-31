@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/VaderChen/FilmDevelop/internal/contract"
+	"github.com/VaderChen/FilmDevelop/internal/engine"
 )
 
 // UI 與 MCP 共用設定快照、取代檢查及原有顯影動畫。呼叫方管理 saving。
@@ -60,7 +61,7 @@ func (a *App) renderExport(ctx context.Context, job contract.RenderJob, overwrit
 		}
 		directory, e := os.MkdirTemp(filepath.Dir(path), ".filmdevelop-export-")
 		if e != nil {
-			return nil, e
+			return nil, engine.DescribeWriteError(e, filepath.Dir(path))
 		}
 		defer os.RemoveAll(directory)
 		job.Output.Path = filepath.Join(directory, filepath.Base(path))

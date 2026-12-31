@@ -113,11 +113,19 @@ struct WorkerFailure: Error {
             let result = try await execute(request)
             try emit(Response(version: EngineProtocol.version, id: id, kind: "result", payload: result, error: nil))
         } catch {
-            let failure = error as? WorkerFailure ?? WorkerFailure(code: "nativeFailure", message: error.localizedDescription)
+            let failure = error as? WorkerFailure ?? (isDiskFull(error)
+                ? WorkerFailure(code: "diskFull", message: "磁碟空間不足。請清出空間，或改用其他位置。")
+                : WorkerFailure(code: "nativeFailure", message: error.localizedDescription))
             try? emit(Response(version: EngineProtocol.version, id: id, kind: "error", payload: .null,
                                error: EngineError(code: failure.code, message: failure.message)))
             exit(1)
         }
+    }
+    static func isDiskFull(_ error: Error) -> Bool {
+        let error = error as NSError
+        if error.domain == NSCocoaErrorDomain, error.code == CocoaError.fileWriteOutOfSpace.rawValue { return true }
+        if error.domain == NSPOSIXErrorDomain, error.code == Int(ENOSPC) || error.code == Int(EDQUOT) { return true }
+        return (error.userInfo[NSUnderlyingErrorKey] as? NSError).map { isDiskFull($0) } ?? false
     }
     static func readRequest(_ input: Data, id: inout String) throws -> Request {
         let request = try JSONDecoder().decode(Request.self, from: input)

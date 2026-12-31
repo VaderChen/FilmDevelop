@@ -29,10 +29,11 @@ func (a *App) filmIDByName(name string) string {
 }
 
 func (a *App) duplicateFilm(film CustomFilm) error {
+	label := " " + a.localizer()("副本")
 	a.mu.Lock()
 	var name string
 	for number := 1; ; number++ {
-		suffix := " 副本"
+		suffix := label
 		if number > 1 {
 			suffix += fmt.Sprintf(" (%d)", number)
 		}

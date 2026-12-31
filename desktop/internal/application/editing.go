@@ -164,7 +164,7 @@ func (a *App) sampleWhiteBalance(message object) error {
 func (a *App) colorCalibration(clear bool) error {
 	var calibration any
 	if !clear {
-		path, err := wruntime.OpenFileDialog(a.ctx, wruntime.OpenDialogOptions{Title: "匯入線性色彩校準 JSON", Filters: []wruntime.FileFilter{{DisplayName: "JSON", Pattern: "*.json"}}})
+		path, err := wruntime.OpenFileDialog(a.ctx, wruntime.OpenDialogOptions{Title: a.localizer()("匯入線性色彩校準 JSON"), Filters: []wruntime.FileFilter{{DisplayName: "JSON", Pattern: "*.json"}}})
 		if err != nil || path == "" {
 			return err
 		}
