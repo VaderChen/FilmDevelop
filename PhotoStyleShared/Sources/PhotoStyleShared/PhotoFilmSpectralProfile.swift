@@ -177,7 +177,7 @@ struct PhotoFilmSpectralProfile: Sendable {
             break
         case .filmEktachrome7239: dyeWidth = 1.06
         // 只在不使用原廠感光資料時採用；平時的染料見 PhotoFilmDyeData。
-        case .filmPolaroidSpectra, .filmInstax, .filmPolaroid669: dyeWidth = 1.2
+        case .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmPolaroid600: dyeWidth = 1.2
         case .filmAutochrome, .filmDufaycolor: additive = true
         }
         scannerChroma = 1 / (dyeWidth * dyeWidth)
@@ -363,6 +363,11 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmPolaroidSpectra:
             reversal = true; toe = -1.575; shoulder = 0.868; bend = 1.778; maxDensity = 1.904
             layerCurves = [.init(-1.322, 0.880, 2.164, 1.757), .init(-1.575, 0.868, 1.778, 1.904), .init(-0.390, 0.110, 1.605, 1.675)]
+            layerGain = .init(repeating: 1)
+        // Polaroid T-779（600 系列，21°C），向量圖描點，以 Spectra 的染料反算；加權誤差 0.007～0.012。暗部偏藍（b* −8）、亮部偏黃綠（+6），黑色比 Spectra 深。
+        case .filmPolaroid600:
+            reversal = true; toe = -1.123; shoulder = 0.090; bend = 1.544; maxDensity = 2.325 // 紅層最深
+            layerCurves = [.init(-1.123, 0.090, 1.544, 2.325), .init(-1.407, 0.651, 2.083, 2.074), .init(-0.504, -0.004, 1.446, 1.798)]
             layerGain = .init(repeating: 1)
         case .filmInstax:
             reversal = true; toe = -1.546; shoulder = 0.438; bend = 1.506; maxDensity = 2.288
@@ -702,7 +707,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         // 修訂後的反差在相紙或掃描的曲線內完成；沒有相紙也不掃描的幻燈片仍在最後套用。
         let develops = effects.revised && (effects.scannerProfile != .off || !reversal || effects.printsTransparency(stock))
         if !develops { baseline.printContrast = 50 }
-        let rgb = calibrated(effects.layerCalibration ?? 0).pushed(effects.pushProcessing ?? 0).printed(on: effects).timed(effects).revised(effects.colorRevision ?? 0).referenceBaselineRGB(exposed, effects: baseline, strength: strength, neighboringExposure: neighboringExposure, neighboringRelease: neighboringRelease)
+        let rgb = calibrated(effects.layerCalibration ?? 0).pushed(effects.pushProcessing ?? 0).printed(on: effects).timed(effects).revised(effects).referenceBaselineRGB(exposed, effects: baseline, strength: strength, neighboringExposure: neighboringExposure, neighboringRelease: neighboringRelease)
         let contrast = develops ? 1 : pow(2, (effects.printContrast - 50) / 50)
         let contrasted = SIMD3<Double>((0..<3).map { 0.18 * pow(max(rgb[$0], 0) / 0.18, contrast) })
         // 單像素參考涵蓋紙白；紙基散射與乳劑 PSF 需用影像測試驗證。

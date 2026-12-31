@@ -88,6 +88,7 @@ enum PhotoStyle: String, CaseIterable, Identifiable {
     case filmPolaroid55
     case filmRecording2475
     case filmKonicaInfrared750
+    case filmPolaroid600
 
     /// 精簡收藏入口；舊識別碼與配方保留，避免改變已儲存照片及自訂底片。
     var mergedInto: PhotoStyle? {

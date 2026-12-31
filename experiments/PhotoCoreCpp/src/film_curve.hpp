@@ -73,7 +73,8 @@ inline double scan_chroma(const Effects &e, const Profile &p) {
 }
 inline V layer_ev(const Effects &e, const Profile &p) {
     const double mix = color_revision(e, p);
-    return mix > 0 ? p.ev + (p.revision->second - p.ev) * mix : p.ev;
+    const V ev = mix > 0 ? p.ev + (p.revision->second - p.ev) * mix : p.ev;
+    return p.tone && revised(e) ? ev * p.tone->cast : ev;
 }
 // 拍攝光線與底片設定不符時，三層曝光的變化（級）；與 PhotoFilmTakingLight.swift 同步。
 inline V taking_light(const Effects &e, const Profile &p) {
@@ -139,6 +140,8 @@ inline FilmCurve film_curve(const Effects &e, const Profile &p) {
     result.gain = result.gain * reciprocity(e, p).contrast;
     if (!p.temperature.empty())
         result.gain = result.gain * heat(e, p).gain;
+    if (p.tone && revised(e)) // 保留長曝與溫度的倍率
+        result.gain = result.gain * V(p.tone->gain.x / p.gain.x, p.tone->gain.y / p.gain.y, p.tone->gain.z / p.gain.z);
     return result;
 }
 // 三層的特性曲線；layer 為分層響應的強度。與 PhotoFilmMaterialProcessor.layerCurves 同步。
@@ -268,6 +271,10 @@ inline PaperCurve paper_curve(const Effects &e, const Profile &p, const Database
     if (const double mix = color_revision(e, p); mix > 0 && p.paper_revision) {
         paper[0] += (p.paper_revision->first - paper[0]) * mix;
         paper[1] += (p.paper_revision->second - paper[1]) * mix;
+    }
+    if (p.tone && revised(e)) {
+        paper[0] = p.tone->slope;
+        paper[1] = p.tone->maximum;
     }
     const double offset = e.get("paper_density_offset", 0, -1, 1);
     if (printing.active) {

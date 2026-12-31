@@ -120,6 +120,10 @@ enum PhotoFilmReciprocity {
                     .init(1, layers: .init(0.39, 0.34, 0.74)), .init(3, layers: .init(0.43, 0.42, 1.15)),
                     .init(10, layers: .init(0.50, 0.45, 1.26)), .init(30, layers: .init(0.59, 0.55, 1.29)),
                     .init(100, layers: .init(0.99, 0.92, 1.81)), .init(300, layers: .init(1.33, 1.29, 2.31))]
+        // Polaroid T-779 的日光補償表：時間越長，紅層損失最多。
+        case .filmPolaroid600:
+            return [.init(0.001, 0), .init(0.008, 1.0 / 3), .init(1.0 / 15, 2.0 / 3, filter: red(10) + yellow(5)),
+                    .init(1, 4.0 / 3, filter: red(20) + yellow(10)), .init(10, 2.5, filter: red(30) + yellow(15))]
         // Polaroid T-88 的分層曲線，以最靈敏的 1/30 秒為準；時間越長，紅層損失最多，成品越偏青。
         case .filmPolaroid669:
             return [.init(0.0003, layers: .init(0, 0.17, 0.23)), .init(0.001, layers: .init(0, 0.23, 0.37)), .init(0.003, layers: .init(0, 0.23, 0.33)),

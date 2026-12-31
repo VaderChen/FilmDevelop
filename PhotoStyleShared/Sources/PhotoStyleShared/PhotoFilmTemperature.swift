@@ -22,6 +22,10 @@ enum PhotoFilmTemperature {
         case .filmPolaroid669: // T-88
             return [Node(celsius: 13, loss: .init(0.92, 0.92, 0.63), gain: .init(0.810, 0.912, 0.906)), normal,
                     Node(celsius: 35, loss: .init(-0.38, -0.85, -1.13), gain: .init(1.277, 0.909, 0.743))]
+        // T-779 的低溫與高溫兩圖紅層最大密度只有常溫圖的四分之三，應是不同批號；只以這兩圖互比，在 21°C 內插出基準。原圖低溫標示為「55°F／18°C」，採 13°C。
+        case .filmPolaroid600:
+            return [Node(celsius: 13, loss: .init(0.14, 0.35, 0.31), gain: .init(0.855, 1.029, 0.953)), normal,
+                    Node(celsius: 35, loss: .init(-0.25, -0.62, -0.55), gain: .init(1.255, 0.949, 1.083))]
         case .filmPolaroid667: // T-667；T-55 的三條曲線在中灰相差不到 0.05 級，原廠也註明各溫度都不必調整曝光
             return [Node(celsius: 13, loss: .init(repeating: 0.28), gain: .init(repeating: 1.101)), normal,
                     Node(celsius: 35, loss: .init(repeating: -0.63), gain: .init(repeating: 1.118))]

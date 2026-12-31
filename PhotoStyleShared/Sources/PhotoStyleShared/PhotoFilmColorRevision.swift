@@ -49,10 +49,39 @@ enum PhotoFilmColorRevision {
         }
     }
 
+    /// 「效果計算」新版使用的影調。
+    struct Tone {
+        /// 印相斜率與最大密度。
+        let paper: SIMD2<Double>
+        /// 三層曝光偏移的倍率：斜率提高會把同樣的偏移放大成更重的偏色。
+        let cast: Double
+        /// 三層的反差，取代 PhotoFilmSpectralProfile.layerGain。
+        let gain: SIMD3<Double>
+    }
+
+    /// nil 表示不變。
+    /// SX-70 早期憑印象設定，風格強度 100 時灰階只從 54 到 155，中灰斜率 0.43，整張像蒙了一層灰。Polaroid 的 Time-Zero 資料表（SX-70 相機的底片）
+    /// 沒有曲線，但標示「中等反差」；同系列的 T-779 資料表把中等反差定義為斜率 1.10～1.70。取中間的 1.4，加上預設的顯影補償後約 1.2，保留較柔的特色；最大密度為設計值。
+    /// 原本三層的反差各不相同（0.93、0.86、1.04），斜率提高後亮部變成粉紫色；改為大致相同，藍層略低，亮部呈奶油色，
+    /// 與 T-779 亮部偏黃的方向一致。
+    static func tone(_ stock: PhotoFilmStock) -> Tone? {
+        stock == .filmPolaroidSX70 ? .init(paper: .init(2.0, 1.8), cast: 0.6, gain: .init(0.95, 0.94, 0.91)) : nil
+    }
+
     static func applies(to stock: PhotoFilmStock) -> Bool { values(.init(stock: stock)) != nil }
 }
 
 extension PhotoFilmSpectralProfile {
+    /// 配方選用的修訂：色彩修訂依用量內插，影調隨「效果計算」的版本。
+    func revised(_ effects: PhotoFilmEffects) -> Self {
+        var result = revised(effects.colorRevision ?? 0)
+        guard effects.revised, let tone = PhotoFilmColorRevision.tone(stock), let released = Self.all.first(where: { $0.stock == stock }) else { return result }
+        result.printSlope = tone.paper.x; result.printMaxDensity = tone.paper.y
+        result.layerEV *= tone.cast
+        result.layerGain *= tone.gain / released.layerGain // 保留長曝與溫度的倍率
+        return result
+    }
+
     /// 依用量在原本與修訂後的彩度、三層曝光與印相反差之間內插；0 時完全不變。
     func revised(_ amount: Double) -> Self {
         guard amount > 0, let target = PhotoFilmColorRevision.values(self) else { return self }

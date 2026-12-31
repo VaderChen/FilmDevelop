@@ -47,7 +47,7 @@ public enum PhotoFilmExpiry {
         case .filmPortra800: return 800
         case .filmSuperia1600, .filmEktachromeP1600: return 1600
         case .filmDelta3200, .filmTMaxP3200, .filmRecording2475: return 3200
-        case .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmPolaroid667, .filmPolaroid55, .filmTechnicolor, .filmTechnicolorTwoColor,
+        case .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmPolaroid667, .filmPolaroid55, .filmPolaroid600, .filmTechnicolor, .filmTechnicolorTwoColor,
              .filmCollodion, .filmAutochrome, .filmDufaycolor, .filmCyanotype, .filmAlbumen: return nil
         }
     }
