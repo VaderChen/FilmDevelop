@@ -49,6 +49,8 @@ struct PhotoFilmSpectralProfile: Sendable {
     var redLift = 0.0
     /// 校正後紅感層在葉綠上的減量，見 PhotoFilmSensitivityData.leafCut。
     var leafCut = 0.0
+    /// 顯影前把三層感光量重新分配給染料層的方式。
+    var layerMapping = PhotoFilmLayerMapping.none
     var printSensitivity: [SIMD3<Double>] = []
     var printDyes: [SIMD3<Double>] = []
     /// 原廠相紙的特性曲線；nil 為藝術相紙。
@@ -155,7 +157,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmDelta3200:
             toe = -8.8; shoulder = 5.2; printSlope = 0.78; printMaxDensity = 2.2
             bend = 0.75; monoWeights = .init(0.30, 0.59, 0.11)
-        case .filmLomoPurple, .filmLomoTurquoise, .filmLomoMetropolis:
+        case .filmLomoPurple, .filmLomoTurquoise, .filmLomoMetropolis, .filmSwitchAzure:
             toe = -6.8; shoulder = 4.1; printSlope = 1.10; bend = 1.2
             dyeWidth = 0.90; sensitivityWidth = 0.95
         case .filmKodachrome64: dyeWidth = 0.92
@@ -253,6 +255,10 @@ struct PhotoFilmSpectralProfile: Sendable {
             printSlope = 1.25; scannerChroma = 1.52
             layerEV = .init(0.025, 0.07, -0.095); layerGain = .init(1.05, 0.96, 0.99)
         case .filmLomoMetropolis: printSlope = 1.45; scannerChroma = 0.96
+        // 實拍的亮部偏粉紅、暗部偏青：成紅層的反差較高。
+        case .filmSwitchAzure:
+            printSlope = 1.25; scannerChroma = 1.71
+            layerEV = .init(0.010, -0.031, 0.021); layerGain = .init(1.155, 0.916, 0.929)
         case .filmDelta3200:
             // Preserve its intentionally soft curve; stock-specific coarse grain
             // already differentiates it from HP5/FP4 without sacrificing white.
@@ -460,6 +466,8 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmReala100: measuredCurve = .init(-4.55, 7.10, 0.82, 3.07)
         // HARMAN 沒有標示中灰位置，以 ISO 感度點推算；寬容度明顯較窄，亮部很快到頂。
         case .filmPhoenix200: measuredCurve = .init(-2.80, 0.99, 1.28, 1.56)
+        // 沒有公布特性曲線；寬容度約 5～6 級取自公開評測，斜率 0.70 為設計值。
+        case .filmSwitchAzure: measuredCurve = .init(-3.1, 2.4, 1.3, 1.23)
         // Kodak VISION3 5203、5207、5213、5219 的感光特性圖；圖上的相機級數 0 即 18% 灰。
         case .filmVision50D: measuredCurve = .init(-5.20, 6.82, 1.79, 2.61)
         case .filmVision250D: measuredCurve = .init(-4.85, 6.88, 1.27, 2.64)
@@ -529,6 +537,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         // 紅外底片的紅層感紅外光，沒有這項誤差。
         redLift = mono || stock == .filmAerochrome ? 0 : PhotoFilmSensitivityData.redLift(stock)
         leafCut = mono || stock == .filmAerochrome ? 0 : PhotoFilmSensitivityData.leafCut(stock)
+        layerMapping = .init(stock)
         if stock == .filmInfrared400 {
             // 以可見光模擬的紅外意象，沒有可供校正的感光資料。
             calibratedSensitivity = sensitivity
@@ -768,7 +777,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         }
         h /= norm
         h.x = PhotoFilmSensitivityData.refineRed(h, lift: redLift * calibration, leaf: leafCut * calibration)
-        h = PhotoFilmLayerMapping(stock).apply(h, rgb: rgb)
+        h = layerMapping.apply(h, rgb: rgb)
         let curves = PhotoFilmMaterialProcessor.layerCurves(self, amount: effects.layerResponse, revised: effects.revised)
         let loss = PhotoFilmReciprocity.offset(self, effects: effects)
         let paper = PhotoFilmMaterialProcessor.paper(self, effects: effects), tail = PhotoFilmMaterialProcessor.paperTail(self, effects: effects)

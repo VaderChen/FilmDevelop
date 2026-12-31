@@ -30,7 +30,7 @@ public struct PhotoFilmGrain {
         // 以下沒有公布分層資料，取同類且感度相近的底片。
         case .filmVelvia50, .filmVelvia100, .filmProvia100F, .filmAstia100F, .filmKodachrome64, .filmAerochrome, .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmPolaroid600, .filmEktachrome7239, .filmEktachrome64T, .filmEktachrome100VS, .filmEktachromeP1600:
             return layers(.filmEktachrome100)
-        case .filmPortra160, .filmEktar100, .filmReala100, .filmEternaVivid160, .filmUltra100, .filmPortraitXPS160, .filmUltra50, .filmAgfacolor: return layers(.filmVision50D)
+        case .filmPortra160, .filmEktar100, .filmReala100, .filmEternaVivid160, .filmUltra100, .filmPortraitXPS160, .filmUltra50, .filmAgfacolor, .filmSwitchAzure: return layers(.filmVision50D)
         case .filmPortra400, .filmPro400H, .filmSuperia400, .filmGold200, .filmPhoenix200, .filmLomoPurple, .filmLomoTurquoise, .filmLomoMetropolis, .filmRedscale, .filmVista200: return layers(.filmVision250D)
         case .filmPortra800, .filmSuperia1600: return layers(.filmVision500T)
         // 特藝彩色以各自獨立的黑白底片記錄分色，每條底片的顆粒相同。

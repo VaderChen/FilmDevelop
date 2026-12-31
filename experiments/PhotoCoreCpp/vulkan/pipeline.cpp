@@ -237,11 +237,13 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     Surface guide = source;
     if (coupler > 0 && radius > 0)
         guide = gaussian(unary(15, source, {1, 1, 1}, "coupler-copy"), radius, "coupler-gaussian");
-    std::vector<float> q(357);
+    std::vector<float> q(366);
     q[0] = float(p.mono);
     q[1] = p.additive ? 2.f : float(p.reversal);
     q[2] = float(scanning);
-    q[3] = float(p.mapping);
+    const auto *layers = film_cpu::revised_layers(e, p);
+    q[3] = layers ? 6.f : float(p.mapping);
+    for (int j = 0; layers && j < 3; ++j) put(q, 357 + j * 3, (*layers)[std::size_t(j)]);
     for (int j = 0; j < 4; ++j) {
         q[4 + j] = float(film.curve[j]);
         q[8 + j] = float(paper[j]);

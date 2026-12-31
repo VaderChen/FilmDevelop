@@ -27,6 +27,7 @@ struct PhotoFilmPrintMaterial: Sendable {
         case .filmPro400H: 0.561
         case .filmSuperia400: 0.701
         case .filmPhoenix200: 1.27
+        case .filmSwitchAzure: 0.70
         case .filmVision50D: 0.555
         case .filmVision250D, .filmVision200T: 0.557
         case .filmVision500T: 0.534

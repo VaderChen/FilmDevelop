@@ -59,6 +59,8 @@ enum PhotoFilmColorRevision {
         var gain: SIMD3<Double>? = nil
         /// 掃描彩度的倍率：斜率提高會連帶提高彩度，用來維持已對照相片調好的彩度。
         var chroma = 1.0
+        /// 取代底片原本的感光層分配；nil 表示不變。
+        var layers: PhotoFilmLayerMapping? = nil
     }
 
     /// nil 表示不變。
@@ -81,6 +83,7 @@ enum PhotoFilmColorRevision {
         case .filmReala100: .init(paper: .init(1.32, 2.6), chroma: 0.87)
         case .filmVision250D: .init(paper: .init(1.19, 2.6), chroma: 0.88)
         case .filmVision500T: .init(paper: .init(1.24, 2.6), chroma: 0.82)
+        case .filmLomoPurple: .init(paper: .init(1.25, 2.6), gain: .init(1.014, 1, 0.986), chroma: 1.65, layers: .exchanged)
         default: nil
         }
     }
@@ -96,6 +99,7 @@ extension PhotoFilmSpectralProfile {
         result.printSlope = tone.paper.x; result.printMaxDensity = tone.paper.y
         result.layerEV *= tone.cast
         result.scannerChroma *= tone.chroma
+        result.layerMapping = tone.layers ?? layerMapping
         if let gain = tone.gain, let released = Self.all.first(where: { $0.stock == stock }) {
             result.layerGain *= gain / released.layerGain // 保留長曝與溫度的倍率
         }

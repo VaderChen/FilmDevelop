@@ -104,10 +104,12 @@ struct Profile {
     std::optional<std::pair<double, V>> revision;
     // 修訂後的印相反差與最大密度；只有三款黑白片，其餘為空。
     std::optional<std::pair<double, double>> paper_revision;
-    // 「效果計算」新版使用的印相斜率、最大密度、三層曝光偏移與掃描彩度的倍率、三層反差；與 PhotoFilmColorRevision.Tone 同步。
+    // 「效果計算」新版使用的印相斜率、最大密度、三層曝光偏移與掃描彩度的倍率、三層反差、感光層分配；與 PhotoFilmColorRevision.Tone 同步。
     struct Tone {
         double slope, maximum, cast, chroma;
         std::optional<V> gain;
+        // 取代 mapping 的感光層分配，每列合計為 1；只有 LomoChrome Purple。
+        std::optional<std::array<V, 3>> layers;
     };
     std::optional<Tone> tone;
     // 紅外線底片在乳劑捕光之前換算的曝光；見 PhotoFilmInfraredExposure.swift。

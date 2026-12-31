@@ -63,6 +63,7 @@ extension PhotoFilmStock {
         case .filmKodalith: return .init(compensation: 6, grain: 1, acutance: 30)
         case .filmCommercial: return .init(compensation: 14, grain: 6, acutance: 20)
         case .filmLomoTurquoise, .filmLomoMetropolis: return .init(contrast: 1.02, compensation: 26, grain: 9, acutance: 12)
+        case .filmSwitchAzure: return .init(contrast: 1.02, compensation: 26, grain: 6, acutance: 14)
         case .filmRecording2475: return .init(compensation: 22, grain: 28, acutance: 14)
         case .filmKonicaInfrared750: return .init(compensation: 14, grain: 8, acutance: 18)
         case .filmUltra100: return .init(contrast: 1.06, compensation: 20, grain: 3, acutance: 22)

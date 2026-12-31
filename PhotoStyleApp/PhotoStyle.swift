@@ -96,14 +96,31 @@ enum PhotoStyle: String, CaseIterable, Identifiable {
     case filmCommercial
     case filmLomoTurquoise
     case filmLomoMetropolis
+    case filmSwitchAzure
 
     /// 精簡收藏入口；舊識別碼與配方保留，避免改變已儲存照片及自訂底片。
+    ///
+    /// 標準是一眼就能分得出來：以風格強度 100、不含顆粒，在 12 張不同題材的照片上計算，任兩款留下的底片平均 ΔE2000 都在 4.2 以上；
+    /// 低於這個值的只留一款，其餘併入最接近的那一款，仍可用「顯示所有底片」叫出。新增底片時也要符合同一個標準。
     var mergedInto: PhotoStyle? {
         switch self {
-        case .filmPortra160, .filmPortra800: return .filmPortra400
-        case .filmVision250D: return .filmVision50D
-        case .filmVision200T: return .filmVision500T
-        case .filmFP4: return .filmHP5
+        case .filmPortra160, .filmPortra800, .filmGold200, .filmCineStill800T, .filmPro400H,
+             .filmPortraitXPS160: return .filmPortra400
+        case .filmEktar100: return .filmTechnicolor
+        case .filmVision50D, .filmVision250D, .filmVision200T, .filmEternaVivid160, .filmVerita200D,
+             .filmEastman5247, .filmEastman5248: return .filmVision500T
+        case .filmEktachrome100, .filmProvia100F, .filmKodachrome64, .filmAstia100F, .filmVelvia100,
+             .filmEktachrome7239, .filmDufaycolor, .filmEktachrome64T, .filmEktachrome100VS, .filmEktachromeP1600: return .filmVelvia50
+        case .filmHP5, .filmFP4, .filmOrtho80, .filmDoubleX, .filmTMaxP3200,
+             .filmRecording2475, .filmNeopan1600: return .filmTriX400
+        case .filmSFX200, .filmInfrared400, .filmAcros100, .filmTMax400, .filmTMax100,
+             .filmTechnicalPan, .filmPortra400BW: return .filmDelta3200
+        case .filmReala100, .filmSuperia1600, .filmVista200: return .filmSuperia400
+        case .filmUltra100: return .filmUltra50
+        case .filmScala200: return .gr3HardMono
+        case .filmInstax: return .filmPolaroidSpectra
+        case .filmPolaroid55: return .filmPolaroid667
+        case .filmKonicaInfrared750: return .filmHighSpeedInfrared
         default: return nil
         }
     }

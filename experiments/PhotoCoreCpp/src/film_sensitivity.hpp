@@ -1,5 +1,6 @@
 #pragma once
 #include "film_internal.hpp"
+#include "film_revision.hpp"
 // 感光量計算；與 PhotoFilmSensitivityData.swift 同步。
 namespace photocore::film_cpu {
 // 感光層校正：在原感度與 24 色卡校正後的感度之間內插，0 與校正前完全相同。
@@ -36,6 +37,10 @@ inline std::vector<double> character_recipe(const Effects &e, const Profile &p) 
     for (std::size_t i = 0; i < 6; ++i)
         r[i] = identity[i] + (p.character[i] - identity[i]) * keep;
     return r;
+}
+// 「效果計算」新版改用的感光層分配；沒有時沿用 mapping。
+inline const std::array<V, 3> *revised_layers(const Effects &e, const Profile &p) {
+    return p.tone && p.tone->layers && revised(e) ? &*p.tone->layers : nullptr;
 }
 // 顯影前把三層感光量重新分配；color 為線性場景色。
 inline V map_layers(int mapping, const V &h, const V &color) {

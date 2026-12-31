@@ -105,12 +105,12 @@
       image.onerror = () => fail('預覽影像無法解碼');
       image.onload = async function () {
         try {
-        if (image.naturalWidth !== 97 || image.naturalHeight !== 65 || s.styles.length !== 91) return fail('原圖尺寸或底片目錄不符');
+        if (image.naturalWidth !== 97 || image.naturalHeight !== 65 || s.styles.length !== 92) return fail('原圖尺寸或底片目錄不符');
         if (!loadingThumbnailCheck || !inlinePreviewCheck) return fail('未觀察到先顯示縮圖及下方進度提示的流程');
         completed.push('列表與主預覽共用縮圖，等待文字與轉圈位於照片下方');
         await verifyPreviewReveal();
         await verifyRAWDecoderSetup();
-        completed.push('開啟原圖與 91 個底片／相容配方目錄');
+        completed.push('開啟原圖與 92 個底片／相容配方目錄');
         const items = s.photoDirectory.items;
         if (items.length!==3 || items[0].name!=='photo2.bmp' || items[1].name!=='photo10.bmp' || !items[0].selected) return fail('目錄自然排序、選取或檔案過濾不符');
         firstID=items[0].id;secondID=items[1].id;
@@ -369,6 +369,18 @@
     open('film');await nextFrame();
     if(!control('printToner')?.disabled)throw new Error('彩色底片未停用相片調色');
     command('setStyle',{style:'filmHP5'});await idle(s=>s.selectedStyle==='filmHP5');await nextFrame();
+    const expanded=latest.showAllFilms;
+    if(expanded){command('setShowAllFilms',{enabled:false});await until(()=>!latest.showAllFilms,'收起相近底片');await nextFrame();}
+    const folded=document.querySelector('.sidebar-style.active');
+    if(folded?.dataset.selectStyle!=='filmHP5')throw new Error('已併入的底片正在使用時，清單沒有標示：'+Array.from(document.querySelectorAll('.sidebar-style')).map(node=>node.dataset.selectStyle).join('、'));
+    window.handleDesktopCommand('films');await nextFrame();
+    if(document.querySelector('[data-film-stock="filmHP5"]')||!document.querySelector('[data-film-stock="filmTriX400"]')||!document.querySelector('.film-result-count')?.textContent.includes('已收起'))throw new Error('相近底片未收起或沒有說明');
+    const representative=()=>document.querySelector('[data-toggle-film="filmTriX400"]');
+    for(let index=0;index<2;index++){representative().click();await nextFrame();}
+    if(latest.selectedStyle!=='filmHP5'||document.querySelector('.library-card.active'))throw new Error('勾選或取消代表款不可更換照片使用的底片：'+latest.selectedStyle);
+    window.handleDesktopCommand('home');await nextFrame();
+    completed.push('相近底片收起、數量說明，以及舊照片所用底片仍列在清單');
+    if(expanded){command('setShowAllFilms',{enabled:true});await until(()=>latest.showAllFilms,'顯示所有底片');await nextFrame();}
     const plain=await outputWarmth();
     if(Math.abs(plain)>1||control('printToner').disabled||!control('adjustment-tonerAmount').disabled)throw new Error('黑白底片的調色初始狀態不符：'+plain);
     const select=control('printToner');select.value='sepia';select.dispatchEvent(new Event('change',{bubbles:true}));

@@ -664,11 +664,8 @@
       var raw = localStorage.getItem(enabledStylesKey);
       var stored = raw == null ? defaults : JSON.parse(raw);
       // Expanded family members have independent opt-in preferences; legacy
-      // merged selections never implicitly enable them.
-      if (Array.isArray(stored)) stored = stored.map(function (id) {
-        var style = state.styles.find(function (item) { return item.id === id; });
-        return style && style.mergedInto ? style.mergedInto : id;
-      });
+      // merged selections never implicitly enable them, unless every film is shown.
+      if (Array.isArray(stored)) stored = catalogStyleIDs(stored);
       if (state.showAllFilms && Array.isArray(stored)) {
         var extras = JSON.parse(localStorage.getItem("photoStyle.enabledExpandedFilms.v1") || "[]");
         if (Array.isArray(extras)) stored = stored.concat(extras.filter(function (id) {
@@ -706,8 +703,11 @@
 
   function enabledStyles() {
     var enabled = readEnabledStyleIDs();
-    return applyStyleOrder(catalogStyles(), readStyleOrder()).filter(function (style) {
-      return (style.isOriginal || style.isFilmStock || style.isCustom) && enabled.indexOf(style.id) >= 0;
+    var folded = currentFoldedStyle();
+    return applyStyleOrder(catalogStyles(), readStyleOrder()).reduce(function (list, style) {
+      return list.concat(folded && folded.mergedInto === style.id ? [style, folded] : [style]);
+    }, []).filter(function (style) {
+      return style === folded || (style.isOriginal || style.isFilmStock || style.isCustom) && enabled.indexOf(style.id) >= 0;
     }).sort(function (a, b) {
       function group(style) { return style.id === "original" ? 0 : style.isCustom ? 1 : 2; }
       return group(a) - group(b);
@@ -720,6 +720,12 @@
   }
 
   function currentLookID() { return state.selectedCustomFilmID || state.selectedStyle; }
+
+  // 照片使用的底片若已併入相近款式，左側清單仍單獨列出，不受代表款是否勾選影響。
+  function currentFoldedStyle() {
+    var current = state.styles.find(function (style) { return style.id === currentLookID(); });
+    return current && current.mergedInto && !state.showAllFilms ? current : null;
+  }
 
   function setCurrentStyle(styleID, notifyNative) {
     filmHoverPreview.cancel();
@@ -739,8 +745,8 @@
 
   function ensureCurrentStyleEnabled(notifyNative) {
     var enabled = readEnabledStyleIDs();
-    if (enabled.length === 0) return;
-    if (enabled.indexOf(catalogStyleID(currentLookID())) < 0) {
+    if (enabled.length === 0 || currentFoldedStyle()) return;
+    if (enabled.indexOf(currentLookID()) < 0) {
       setCurrentStyle(enabled[0], notifyNative);
     }
   }
@@ -757,7 +763,7 @@
     }
 
     enabled = persistEnabledStyleIDs(enabled);
-    if (enabled.indexOf(catalogStyleID(currentLookID())) < 0) {
+    if (!currentFoldedStyle() && enabled.indexOf(currentLookID()) < 0) {
       setCurrentStyle(enabled[0], true);
     }
   }
@@ -1400,10 +1406,12 @@
       ["reversal", L.text("反轉片")], ["monochrome", L.text("黑白")], ["instant", L.text("即影即有")], ["creative", L.text("特殊底片／製程")], ["camera", L.text("模擬相機")]];
     var family = state.filmFamily || "all";
     var query = (state.filmQuery || "").trim().toLocaleLowerCase();
-    var visible = films.filter(function (film) {
+    function matches(film) {
       return (family === "all" || film.filmFamily === family) &&
         (styleTitle(film) + " " + L.text(film.subtitle) + " " + L.text(film.filmFamilyTitle) + " " + film.title).toLocaleLowerCase().indexOf(query) >= 0;
-    });
+    }
+    var visible = films.filter(matches);
+    var folded = state.showAllFilms ? 0 : (state.styles || []).filter(function (style) { return style.mergedInto && !style.isHiddenFromCatalog && matches(style); }).length;
     var busy = photoIsBusy(state);
     return [
       renderPageHeading("底片收藏", L.text("底片收藏"), L.text("複選喜歡的底片加入工作台，隨時切換並調整各自的效果。"), '<button class="button film-import-button" data-action="importCustomFilm" type="button"' + (busy ? ' disabled' : '') + '>' + iconSvg("folderOpen") + '<span>' + L.text("匯入") + '</span></button>'),
@@ -1413,7 +1421,8 @@
         return '<button type="button" data-film-family="' + category[0] + '" aria-pressed="' + (family === category[0]) + '">' + category[1] + '<span>' + count + '</span></button>';
       }).join(""),
       '</div><label class="film-search">' + iconSvg("search") + L.html('<input id="filmSearch" type="search" aria-label="搜尋底片" placeholder="搜尋底片名稱或特色" value="') + escapeHtml(state.filmQuery || "") + '"></label></div>',
-      '<p class="film-result-count" role="status">' + visible.length + L.text(' 款底片與製程 · 已選 ') + enabledFilmCount + L.html(' 款加入工作台</p>'),
+      '<p class="film-result-count" role="status">' + visible.length + L.text(' 款底片與製程 · 已選 ') + enabledFilmCount + L.text(' 款加入工作台') +
+        (folded ? L.text(' · 效果相近的 ') + folded + L.text(' 款已收起，可在設定開啟「顯示所有底片」') : '') + '</p>',
       L.html('<section class="film-stock-grid library-grid compact-film-grid" aria-label="底片選擇">'),
       visible.map(function (film, index) {
         var groupStart = index === 0 || groupID(visible[index - 1]) !== groupID(film);
@@ -4578,7 +4587,7 @@
     }
     // Native and MCP selection is authoritative, including styles hidden in the library.
     var enabled = readEnabledStyleIDs();
-    if (!changedFilmVisibility && enabled.indexOf(catalogStyleID(currentLookID())) < 0 && state.styles.some(function (style) { return style.id === currentLookID() && !style.isHiddenFromCatalog; })) {
+    if (!changedFilmVisibility && !currentFoldedStyle() && enabled.indexOf(currentLookID()) < 0 && state.styles.some(function (style) { return style.id === currentLookID() && !style.isHiddenFromCatalog; })) {
       persistEnabledStyleIDs(enabled.concat([currentLookID()]));
     }
     if ((currentAdjustment().cropAspectRatio || "original") === "original") {

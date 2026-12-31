@@ -46,13 +46,16 @@ func TestSwiftCompatibility(t *testing.T) {
 	var current, reference object
 	_ = json.Unmarshal(catalog, &current)
 	_ = json.Unmarshal(fixture.Catalog, &reference)
-	ids := map[string]bool{}
+	ids, merged := map[string]bool{}, map[string]any{}
 	for _, raw := range reference["styles"].([]any) {
-		ids[raw.(object)["id"].(string)] = true
+		id := raw.(object)["id"].(string)
+		ids[id], merged[id] = true, raw.(object)["mergedInto"]
 	}
 	entries := []any{}
 	for _, raw := range current["styles"].([]any) {
-		if ids[raw.(object)["id"].(string)] {
+		if id := raw.(object)["id"].(string); ids[id] {
+			// 選單只留差異明顯的底片，與配方無關；併入的對象由 TestMergedFilmsPointToVisibleFilms 檢查。
+			raw.(object)["mergedInto"] = merged[id]
 			entries = append(entries, raw)
 		}
 	}
@@ -304,6 +307,38 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 			}
 			adjustment["grain"], projected["grain"] = amount[1], amount[1]
 		}
+	}
+}
+
+// 效果相近的底片只留一款：併入的對象必須看得到、不可再併入別款，黑白也不能換成彩色。
+func TestMergedFilmsPointToVisibleFilms(t *testing.T) {
+	library, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	visible := 0
+	for id, style := range library.styles {
+		target, _ := style["mergedInto"].(string)
+		if target == "" {
+			if style["isFilmStock"] == true && style["isHiddenFromCatalog"] != true {
+				visible++
+			}
+			continue
+		}
+		into := library.styles[target]
+		if into == nil || into["mergedInto"] != "" || into["isHiddenFromCatalog"] == true {
+			t.Errorf("%s 併入的 %s 不在選單上", id, target)
+			continue
+		}
+		if into["isMonochrome"] != style["isMonochrome"] {
+			t.Errorf("%s 與併入的 %s 一款黑白、一款彩色", id, target)
+		}
+		if _, err := library.Default(id); err != nil {
+			t.Errorf("%s 的配方必須保留：%v", id, err)
+		}
+	}
+	if visible != 35 {
+		t.Errorf("選單上有 %d 款底片，應為 35 款", visible)
 	}
 }
 

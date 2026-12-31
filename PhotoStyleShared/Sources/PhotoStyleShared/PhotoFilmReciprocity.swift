@@ -85,7 +85,7 @@ enum PhotoFilmReciprocity {
         case .filmVista200: return [.init(1, 0), .init(10, 1)]
         case .filmScala200: return [.init(0.5, 0), .init(1, 0.5), .init(10, 1), .init(100, 2)]
         // HARMAN 2017 年各片的指數；Ortho Plus 不在表內，取第三方轉載的 1.25。
-        case .filmHP5, .filmPhoenix200: return power(1.31)
+        case .filmHP5, .filmPhoenix200, .filmSwitchAzure: return power(1.31)
         // Fujifilm 沒有公布 Neopan 1600 的補償；同為傳統顆粒的高感度片，取 HP5 的指數。
         case .filmNeopan1600: return power(1.31)
         // Kodak F-12（Ektagraphic HC，與 Kodalith Ortho 6556 Type 3 同一種乳劑）：1、10、100 秒加開 1、2、3 級。

@@ -68,7 +68,7 @@ public enum PhotoFilmSpectralProcessor {
         let settings: [Any] = [Double(index),
             CIVector(x: Double(PhotoFilmEffects.Illuminant.allCases.firstIndex(of: printIlluminant)!),
                      y: Double(PhotoFilmEffects.Illuminant.allCases.firstIndex(of: e.viewIlluminant)!), z: e.highlightProtectionEnabled ? 1 : 0),
-            CIVector(x: 0, y: develops ? 1 : grade,
+            CIVector(x: Double(profile.layerMapping.rawValue), y: develops ? 1 : grade,
                      z: e.revised ? -filterAmount : filterAmount, w: Double(filterIndex)),
             CIVector(x:e.scannerProfile == .off ? 0 : 1,
                      y:Double(PhotoFilmEffects.Illuminant.allCases.firstIndex(of:e.scannerIlluminant)!),
@@ -194,7 +194,7 @@ public enum PhotoFilmSpectralProcessor {
         tables += array("float", "spBase", profiles.flatMap(\.baseDensity).map(f))
         tables += array("float4", "spPaper", profiles.map { v4($0.printSlope, $0.printMaxDensity, $0.printBias, $0.retainedSilver) })
         tables += array("float", "spScanChroma", profiles.map { f($0.scannerChroma) })
-        tables += array("float4", "spMode", profiles.map { v4($0.monochrome ? 1 : 0, $0.additive ? 2 : ($0.reversal ? 1 : 0), 0, Double(PhotoFilmLayerMapping($0.stock).rawValue)) })
+        tables += array("float4", "spMode", profiles.map { v4($0.monochrome ? 1 : 0, $0.additive ? 2 : ($0.reversal ? 1 : 0), 0, 0) })
         tables += array("float3", "spEV", profiles.map { v3($0.layerEV) })
         tables += array("float", "spFilters", PhotoFilmEffects.MonochromeFilter.allCases.flatMap { filter in
             PhotoFilmSpectralProfile.wavelengths.map { f(PhotoFilmSpectralProfile.filterTransmission(filter, wavelength: $0)) }
@@ -301,6 +301,7 @@ public enum PhotoFilmSpectralProcessor {
             int base = stock * 13;
             float4 mode = spMode[stock];
             mode.z = filmGain.w;
+            mode.w = controls.x;
             float4 curve = filmCurve;
             float4 paper = paperControl;
             int printLight = clamp(int(lights.x), 0, \(PhotoFilmEffects.Illuminant.allCases.count - 1)) * 13;

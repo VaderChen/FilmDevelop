@@ -62,7 +62,7 @@ struct PhotoFilmSensitivityData: Sendable {
     static func redLift(_ stock: PhotoFilmStock) -> Double {
         switch stock {
         case .filmEastman5247: return 0.777
-        case .filmLomoTurquoise: return 0 // 成紅層感的是藍光
+        case .filmLomoTurquoise, .filmSwitchAzure: return 0 // 成紅層感的是藍光
         default: return redLift
         }
     }
@@ -301,6 +301,14 @@ struct PhotoFilmSensitivityData: Sendable {
                 green: [0, 0.0001, 0.0019, 0.02, 0.0998, 0.2902, 0.3855, 0.1768, 0.0246, 0.001, 0, 0, 0],
                 blue: [0.1968, 0.2832, 0.2861, 0.2107, 0.0232, 0, 0, 0, 0, 0, 0, 0, 0],
                 calibration: [.init(0.757, 0.175, 0.068), .init(-0.286, 1.335, -0.050), .init(0.024, -0.009, 0.985)])
+        case .filmSwitchAzure:
+            // HARMAN 資料表（B26）的楔形光譜圖，鎢絲燈光源；依高度換算成等能感度。這裡是乳劑層本身的感光，
+            // 成像顏色的互換見 layerMixture。
+            return .init(
+                red: [0, 0, 0, 0, 0, 0.0001, 0.0023, 0.0318, 0.0714, 0.1034, 0.2506, 0.5292, 0.0112],
+                green: [0, 0.0001, 0.0023, 0.0137, 0.0512, 0.2044, 0.4947, 0.2308, 0.0027, 0.0001, 0, 0, 0],
+                blue: [0.1730, 0.1881, 0.2217, 0.3403, 0.0709, 0.0058, 0.0002, 0, 0, 0, 0, 0, 0],
+                calibration: [.init(0.807, 0.112, 0.081), .init(-0.315, 1.342, -0.027), .init(0.005, 0.015, 0.980)])
         case .filmAerochrome:
             // 依序為紅外、紅、綠感光層。
             return .init(
@@ -399,15 +407,19 @@ struct PhotoFilmSensitivityData: Sendable {
 }
 
 /// 感光層彼此混合的負片：染料層接收的感光量，列為成像後的紅、綠、藍層，欄為一般底片的紅、綠、藍感光層，每列合計為 1。
-/// 兩款都沒有公布資料，係數由公開實拍的色塊統計求得，屬設計值。
+/// LomoChrome 兩款都沒有公布資料，係數由公開實拍的色塊統計求得，屬設計值。
 extension PhotoFilmSensitivityData {
     /// Turquoise：官方描述為暖色轉藍、藍色轉金、綠色轉祖母綠，也就是紅、藍兩層的成色劑互換。單純互換會讓橙色變成純藍、綠葉偏青，
     /// 與實拍不符；以同場景對照的 12 個色塊，加上 9 張實拍的植物（色相中位 175°）與天空（61°）求解，連同各層的感度與反差偏移，
     /// 植物、天空與橙色的色相差在 8° 以內，黃色與琥珀色差約 20°。灰階因此略帶黃綠（彩度約 6）。
     /// Metropolis：三層都殘留藍光感度（相當於黃濾層很弱），天空與綠葉因此退淡，只有紅色保留。
+    /// Switch Azure：HARMAN 說明「藍光記錄在紅色通道、綠光在綠色通道、紅光在藍色通道」。只用這個互換與原廠光譜，14 個實拍色塊的
+    /// 色相差多半已在 28° 以內；剩下的混合量由同一組色塊（天空、植物、紅郵筒、黃花、磚牆、膚色與燈光，取自六篇公開評測）求解，
+    /// 紅、綠葉、草地與深藍天的色相差降到 15° 以內，燈光、木屋與紫花仍差 24～30°。
     static func layerMixture(_ stock: PhotoFilmStock) -> [SIMD3<Double>]? {
         switch stock {
         case .filmLomoTurquoise: return [.init(0.08, 0.05, 0.87), .init(0.25, 0.52, 0.23), .init(0.54, 0.31, 0.15)]
+        case .filmSwitchAzure: return [.init(0, 0.002, 0.998), .init(0.152, 0.775, 0.073), .init(0.713, 0.287, 0)]
         case .filmLomoMetropolis: return [.init(0.73, 0, 0.27), .init(0.11, 0.43, 0.46), .init(0.04, 0, 0.96)]
         default: return nil
         }
@@ -416,7 +428,7 @@ extension PhotoFilmSensitivityData {
 
 /// 顯影前把三層感光量重新分配給染料層的特殊底片。
 enum PhotoFilmLayerMapping: Int, Sendable {
-    case none, purple, infrared, twoColor, redscale, unmasked
+    case none, purple, infrared, twoColor, redscale, unmasked, exchanged
 
     init(_ stock: PhotoFilmStock) {
         switch stock {
@@ -442,6 +454,12 @@ enum PhotoFilmLayerMapping: Int, Sendable {
     /// 反裝底片的三層曝光，欄為場景的紅、綠、藍感光量。各層都感藍光，光線又先經過橘色片基；
     /// 藍感層位於黃色濾層之後，幾乎收不到光。衰減量是設計值，沒有可用的量測。
     static let redscaleLayers: [SIMD3<Double>] = [.init(1.1, 0, 0.4), .init(0, 0.21, 0.11), .init(0, 0, 0.03)]
+
+    /// LomoChrome Purple 在「效果計算」新版的三層曝光，欄為場景的紅、綠、藍感光量，每列合計為 1。
+    /// 洋紅層改感藍光、青層與黃層改感一部分綠光。原廠沒有公布資料；早期的 purple 在紅色佔優勢時保留原色，粉紅、棕色與膚色因此沒有轉色。
+    /// 係數由同場景對照的 9 個色塊（同一艘船、沙灘與天空，一張一般負片、一張 Purple）加上 17 張實拍的植物、天空、紅衣與膚色統計求得：
+    /// 粉紅的色相差由 70° 降到 28°、沙地由 53～69° 降到 12° 以內、深藍天由 39° 降到 4°，天空的彩度由實拍的 2.5 倍降到 1.4 倍，紅色維持紅色。
+    static let exchangedLayers: [SIMD3<Double>] = [.init(0.425, 0.291, 0.284), .init(0.100, 0.108, 0.792), .init(0.112, 0.260, 0.628)]
 
     /// 沒有色罩的負片印到正片時，每種染料也會擋住另外兩層的光。以 log 曝光表示的 3×3，已減去單位矩陣；
     /// 每列總和為零，中性灰完全不變。由兩部分相乘而得：
@@ -476,6 +494,8 @@ enum PhotoFilmLayerMapping: Int, Sendable {
             return SIMD3(h.x, h.y + (h.x - h.y) * (k.x + k.y * balance), h.y * (1 - k.z * balance * balance))
         case .redscale:
             return SIMD3((0..<3).map { simd_dot(Self.redscaleLayers[$0], h) })
+        case .exchanged:
+            return SIMD3((0..<3).map { simd_dot(Self.exchangedLayers[$0], h) })
         case .unmasked:
             let stops = SIMD3((0..<3).map { log(max(0, h[$0]) + Self.unmaskedToe) })
             return SIMD3((0..<3).map { max(0, h[$0]) * exp(simd_dot(Self.unmaskedLayers[$0], stops)) })
@@ -483,7 +503,9 @@ enum PhotoFilmLayerMapping: Int, Sendable {
     }
 
     static let metal = """
-            if (mode.w > 4.5f) {
+            if (mode.w > 5.5f) {
+                h=float3(\(exchangedLayers.map { "dot(h,float3(\($0.x)f,\($0.y)f,\($0.z)f))" }.joined(separator: ",")));
+            } else if (mode.w > 4.5f) {
                 h=max(h,float3(0.0f));
                 float3 stops=log(h+\(unmaskedToe)f);
                 h*=exp(float3(\(unmaskedLayers.map { "dot(stops,float3(\($0.x)f,\($0.y)f,\($0.z)f))" }.joined(separator: ","))));
