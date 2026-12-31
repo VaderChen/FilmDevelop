@@ -72,9 +72,9 @@ enum PhotoStyleProcessor {
             isPreview: isPreview, progress: progress, compute: PhotoNativeComputeProvider())) ?? image
     }
 
-    /// 低於預設強度的底片由原片與底片混合而成，須同時具備兩份顯影。
+    /// 低於基準強度的底片由原片與底片混合而成，須同時具備兩份顯影。
     private static func blendsWithOriginal(style: PhotoStyle, adjustment: StyleAdjustment) -> Bool {
-        style.filmStock != nil && adjustment.intensity < StyleAdjustment.default(for: style).intensity
+        style.filmStock.map { adjustment.intensity < $0.strengthAnchor } ?? false
     }
 
     /// 單次渲染實際會讀取的 RAW 顯影；條件與 render 的分支一致。
@@ -118,16 +118,16 @@ enum PhotoStyleProcessor {
         cache: PhotoProcessingPipeline.Cache? = nil,
         cacheScope: String = ""
     ) throws -> PhotoImage {
-        let defaultIntensity = StyleAdjustment.default(for: style).intensity
         guard blendsWithOriginal(style: style, adjustment: adjustment) else {
             return try applyPipeline(style: style, adjustment: adjustment, from: source, isLastUse: true,
                 subjectMask: subjectMask, shouldDetectSubjectMask: shouldDetectSubjectMask,
                 repairPatches: repairPatches, liquify: liquify, isPreview: isPreview, isLive: isLive, progress: progress, compute: compute, cache: cache, cacheScope: cacheScope)
         }
 
-        // Re-anchor only the lower half of film strength. The established default
-        // and every value above it still run the identical pipeline below.
-        let amount = max(0, adjustment.intensity) / defaultIntensity
+        // Re-anchor only the lower part of film strength. The stock's anchor
+        // and every value above it still run the identical pipeline above.
+        let anchor = style.filmStock?.strengthAnchor ?? 50
+        let amount = max(0, adjustment.intensity) / anchor
         var originalAdjustment = StyleAdjustment.default(for: .original)
         originalAdjustment.cropAspectRatio = adjustment.cropAspectRatio
         originalAdjustment.cropRotation = adjustment.cropRotation
@@ -155,7 +155,7 @@ enum PhotoStyleProcessor {
         }
 
         var filmAdjustment = adjustment
-        filmAdjustment.intensity = defaultIntensity
+        filmAdjustment.intensity = anchor
         filmAdjustment.frameEnabled = false
         filmAdjustment.dateEnabled = false
         let film = try applyPipeline(style: style, adjustment: filmAdjustment, from: source, isLastUse: true,

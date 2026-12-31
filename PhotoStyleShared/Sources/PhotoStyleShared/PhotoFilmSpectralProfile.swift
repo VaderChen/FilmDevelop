@@ -155,7 +155,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmDelta3200:
             toe = -8.8; shoulder = 5.2; printSlope = 0.78; printMaxDensity = 2.2
             bend = 0.75; monoWeights = .init(0.30, 0.59, 0.11)
-        case .filmLomoPurple:
+        case .filmLomoPurple, .filmLomoTurquoise, .filmLomoMetropolis:
             toe = -6.8; shoulder = 4.1; printSlope = 1.10; bend = 1.2
             dyeWidth = 0.90; sensitivityWidth = 0.95
         case .filmKodachrome64: dyeWidth = 0.92
@@ -173,8 +173,9 @@ struct PhotoFilmSpectralProfile: Sendable {
              .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmAgfacolor, .filmHighSpeedInfrared, .filmEktachrome64T,
              .filmEastman5247, .filmEastman5248, .filmEktachrome100VS, .filmPortra400BW, .filmTMaxP3200,
              .filmEktachromeP1600, .filmPolaroid667, .filmPolaroid55,
-             .filmRecording2475, .filmKonicaInfrared750, .filmNeopan1600:
+             .filmRecording2475, .filmKonicaInfrared750, .filmNeopan1600, .filmKodalith:
             break
+        case .filmCommercial: monoWeights = .init(0, 0.03, 0.97)
         case .filmEktachrome7239: dyeWidth = 1.06
         // 只在不使用原廠感光資料時採用；平時的染料見 PhotoFilmDyeData。
         case .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmPolaroid600: dyeWidth = 1.2
@@ -248,6 +249,10 @@ struct PhotoFilmSpectralProfile: Sendable {
             retainedSilver = 0.55
         case .filmLomoPurple:
             printSlope = 1.25; scannerChroma = 1.42
+        case .filmLomoTurquoise: // 係數來源見 PhotoFilmSensitivityData.layerMixture
+            printSlope = 1.25; scannerChroma = 1.52
+            layerEV = .init(0.025, 0.07, -0.095); layerGain = .init(1.05, 0.96, 0.99)
+        case .filmLomoMetropolis: printSlope = 1.45; scannerChroma = 0.96
         case .filmDelta3200:
             // Preserve its intentionally soft curve; stock-specific coarse grain
             // already differentiates it from HP5/FP4 without sacrificing white.
@@ -308,6 +313,12 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmNeopan1600:
             toe = -6.6; shoulder = 4.2; bend = 1.2; printSlope = 1.55
             monoWeights = .init(0.14, 0.38, 0.48)
+        // 掃描的中灰斜率同樣取負片斜率的 1.75 倍；Kodalith 因此只剩約兩級的中間調。
+        case .filmKodalith:
+            toe = -6.6; shoulder = 4.2; bend = 1.2; printSlope = 3.47
+            monoWeights = .init(0, 0.67, 0.33)
+        case .filmCommercial:
+            toe = -6.6; shoulder = 4.2; bend = 1.2; printSlope = 1.54
         case .filmTechnicalPan:
             toe = -7.3; shoulder = 4.8; bend = 1.15; printSlope = 1.20
             monoWeights = .init(0.38, 0.28, 0.34)
@@ -470,6 +481,12 @@ struct PhotoFilmSpectralProfile: Sendable {
         // Fujifilm Professional Data Guide（2005），D-76 20°C 7½ 分鐘（EI 1600）；中灰為 14.5／1600，曲線推得 ISO 703。
         // 實際曲線在中灰附近由陡轉緩，亮部仍以較小的斜率上升；中灰以上 4 級以內的擬合誤差為密度 0.037。
         case .filmNeopan1600: measuredCurve = .init(-3.14, 3.54, 1.77, 1.82)
+        // Kodak F-12（Ektagraphic HC）的 D-11 2½ 分鐘曲線；鎢絲燈 10 秒，中灰為 14.5／25 再加上原廠的 10 秒補償（2 級）。
+        // 白色（中灰以上 2.3 級）的密度為 3.4、黑色接近片基，與原廠「不透明的黑、清澈的白」一致；擬合誤差為密度 0.012。
+        case .filmKodalith: measuredCurve = .init(0.37, 2.98, 2.03, 2.22)
+        // Kodak F-16 的 HC-110（B）3 分鐘曲線；鎢絲燈 20 秒，中灰為 14.5／8 再加 0.65 級。圖中到密度 2 仍未轉緩，
+        // 肩部取中灰以上 9 級；擬合誤差為密度 0.016。
+        case .filmCommercial: measuredCurve = .init(-3.31, 9.00, 0.93, 3.49)
         // 原廠給監視攝影的起點：EI 3200、DK-50 20°C 8 分鐘。中灰為 14.5／3200，曲線推得 ISO 1626，擬合誤差為密度 0.015。
         case .filmRecording2475: measuredCurve = .init(-3.15, 3.78, 1.72, 1.82)
         // TDSB-701，Konicadol DP（同 D-76）20°C 6 分鐘；推得 ISO 30（標示 32），中灰為 14.5／32，擬合誤差為密度 0.005。
@@ -497,6 +514,9 @@ struct PhotoFilmSpectralProfile: Sendable {
         let mono = monochrome
         func finished(_ bands: [SIMD3<Double>]) -> [SIMD3<Double>] {
             if mono { return bands.map { .init(repeating: simd_dot($0, monoWeights)) } }
+            if let mixture = PhotoFilmSensitivityData.layerMixture(stock) {
+                return bands.map { band in SIMD3((0..<3).map { simd_dot(mixture[$0], band) }) }
+            }
             return measured.map { Self.normalizeChannels($0.inhibited(bands)) } ?? bands
         }
         sensitivity = finished(layers)

@@ -236,6 +236,8 @@ Database::Database(const std::string &folder) {
         p.print_dyes = v13(j.at("printDyes"));
         p.base = scalar13(j.at("baseDensity"));
         p.negative_gamma = j.at("negativeGamma");
+        p.strength_anchor = j.at("strengthAnchor");
+        if (!(p.strength_anchor > 0)) throw std::runtime_error("底片基準強度不合法");
         if (j.contains("materialReferences"))
             for (const auto &reference : j.at("materialReferences").items())
                 p.material_references[reference.key()] = vec(reference.value());

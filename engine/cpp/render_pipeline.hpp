@@ -16,7 +16,7 @@ namespace filmdevelop {
 // GPU 失敗的整張重算由宿主管理，不會以半完成的中間影像接續 CPU。
 using ComputeImage = std::function<photocore::Image(const photocore::Image &, const nlohmann::json &, const std::vector<photocore::Image> &)>;
 inline photocore::Image render_style(const photocore::Image &input, const photocore::Image &source,
-    const contract::RenderJob &job, const nlohmann::json &neutral, const nlohmann::json &catalog,
+    const contract::RenderJob &job, const nlohmann::json &neutral,
     const nlohmann::json &monochromes, photocore::film_cpu::Database &database, const ComputeImage &gpu = {},
     const std::vector<RepairPatch> &patches = {}, const photocore::Image *subjectMask = nullptr, const photocore::Image *depthMap = nullptr,
     const LiquifyMesh *preparedLiquify = nullptr) {
@@ -292,7 +292,7 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
     auto finish = [&](bool useGPU) {
       auto adjustment = job.recipe.adjustment;
       const double intensity = film_cpu::number(adjustment, "intensity", 50, 0, 100);
-      const double baseline = stock ? catalog.at(job.recipe.style).at("intensity").get<double>() : 50;
+      const double baseline = stock ? stock->strength_anchor : 50;
       if (stock && intensity < baseline) {
         // 修訂後的風格強度只淡化底片；使用者的曝光、白平衡等修正在原片上同樣完整保留。
         auto unstyled = neutral;

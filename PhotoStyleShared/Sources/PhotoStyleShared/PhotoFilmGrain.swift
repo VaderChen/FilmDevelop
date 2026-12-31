@@ -31,7 +31,7 @@ public struct PhotoFilmGrain {
         case .filmVelvia50, .filmVelvia100, .filmProvia100F, .filmAstia100F, .filmKodachrome64, .filmAerochrome, .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmPolaroid600, .filmEktachrome7239, .filmEktachrome64T, .filmEktachrome100VS, .filmEktachromeP1600:
             return layers(.filmEktachrome100)
         case .filmPortra160, .filmEktar100, .filmReala100, .filmEternaVivid160, .filmUltra100, .filmPortraitXPS160, .filmUltra50, .filmAgfacolor: return layers(.filmVision50D)
-        case .filmPortra400, .filmPro400H, .filmSuperia400, .filmGold200, .filmPhoenix200, .filmLomoPurple, .filmRedscale, .filmVista200: return layers(.filmVision250D)
+        case .filmPortra400, .filmPro400H, .filmSuperia400, .filmGold200, .filmPhoenix200, .filmLomoPurple, .filmLomoTurquoise, .filmLomoMetropolis, .filmRedscale, .filmVista200: return layers(.filmVision250D)
         case .filmPortra800, .filmSuperia1600: return layers(.filmVision500T)
         // 特藝彩色以各自獨立的黑白底片記錄分色，每條底片的顆粒相同。
         case .filmTechnicolor, .filmTechnicolorTwoColor: return .init(1, 1, 1)
@@ -40,7 +40,7 @@ public struct PhotoFilmGrain {
         case .filmHP5, .filmFP4, .filmOrtho80, .filmSFX200, .filmInfrared400, .filmDelta3200, .filmTriX400, .filmAcros100,
              .filmCollodion, .filmDoubleX, .filmTMax400, .filmTMax100, .filmScala200,
              .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmHighSpeedInfrared, .filmPortra400BW, .filmTMaxP3200, .filmPolaroid667, .filmPolaroid55,
-             .filmRecording2475, .filmKonicaInfrared750, .filmNeopan1600: return nil
+             .filmRecording2475, .filmKonicaInfrared750, .filmNeopan1600, .filmKodalith, .filmCommercial: return nil
         // 彩色斑點由濾色粒鑲嵌計算，見 PhotoFilmMosaic；乳劑本身的銀粒維持中性。
         case .filmAutochrome: return nil
         }

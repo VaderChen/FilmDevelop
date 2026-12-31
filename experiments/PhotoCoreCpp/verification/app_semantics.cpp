@@ -27,8 +27,8 @@ int main(int argc,char **argv){try{
   auto &a=job.recipe.adjustment;if(std::string(effect)=="skin" || std::string(effect)=="combined"){a["skinWhitening"]=60;a["skinSmoothing"]=80;a["skinWarmth"]=-35;}
   if(std::string(effect)=="denoise" || std::string(effect)=="combined")a["denoise"]=75;
   if(std::string(effect)=="depth" || std::string(effect)=="combined")a["backgroundBlur"]=80;
-  auto cpu=filmdevelop::render_style(source,source,job,neutral,catalog,mono,data,{}, {},&subject,&depth);
-  auto gpu=filmdevelop::render_style(source,source,job,neutral,catalog,mono,data,compute,{},&subject,&depth);
+  auto cpu=filmdevelop::render_style(source,source,job,neutral,mono,data,{}, {},&subject,&depth);
+  auto gpu=filmdevelop::render_style(source,source,job,neutral,mono,data,compute,{},&subject,&depth);
   double maximum=0,squared=0,change=0;
   for(size_t i=0;i<source.pixels.size();++i){auto x=film_cpu::rgb(cpu.pixels[i]),y=film_cpu::rgb(gpu.pixels[i]);for(int c=0;c<3;++c){double delta=std::abs(x[c]-y[c]);maximum=std::max(maximum,delta);squared+=delta*delta;change+=std::abs(y[c]-film_cpu::rgb(source.pixels[i])[c]);}require(std::abs(cpu.pixels[i].a-gpu.pixels[i].a)<1e-5,"GPU 改變 alpha");}
   double rmse=std::sqrt(squared/(source.pixels.size()*3));std::cout<<style<<" "<<effect<<" max="<<maximum<<" rmse="<<rmse<<std::endl;
@@ -45,8 +45,8 @@ int main(int argc,char **argv){try{
  for(int intensity:{50,75,100})for(int bits=1;bits<8;++bits) {
   filmdevelop::contract::RenderJob job;job.recipe.style="original";job.recipe.adjustment=neutral;job.preview=true;job.previewMaxPixel=2048;
   auto &a=job.recipe.adjustment;a["intensity"]=intensity;a["sourceToneZones"]={{"shadows",{{"fade",(bits&1)?100:0}}},{"midtones",{{"fade",(bits&2)?100:0}}},{"highlights",{{"fade",(bits&4)?100:0}}}};
-  auto cpu=filmdevelop::render_style(ramp,ramp,job,neutral,catalog,mono,data);
-  auto gpu=filmdevelop::render_style(ramp,ramp,job,neutral,catalog,mono,data,compute);
+  auto cpu=filmdevelop::render_style(ramp,ramp,job,neutral,mono,data);
+  auto gpu=filmdevelop::render_style(ramp,ramp,job,neutral,mono,data,compute);
   double maximum=0;for(size_t i=0;i<ramp.width;++i)for(int c=0;c<3;++c) {
    maximum=std::max(maximum,std::abs(film_cpu::rgb(cpu.pixels[i])[c]-film_cpu::rgb(gpu.pixels[i])[c]));
    // 完整 SDR 流程允許白點剪裁成 1；曲線內部仍須保有次序與細節。
@@ -61,8 +61,8 @@ int main(int argc,char **argv){try{
  for(double exposure:{.5,.25,.125,.0625}) {
   Image dark(32,32);for(auto &p:dark.pixels)p=film_cpu::pixel(film_cpu::V(.457,.234,.162)*exposure,1);
   filmdevelop::contract::RenderJob job;job.recipe.style="original";job.recipe.adjustment=neutral;job.recipe.adjustment["skinWhitening"]=100;job.preview=true;job.previewMaxPixel=2048;
-  auto cpu=filmdevelop::render_style(dark,dark,job,neutral,catalog,mono,data);
-  auto gpu=filmdevelop::render_style(dark,dark,job,neutral,catalog,mono,data,compute);
+  auto cpu=filmdevelop::render_style(dark,dark,job,neutral,mono,data);
+  auto gpu=filmdevelop::render_style(dark,dark,job,neutral,mono,data,compute);
   for(size_t i=0;i<dark.pixels.size();++i) {
    require(gpu.pixels[i].r>dark.pixels[i].r+.005,"GPU 欠曝膚色美白失效");
    for(int c=0;c<3;++c)require(std::abs(film_cpu::rgb(cpu.pixels[i])[c]-film_cpu::rgb(gpu.pixels[i])[c])<.0001,"欠曝膚色 CPU／GPU 不一致");

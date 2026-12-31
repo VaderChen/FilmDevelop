@@ -59,7 +59,13 @@ struct PhotoFilmSensitivityData: Sendable {
     static let redLift = 0.3
     /// 5247 的紅感層峰值在 659 nm，比其他底片長約 25 nm，更依賴紅色物體在長波段升高的反射；以同一組色卡單獨求解，
     /// 紅感層的均方根誤差由 0.26 級降為 0.19 級。
-    static func redLift(_ stock: PhotoFilmStock) -> Double { stock == .filmEastman5247 ? 0.777 : redLift }
+    static func redLift(_ stock: PhotoFilmStock) -> Double {
+        switch stock {
+        case .filmEastman5247: return 0.777
+        case .filmLomoTurquoise: return 0 // 成紅層感的是藍光
+        default: return redLift
+        }
+    }
     /// 紅感層在葉綠上的減量，乘在 smoothstep(0, leafSpan, 綠感層高出另兩層的比例)，中性灰不變。
     ///
     /// 葉綠素在 675 nm 附近吸收，由 RGB 還原的平滑光譜沒有這個凹陷，植物的紅感層因此多曝光 0.18 級，在正片上
@@ -68,7 +74,10 @@ struct PhotoFilmSensitivityData: Sendable {
     static let leafCut = 0.11
     /// Agfacolor 的紅感層一直感光到 750 nm，會吃到葉片的近紅外反射，方向與其他底片相反：以同一組葉片與 24 色卡
     /// 求解，葉片的均方根誤差由 0.30 級降為 0.06 級，綠葉因此偏橄欖色。
-    static func leafCut(_ stock: PhotoFilmStock) -> Double { stock == .filmAgfacolor ? -0.18 : leafCut }
+    static func leafCut(_ stock: PhotoFilmStock) -> Double {
+        if layerMixture(stock) != nil { return 0 } // 感光層已依實拍求解，不再疊加葉綠素的修正。
+        return stock == .filmAgfacolor ? -0.18 : leafCut
+    }
     static let leafSpan = 0.2
     /// 由 RGB 還原光譜後，對紅感層的兩項修正；amount 為感光層校正量 0–1。
     static func refineRed(_ h: SIMD3<Double>, lift: Double, leaf: Double) -> Double {
@@ -97,6 +106,11 @@ struct PhotoFilmSensitivityData: Sendable {
         case .filmTMaxP3200: return [0.0722, 0.1048, 0.1327, 0.1235, 0.1218, 0.1439, 0.1331, 0.1002, 0.0559, 0.0119, 0, 0, 0]
         // Fujifilm Professional Data Guide（2005）的日光光譜圖；算出的 8、21、25 號濾鏡倍數為 2.0、2.9、6.5，原廠為 2、4、8。
         case .filmNeopan1600: return [0.1061, 0.1361, 0.119, 0.085, 0.0777, 0.0995, 0.1073, 0.1215, 0.087, 0.0582, 0.0027, 0, 0]
+        // Kodalith 沒有公布感光光譜（TI1105 註明「待補」），只說是正色片；沿用 Ortho Plus 的分布。
+        case .filmKodalith: return monochrome(.filmOrtho80)
+        // Commercial Film 沒有光譜圖，只說是藍感光；未經增感的溴碘化銀感光到約 500 nm，取截止 470 nm。日光與鎢絲燈感度比為 50：8，
+        // 比任何正色片都大，與只感藍光一致。
+        case .filmCommercial: return [0.2227, 0.2798, 0.3368, 0.1475, 0.0126, 0.0006, 0, 0, 0, 0, 0, 0, 0]
         // Polaroid T-667 與 T-55。由曲線算出的日光濾鏡倍數，T-55 的 8、15、25、47、58 號與原廠相差 0.2 級以內，T-667 在 0.45 級以內。
         case .filmPolaroid667: return [0.0618, 0.137, 0.1842, 0.1046, 0.067, 0.0844, 0.0975, 0.0756, 0.0523, 0.0677, 0.0678, 0, 0]
         case .filmPolaroid55: return [0.1098, 0.0879, 0.1087, 0.0754, 0.0949, 0.1652, 0.156, 0.1285, 0.0735, 0, 0, 0, 0]
@@ -381,6 +395,22 @@ struct PhotoFilmSensitivityData: Sendable {
     func inhibited(_ bands: [SIMD3<Double>]) -> [SIMD3<Double>] {
         guard !cyanInhibition.isEmpty else { return bands }
         return bands.indices.map { bands[$0] - SIMD3(cyanAmount * cyanInhibition[$0], 0, 0) }
+    }
+}
+
+/// 感光層彼此混合的負片：染料層接收的感光量，列為成像後的紅、綠、藍層，欄為一般底片的紅、綠、藍感光層，每列合計為 1。
+/// 兩款都沒有公布資料，係數由公開實拍的色塊統計求得，屬設計值。
+extension PhotoFilmSensitivityData {
+    /// Turquoise：官方描述為暖色轉藍、藍色轉金、綠色轉祖母綠，也就是紅、藍兩層的成色劑互換。單純互換會讓橙色變成純藍、綠葉偏青，
+    /// 與實拍不符；以同場景對照的 12 個色塊，加上 9 張實拍的植物（色相中位 175°）與天空（61°）求解，連同各層的感度與反差偏移，
+    /// 植物、天空與橙色的色相差在 8° 以內，黃色與琥珀色差約 20°。灰階因此略帶黃綠（彩度約 6）。
+    /// Metropolis：三層都殘留藍光感度（相當於黃濾層很弱），天空與綠葉因此退淡，只有紅色保留。
+    static func layerMixture(_ stock: PhotoFilmStock) -> [SIMD3<Double>]? {
+        switch stock {
+        case .filmLomoTurquoise: return [.init(0.08, 0.05, 0.87), .init(0.25, 0.52, 0.23), .init(0.54, 0.31, 0.15)]
+        case .filmLomoMetropolis: return [.init(0.73, 0, 0.27), .init(0.11, 0.43, 0.46), .init(0.04, 0, 0.96)]
+        default: return nil
+        }
     }
 }
 

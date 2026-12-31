@@ -37,6 +37,7 @@ public enum PhotoFilmCharacterProcessor {
         case .filmDelta3200: return (.init(0.92, 0), .init(1, 1, 0, 0))
         case .filmBleachBypass: return (.init(1.08, 0), .init(0.80, 0.80, 0, 0))
         case .filmLomoPurple: return (.init(1.04, 0), .init(1.08, 1.16, 0, 0))
+        case .filmLomoTurquoise: return (.init(1.04, 0), .init(1, 1, 0, 0))
         case .filmKodachrome64: return (.init(1.04, 0.03), .init(1.14, 1.00, 0, 0.03))
         case .filmPro400H: return (.init(0.94, 0), .init(0.92, 0.96, -0.05, 0.02))
         case .filmSuperia400: return (.init(1.04, 0.02), .init(1.08, 1.06, -0.06, 0.03))
@@ -61,7 +62,8 @@ public enum PhotoFilmCharacterProcessor {
         case .filmEktachrome7239: return (.init(0.98, 0.03), .init(0.92, 0.88, 0, 0.02))
         case .filmEktachrome64T: return (.init(1, 0), .init(1, 1, 0, 0))
         case .filmEastman5247, .filmEastman5248, .filmEktachrome100VS, .filmPortra400BW, .filmTMaxP3200,
-             .filmEktachromeP1600, .filmPolaroid667, .filmPolaroid55, .filmRecording2475, .filmKonicaInfrared750, .filmNeopan1600: return (.init(1, 0), .init(1, 1, 0, 0))
+             .filmEktachromeP1600, .filmPolaroid667, .filmPolaroid55, .filmRecording2475, .filmKonicaInfrared750, .filmNeopan1600,
+             .filmKodalith, .filmCommercial, .filmLomoMetropolis: return (.init(1, 0), .init(1, 1, 0, 0))
         case .filmUltra100: return (.init(1.06, 0), .init(1.18, 1.22, 0, 0))
         case .filmPortraitXPS160: return (.init(0.96, 0), .init(0.88, 0.88, 0, 0))
         case .filmUltra50: return (.init(1.06, 0), .init(1.24, 1.26, 0, 0))

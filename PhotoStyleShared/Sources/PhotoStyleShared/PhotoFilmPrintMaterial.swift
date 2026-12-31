@@ -44,6 +44,8 @@ struct PhotoFilmPrintMaterial: Sendable {
         case .filmPortra400BW: 0.603
         case .filmTMaxP3200: 0.705
         case .filmNeopan1600: 0.864
+        case .filmKodalith: 1.981
+        case .filmCommercial: 0.880
         case .filmRecording2475: 0.866
         case .filmKonicaInfrared750: 1.566
         case .filmSuperia1600: 0.736

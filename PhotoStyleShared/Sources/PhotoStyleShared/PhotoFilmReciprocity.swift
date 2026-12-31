@@ -43,7 +43,7 @@ enum PhotoFilmReciprocity {
         switch stock {
         // 一秒以內不需補償，更久須自行測試（Kodak E-4046、E-4050、E-4051、E-4040 與各 VISION3 資料表）。
         case .filmPortra160, .filmPortra400, .filmPortra800, .filmEktar100, .filmGold200, .filmVision50D, .filmVision250D,
-             .filmVision200T, .filmVision500T, .filmVerita200D, .filmCineStill800T, .filmBleachBypass, .filmLomoPurple, .filmRedscale, .filmAgfacolor:
+             .filmVision200T, .filmVision500T, .filmVerita200D, .filmCineStill800T, .filmBleachBypass, .filmLomoPurple, .filmLomoTurquoise, .filmLomoMetropolis, .filmRedscale, .filmAgfacolor:
             return colorNegative
         // Kodak E-147：1/10,000～1/10 秒不需補償，更久沒有公布。
         case .filmEktachrome7239, .filmCrossProcess, .filmEktachromeP1600: return colorReversal
@@ -88,6 +88,13 @@ enum PhotoFilmReciprocity {
         case .filmHP5, .filmPhoenix200: return power(1.31)
         // Fujifilm 沒有公布 Neopan 1600 的補償；同為傳統顆粒的高感度片，取 HP5 的指數。
         case .filmNeopan1600: return power(1.31)
+        // Kodak F-12（Ektagraphic HC，與 Kodalith Ortho 6556 Type 3 同一種乳劑）：1、10、100 秒加開 1、2、3 級。
+        case .filmKodalith: return [.init(0.1, 0), .init(1, 1), .init(10, 2), .init(100, 3)]
+        // Kodak F-16：10 秒加 1/2 級、100 秒加 1 級；另建議 1/10、1、10、100 秒縮短顯影 10、20、30、40%，1/100 秒延長 10%。
+        // 同一份資料的 HC-110 反差指數與時間的 0.31 次方成正比，換算成反差倍率。
+        case .filmCommercial:
+            return [.init(0.01, 0, contrast: 0.97), .init(0.04, 0), .init(0.1, 0, contrast: 1.03), .init(1, 0, contrast: 1.07),
+                    .init(10, 0.5, contrast: 1.12), .init(100, 1, contrast: 1.17)]
         // 藍曬以 FP4 PLUS 的底片計算；印相的曝光時間另由紙張決定。
         case .filmFP4, .filmCyanotype: return power(1.26)
         case .filmDelta3200: return power(1.33)

@@ -25,6 +25,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     case filmRecording2475, filmKonicaInfrared750
     case filmPolaroid600
     case filmPortraitXPS160, filmUltra50, filmNeopan1600
+    case filmKodalith, filmCommercial, filmLomoTurquoise, filmLomoMetropolis
 
     public var title: String { descriptor.title }
     public var subtitle: String { descriptor.subtitle }
@@ -40,8 +41,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmHP5, .filmFP4, .filmOrtho80, .filmSFX200, .filmInfrared400, .filmDelta3200,
              .filmTriX400, .filmAcros100, .filmCollodion, .filmDoubleX, .filmTMax400, .filmTMax100,
              .filmScala200, .filmTechnicalPan, .filmHighSpeedInfrared, .filmPortra400BW, .filmTMaxP3200,
-             .filmRecording2475, .filmKonicaInfrared750, .filmNeopan1600: return "monochrome"
-        case .filmBleachBypass, .filmCrossProcess, .filmLomoPurple,
+             .filmRecording2475, .filmKonicaInfrared750, .filmNeopan1600, .filmKodalith, .filmCommercial: return "monochrome"
+        case .filmBleachBypass, .filmCrossProcess, .filmLomoPurple, .filmLomoTurquoise, .filmLomoMetropolis,
              .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmAutochrome, .filmDufaycolor, .filmCyanotype, .filmAlbumen, .filmAgfacolor: return "creative"
         case .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmPolaroid667, .filmPolaroid55, .filmPolaroid600: return "instant"
         }
@@ -93,21 +94,30 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     public var respondsToTemperature: Bool { PhotoFilmTemperature.response(self, celsius: 20) != nil }
     /// 黑白幻燈片、染料成像的黑白片、藍曬與蛋白相紙沿用原本的顆粒分配，「底片顆粒特性」不起作用；Autochrome 由它控制澱粉粒的色斑。
     public var supportsFilmGrain: Bool { PhotoFilmGrain.layers(self) != nil || self == .filmAutochrome || (isMonochrome && !isMonochromeReversal && !isChromogenic) }
-    /// 能否以增感或減感沖洗。即影即有、濕版、特藝彩色、反裝底片、藍曬、蛋白相紙與 Agfacolor 沒有對應的沖洗方式。
+    /// 能否以增感或減感沖洗。即影即有、濕版、特藝彩色、反裝底片、藍曬、蛋白相紙與 Agfacolor 沒有對應的沖洗方式；
+    /// Kodalith 的影調範圍只有約兩級，少曝光一級就全黑，沒有增感的餘地。
     public var supportsPushProcessing: Bool {
         switch self {
         case .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmPolaroid667, .filmPolaroid55, .filmPolaroid600, .filmCollodion, .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale,
-             .filmAutochrome, .filmDufaycolor, .filmCyanotype, .filmAlbumen, .filmAgfacolor: return false
+             .filmAutochrome, .filmDufaycolor, .filmCyanotype, .filmAlbumen, .filmAgfacolor, .filmKodalith: return false
         default: return true
         }
     }
     public var palette: [String] { descriptor.palette.map { "#" + $0 } }
     public var defaultGrain: Double { descriptor.grain }
-    /// 假色、歷史製程與原片各半會兩者皆非，因此以完整底片為起點；其餘沿用 50（底片與原片各半）。
+    /// 新選用時的風格強度。假色、歷史製程與原片各半會兩者皆非，因此以完整底片為起點；其餘沿用 50（底片與原片各半）。
     public var defaultStrength: Double {
         switch self {
+        case .filmHighSpeedInfrared, .filmKonicaInfrared750, .filmKodalith, .filmLomoPurple, .filmLomoTurquoise, .filmLomoMetropolis: return 100
+        default: return strengthAnchor
+        }
+    }
+    /// 算圖時由「原片混入底片」改為「底片本身淡化」的強度。它決定已儲存照片的結果，片種發行後不可更改；要換起點只改 defaultStrength。
+    /// 黑白片取 50：50 以上維持黑白、只淡化影調，低於 50 才會帶回原片的顏色。
+    public var strengthAnchor: Double {
+        switch self {
         case .filmAerochrome, .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmCollodion,
-             .filmAutochrome, .filmDufaycolor, .filmCyanotype, .filmAlbumen, .filmAgfacolor, .filmHighSpeedInfrared, .filmKonicaInfrared750: return 100
+             .filmAutochrome, .filmDufaycolor, .filmCyanotype, .filmAlbumen, .filmAgfacolor: return 100
         default: return 50
         }
     }
@@ -262,7 +272,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmProvia100F: return (10, 2, 2, 0)
         case .filmHP5: return (38, 6, 0, 0)
         case .filmFP4: return (16, 3, 0, 0)
-        case .filmOrtho80: return (12, 2, 0, 0)
+        case .filmOrtho80, .filmCommercial: return (12, 2, 0, 0)
         case .filmSFX200: return (26, 5, 0, 0)
         case .filmInfrared400: return (30, 5, 0, 0)
         case .filmBleachBypass: return (32, 5, 0, 0)
@@ -271,7 +281,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmCineStill800T: return (36, 8, 4, 5)
         case .filmPolaroidSX70: return (18, 12, 0, 0)
         case .filmDelta3200: return (48, 8, 0, 0)
-        case .filmLomoPurple: return (24, 4, 0, 0)
+        case .filmLomoPurple, .filmLomoTurquoise, .filmLomoMetropolis: return (24, 4, 0, 0)
         case .filmKodachrome64: return (10, 1, 2, 0)
         case .filmPro400H: return (20, 4, 5, 0)
         case .filmSuperia400: return (24, 5, 5, 0)
@@ -308,7 +318,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmDufaycolor: return (16, 10, 0, 0)
         case .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmPolaroid667, .filmPolaroid55, .filmPolaroid600: return (8, 12, 0, 0)
         case .filmEktachromeP1600: return (34, 6, 2, 0)
-        case .filmTechnicalPan: return (4, 1, 0, 0)
+        case .filmTechnicalPan, .filmKodalith: return (4, 1, 0, 0)
         case .filmHighSpeedInfrared: return (40, 6, 0, 0)
         case .filmCyanotype: return (4, 10, 0, 0)
         // 影像在光滑的蛋白層裡，不受紙纖維影響。
@@ -360,6 +370,10 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmPortraitXPS160: return "依原廠資料重建的專業人像負片；原廠定位為低彩度、低反差，用來壓低過濃的顏色與過強的光比，顆粒極細。"
         case .filmUltra50: return "依原廠資料重建的低感度負片；原廠定位為「極高彩度」，連薄霧裡的淡色也會變濃，紅、綠、藍都比 Ultra 100 強烈。"
         case .filmNeopan1600: return "依原廠資料重建的高感度黑白片，以感光度 1600、D-76 沖洗 7½ 分鐘為準；中間調反差強、暗部濃黑，亮部轉緩而保留層次，適合舞台、夜間與新聞題材。"
+        case .filmKodalith: return "依原廠資料重建的製版用正色片，以 D-11 顯影為準；中間調只剩約兩級，亮的全白、暗的全黑，紅色與膚色偏暗。適合剪影、線條、建築與版畫般的畫面，黑白的分界由曝光決定。"
+        case .filmCommercial: return "依原廠資料重建的盲色片，只對藍光與紫外線感光；藍天與陰影偏亮，紅、黃、綠與膚色偏暗，層次像早期的黑白照片，但影調中性、細節清楚。"
+        case .filmLomoTurquoise: return "紅色與藍色互換的變色負片：天空轉為金橙，紅、橙與膚色轉為藍綠，綠葉成為祖母綠，灰色只帶一點黃綠。原廠沒有公布感光資料，依官方描述與公開實拍校準。"
+        case .filmLomoMetropolis: return "刻意降低彩度的負片：天空、水面與綠葉偏灰，只有紅色與橙色保留下來，反差強、暗部深沉。原廠沒有公布感光資料，依官方描述與公開實拍校準。"
         case .filmUltra100: return "依原廠資料重建的高彩度日用負片；三層感光分得很開，紅與綠鮮豔飽滿，中頻清晰度高、顆粒極細。"
         case .filmScala200: return "依原廠資料重建的黑白幻燈片；直接沖成正片，黑色深、反差強，紅色偏暗，銀粒在暗部較明顯。"
         case .filmVista200: return "依原廠資料重建的 Agfa 日用負片；反差扎實，紅色偏暖、綠色濃，帶有明亮假日快照的感覺。"
@@ -428,6 +442,10 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmPortraitXPS160: method = "professional portrait negative with published layer sensitivities and curve; restrained saturation, gentle contrast, neutral soft skin and very fine grain"
         case .filmUltra50: method = "slow, extremely saturated negative with published layer sensitivities and curve; intense reds, greens and blues that enrich even pale colors, firm contrast and fine grain"
         case .filmNeopan1600: method = "fast press monochrome exposed at EI 1600 with published sensitivity and curve; hard midtone contrast, deep blacks, highlights that ease off and keep detail, visible grain"
+        case .filmKodalith: method = "graphic-arts lith orthochromatic film with published curve; extreme contrast, only pure black and clear white with about two stops of midtone, dark reds and skin"
+        case .filmCommercial: method = "blue-sensitive continuous-tone copy film with published curve; pale skies and shade, dark reds, yellows, greens and skin, neutral image tone and fine detail"
+        case .filmLomoTurquoise: method = "color-shifting negative with red and blue layers swapped: skies golden orange, reds, oranges and skin teal, foliage emerald, greys nearly neutral with a slight green-yellow tint"
+        case .filmLomoMetropolis: method = "deliberately desaturated negative: greyish skies, water and foliage while reds and oranges remain, strong contrast and deep shadows"
         case .filmUltra100: method = "very saturated consumer negative with published layer sensitivities and curve; well separated layers, bold reds and greens, crisp mid-frequency detail and very fine grain"
         case .filmScala200: method = "black-and-white slide film with published sensitivity and curve; processed directly to a positive, deep blacks, strong contrast, darker reds and grain that shows most in the shadows"
         case .filmVista200: method = "everyday consumer negative with published layer sensitivities and curve; firm contrast, warm reds, dense greens and a bright holiday-snapshot look"
@@ -533,6 +551,10 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmPortraitXPS160: return .init("Agfa Portrait XPS 160", "低彩人像・柔和中性", ["D8B49C", "9CA596", "8497A8"], 24, 0.6, 8)
         case .filmUltra50: return .init("Agfa Ultra 50", "極高彩度負片・濃烈原色", ["D21F2B", "1F9A3C", "1F4FB4"], 20, 0.65, 8)
         case .filmNeopan1600: return .init("Neopan 1600", "新聞高感・濃黑硬調", ["DAD7D1", "6F6D6A", "131314"], 44, 1.3, 24)
+        case .filmKodalith: return .init("Kodalith Ortho", "極高反差・只剩黑與白", ["F6F5F1", "7A7977", "050505"], 4, 0.5, 6)
+        case .filmCommercial: return .init("Kodak Commercial Film", "只感藍光・老照片影調", ["E9E8E4", "85847F", "1D1D1E"], 46, 0.95, 10)
+        case .filmLomoTurquoise: return .init("LomoChrome Turquoise", "紅藍互換・金橙天空", ["E09A5C", "2F8C88", "14424E"], 18, 0.95, 14)
+        case .filmLomoMetropolis: return .init("LomoChrome Metropolis", "灰調都會・獨留紅色", ["B4543C", "8D958F", "2A3233"], 18, 0.95, 14)
         case .filmUltra100: return .init("Agfa Ultra 100", "極豔負片・飽滿紅綠", ["D23B34", "3F9A4B", "2F62A8"], 20, 0.65, 8)
         case .filmScala200: return .init("Agfa Scala 200x", "黑白幻燈・深黑強反差", ["EDEBE6", "7F7D79", "141416"], 12, 0.9, 14)
         case .filmVista200: return .init("Agfa Vista 200", "假日負片・暖紅濃綠", ["CF6A3C", "6A8E4C", "3D6C95"], 18, 0.9, 12)

@@ -26,7 +26,7 @@ int main(int argc,char **argv) {try {
         std::vector<double> durations;
         for(int i=0;i<10;++i) {
             auto start=std::chrono::steady_clock::now();
-            auto output=filmdevelop::render_style(input,input,job,neutral,catalog,mono,data,{},patches);
+            auto output=filmdevelop::render_style(input,input,job,neutral,mono,data,{},patches);
             double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
             checksum+=output.pixels[output.pixels.size()/2].r;
             if(i>=3)durations.push_back(ms);

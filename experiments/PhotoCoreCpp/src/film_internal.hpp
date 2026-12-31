@@ -83,6 +83,7 @@ struct Profile {
     std::array<double, 13> base{};
     // 負片在中灰的真實反差，以及印到各原廠相紙時的中灰基準。
     double negative_gamma = .55;
+    double strength_anchor = 50; // 低於此強度時由原片與底片混合；與新選用時的預設強度無關
     std::map<std::string, V> material_references;
     std::optional<Sharpness> sharpness;
     // 紅、綠、藍感光層的顆粒，以綠感層為 1；黑白底片沒有。見 PhotoFilmGrain.swift。

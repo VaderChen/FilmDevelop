@@ -129,7 +129,7 @@ int main(int argc,char **argv) {try {
                 const long long before=liveBytes.load(),allocated=allocatedBytes.load();peakBytes=before;
 #endif
                 const auto start=std::chrono::steady_clock::now();const auto clock=std::clock();
-                const auto output=filmdevelop::render_style(input,input,job,neutral,catalog,mono,data,{},patches,subject?&*subject:nullptr,depth?&*depth:nullptr);
+                const auto output=filmdevelop::render_style(input,input,job,neutral,mono,data,{},patches,subject?&*subject:nullptr,depth?&*depth:nullptr);
                 const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
 #ifdef FILMDEVELOP_TRACK_MEMORY
                 if(bench){item["peakBytes"]=peakBytes.load()-before;item["allocatedBytes"]=allocatedBytes.load()-allocated;}

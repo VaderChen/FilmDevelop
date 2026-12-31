@@ -77,8 +77,9 @@ struct PhotoFilmSharpness {
         case .filmAcros100: return measured(.filmTMax100)
         case .filmHP5, .filmSFX200, .filmDelta3200, .filmNeopan1600: return measured(.filmTriX400)
         // 只有「顆粒細、解析力優異」的文字說明。
-        case .filmFP4, .filmOrtho80, .filmKonicaInfrared750: return measured(.filmTMax400)
-        case .filmGold200, .filmLomoPurple, .filmRedscale, .filmPortra400BW: return measured(.filmPortra400)
+        case .filmKodalith: return measured(.filmTechnicalPan)
+        case .filmFP4, .filmOrtho80, .filmKonicaInfrared750, .filmCommercial: return measured(.filmTMax400)
+        case .filmGold200, .filmLomoPurple, .filmLomoTurquoise, .filmLomoMetropolis, .filmRedscale, .filmPortra400BW: return measured(.filmPortra400)
         case .filmPhoenix200: return measured(.filmPortra800)
         case .filmBleachBypass: return measured(.filmVision500T)
         case .filmCrossProcess: return measured(.filmEktachrome100)

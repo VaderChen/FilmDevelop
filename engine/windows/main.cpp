@@ -186,7 +186,7 @@ void writeNew(const std::string &path,
 class Worker {
   Codec codec;
   fs::path folder = executableDirectory();
-  Json neutral, catalog, monochromes;
+  Json neutral, monochromes;
   std::unique_ptr<film_cpu::Database> database;
   std::unique_ptr<GPU> gpu;
   std::unique_ptr<NeuralRuntime> neural;
@@ -436,7 +436,7 @@ class Worker {
     auto finish = [&](bool useGPU) {
       filmdevelop::ComputeImage compute;
       if (useGPU) compute = [&](const Image &input, const Json &plan, const std::vector<Image> &auxiliary) { return accelerator().apply(input, plan, auxiliary); };
-      return filmdevelop::render_style(*linear, *source, job, neutral, catalog, monochromes, data(), compute, patches,subject,depth,&liquify);
+      return filmdevelop::render_style(*linear, *source, job, neutral, monochromes, data(), compute, patches,subject,depth,&liquify);
     };
     Image image = [&] {
       try { return finish(accelerated); }
@@ -489,11 +489,11 @@ class Worker {
       if(!sameAsOutput && !omitEditor) {
         filmdevelop::ComputeImage compute;
         if(accelerated)compute=[&](const Image &input,const Json &plan,const std::vector<Image> &auxiliary){return accelerator().apply(input,plan,auxiliary);};
-        try { editor=filmdevelop::render_style(*linear,*source,editing,neutral,catalog,monochromes,data(),compute,patches,subject,depth,&liquify); }
+        try { editor=filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),compute,patches,subject,depth,&liquify); }
         catch(const Failure &error) {
           if(!accelerated || job.computeBackend!="system")throw;
           gpuFailure=error.what();gpu.reset();gpuProbed=true;accelerated=false;
-          editor=filmdevelop::render_style(*linear,*source,editing,neutral,catalog,monochromes,data(),{},patches,subject,depth,&liquify);
+          editor=filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),{},patches,subject,depth,&liquify);
         }
       }
       auto encodePreview = [&](const Image &value) {
@@ -512,11 +512,11 @@ class Worker {
         filmdevelop::ComputeImage compute;
         if(accelerated)compute=[&](const Image &input,const Json &plan,const std::vector<Image> &auxiliary){return accelerator().apply(input,plan,auxiliary);};
         Image canonical=[&] {
-          try { return filmdevelop::render_style(*linear,*source,editing,neutral,catalog,monochromes,data(),compute,patches,subject,depth); }
+          try { return filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),compute,patches,subject,depth); }
           catch(const Failure &error) {
             if(!accelerated || job.computeBackend!="system")throw;
             gpuFailure=error.what();gpu.reset();gpuProbed=true;accelerated=false;
-            return filmdevelop::render_style(*linear,*source,editing,neutral,catalog,monochromes,data(),{},patches,subject,depth);
+            return filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),{},patches,subject,depth);
           }
         }();
         result["liquifyImage"]="data:image/jpeg;base64,"+base64(encodePreview(canonical));
@@ -565,7 +565,7 @@ public:
     Json styles; stylesFile >> styles;
     for (const auto &style : styles.at("styles")) {
       const auto id = style.at("id").get<std::string>();
-      catalog[id] = style.at("adjustment"); monochromes[id] = style.at("isMonochrome");
+      monochromes[id] = style.at("isMonochrome");
     }
   }
   Json execute(const filmdevelop::contract::Request &request, bool session) {

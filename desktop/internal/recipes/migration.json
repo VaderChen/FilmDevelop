@@ -914,6 +914,46 @@
       "red": 0,
       "speedEV": 0
     },
+    "filmKodalith": {
+      "acutance": 30,
+      "blue": 0,
+      "compensation": 6,
+      "contrast": 1,
+      "grain": 1,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
+    },
+    "filmCommercial": {
+      "acutance": 20,
+      "blue": 0,
+      "compensation": 14,
+      "contrast": 1,
+      "grain": 6,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
+    },
+    "filmLomoTurquoise": {
+      "acutance": 12,
+      "blue": 0,
+      "compensation": 26,
+      "contrast": 1.02,
+      "grain": 9,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
+    },
+    "filmLomoMetropolis": {
+      "acutance": 12,
+      "blue": 0,
+      "compensation": 26,
+      "contrast": 1.02,
+      "grain": 9,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
+    },
     "filmEktachromeP1600": {
       "acutance": 16,
       "blue": 0,

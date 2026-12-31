@@ -212,6 +212,13 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 		delete(style, "supportsColorRevision")
 		delete(effects, "color_revision")
 		delete(projected, "colorRevision")
+		// LomoChrome Purple 改由完整效果開始；算圖的混合基準不變，早先儲存的照片維持原樣。
+		if id == "filmLomoPurple" {
+			if adjustment["intensity"] != float64(100) || projected["intensity"] != float64(100) {
+				t.Errorf("%s 的預設強度為 %v", id, adjustment["intensity"])
+			}
+			adjustment["intensity"], projected["intensity"] = float64(50), float64(50)
+		}
 		// 新選用的風格一律採用新版計算；早先儲存的照片沒有這個欄位，維持原本的外觀。
 		if effects["effects_revision"] != float64(1) || projected["effectsRevision"] != float64(1) {
 			t.Errorf("%s 的效果計算為 %v，應為 1", id, effects["effects_revision"])

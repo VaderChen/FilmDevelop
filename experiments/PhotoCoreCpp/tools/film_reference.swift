@@ -25,7 +25,7 @@ import simd
                 "shift":p.reversalShift,"middleDensity":p.density(0),"scannerChroma":p.scannerChroma,
                 "gain":v(p.layerGain),"ev":v(p.layerEV),"sensitivity":p.sensitivity.map(v),"calibratedSensitivity":p.calibratedSensitivity.map(v),"layerMapping":PhotoFilmLayerMapping(p.stock).rawValue,"negativeDyes":p.negativeDyes.map(v),"leafCut":p.leafCut,"redLift":p.redLift,"calibratedDyes":p.calibratedDyes.map(v),
                 "printSensitivity":p.printSensitivity.map(v),"printDyes":p.printDyes.map(v),"baseDensity":p.baseDensity,
-                "referencePrintExposure":v(p.referencePrintExposure),"negativeGamma":PhotoFilmPrintMaterial.negativeGamma(p.stock),"defaults":try object(p.stock.defaultEffects)]
+                "referencePrintExposure":v(p.referencePrintExposure),"negativeGamma":PhotoFilmPrintMaterial.negativeGamma(p.stock),"strengthAnchor":p.stock.strengthAnchor,"defaults":try object(p.stock.defaultEffects)]
             if let c=p.measuredCurve { item["measuredCurve"]=[c.x,c.y,c.z,c.w] }
             if let curves=p.layerCurves { item["layerCurves"]=curves.map { [$0.x,$0.y,$0.z,$0.w] } }
             if let s=PhotoFilmSharpness.measured(p.stock) {

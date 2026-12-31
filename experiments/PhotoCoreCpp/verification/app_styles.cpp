@@ -45,7 +45,7 @@ int main(int argc,char **argv){try{
    }
   }
   auto start=std::chrono::steady_clock::now();
-  auto result=filmdevelop::render_style(input,input,job,neutral,catalog,mono,data,compute,patches);
+  auto result=filmdevelop::render_style(input,input,job,neutral,mono,data,compute,patches);
   auto expected=read_pfm((folder/(name+".pfm")).string());double maximum=0,squared=0,mean=0;
   if(result.width!=expected.width || result.height!=expected.height)throw std::runtime_error("尺寸不符");
   std::vector<double> errors;
