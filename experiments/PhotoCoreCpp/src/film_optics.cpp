@@ -90,7 +90,7 @@ Image light_scatter(Image source, const Effects &e, double strength, const Profi
         });
     const double amount = e.get("emulsion_mtf") / 100 * strength;
     if (amount > 0) {
-        double scale = double(std::max(source.width, source.height)) / 3000 * 36 / visible_width(e);
+        double scale = double(std::max(source.width, source.height)) / 3000 * 36 / relative_width(e, profile);
         // 三個色層的半徑不同，混合只涉及自己的通道，逐通道濾波後即可寫回。
         std::vector<float> scratch;
         for (const auto &[channel, sigma] : {std::pair{&Pixel::r, 1.8 * scale}, std::pair{&Pixel::g, 1.2 * scale}, std::pair{&Pixel::b, .8 * scale}})

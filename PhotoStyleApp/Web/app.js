@@ -1617,7 +1617,7 @@
     process.push(renderRange(L.text("顯影時間"), "developmentTime", value("developmentTime", 50)));
     process.push(renderRange(L.text("擴散範圍"), "developmentDiffusion", value("developmentDiffusion", 0.15), 0.02, 1, 0.01, "%"));
     process.push(renderRange(L.text("攪拌補充"), "developmentAgitation", value("developmentAgitation", 50)));
-    process.push(renderRange(L.text("顯影溫度"), "developerTemperature", value("developerTemperature", 20), 10, 40, 1, " °C", L.text("以 20°C 為參考的相對反應速率模型，溫度越高反差越強；需啟用顯影效果，不是特定藥水的時間表。Polaroid Spectra 與 669 依原廠 13°C 與 35°C 的曲線直接改變成品：低溫偏暗、高溫偏亮，色調也隨之改變，不需啟用顯影效果。"), false));
+    process.push(renderRange(L.text("顯影溫度"), "developerTemperature", value("developerTemperature", 20), 10, 40, 1, " °C", L.text("以 20°C 為參考的相對反應速率模型，溫度越高反差越強；需啟用顯影效果，不是特定藥水的時間表。Polaroid Spectra、669 與 667 依原廠 13°C 與 35°C 的曲線直接改變成品：低溫偏暗、高溫偏亮，彩色片的色調也隨之改變，不需啟用顯影效果。"), false));
     process.push(renderRange(L.text("顯影劑活性"), "developerActivity", value("developerActivity", 100), 20, 200, 1, "", L.text("顯影劑的相對活性，100 為參考；越高反差越強。需啟用顯影效果。"), false));
     var filmOnly = disabled ? '<p class="panel-current">' + escapeHtml(L.text("舊版計算的增減感、顆粒與色層反差只作用在底片與原片。到數位調整的「整體」分頁，把「效果計算」改成新版，這裡就能調整。")) + '</p>' : "";
     return renderAdjustmentCard("chemistry", null, [

@@ -13,6 +13,7 @@ import simd
 /// - ETERNA Vivid 160：Fujifilm KB-0701E
 /// - EASTMAN 5247：Kodak TI0835（1993）；EASTMAN EXR 100T 5248：Kodak H-1-7248（1999）
 /// - Ektachrome E100VS：Kodak E-163（1998）；Portra 400BW：Kodak F-4012（2001）
+/// - Ektachrome P1600：Kodak E-147（2007）；Polaroid 667 與 55：Polaroid T-667、T-55 資料表
 /// - VERITA 200D：Kodak H-1-5206；Ektachrome 7239：Kodak H-1-5239
 /// - Agfa Ultra 100、Vista 200：Agfa F-AF-E6；Agfa Scala 200x：Agfa F-PF-D4
 /// - PRO 400H、Superia X-TRA 400：Fujifilm Professional Film Data Guide
@@ -92,6 +93,9 @@ struct PhotoFilmSensitivityData: Sendable {
         case .filmTMax100: return [0.1014, 0.1243, 0.1266, 0.1047, 0.1065, 0.1308, 0.128, 0.0984, 0.0597, 0.0196, 0, 0, 0]
         // Kodak F-4001；同樣取淨密度 0.3 與 1.0 的平均，圖從 420 nm 開始，以下沿用該處的感度。
         case .filmTMaxP3200: return [0.0722, 0.1048, 0.1327, 0.1235, 0.1218, 0.1439, 0.1331, 0.1002, 0.0559, 0.0119, 0, 0, 0]
+        // Polaroid T-667 與 T-55。由曲線算出的日光濾鏡倍數，T-55 的 8、15、25、47、58 號與原廠相差 0.2 級以內，T-667 在 0.45 級以內。
+        case .filmPolaroid667: return [0.0618, 0.137, 0.1842, 0.1046, 0.067, 0.0844, 0.0975, 0.0756, 0.0523, 0.0677, 0.0678, 0, 0]
+        case .filmPolaroid55: return [0.1098, 0.0879, 0.1087, 0.0754, 0.0949, 0.1652, 0.156, 0.1285, 0.0735, 0, 0, 0, 0]
         // Kodak P-255，HC-110 沖洗；感度延伸到 690 nm，紅色端比藍色端還高。
         // Kodak F-13 的可見光部分；紅外光另外計算，見 PhotoFilmInfraredExposure。
         case .filmHighSpeedInfrared: return [0.2134, 0.2094, 0.2078, 0.0967, 0.0185, 0.0127, 0.0230, 0.0283, 0.0319, 0.0344, 0.0363, 0.0432, 0.0444]
@@ -170,6 +174,12 @@ struct PhotoFilmSensitivityData: Sendable {
                 green: [0.0121, 0.0118, 0.0112, 0.0301, 0.1206, 0.2308, 0.3776, 0.1977, 0.0079, 0.0002, 0, 0, 0],
                 blue: [0.1856, 0.2431, 0.2878, 0.267, 0.016, 0.0006, 0, 0, 0, 0, 0, 0, 0],
                 calibration: [.init(0.744, 0.222, 0.034), .init(-0.293, 1.368, -0.075), .init(0.023, -0.010, 0.987)])
+        case .filmEktachromeP1600: // E-147
+            return .init(
+                red: [0.0003, 0.001, 0.0014, 0.0024, 0.0037, 0.0048, 0.0068, 0.0213, 0.1165, 0.2692, 0.4974, 0.0745, 0.0006],
+                green: [0.0012, 0.0042, 0.0064, 0.0195, 0.0881, 0.219, 0.3692, 0.2786, 0.0136, 0.0003, 0, 0, 0],
+                blue: [0.0757, 0.351, 0.3797, 0.1457, 0.0421, 0.0055, 0.0003, 0, 0, 0, 0, 0, 0],
+                calibration: [.init(0.820, 0.123, 0.057), .init(-0.337, 1.380, -0.043), .init(0.022, -0.007, 0.985)])
         case .filmEktachrome100VS: // E-163
             return .init(
                 red: [0, 0, 0, 0, 0.0003, 0.0027, 0.0048, 0.0212, 0.1552, 0.3357, 0.451, 0.0286, 0.0005],

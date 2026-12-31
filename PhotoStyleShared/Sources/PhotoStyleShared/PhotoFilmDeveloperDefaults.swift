@@ -55,6 +55,7 @@ extension PhotoFilmStock {
         case .filmEastman5247: return .init(compensation: 30, grain: 7, acutance: 16)
         case .filmEastman5248: return .init(compensation: 34, grain: 5, acutance: 18)
         case .filmEktachrome100VS: return .init(compensation: 16, grain: 5, acutance: 22)
+        case .filmEktachromeP1600: return .init(compensation: 16, grain: 18, acutance: 16)
         case .filmPortra400BW: return .init(compensation: 26, grain: 6, acutance: 16)
         case .filmTMaxP3200: return .init(compensation: 24, grain: 24, acutance: 18)
         case .filmUltra100: return .init(contrast: 1.06, compensation: 20, grain: 3, acutance: 22)
@@ -63,7 +64,7 @@ extension PhotoFilmStock {
         case .filmAutochrome: return .init(compensation: 20, grain: 8, acutance: 0)
         case .filmDufaycolor: return .init(compensation: 18, grain: 6, acutance: 4)
         case .filmAgfacolor: return .init(compensation: 20, grain: 8, acutance: 8)
-        case .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmCyanotype, .filmAlbumen: return .init(compensation: 0, grain: 0, acutance: 0)
+        case .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmPolaroid667, .filmPolaroid55, .filmCyanotype, .filmAlbumen: return .init(compensation: 0, grain: 0, acutance: 0)
         }
     }
 }

@@ -18,7 +18,7 @@ Surface Pipeline::light_scatter(Surface source, const Effects &e, double strengt
     }
     const double amount = e.get("emulsion_mtf") / 100 * strength;
     if (amount > 0) {
-        double scale = double(std::max(source.width, source.height)) / 3000 * 36 / visible_width(e);
+        double scale = double(std::max(source.width, source.height)) / 3000 * 36 / relative_width(e, profile);
         auto copy = [&] { return unary(15, source, {1,1,1}, "mtf-copy"); };
         auto r = gaussian(copy(), 1.8 * scale, "mtf-red"), g = gaussian(copy(), 1.2 * scale, "mtf-green"), b = gaussian(copy(), .8 * scale, "mtf-blue");
         auto packed = context.create(source.width, source.height);

@@ -15,9 +15,10 @@ public enum PhotoFilmEffectsProcessor {
     public static func applyLightScatter(
         to image: CIImage,
         effects: PhotoFilmEffects,
-        strength: Double = 1
+        strength: Double = 1,
+        stock: PhotoFilmStock? = nil
     ) -> CIImage {
-        applyBloom(to: PhotoFilmMaterialProcessor.emulsion(to: image, effects: effects, strength: strength),
+        applyBloom(to: PhotoFilmMaterialProcessor.emulsion(to: image, effects: effects, strength: strength, stock: stock),
                    effects: effects, strength: strength)
     }
 

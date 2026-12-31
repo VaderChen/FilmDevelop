@@ -81,7 +81,7 @@ public enum PhotoEmulsionExposureProcessor {
     static func halation(_ source: CIImage, captured: CIImage, extent: CGRect, fieldLongEdge: CGFloat, effects e: PhotoFilmEffects, halo: Double, monochrome: Bool, stock: PhotoFilmStock?) -> CIImage? {
         guard let remaining = transmission?.apply(extent: extent, arguments: [source, captured]),
               let reflected = (PhotoFilmHalation.isSingleLayer(effects: e, monochrome: monochrome, stock: stock) ? singleReturned : returned)?.apply(extent: extent, arguments: [source, remaining, halo, PhotoFilmEffects.linearLightThreshold(e.halationThreshold), e.halationBase / 100]) else { return nil }
-        return PhotoFilmHalation.spread(reflected, extent: extent, sigma: fieldLongEdge * e.halationRadius / 100 * 36 / e.visibleWidthMM,
+        return PhotoFilmHalation.spread(reflected, extent: extent, sigma: fieldLongEdge * e.halationRadius / 100 * 36 / e.relativeWidthMM(stock),
                                         ring: (e.halationRing ?? 0) / 100, pixelsPerMM: fieldLongEdge / e.visibleWidthMM,
                                         thickness: PhotoFilmHalation.thickness(effects: e, stock: stock), reduces: e.revised)
     }

@@ -50,12 +50,16 @@ struct PhotoFilmSharpness {
         case .filmEastman5247: return .init(0.198, 60.0, (0.541, 2.74, 8.13))
         case .filmEastman5248: return .init(0.274, 16.0, (0.489, 3.25, 9.77), (0.628, 1.99, 7.42), (0.868, 1.76, 4.87))
         case .filmEktachrome100VS: return .init(0.135, 16.0, (0.522, 4.45, 14.32), (0.538, 3.04, 9.28), (0.516, 1.41, 5.92))
+        case .filmEktachromeP1600: return .init(0.350, 16.4, (0.449, 4.86, 20.00))
         case .filmUltra100: return .init(0.346, 60.0, (0.200, 2.01, 4.99))
         case .filmScala200: return .init(0.047, 60.0, (0.495, 3.59, 10.11))
         case .filmVista200: return .init(0.146, 60.0, (0.741, 3.22, 11.04))
         // T-990 在相片上量到每 mm 3.1 線對，沒有鄰接效應；寬度為相片上的實際尺寸。
         // instax 與 669 只公布解析力（10 與 9 線對），和 T-990 的 7～10 線對同級，沿用同一組。
         case .filmPolaroidSpectra, .filmInstax, .filmPolaroid669: return .init(0, 60.0, (0.746, 61.0, 196.6))
+        // T-667 與 T-55 同樣在相片上量測，到每 mm 4 週期為止；擬合誤差都在 0.01 以內。
+        case .filmPolaroid667: return .init(0, 60.0, (0.772, 45.7, 255.8))
+        case .filmPolaroid55: return .init(0, 60.0, (0.848, 35.8, 210.9))
         case .filmTriX400: return .init(0.163, 52.5, (0.873, 3.86, 3.86))
         case .filmTMax400: return .init(0.350, 27.7, (0.526, 1.59, 5.92))
         case .filmTMaxP3200: return .init(0.131, 60.0, (0.723, 1.83, 8.11))

@@ -82,10 +82,17 @@ public enum PhotoImageEffectsProcessor {
         }
     }
 
-    public static func blend(_ filtered: CIImage, with original: CIImage, opacity: Double) -> CIImage {
+    private static let mixKernel = PhotoGPUColorKernel.make("exactMix",
+        parameters: "__sample original, __sample filtered, float amount", body: "return mix(original,filtered,amount);")
+
+    /// CIDissolveTransition 在比例 0.01 以下直接給原圖、0.99 以上直接給目標圖，強度 1 因此等於 0、99 等於 100；
+    /// exact 為 true 時這兩段改用自己的混合。
+    public static func blend(_ filtered: CIImage, with original: CIImage, opacity: Double, exact: Bool = false) -> CIImage {
         let opacity = opacity.isFinite ? min(max(opacity, 0), 1) : 0
         if opacity <= 0 { return original }
         if opacity >= 1 { return filtered }
+        if exact, opacity <= 0.01 || opacity >= 0.99,
+           let mixed = mixKernel?.apply(extent: original.extent.union(filtered.extent), arguments: [original, filtered, opacity]) { return mixed }
         // 效果強度是兩個處理狀態的插值；圖層疊加會重複計入原片覆蓋率。
         return original.applyingFilter("CIDissolveTransition", parameters: [
             kCIInputTargetImageKey: filtered,

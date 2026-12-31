@@ -39,10 +39,10 @@ public enum PhotoFilmMaterialProcessor {
         return (result.matchedToWorkingSpace(from: space) ?? image).cropped(to: image.extent)
     }
 
-    public static func emulsion(to image: CIImage, effects: PhotoFilmEffects, strength: Double) -> CIImage {
+    public static func emulsion(to image: CIImage, effects: PhotoFilmEffects, strength: Double, stock: PhotoFilmStock?) -> CIImage {
         let e = effects.clamped(), amount = e.emulsionMTF / 100 * min(1,max(0,strength))
         guard amount > 0, let linear = image.matchedFromWorkingSpace(to: space) else { return image }
-        let scale = max(image.extent.width,image.extent.height)/3000 * 36/e.visibleWidthMM
+        let scale = max(image.extent.width,image.extent.height)/3000 * 36/e.relativeWidthMM(stock)
         // Gaussian-mixture PSF：RGB 分層的散射距離不同；控制量兼顧窄核與寬尾。
         func blur(_ radius: Double) -> CIImage {
             linear.clampedToExtent().applyingFilter("CIGaussianBlur",parameters:[kCIInputRadiusKey:radius*scale]).cropped(to:image.extent)

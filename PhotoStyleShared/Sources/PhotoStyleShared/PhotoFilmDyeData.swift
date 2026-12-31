@@ -35,7 +35,7 @@ import simd
 enum PhotoFilmDyeData {
     static func measured(_ stock: PhotoFilmStock) -> [SIMD3<Double>]? {
         switch stock {
-        case .filmEktachrome100: // E-4000
+        case .filmEktachrome100, .filmEktachromeP1600: // E-4000；E-147 的圖與它相同（各波長平均差 0.002～0.006）
             return [
                 .init(0.1474, 0.0585, 0.7941), .init(0.0139, 0.2615, 0.7246), .init(0.0635, 0.1433, 0.7932), .init(0.023, 0.1459, 0.8311),
                 .init(0.0108, 0.3991, 0.5901), .init(0.0784, 0.7945, 0.1271), .init(0.2753, 0.719, 0.0057), .init(0.8494, 0.1497, 0.0009),
@@ -141,7 +141,7 @@ enum PhotoFilmDyeData {
     /// 加色法的藍紫色澱粉粒會透過深紅光，因此藍色也會曝光相紙的紅感層。
     static func enlarging(_ stock: PhotoFilmStock) -> [SIMD3<Double>]? {
         switch stock {
-        case .filmEktachrome100:
+        case .filmEktachrome100, .filmEktachromeP1600:
             return [
                 .init(0.1827, 0.1026, 0.7147), .init(0.065, 0.1579, 0.7771), .init(0.0556, 0.1335, 0.8109), .init(0.0165, 0.1154, 0.8681),
                 .init(0.0536, 0.5912, 0.3552), .init(0.1146, 0.759, 0.1264), .init(0.1484, 0.8452, 0.0064), .init(0.2443, 0.7492, 0.0065),

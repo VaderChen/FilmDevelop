@@ -209,6 +209,14 @@ int main(int argc,char **argv){try{
   for(double celsius:{10.,13.,20.,31.,40.}) {Json effects=profile.defaults;effects["developer_temperature"]=celsius;effects["reciprocity_amount"]=60;effects["exposure_seconds"]=20;effects["layer_response"]=celsius>30?50:0;auto request=operation("spectral",Json::object());request["effects"]=effects;request["stock"]=stock;request["monochrome"]=false;
    const auto cpu=film_cpu::spectral(steps,film_cpu::Effects{effects},1,profile,data),gpu=compute(steps,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
    for(size_t k=0;k<steps.pixels.size();++k)for(int c=0;c<3;++c)require(std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(gpu.pixels[k])[c])<2e-4,"即影即有 CPU／GPU 不一致");}}
+  // 黑白撕拉片：直接得到中性的正片；667 低溫變慢、高溫變快，55 沒有溫度資料。
+  require(heat("filmPolaroid667",13).loss[0]>0&&heat("filmPolaroid667",35).loss[0]<0&&heat("filmPolaroid55",35).loss[0]==0,"黑白撕拉片的沖洗溫度");
+  for(const char *stock:{"filmPolaroid667","filmPolaroid55"}) {const auto &profile=data.profiles.at(stock);
+  require(profile.mono&&profile.reversal&&profile.layer_curves.empty(),"黑白撕拉片的類別");
+  for(double celsius:{13.,20.,35.}) {Json effects=profile.defaults;effects["developer_temperature"]=celsius;effects["reciprocity_amount"]=100;effects["exposure_seconds"]=celsius>30?.01:20;auto request=operation("spectral",Json::object());request["effects"]=effects;request["stock"]=stock;request["monochrome"]=true;
+   const auto cpu=film_cpu::spectral(steps,film_cpu::Effects{effects},1,profile,data),gpu=compute(steps,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   for(size_t k=0;k<steps.pixels.size();++k) {const auto value=film_cpu::rgb(cpu.pixels[k]);require(std::abs(value[0]-value[1])<1e-6&&std::abs(value[1]-value[2])<1e-6,"黑白撕拉片應為中性");
+    for(int c=0;c<3;++c)require(std::abs(value[c]-film_cpu::rgb(gpu.pixels[k])[c])<2e-4,"黑白撕拉片 CPU／GPU 不一致");}}}
  }
  // 增感／減感：CPU 與 GPU 一致；中灰不變、反差逐級增加；0 級與沒有欄位相同，不適用的底片不受影響。
  Image grays(15,2);for(size_t y=0;y<grays.height;++y)for(size_t x=0;x<grays.width;++x)grays.pixels[y*grays.width+x]=film_cpu::pixel(film_cpu::V(.18*std::pow(2.,(double(x)-9)*.5)),1);

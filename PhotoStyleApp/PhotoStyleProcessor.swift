@@ -166,9 +166,8 @@ enum PhotoStyleProcessor {
             }, compute: compute, cache: cache, cacheScope: cacheScope)
         guard let originalCI = CIImage(image: original), let filmCI = CIImage(image: film),
               let mixed = PhotoImageRenderPrecision.renderedImage(
-                from: originalCI.applyingFilter("CIDissolveTransition", parameters: [
-                    kCIInputTargetImageKey: filmCI, kCIInputTimeKey: amount
-                ]).cropped(to: filmCI.extent), context: context,
+                from: PhotoImageEffectsProcessor.blend(filmCI, with: originalCI, opacity: amount, exact: adjustment.filmEffects.revised)
+                    .cropped(to: filmCI.extent), context: context,
                 highPrecision: false, colorSpace: film.cgImage?.colorSpace, deferred: false) else { return renderDecorations(on: film, adjustment: adjustment) }
         // Both renders share original-image crop/repair coordinates. Decorations
         // are applied once after blending so the frame and date do not fade.
@@ -318,7 +317,7 @@ enum PhotoStyleProcessor {
                         }
                         if adjustsSkinWB, let skinMask {
                             try pipeline.process("skin-white-balance") {
-                                blend(applySkinWhiteBalance(to: $0, skinMask: skinMask, context: pipeline.context), with: $0, intensity: strength)
+                                blend(applySkinWhiteBalance(to: $0, skinMask: skinMask, context: pipeline.context), with: $0, intensity: strength, exact: effects.revised)
                             }
                         }
                     }
@@ -346,9 +345,9 @@ enum PhotoStyleProcessor {
                     try pipeline.process("infrared-exposure", local: true) {
                         PhotoFilmInfraredExposure.apply(to: $0, effects: effects, strength: strength, stock: style.filmStock)
                     }
-                    if try !pipeline.process("emulsion-blur", metal: PhotoFilmMetalStage.emulsionBlur(effects: effects, strength: strength)) {
+                    if try !pipeline.process("emulsion-blur", metal: PhotoFilmMetalStage.emulsionBlur(effects: effects, strength: strength, stock: style.filmStock)) {
                         try pipeline.process("emulsion-blur") {
-                            PhotoFilmMaterialProcessor.emulsion(to: $0, effects: effects, strength: strength)
+                            PhotoFilmMaterialProcessor.emulsion(to: $0, effects: effects, strength: strength, stock: style.filmStock)
                         }
                     }
                     if try !pipeline.process("emulsion-sharpness", metal: PhotoFilmMetalStage.sharpness(effects: effects, strength: strength, stock: style.filmStock)) {
@@ -510,7 +509,7 @@ enum PhotoStyleProcessor {
                         PhotoPositiveScannerProcessor.apply(to: input, effects: scanning)
                     }
                     let toned = style.isMonochrome ? PhotoImageEffectsProcessor.monochrome(scanned, profile: .desaturate) : scanned
-                    return blend(toned, with: input, intensity: strength)
+                    return blend(toned, with: input, intensity: strength, exact: effects.revised)
                 }
             }
             if style.isMonochrome, PhotoPrintTonerProcessor.isActive(effects) {
@@ -579,7 +578,7 @@ enum PhotoStyleProcessor {
                 full.monochromeFilterStrength = 100
                 filtered = PhotoImageEffectsProcessor.blend(
                     strongContrast(applyMonochrome(to: PhotoFilmEffectsProcessor.applyMonochromeFilter(to: correctedBaseImage, effects: full), style: style)),
-                    with: strongContrast(applyMonochrome(to: correctedBaseImage, style: style)), opacity: amount)
+                    with: strongContrast(applyMonochrome(to: correctedBaseImage, style: style)), opacity: amount, exact: true)
             } else {
                 filtered = strongContrast(styleBaseImage)
             }
@@ -659,7 +658,7 @@ enum PhotoStyleProcessor {
         let printed = style.filmStock == nil
             ? PhotoFilmEffectsProcessor.applyPrint(to: filtered, effects: adjustment.filmEffects, monochrome: style.isMonochrome)
             : filtered
-        let blended = PhotoColorCalibrationProcessor.apply(to: blend(printed, with: blendBaseImage, intensity: strength),
+        let blended = PhotoColorCalibrationProcessor.apply(to: blend(printed, with: blendBaseImage, intensity: strength, exact: revised),
             calibration: adjustment.colorCalibration?.stage == .output ? adjustment.colorCalibration : nil)
         return blended
     }
@@ -909,8 +908,8 @@ enum PhotoStyleProcessor {
         )
     }
 
-    private static func blend(_ filtered: CIImage, with original: CIImage, intensity: Double) -> CIImage {
-        PhotoImageEffectsProcessor.blend(filtered, with: original, opacity: intensity)
+    private static func blend(_ filtered: CIImage, with original: CIImage, intensity: Double, exact: Bool = false) -> CIImage {
+        PhotoImageEffectsProcessor.blend(filtered, with: original, opacity: intensity, exact: exact)
     }
 
     private static func applyExposure(to image: CIImage, amount: Double, renderContext: CIContext? = nil) -> CIImage {

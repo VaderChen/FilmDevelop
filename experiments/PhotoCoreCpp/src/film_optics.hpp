@@ -48,7 +48,7 @@ struct EmulsionSettings {
         height = std::size_t(std::ceil(h / scale));
         threshold = light_threshold(e.get("halation_threshold", 75));
         base = e.get("halation_base", 50) / 100;
-        sigma = field * e.get("halation_radius", .1, .01, .3) / 100 * 36 / visible_width(e);
+        sigma = field * e.get("halation_radius", .1, .01, .3) / 100 * 36 / relative_width(e, profile);
         ring = e.get("halation_ring") / 100;
         thickness = halation_base_mm * field / visible_width(e);
         // 修訂後「紅暈範圍」以預設 0.1 為準縮放光環，玻璃板採用玻璃的厚度；見 PhotoFilmHalation.thickness。

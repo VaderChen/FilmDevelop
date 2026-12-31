@@ -45,7 +45,8 @@ enum PhotoFilmReciprocity {
         case .filmPortra160, .filmPortra400, .filmPortra800, .filmEktar100, .filmGold200, .filmVision50D, .filmVision250D,
              .filmVision200T, .filmVision500T, .filmVerita200D, .filmCineStill800T, .filmBleachBypass, .filmLomoPurple, .filmRedscale, .filmAgfacolor:
             return colorNegative
-        case .filmEktachrome7239, .filmCrossProcess: return colorReversal
+        // Kodak E-147：1/10,000～1/10 秒不需補償，更久沒有公布。
+        case .filmEktachrome7239, .filmCrossProcess, .filmEktachromeP1600: return colorReversal
         // Kodak E-4000：120 秒加 CC10R；加開的級數取濾色片本身的係數。
         case .filmEktachrome100: return [.init(10, 0), .init(120, 1.0 / 3, filter: red(10))]
         // Kodak E-130：1/100～10 秒不需補償，100 秒加開 1/3 級並加 CC05R。
@@ -123,6 +124,11 @@ enum PhotoFilmReciprocity {
                     .init(0.01, layers: .init(0, 0.10, 0.17)), .init(0.03, 0), .init(0.1, layers: .init(0.03, 0.03, 0)),
                     .init(0.3, layers: .init(0.37, 0.17, 0)), .init(1, layers: .init(0.73, 0.43, 0.17)), .init(3, layers: .init(0.97, 0.60, 0.30)),
                     .init(10, layers: .init(1.17, 0.90, 0.40)), .init(30, layers: .init(1.50, 1.20, 0.67)), .init(100, layers: .init(1.83, 1.60, 0.93))]
+        // Polaroid T-667 與 T-55 的曲線；1/20 秒以內不需補償。
+        case .filmPolaroid667:
+            return [.init(0.06, 0), .init(0.1, 0.05), .init(0.3, 0.24), .init(1, 0.57), .init(3, 0.95), .init(10, 1.45), .init(30, 1.99), .init(70, 2.46)]
+        case .filmPolaroid55:
+            return [.init(0.07, 0), .init(0.3, 0.11), .init(1, 0.29), .init(3, 0.51), .init(10, 0.79), .init(30, 1.06), .init(70, 1.27)]
         // instax 沒有公布；取同廠即影即有 FP-100C（2005 年資料指南）：1/10 秒加 1/3 級與 5Y，1 秒加 1 又 1/3 級與 20Y。
         case .filmInstax: return [.init(0.01, 0), .init(0.1, layers: .init(0.33, 0.33, 0.17)), .init(1, layers: .init(1.33, 1.33, 0.67))]
         case .filmTechnicolor, .filmTechnicolorTwoColor, .filmCollodion, .filmAutochrome, .filmDufaycolor, .filmAlbumen: return nil

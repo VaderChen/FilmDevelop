@@ -171,7 +171,8 @@ struct PhotoFilmSpectralProfile: Sendable {
              .filmReala100, .filmDoubleX, .filmTMax400, .filmVelvia100, .filmEternaVivid160,
              .filmSuperia1600, .filmTMax100, .filmVerita200D, .filmUltra100, .filmScala200,
              .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmAgfacolor, .filmHighSpeedInfrared, .filmEktachrome64T,
-             .filmEastman5247, .filmEastman5248, .filmEktachrome100VS, .filmPortra400BW, .filmTMaxP3200:
+             .filmEastman5247, .filmEastman5248, .filmEktachrome100VS, .filmPortra400BW, .filmTMaxP3200,
+             .filmEktachromeP1600, .filmPolaroid667, .filmPolaroid55:
             break
         case .filmEktachrome7239: dyeWidth = 1.06
         // 只在不使用原廠感光資料時採用；平時的染料見 PhotoFilmDyeData。
@@ -334,6 +335,9 @@ struct PhotoFilmSpectralProfile: Sendable {
         // Kodak E-163 三層平均；加權誤差為密度 0.044，主要在亮部尾端。
         case .filmEktachrome100VS:
             reversal = true; toe = -3.23; shoulder = 0.27; bend = 0.94; maxDensity = 3.29
+        // Kodak E-147 三層平均（EI 1600，增感兩級）；中灰落在 14.5／1600，加權誤差為密度 0.011。
+        case .filmEktachromeP1600:
+            reversal = true; toe = -1.95; shoulder = 0.33; bend = 1.42; maxDensity = 2.68
         case .filmScala200:
             reversal = true; toe = -2.74; shoulder = 0.54; bend = 1.27; maxDensity = 2.95
             monoWeights = .init(0.02, 0.56, 0.42)
@@ -357,6 +361,14 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmPolaroid669:
             reversal = true; toe = -0.894; shoulder = -0.394; bend = 0.939; maxDensity = 2.157
             layerCurves = [.init(-0.304, 0.196, 1.054, 1.551), .init(-0.894, -0.394, 0.939, 2.157), .init(-2.268, 2.205, 1.134, 1.546)]
+        // 黑白撕拉片的相片，扣除白底 0.10 與 0.08。T-667 取 21°C、45 秒的曲線：1/4～3/4 斜率 1.58，原廠標示 1.55；加權誤差為密度 0.009。
+        // 同一份資料的溫度圖在 21°C 的斜率為 2.1，與標示不符，只用來求溫度的影響。T-55 為 21°C 的正像，斜率 1.25（標示 1.35），誤差 0.013。
+        case .filmPolaroid667:
+            reversal = true; toe = -0.334; shoulder = 0.166; bend = 1.29; maxDensity = 1.584
+            monoWeights = .init(0.18, 0.32, 0.50)
+        case .filmPolaroid55:
+            reversal = true; toe = -2.547; shoulder = 1.827; bend = 1.473; maxDensity = 1.791
+            monoWeights = .init(0.02, 0.56, 0.42)
         // 藍曬：FP4 PLUS 底片（ID-11，G 0.62）接觸印在明膠上膠紙的 Herschel 配方上（Ware，Cyanomicon，圖 9.1，扣除紙白 0.06）。
         // 印相曝光取透明片基剛好印到最深（log H −0.30）的時間，是傳統的定時方法；中灰的紅色反射密度為 0.74（L* 約 64）。
         // 三條曲線的意義見 PhotoFilmDyeData；中灰的合計量固定，與其他正片相同。

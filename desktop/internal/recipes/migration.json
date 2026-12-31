@@ -883,6 +883,36 @@
       "green": 0,
       "red": 0,
       "speedEV": 0
+    },
+    "filmEktachromeP1600": {
+      "acutance": 16,
+      "blue": 0,
+      "compensation": 16,
+      "contrast": 1,
+      "grain": 18,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
+    },
+    "filmPolaroid667": {
+      "acutance": 0,
+      "blue": 0,
+      "compensation": 0,
+      "contrast": 1,
+      "grain": 0,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
+    },
+    "filmPolaroid55": {
+      "acutance": 0,
+      "blue": 0,
+      "compensation": 0,
+      "contrast": 1,
+      "grain": 0,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
     }
   }
 }

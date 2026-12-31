@@ -10,6 +10,11 @@ inline double filter_strength(const Effects &e, double strength) { return revise
 // 裁切後的長邊占原圖的比例，由共用管線在算圖時填入。
 inline double visible_frame(const Effects &e) { return revised(e) ? e.get("frame_fraction", 1, .01, 1) : 1; }
 inline double visible_width(const Effects &e) { return e.get("film_width_mm", 36, 8, 120) * visible_frame(e); }
+// 「乳劑解析力衰減」與「紅暈範圍」換算用的底片長度：大片幅片種以自己原本的片幅為準；光環維持實際距離。
+inline double relative_width(const Effects &e, const Profile *profile) {
+    const double native = revised(e) && profile ? profile->defaults.value("film_width_mm", 36.) : 36;
+    return native > 36 ? visible_width(e) * 36 / native : visible_width(e);
+}
 inline double frame_scale(const Effects &e) { return 1 / visible_frame(e); }
 inline double grain_clumping(const Effects &e) {
     const double v = e.get("grain_clumping") / 100;

@@ -32,7 +32,7 @@ extension PhotoFilmMetalStage {
             return autoreleasepool {
                 guard let captured = PhotoEmulsionField.pixels(reduced, extent: extent, settings: plan.settings, context: context, tileEdge: plan.tileEdge) else { return false }
                 var bounced: MTLBuffer?
-                let sigma = Double(plan.fieldLongEdge) * e.halationRadius / 100 * 36 / e.visibleWidthMM
+                let sigma = Double(plan.fieldLongEdge) * e.halationRadius / 100 * 36 / e.relativeWidthMM(stock)
                 let returning = halo > 0 && ring == 0 && sigma <= 24 ? PhotoEmulsionMetalResources.Halation(sigma: sigma, amount: Float(halo),
                     threshold: Float(PhotoFilmEffects.linearLightThreshold(e.halationThreshold)), base: Float(e.halationBase / 100),
                     single: PhotoFilmHalation.isSingleLayer(effects: e, monochrome: monochrome, stock: stock)) : nil

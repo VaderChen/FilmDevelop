@@ -9,7 +9,8 @@ import Foundation
 /// - 銀鹽密度：加入或減少的銀以中灰為錨點，相當於沖印時補回曝光，只改變反差與彩度。
 /// - 印相反差：改為相紙的號數（曲線斜率），紙白與紙黑保留；掃描則以平滑的肩部收到白點。
 /// - 黑白片的印相光源：多重反差相紙在暖光下反差低、冷光下反差高；亮度由曝光時間補回。
-/// - 作用過弱的參數：聚集、色層感光差異、顯影效果與顯影頁各項、掃描雜散光、紙黑偏移。
+/// - 作用過弱的參數：聚集、色層感光差異、顯影效果與顯影頁各項、掃描雜散光、紙黑偏移、大片幅的解析力衰減與紅暈範圍。
+/// - 強度與濾鏡濃度在 1 以下與 99 以上原本會被當成 0 與 100，改為精確混合。
 ///   片種預設值都在低段，換算刻意讓低段接近原本的數值，只有拉高時才明顯。
 extension PhotoFilmEffects {
     public static let currentRevision = 1.0
@@ -20,6 +21,13 @@ extension PhotoFilmEffects {
     public var frame: Double { revised ? min(1, max(0.01, frameFraction ?? 1)) : 1 }
     /// 畫面長邊對應的底片長度。
     var visibleWidthMM: Double { filmWidthMM * frame }
+    /// 「乳劑解析力衰減」與「紅暈範圍」換算用的底片長度。兩者的寬度原本以 35 mm 底片上的距離計算，玻璃版、藍曬與即影即有的片幅大
+    /// 2～3 倍，拉到底也看不出來，也與介面說明的「長邊百分比」不符；修訂後以片種原本的片幅為準，在畫面上的大小與 35 mm 相同，
+    /// 另外選更大的片幅仍會變小。紅暈光環由片基厚度決定，維持實際距離。
+    func relativeWidthMM(_ stock: PhotoFilmStock?) -> Double {
+        guard revised, let native = stock?.defaultEffects.filmWidthMM, native > 36 else { return visibleWidthMM }
+        return visibleWidthMM * 36 / native
+    }
     /// 以原圖長邊百分比表示的半徑，換成裁切後長邊的倍率。
     var frameScale: Double { 1 / frame }
 

@@ -22,6 +22,9 @@ enum PhotoFilmTemperature {
         case .filmPolaroid669: // T-88
             return [Node(celsius: 13, loss: .init(0.92, 0.92, 0.63), gain: .init(0.810, 0.912, 0.906)), normal,
                     Node(celsius: 35, loss: .init(-0.38, -0.85, -1.13), gain: .init(1.277, 0.909, 0.743))]
+        case .filmPolaroid667: // T-667；T-55 的三條曲線在中灰相差不到 0.05 級，原廠也註明各溫度都不必調整曝光
+            return [Node(celsius: 13, loss: .init(repeating: 0.28), gain: .init(repeating: 1.101)), normal,
+                    Node(celsius: 35, loss: .init(repeating: -0.63), gain: .init(repeating: 1.118))]
         default: return nil
         }
     }

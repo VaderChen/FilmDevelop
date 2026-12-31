@@ -24,11 +24,11 @@ public enum PhotoFilmMetalStage {
     public typealias Pass = (_ source: PhotoMetalPixels, _ destination: PhotoMetalPixels) -> Bool
 
     /// 乳劑的光學模糊，對應 PhotoFilmMaterialProcessor.emulsion。不需要計算時為 nil。
-    public static func emulsionBlur(effects: PhotoFilmEffects, strength: Double) -> Pass? {
+    public static func emulsionBlur(effects: PhotoFilmEffects, strength: Double, stock: PhotoFilmStock?) -> Pass? {
         let e = effects.clamped(), amount = e.emulsionMTF / 100 * min(1, max(0, strength))
         guard amount > 0, let resources else { return nil }
         return { source, destination in
-            let scale = Double(max(source.width, source.height)) / 3000 * 36 / e.visibleWidthMM
+            let scale = Double(max(source.width, source.height)) / 3000 * 36 / e.relativeWidthMM(stock)
             var parameters = Parameters(source, amount: amount)
             return resources.run(source, destination, &parameters, sigma: .init(1.8, 1.2, 0.8) * scale, texelBytes: 16) { pass in
                 pass.tile(resources.colorRows, to: pass.first, padded: true)
