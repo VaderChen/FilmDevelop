@@ -36,7 +36,7 @@ public enum PhotoFilmFading {
 
     /// 底片本身的染料每年損失的比例；相紙另用 paper。
     static func rates(_ profile: PhotoFilmSpectralProfile) -> SIMD3<Double> {
-        profile.stock == .filmKodachrome64 ? kodachrome : (profile.reversal ? slide : negative)
+        profile.stock == .filmKodachrome64 || profile.stock == .filmKodachrome1940 ? kodachrome : (profile.reversal ? slide : negative)
     }
 
     /// light 為掃描光源。沖印店會重新平衡褪色負片的中灰，兩端的偏色與反差損失仍會留下；幻燈片與相紙直接觀看，不修正。

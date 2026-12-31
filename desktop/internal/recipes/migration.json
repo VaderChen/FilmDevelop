@@ -1063,6 +1063,16 @@
       "green": 0,
       "red": 0,
       "speedEV": 0
+    },
+    "filmKodachrome1940": {
+      "acutance": 22,
+      "blue": 0,
+      "compensation": 18,
+      "contrast": 1.04,
+      "grain": 5,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
     }
   }
 }

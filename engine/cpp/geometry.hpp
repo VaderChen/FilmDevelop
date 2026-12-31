@@ -17,6 +17,41 @@ inline photocore::Pixel sample_transparent(const photocore::Image &source,double
 inline photocore::Pixel sample_inside(const photocore::Image &source,double x,double y) {
     return sample_transparent(source,std::clamp(x,0.,double(source.width)-1),std::clamp(y,0.,double(source.height)-1));
 }
+// 旋轉與液化在第 2 版計算使用的 Lanczos 取樣；理由與公式見 PhotoDetailSampler.swift。
+struct DetailWeights {
+    std::array<float,6> w{};
+    explicit DetailWeights(double fraction) {
+        if(fraction<1e-4) {w[2]=1;return;}
+        if(fraction>1-1e-4) {w[3]=1;return;}
+        const float f=float(fraction),s=std::sin(f*1.0471975512f),c=.8660254038f*std::cos(f*1.0471975512f);
+        w={(c-.5f*s)/((f+2)*(f+2)),-(c+.5f*s)/((f+1)*(f+1)),s/(f*f),(c-.5f*s)/((f-1)*(f-1)),-(c+.5f*s)/((f-2)*(f-2)),s/((f-3)*(f-3))};
+        const float total=w[0]+w[1]+w[2]+w[3]+w[4]+w[5];
+        for(auto &v:w)v/=total;
+    }
+};
+inline photocore::Pixel sample_detail(const photocore::Image &source,double x,double y) {
+    const long lastX=long(source.width)-1,lastY=long(source.height)-1;
+    x=std::clamp(x,0.,double(lastX));y=std::clamp(y,0.,double(lastY));
+    const long ix=long(x),iy=long(y);
+    const DetailWeights horizontal(x-ix),vertical(y-iy);
+    std::array<long,6> column;
+    for(long i=0;i<6;++i)column[i]=std::clamp(ix+i-2,0L,lastX);
+    float sum[4]={},low[4],high[4];
+    std::fill_n(low,4,std::numeric_limits<float>::infinity());std::fill_n(high,4,-std::numeric_limits<float>::infinity());
+    for(long j=0;j<6;++j) {
+        const auto *line=source.pixels.data()+size_t(std::clamp(iy+j-2,0L,lastY))*source.width;
+        float row[4]={};
+        for(long i=0;i<6;++i) {
+            const auto &p=line[column[i]];
+            const float v[4]={p.r,p.g,p.b,p.a};
+            for(int k=0;k<4;++k)row[k]+=v[k]*horizontal.w[i];
+            if(i>0 && i<5 && j>0 && j<5)for(int k=0;k<4;++k) {low[k]=std::min(low[k],v[k]);high[k]=std::max(high[k],v[k]);}
+        }
+        for(int k=0;k<4;++k)sum[k]+=row[k]*vertical.w[j];
+    }
+    for(int k=0;k<4;++k)sum[k]=std::min(std::max(sum[k],low[k]),high[k]);
+    return {sum[0],sum[1],sum[2],sum[3]};
+}
 // UI 的 Y 向下、Core Image 的 Y 向上；保存座標與 Swift 一致，像素只轉換一次。
 struct CropGeometry {
     double x=0,y=0,width,height,rotation=0,scale=1;
@@ -54,8 +89,9 @@ struct CropGeometry {
     bool is_identity(const photocore::Image &source) const {
         return columns==source.width && rows==source.height && left==0 && bottom==0 && std::abs(rotation)<=1e-7;
     }
-    photocore::Image apply(const photocore::Image &source) const {
+    photocore::Image apply(const photocore::Image &source,bool detailed=false) const {
         if(is_identity(source))return source;
+        if(detailed && std::abs(rotation)>1e-7)return apply_sampled(source,[&](double sx,double sy){return sample_detail(source,sx,sy);});
         return apply_sampled(source,[&](double sx,double sy){return sample_inside(source,sx,sy);});
     }
     template<class Sample> photocore::Image apply_sampled(const photocore::Image &source,Sample sample) const {

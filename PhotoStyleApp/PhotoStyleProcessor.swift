@@ -303,8 +303,8 @@ enum PhotoStyleProcessor {
                         let repaired = PhotoRepairPatch.applying(repairPatches, to: $0, exactTransfer: effects.revised)
                         // 鏡頭的暗角以原片中心為準；修訂後在裁切、變形與底片階調之前補回。
                         let lens = effects.revised ? PhotoVignetteProcessor.applyDevignette(to: repaired, amount: adjustment.devignette / 100 * correction, profile: .app) : repaired
-                        let warped = try liquify?.applying(to: lens) ?? lens
-                        let placed = warped.transformed(by: geometry.1).cropped(to: geometry.0)
+                        let warped = try liquify?.applying(to: lens, detailed: effects.refined) ?? lens
+                        let placed = (effects.refined ? PhotoDetailSampler.transformed(warped, by: geometry.1) : warped.transformed(by: geometry.1)).cropped(to: geometry.0)
                         return automatic?.protectingClipped(placed, strength: strength) ?? placed
                     }
                     try pipeline.process("input-calibration") {
@@ -383,6 +383,9 @@ enum PhotoStyleProcessor {
                     }
                     try pipeline.process("storage-fog", local: true) {
                         PhotoFilmExpiry.expose($0, effects: effects, strength: strength, stock: style.filmStock)
+                    }
+                    try pipeline.process("light-leak", local: true) {
+                        PhotoFilmLightLeak.expose($0, frame: source.extent, effects: effects, strength: strength, stock: style.filmStock)
                     }
                     let sampling: PhotoEmulsionExposureProcessor.Sampling = isPreview ? (isLive ? .live : .preview) : .reference
                     if try !pipeline.process("emulsion", metal: PhotoFilmMetalStage.emulsion(effects: effects, amounts: amounts,

@@ -1,5 +1,6 @@
 #include "pipeline.hpp"
 #include "film_expiry.hpp"
+#include "film_light_leak.hpp"
 #include "film_infrared.hpp"
 #include "film_optics.hpp"
 
@@ -94,6 +95,12 @@ Surface Pipeline::guided(Surface masks, double epsilon) {
 Surface Pipeline::emulsion(Surface source, const Effects &e, const Json &adjustment, double strength, bool mono, bool preview, bool live, const Profile *profile) {
     const film_cpu::StorageFog fog(e, strength, profile);
     if (fog.active) source = unary(96, std::move(source), {1, 1, 1, float(fog.light.x), float(fog.light.y), float(fog.light.z)}, "storage-fog");
+    if (const film_cpu::LightLeak leak(e, strength, profile, source.width, source.height); leak.active) {
+        std::vector<float> params{float(leak.light.x), float(leak.light.y), float(leak.light.z), float(leak.x), float(leak.y), float(leak.inward_x),
+                                  float(leak.inward_y), float(leak.scale), float(leak.size), float(leak.reach), float(leak.divergence)};
+        for (const auto &g : leak.gaps) params.insert(params.end(), {float(g.offset), float(g.width), float(g.level), float(g.lean)});
+        source = unary(111, std::move(source), params, "light-leak");
+    }
     source = capture_grain(std::move(source), e, adjustment, strength, mono, preview, live, profile);
     if (fog.balances()) source = unary(96, std::move(source), {float(fog.gain.x), float(fog.gain.y), float(fog.gain.z), float(fog.offset.x), float(fog.offset.y), float(fog.offset.z)}, "storage-fog-balance");
     if (profile && profile->second_exposure && strength > 0) {

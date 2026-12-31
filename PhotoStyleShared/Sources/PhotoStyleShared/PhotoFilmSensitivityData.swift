@@ -75,6 +75,7 @@ struct PhotoFilmSensitivityData: Sendable {
     /// Agfacolor 的紅感層一直感光到 750 nm，會吃到葉片的近紅外反射，方向與其他底片相反：以同一組葉片與 24 色卡
     /// 求解，葉片的均方根誤差由 0.30 級降為 0.06 級，綠葉因此偏橄欖色。
     static func leafCut(_ stock: PhotoFilmStock) -> Double {
+        if stock == .filmKodachrome1940 { return -0.19 } // 綠葉比後期的 Kodachrome 更偏橄欖黃。
         if layerMixture(stock) != nil { return 0 } // 感光層已依實拍求解，不再疊加葉綠素的修正。
         return stock == .filmAgfacolor ? -0.18 : leafCut
     }
@@ -111,7 +112,7 @@ struct PhotoFilmSensitivityData: Sendable {
         case .filmEternaVivid160: return .init(0.089, 0.073)
         case .filmGold200: return .init(0.102, -0.003)
         case .filmInstax: return .init(0.11, 0.052)
-        case .filmKodachrome64: return .init(0.11, -0.044)
+        case .filmKodachrome64, .filmKodachrome1940: return .init(0.11, -0.044)
         case .filmPhoenix200: return .init(0.114, -0.066)
         case .filmPolaroid600, .filmPolaroidSpectra: return .init(0.115, -0.022)
         case .filmPolaroid669: return .init(0.143, -0.038)
@@ -190,7 +191,7 @@ struct PhotoFilmSensitivityData: Sendable {
 
     static func measured(_ stock: PhotoFilmStock) -> Self? {
         switch stock {
-        case .filmKodachrome64:
+        case .filmKodachrome64, .filmKodachrome1940:
             return .init(
                 red: [0, 0, 0, 0.0006, 0.0014, 0.0029, 0.0058, 0.0292, 0.121, 0.285, 0.4718, 0.0809, 0.0016],
                 green: [0, 0.0008, 0.0069, 0.0193, 0.072, 0.2298, 0.4584, 0.2073, 0.0053, 0.0002, 0, 0, 0],
@@ -474,10 +475,16 @@ extension PhotoFilmSensitivityData {
     /// Switch Azure：HARMAN 說明「藍光記錄在紅色通道、綠光在綠色通道、紅光在藍色通道」。只用這個互換與原廠光譜，14 個實拍色塊的
     /// 色相差多半已在 28° 以內；剩下的混合量由同一組色塊（天空、植物、紅郵筒、黃花、磚牆、膚色與燈光，取自六篇公開評測）求解，
     /// 紅、綠葉、草地與深藍天的色相差降到 15° 以內，燈光、木屋與紫花仍差 24～30°。
+    /// 早期 Kodachrome：1939～1945 年的 170 張原片（國會圖書館 FSA／OWI，公有領域，同一套流程掃描）與 88 張 Kodachrome 25／64
+    /// （28 位上傳者）比較，後者依上傳者重抽求 95% 區間。有顯著差異的是：暗灰 b* +7.9（+4.3～+11.0）、a* +3.5，綠葉色相 −15°
+    /// （−31～−9），綠與青的彩度約少三至四成五，天空彩度少 11（−16～−2），洋紅少三成；紅色的差異不顯著。
+    /// 以 Kodachrome 64 的原廠資料為底求解：感紅、感綠層各多收約四分之一的藍光（鹵化銀本來就感藍，黃色濾層擋不乾淨時即是如此），
+    /// 就能同時解釋綠、青、天空變淡。是統計結果的一種解釋，不是量測到的光譜。掃描亮部較暗屬於掃描設定，沒有納入。
     static func layerMixture(_ stock: PhotoFilmStock) -> [SIMD3<Double>]? {
         switch stock {
         case .filmLomoTurquoise: return [.init(0.08, 0.05, 0.87), .init(0.25, 0.52, 0.23), .init(0.54, 0.31, 0.15)]
         case .filmSwitchAzure: return [.init(0, 0.002, 0.998), .init(0.152, 0.775, 0.073), .init(0.713, 0.287, 0)]
+        case .filmKodachrome1940: return [.init(0.81, -0.06, 0.25), .init(0.02, 0.69, 0.29), .init(0.05, -0.05, 1)]
         case .filmLomoMetropolis: return [.init(0.73, 0, 0.27), .init(0.11, 0.43, 0.46), .init(0.04, 0, 0.96)]
         default: return nil
         }

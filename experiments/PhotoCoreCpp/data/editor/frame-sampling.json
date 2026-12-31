@@ -12,7 +12,7 @@
   "generator": "engine/verification/frame-sampling-reference.swift",
   "generatorSHA256": "23213fd9e293de58ea6ea066d8c3f2e8ea269ac49d7701f9ae7073a5de01d018",
   "referenceSources": {
-    "PhotoStyleApp/PhotoImage.swift": "2cbc17148dee891ed99e90e5a54bd8350d01ce66eeae964676c677ff906c5642",
-    "PhotoStyleApp/PhotoStyleProcessor.swift": "a694ecd045793c57698d9eefe7c3400d2141408d071ced68e9f59c291d43684c"
+    "PhotoStyleApp/PhotoImage.swift": "610b19199c1603f627db26a1bf48e965aef340311c14679cd5de999ef31a1455",
+    "PhotoStyleApp/PhotoStyleProcessor.swift": "7f1821ea18b257d4a62fadd81b53610fe51782e885a4885db4f2d4b78dfb6aca"
   }
 }

@@ -65,10 +65,10 @@ inline photocore::Image apply_repair_patches(photocore::Image source,const std::
     }
     return source;
 }
-inline photocore::Image apply_repaired_geometry(const photocore::Image &source,const std::vector<RepairPatch> &patches,const CropGeometry &geometry) {
+inline photocore::Image apply_repaired_geometry(const photocore::Image &source,const std::vector<RepairPatch> &patches,const CropGeometry &geometry,bool detailed=false) {
     using namespace photocore;using namespace film_cpu;
-    if(patches.empty())return geometry.apply(source);
-    if(std::abs(geometry.rotation)<=1e-7)return geometry.apply(apply_repair_patches(source,patches));
+    if(patches.empty())return geometry.apply(source,detailed);
+    if(detailed || std::abs(geometry.rotation)<=1e-7)return geometry.apply(apply_repair_patches(source,patches),detailed);
     struct PlacedPatch {
         const RepairPatch *patch;double left,top,width,height,imageScaleX,imageScaleY,maskScaleX,maskScaleY;
         bool uniformMask;Image encoded;

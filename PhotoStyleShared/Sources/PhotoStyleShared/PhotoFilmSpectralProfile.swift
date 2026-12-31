@@ -162,7 +162,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmLomoPurple, .filmLomoTurquoise, .filmLomoMetropolis, .filmSwitchAzure:
             toe = -6.8; shoulder = 4.1; printSlope = 1.10; bend = 1.2
             dyeWidth = 0.90; sensitivityWidth = 0.95
-        case .filmKodachrome64: dyeWidth = 0.92
+        case .filmKodachrome64, .filmKodachrome1940: dyeWidth = 0.92
         case .filmAerochrome: dyeWidth = 0.90
         case .filmAstia100F: dyeWidth = 1.08
         case .filmTechnicolor:
@@ -268,6 +268,10 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmKodachrome64:
             // 曲線由 Kodak E-55 的特性曲線圖擬合，方法同下方的 measuredCurve。
             reversal = true; toe = -4.29; shoulder = 1.40; bend = 1.21; maxDensity = 3.43
+        case .filmKodachrome1940:
+            // 曲線沿用 Kodachrome 64；三層的偏移與反差使暗部偏暖褐、亮部維持中性，來源見 PhotoFilmSensitivityData.layerMixture。
+            reversal = true; toe = -4.29; shoulder = 1.40; bend = 1.21; maxDensity = 3.43
+            layerEV = .init(0.188, -0.016, -0.172); layerGain = .init(1.073, 1.141, 1.225)
         case .filmAstia100F:
             // 曲線由 Fujifilm AF3-149E 的特性曲線圖擬合。
             reversal = true; toe = -3.34; shoulder = 0.92; bend = 0.92; maxDensity = 3.37
@@ -539,7 +543,8 @@ struct PhotoFilmSpectralProfile: Sendable {
         func finished(_ bands: [SIMD3<Double>]) -> [SIMD3<Double>] {
             if mono { return bands.map { .init(repeating: simd_dot($0, monoWeights)) } }
             if let mixture = PhotoFilmSensitivityData.layerMixture(stock) {
-                return bands.map { band in SIMD3((0..<3).map { simd_dot(mixture[$0], band) }) }
+                let mixed = bands.map { band in SIMD3((0..<3).map { simd_dot(mixture[$0], band) }) }
+                return stock == .filmKodachrome1940 ? Self.normalizeChannels(mixed) : mixed // 其餘片種的感光表已是合計為 1
             }
             return measured.map { Self.normalizeChannels($0.inhibited(bands)) } ?? bands
         }

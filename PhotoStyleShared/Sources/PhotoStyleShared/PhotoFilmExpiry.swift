@@ -28,6 +28,7 @@ public enum PhotoFilmExpiry {
     /// 標示感度；不適用的片種為 nil。CineStill 800T 是 500T 的乳劑，漂白略過同樣取 500T；反裝底片與 LomoChrome 取 ISO 400。
     static func speed(_ stock: PhotoFilmStock) -> Double? {
         switch stock {
+        case .filmKodachrome1940: return 10
         case .filmAgfacolor: return 16 // 負片約 13° DIN（Meyer，1961）
         case .filmTechnicalPan, .filmKodalith: return 25 // Kodalith 為 D-11 顯影的感度
         case .filmKonicaInfrared750: return 32

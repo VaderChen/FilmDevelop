@@ -113,6 +113,16 @@ int main() {
         for (const double scale : {.63, .37, .11})
             for (auto p : resize_lanczos(flat, scale, true).pixels)
                 check(std::abs(p.a - 1) < 1e-6 && std::abs(p.r - .18f) < 1e-6, "縮圖邊緣混入透明");
+        // 亮點達白點的 8 倍時，旁邊的暗部不可低於原圖，也不可產生負值。
+        Image light(300, 200);
+        std::fill(light.pixels.begin(), light.pixels.end(), Pixel{.05f, .04f, .03f, 1});
+        for (std::size_t y = 80; y < 120; ++y)
+            for (std::size_t x = 120; x < 180; ++x)
+                light.pixels[y * 300 + x] = {8, 8, 8, 1};
+        auto rung = resize_lanczos(light, .37, true);
+        check(std::any_of(rung.pixels.begin(), rung.pixels.end(), [](Pixel p) { return p.r < 0; }), "測試圖沒有產生振鈴");
+        for (auto p : limit_to_source(rung, light).pixels)
+            check(p.r >= .05f - 1e-6f && p.r <= 8 && p.b >= .03f - 1e-6f && p.a == 1, "縮小的亮點旁有黑邊");
         // 原生 CILanczosScaleTransform 的脈衝參考：大幅縮小採分段減半。
         // 容差涵蓋 GPU 取樣權重量化；一次直接縮放的最大誤差超過 .001。
         Image impulse(6048,128);

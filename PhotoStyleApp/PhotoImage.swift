@@ -249,7 +249,7 @@ struct PhotoImage: Sendable {
         guard degrees.isFinite, abs(degrees) > 0.000001, let cgImage else { return self }
         let source = CIImage(cgImage: cgImage)
         let transform = PhotoCropCalculator.rotationTransform(in: source.extent, clockwiseDegrees: degrees)
-        let rotated = source.transformed(by: transform).cropped(to: source.extent)
+        let rotated = PhotoDetailSampler.transformed(source, by: transform)
         var result = PhotoImageRenderPrecision.renderedImage(from: rotated, context: Self.context, preserving: self) ?? self
         if cameraOriginal != nil { result.cameraOriginal = originalRendering.rotatedForCrop(degrees: degrees).cgImage }
         return result
@@ -264,10 +264,8 @@ struct PhotoImage: Sendable {
 
     func resized(to target: CGSize, reading pixels: CIImage? = nil) -> PhotoImage {
         guard let cgImage, size.width > 0, size.height > 0 else { return self }
-        let image = (pixels ?? CIImage(cgImage: cgImage)).transformed(by: CGAffineTransform(
-            scaleX: max(1, target.width.rounded()) / size.width,
-            y: max(1, target.height.rounded()) / size.height
-        ))
+        let image = PhotoDetailSampler.reduced(pixels ?? CIImage(cgImage: cgImage),
+            to: CGSize(width: max(1, target.width.rounded()), height: max(1, target.height.rounded())))
         // A cached preview must own only its resized pixels. A deferred CGImage
         // retains the complete source bitmap/graph, defeating preview cache costs.
         var result = PhotoImageRenderPrecision.renderedImage(

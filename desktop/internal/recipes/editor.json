@@ -363,6 +363,18 @@
       "filmEffects",
       "taking_light"
     ],
+    "lightLeak" : [
+      "filmEffects",
+      "light_leak"
+    ],
+    "lightLeakPosition" : [
+      "filmEffects",
+      "light_leak_position"
+    ],
+    "lightLeakSpread" : [
+      "filmEffects",
+      "light_leak_spread"
+    ],
     "saturation" : [
       "saturation"
     ],
@@ -1098,6 +1110,24 @@
       "minimum" : -100,
       "type" : "number"
     },
+    "lightLeak" : {
+      "description" : "相機背蓋的遮光海綿老化或沒關緊時，光線由縫隙照到底片。光從底片背面進來，最先照到感紅層，因此邊緣是紅、橘，往中心轉黃，最強處接近白；黑白、即影即有與彩色乾版等底片只變亮，不帶顏色。漏光與拍攝的光一起顯影，顆粒與反差由底片決定。每 14 約加一級，0 關閉。",
+      "maximum" : 100,
+      "minimum" : 0,
+      "type" : "number"
+    },
+    "lightLeakPosition" : {
+      "description" : "縫隙在畫面邊緣的位置，由上方中央起順時針計算：0 為上、90 為右、180 為下、270 為左。裁切時漏光留在原本的底片邊緣。需先提高漏光。",
+      "maximum" : 360,
+      "minimum" : 0,
+      "type" : "number"
+    },
+    "lightLeakSpread" : {
+      "description" : "光線往畫面內照進多遠：0 只在邊緣，100 可達畫面中央。需先提高漏光。",
+      "maximum" : 100,
+      "minimum" : 0,
+      "type" : "number"
+    },
     "takingLight" : {
       "description" : "底片依日光或鎢絲燈配色；光線不符又沒加濾鏡時會偏色，而且暗部與亮部偏得不一樣。正值偏暖，如日光底片拍鎢絲燈；負值偏藍，如燈光底片拍日光；±100 相當於日光與鎢絲燈互換。依各底片的感光光譜計算，與白平衡不同。黑白與色層特殊的底片不適用。",
       "maximum" : 100,
@@ -1117,7 +1147,7 @@
       "type" : "number"
     },
     "reciprocityData" : {
-      "description" : "依各款底片公布的長時間曝光補償表，計算感度下降、偏色與反差。沒有公布的片種取同類底片的平均；特藝彩色、濕版、蛋白相紙、Autochrome、Dufaycolor 與 Paget 沿用共用公式。0 為全部使用共用公式；需先提高互易律失效。",
+      "description" : "依各款底片公布的長時間曝光補償表，計算感度下降、偏色與反差。沒有公布的片種取同類底片的平均；特藝彩色、濕版、蛋白相紙、Autochrome、Dufaycolor、Paget 與 Kodachrome 1940s 沿用共用公式。0 為全部使用共用公式；需先提高互易律失效。",
       "maximum" : 100,
       "minimum" : 0,
       "type" : "number"

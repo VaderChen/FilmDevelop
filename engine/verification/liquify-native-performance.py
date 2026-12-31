@@ -116,10 +116,12 @@ for (const name of ['identity','local','dispersed','full','edge']) {
 (OUT/'perf.cpp').write_text(CPP_SOURCE)
 (OUT/'perf.swift').write_text(SWIFT_SOURCE)
 run(['node','--input-type=module','-e',FIXTURES,(ROOT/'PhotoStyleApp/Web/liquify-core.js').as_uri(),OUT])
+run(['xcrun','swiftc','-O','-emit-library','-static','-emit-module','-module-name','PhotoStyleShared','-parse-as-library','-swift-version','5',
+     ROOT/'PhotoStyleShared/Sources/PhotoStyleShared/PhotoDetailSampler.swift','-emit-module-path',OUT/'PhotoStyleShared.swiftmodule','-o',OUT/'libPhotoStyleShared.a'])
 for state,source in [('before',BASE),('after',ROOT)]:
     cppFlags=['-DLIQUIFY_OPTIMIZED'] if state=='after' else []
     run(['c++','-O2','-std=c++17']+cppFlags+['-I'+str(source/'engine/cpp'),'-Iexperiments/PhotoCoreCpp/include','-Iexperiments/PhotoCoreCpp/src','-Iexperiments/PhotoCoreCpp/third_party',OUT/'perf.cpp',ROOT/'experiments/PhotoCoreCpp/src/core.cpp','-o',OUT/(state+'-cpp')])
-    swiftFlags=['-D','LIQUIFY_OPTIMIZED'] if state=='after' else []
+    swiftFlags=['-D','LIQUIFY_OPTIMIZED','-I',OUT,'-L',OUT,'-lPhotoStyleShared'] if state=='after' else []
     run(['xcrun','swiftc','-O']+swiftFlags+['-parse-as-library','-swift-version','5',source/'PhotoStyleApp/PhotoLiquifyProcessor.swift',OUT/'perf.swift','-o',OUT/(state+'-swift')])
 comparisons=[]
 for kind in ['cpp','swift']:

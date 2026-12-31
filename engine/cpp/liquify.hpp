@@ -1,5 +1,6 @@
 #pragma once
 #include "film_internal.hpp"
+#include "geometry.hpp"
 #include <optional>
 
 namespace filmdevelop {
@@ -62,7 +63,7 @@ struct LiquifyMesh {
         return {sample(dx),sample(dy)};
     }
 };
-inline photocore::Image apply_liquify(photocore::Image source,const LiquifyMesh &mesh) {
+inline photocore::Image apply_liquify(photocore::Image source,const LiquifyMesh &mesh,bool detailed=false) {
     if(mesh.identity || source.width<2 || source.height<2)return source;
     struct AxisSample {size_t cell;double fraction;};
     auto axis=[](size_t pixel,size_t extent,size_t reference,size_t spacing,size_t count) {
@@ -104,6 +105,7 @@ inline photocore::Image apply_liquify(photocore::Image source,const LiquifyMesh 
             const size_t index=y*source.width+x;
             if(delta[0]==0 && delta[1]==0) {*target++=source.pixels[index];continue;}
             const double sx=std::clamp(double(x)+delta[0]*(source.width-1),0.,double(source.width-1)),sy=std::clamp(double(y)+delta[1]*(source.height-1),0.,double(source.height-1));
+            if(detailed) {*target++=sample_detail(source,sx,sy);continue;}
             const size_t x0=size_t(sx),y0=size_t(sy),x1=std::min(x0+1,source.width-1),y1=std::min(y0+1,source.height-1);
             const double u=sx-x0,v=sy-y0;
             const auto a=source.pixels[y0*source.width+x0],b=source.pixels[y0*source.width+x1],c=source.pixels[y1*source.width+x0],d=source.pixels[y1*source.width+x1];

@@ -83,7 +83,7 @@ struct PhotoFilmSharpness {
         case .filmPhoenix200: return measured(.filmPortra800)
         case .filmBleachBypass: return measured(.filmVision500T)
         case .filmCrossProcess: return measured(.filmEktachrome100)
-        case .filmInfrared400, .filmPolaroidSX70, .filmTechnicolor, .filmTechnicolorTwoColor, .filmCollodion,
+        case .filmInfrared400, .filmKodachrome1940, .filmPolaroidSX70, .filmTechnicolor, .filmTechnicolorTwoColor, .filmCollodion,
              .filmAutochrome, .filmDufaycolor, .filmPaget, .filmCyanotype, .filmAlbumen, .filmPalladium, .filmAgfacolor: return nil
         }
     }

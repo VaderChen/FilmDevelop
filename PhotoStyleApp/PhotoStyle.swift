@@ -100,6 +100,7 @@ enum PhotoStyle: String, CaseIterable, Identifiable {
     case filmPalladium
     case filmPaget
     case filmSolarization
+    case filmKodachrome1940
     case fujiBleachBypass = "fuji-bleach-bypass"
 
     /// 精簡收藏入口；舊識別碼與配方保留，避免改變已儲存照片及自訂底片。

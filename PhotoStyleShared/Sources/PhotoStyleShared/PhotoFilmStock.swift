@@ -30,6 +30,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     case filmPalladium
     case filmPaget
     case filmSolarization
+    case filmKodachrome1940
 
     public var title: String { descriptor.title }
     public var subtitle: String { descriptor.subtitle }
@@ -40,7 +41,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
              .filmUltra100, .filmVista200, .filmPortraitXPS160, .filmUltra50: return "negative"
         case .filmVision50D, .filmVision250D, .filmVision200T, .filmVision500T, .filmCineStill800T,
              .filmEternaVivid160, .filmVerita200D, .filmEastman5247, .filmEastman5248: return "cinema"
-        case .filmEktachrome100, .filmVelvia50, .filmVelvia100, .filmProvia100F, .filmKodachrome64, .filmAerochrome,
+        case .filmEktachrome100, .filmVelvia50, .filmVelvia100, .filmProvia100F, .filmKodachrome64, .filmKodachrome1940, .filmAerochrome,
              .filmAstia100F, .filmEktachrome7239, .filmEktachrome64T, .filmEktachrome100VS, .filmEktachromeP1600: return "reversal"
         case .filmHP5, .filmFP4, .filmOrtho80, .filmSFX200, .filmInfrared400, .filmDelta3200,
              .filmTriX400, .filmAcros100, .filmCollodion, .filmDoubleX, .filmTMax400, .filmTMax100,
@@ -84,6 +85,13 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     var isGlassPlate: Bool { self == .filmCollodion || self == .filmAlbumen || self == .filmAutochrome || self == .filmPaget }
     /// 成品就是拍攝的那張底片，沒有印片或掃描可以重新平衡中灰。SX-70 沿用負片的算圖方式，但實際上是直接觀看的相片。
     var isViewedDirectly: Bool { self == .filmPolaroidSX70 || (isReversal && !isPrintedNegative && !isContactPrint) }
+    /// 漏光由片基照進來時會帶顏色：感紅層最靠近片基，感藍層在黃色濾層之後。
+    /// 其他構造得到中性的光：加色乾版的乳劑外側沒有濾色片，即影即有只能由正面感光，特藝彩色拍在黑白底片上，
+    /// 紅外假色片的三層都感藍光且沒有黃色濾層；反裝底片已經由片基感光，換算見 PhotoFilmLayerMapping.redscale。
+    var isRedNearestBase: Bool {
+        !isMonochrome && !isAdditive && !isContactPrint && family != "instant"
+            && ![.filmTechnicolor, .filmTechnicolorTwoColor, .filmAerochrome, .filmRedscale].contains(self)
+    }
     /// 能放進放大機的彩色幻燈片。即影即有與接觸印相本身就是相片；黑白幻燈片沒有對應的彩色相紙。
     public var isTransparency: Bool { isReversal && !isMonochrome && family != "instant" && !isContactPrint }
     /// 有沒有自己或同級底片的清晰度與長時間曝光資料；沒有時對應的調整不起作用，介面依此停用。
@@ -102,11 +110,11 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     /// 黑白幻燈片、染料成像的黑白片與接觸印相沿用原本的顆粒分配，「底片顆粒特性」不起作用；Autochrome 由它控制澱粉粒的色斑。
     public var supportsFilmGrain: Bool { PhotoFilmGrain.layers(self) != nil || self == .filmAutochrome || (isMonochrome && !isMonochromeReversal && !isChromogenic) }
     /// 能否以增感或減感沖洗。即影即有、濕版、特藝彩色、反裝底片、接觸印相與 Agfacolor 沒有對應的沖洗方式；
-    /// Kodalith 的影調範圍只有約兩級，少曝光一級就全黑，沒有增感的餘地；HARMAN 不建議 Switch Azure 增減感；中途曝光的顯影時間是固定的。
+    /// Kodalith 的影調範圍只有約兩級，少曝光一級就全黑，沒有增感的餘地；HARMAN 不建議 Switch Azure 增減感；早期 Kodachrome 只由柯達以固定流程沖洗；中途曝光的顯影時間是固定的。
     public var supportsPushProcessing: Bool {
         switch self {
         case .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmPolaroid667, .filmPolaroid55, .filmPolaroid600, .filmCollodion, .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale,
-             .filmAutochrome, .filmDufaycolor, .filmPaget, .filmCyanotype, .filmAlbumen, .filmPalladium, .filmAgfacolor, .filmKodalith, .filmSwitchAzure, .filmSolarization: return false
+             .filmAutochrome, .filmDufaycolor, .filmPaget, .filmCyanotype, .filmAlbumen, .filmPalladium, .filmAgfacolor, .filmKodalith, .filmSwitchAzure, .filmSolarization, .filmKodachrome1940: return false
         default: return true
         }
     }
@@ -116,7 +124,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     public var defaultStrength: Double {
         switch self {
         case .filmHighSpeedInfrared, .filmKonicaInfrared750, .filmKodalith, .filmLomoPurple, .filmLomoTurquoise, .filmLomoMetropolis,
-             .filmSwitchAzure, .filmSolarization: return 100
+             .filmSwitchAzure, .filmSolarization, .filmKodachrome1940: return 100
         default: return strengthAnchor
         }
     }
@@ -177,7 +185,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmVelvia50: effects.interimageAmount = 50
         case .filmProvia100F: effects.interimageAmount = 65
         // K-14 沖洗沒有可用的量測；估計值，讓平均彩度落在 Provia 100F 與 Velvia 50 之間。
-        case .filmKodachrome64: effects.interimageAmount = 60
+        case .filmKodachrome64, .filmKodachrome1940: effects.interimageAmount = 60
         // 柯達自述飽和度高於 VISION3：印在 2383 上須高於同為日光片的 250D。
         case .filmVerita200D: effects.interimageAmount = 90
         // 設計值：以量測的 VISION2、VISION3 印在 2383 上的彩度比對，柯達電影負片的層間效應約需 75；5247 早了一個世代，取 60。
@@ -275,7 +283,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     /// 特性曲線由原廠圖表擬合的反轉片。
     var hasMeasuredCurve: Bool {
         switch self {
-        case .filmVelvia50, .filmVelvia100, .filmProvia100F, .filmEktachrome100, .filmKodachrome64, .filmAstia100F,
+        case .filmVelvia50, .filmVelvia100, .filmProvia100F, .filmEktachrome100, .filmKodachrome64, .filmKodachrome1940, .filmAstia100F,
              .filmEktachrome7239, .filmEktachrome64T, .filmEktachrome100VS, .filmScala200, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmCyanotype, .filmAlbumen, .filmPalladium, .filmAgfacolor,
              .filmEktachromeP1600, .filmPolaroid667, .filmPolaroid55,
              .filmRecording2475, .filmKonicaInfrared750, .filmPolaroid600: return true
@@ -310,6 +318,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmDelta3200: return (48, 8, 0, 0)
         case .filmLomoPurple, .filmLomoTurquoise, .filmLomoMetropolis: return (24, 4, 0, 0)
         case .filmKodachrome64: return (10, 1, 2, 0)
+        case .filmKodachrome1940: return (14, 4, 2, 0)
         case .filmPro400H: return (20, 4, 5, 0)
         case .filmSuperia400: return (24, 5, 5, 0)
         case .filmTriX400: return (40, 6, 0, 0)
@@ -365,6 +374,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmPolaroidSX70: return "即影即有的暖色、較低印相密度與柔光。"
         case .filmDelta3200: return "高感度黑白靈感的大尺寸顆粒、柔展階調與顯影局部反差；與 HP5 的中等顆粒區隔。"
         case .filmLomoPurple: return "保留紅色並重新配置感色層響應，讓綠色轉紫、黃色轉粉、藍色轉綠。"
+        case .filmKodachrome1940: return "依美國國會圖書館掃描的 1939～1945 年 Kodachrome 原片重建：與後期的 Kodachrome 相比，暗部偏暖褐、綠葉偏橄欖、天空較淡，紅色仍然醒目。沒有公布的感光資料；差異以感光層重疊與各層反差計算，由 170 張原片的統計求得。"
         case .filmKodachrome64: return "依原廠光譜感度圖重建三層感光，搭配反轉片深黑與較陡的階調，紅與黃飽滿、綠色沉穩。"
         case .filmPro400H: return "依原廠光譜感度圖重建三層感光，並以第四感色層抑制紅感層，讓青綠更乾淨；低反差、寬容層次。"
         case .filmSuperia400: return "依原廠光譜感度圖重建三層感光與第四感色層，並提高層間效應，呈現鮮明的日常色彩與偏綠暗部。"
@@ -441,6 +451,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmPolaroidSX70: method = "instant-film-inspired warm soft tones and reduced maximum print density, not a calibrated instant chemistry model"
         case .filmDelta3200: method = "high-speed monochrome with large grain and softer tonal progression"
         case .filmLomoPurple: method = "color-shifting negative with remapped layer sensitivities: red preserved, green to purple, yellow to pink, blue to green"
+        case .filmKodachrome1940: method = "1939-1945 Kodachrome rebuilt from statistics of surviving transparencies scanned by the Library of Congress; compared with later Kodachrome: warm brown shadows, muted olive greens, paler skies, reds still prominent, deep blacks"
         case .filmKodachrome64: method = "reversal film with layer sensitivities read from published charts; rich reds and yellows, restrained greens, deep blacks"
         case .filmPro400H: method = "low-contrast color negative with published layer sensitivities and a cyan-sensitive fourth layer; clean pastel greens and soft skin"
         case .filmSuperia400: method = "consumer color negative with published layer sensitivities, a cyan-sensitive fourth layer and strong interlayer effects; vivid color, greenish shadows"
@@ -554,6 +565,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmPolaroidSX70: return .init("Polaroid SX-70", "即影即有・暖色柔階", ["DBD0B5", "B8937E", "81938C"], 9, 0.7, 12)
         case .filmDelta3200: return .init("ILFORD Delta 3200", "高感黑白・粗顆粒柔階", ["D2CFC9", "8B8985", "454645"], 52, 1.9, 36)
         case .filmLomoPurple: return .init("LomoChrome Purple", "綠轉紫・超現實變色", ["AF70BE", "D29ABB", "54988B"], 18, 0.95, 14)
+        case .filmKodachrome1940: return .init("Kodachrome 1940s", "暖褐暗部・橄欖綠・淡藍天", ["A6452F", "7C7746", "A9BDC9"], 18, 0.7, 12)
         case .filmKodachrome64: return .init("Kodachrome 64", "飽滿紅黃・沉穩綠色", ["B8402E", "D8A03F", "3F5F6E"], 16, 0.65, 10)
         case .filmPro400H: return .init("PRO 400H", "清透粉彩・柔和膚色", ["E3C4B1", "A9C2AE", "8FB4BA"], 17, 0.85, 12)
         case .filmSuperia400: return .init("Superia X-TRA 400", "鮮明日常・偏綠暗部", ["C96A50", "7F9E5B", "3F7A72"], 15, 0.95, 15)

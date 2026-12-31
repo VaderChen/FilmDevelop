@@ -117,6 +117,15 @@ bool optics(uint i,uint x,uint y) {
         float own=dot(s.rgb,w)/max(s.a,1e-20),level=max(mix(own,dot(n.rgb,w)/max(n.a,.0001),p[3]),0);
         dst[i]=s.a>0?vec4(s.rgb+vec3(p[0]*exp(-pow(level/p[1],p[2]))*s.a),s.a):vec4(0);return true;
     }
+    if(work.op==111) {
+        vec4 s=a[i];vec2 q=(vec2(float(x)+.5,float(work.height)-float(y)-.5)-vec2(p[3],p[4]))*p[7],n=vec2(p[5],p[6]);
+        float deep=max(dot(q,n),0),along=q.y*n.x-q.x*n.y,level=0;
+        for(int k=11;k<27;k+=4) {
+            float opening=p[k+1]*p[8],wide=opening+p[10]*deep,aside=(along-p[k]*p[8]-p[k+3]*deep)/wide;
+            level+=p[k+2]*opening/wide*exp(-.5*aside*aside);
+        }
+        dst[i]=vec4(s.rgb+pv(0)*(level*exp(-deep/p[9])*s.a),s.a);return true;
+    }
     if(work.op==93) {
         int narrow=int(p[0]),wide=int(p[1]),spread=7+4*(narrow+1);
         precise vec4 core=vec4(a[i].rgb,dot(a[i].rgb,W))*vec4(pv(7),p[10]);

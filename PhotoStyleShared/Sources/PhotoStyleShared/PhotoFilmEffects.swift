@@ -221,6 +221,10 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
     public var flashColor: Double?
     /// 拍攝光線與底片設定的差距，見 PhotoFilmTakingLight。nil 或 0 為相符。
     public var takingLight: Double?
+    /// 漏光的強度、位置（由上方中央順時針，度）與範圍，見 PhotoFilmLightLeak。nil 或 0 為沒有漏光。
+    public var lightLeak: Double?
+    public var lightLeakPosition: Double?
+    public var lightLeakSpread: Double?
     public var halationBase: Double
     /// 片基全反射光環的比例；nil 與 0 為一般柔和紅暈，未使用時不寫入配方。
     public var halationRing: Double?
@@ -252,6 +256,9 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         flashExposure = other.flashExposure
         flashColor = other.flashColor
         takingLight = other.takingLight
+        lightLeak = other.lightLeak
+        lightLeakPosition = other.lightLeakPosition
+        lightLeakSpread = other.lightLeakSpread
         halationRing = other.halationRing
         tonerAmount = other.tonerAmount
         printToner = other.printToner
@@ -294,6 +301,9 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         flashExposure: Double? = nil,
         flashColor: Double? = nil,
         takingLight: Double? = nil,
+        lightLeak: Double? = nil,
+        lightLeakPosition: Double? = nil,
+        lightLeakSpread: Double? = nil,
         halationBase: Double = 50,
         halationRing: Double? = nil,
         tonerAmount: Double? = nil,
@@ -370,6 +380,9 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         self.flashExposure = flashExposure
         self.flashColor = flashColor
         self.takingLight = takingLight
+        self.lightLeak = lightLeak
+        self.lightLeakPosition = lightLeakPosition
+        self.lightLeakSpread = lightLeakSpread
         self.halationBase = halationBase
         self.halationRing = halationRing
         self.tonerAmount = tonerAmount
@@ -453,6 +466,9 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             flashExposure: flashExposure.map { bound($0, 0...100, 0) },
             flashColor: flashColor.map { bound($0, -100...100, 0) },
             takingLight: takingLight.map { bound($0, -100...100, 0) },
+            lightLeak: lightLeak.map { bound($0, 0...100, 0) },
+            lightLeakPosition: lightLeakPosition.map { bound($0, 0...360, PhotoFilmLightLeak.defaultPosition) },
+            lightLeakSpread: lightLeakSpread.map { bound($0, 0...100, PhotoFilmLightLeak.defaultSpread) },
             halationBase: bound(halationBase, 0...100, 50),
             halationRing: halationRing.map { bound($0, 0...100, 0) },
             tonerAmount: tonerAmount.map { bound($0, 0...100, 100) },
@@ -532,6 +548,9 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         case flashExposure = "flash_exposure"
         case flashColor = "flash_color"
         case takingLight = "taking_light"
+        case lightLeak = "light_leak"
+        case lightLeakPosition = "light_leak_position"
+        case lightLeakSpread = "light_leak_spread"
         case halationBase = "halation_base"
         case halationRing = "halation_ring"
         case tonerAmount = "toner_amount"
@@ -620,6 +639,9 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             flashExposure: try values.decodeIfPresent(Double.self, forKey: .flashExposure),
             flashColor: try values.decodeIfPresent(Double.self, forKey: .flashColor),
             takingLight: try values.decodeIfPresent(Double.self, forKey: .takingLight),
+            lightLeak: try values.decodeIfPresent(Double.self, forKey: .lightLeak),
+            lightLeakPosition: try values.decodeIfPresent(Double.self, forKey: .lightLeakPosition),
+            lightLeakSpread: try values.decodeIfPresent(Double.self, forKey: .lightLeakSpread),
             halationBase: try values.decodeIfPresent(Double.self, forKey: .halationBase) ?? 50,
             halationRing: try values.decodeIfPresent(Double.self, forKey: .halationRing),
             tonerAmount: try values.decodeIfPresent(Double.self, forKey: .tonerAmount),

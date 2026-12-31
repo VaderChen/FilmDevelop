@@ -134,6 +134,39 @@ for enabled in (False,True):
 assert left>0 and [line[left*size:(left+iw)*size] for line in border[top:top+ih]]==plain, '外框改變了照片內容'
 results.append({'case':'外框不改變照片內容','passed':True})
 
+def bitmap(name,recipe,origin):
+    """輸出成 8 位元並讀回；傳回寬、高與取像素的函式（左上為原點，紅綠藍）。"""
+    job=make_job(recipe,run/(name+'.png'),depth=8); job['input']['path']=str(origin); native('render',job); path=run/(name+'.bmp')
+    subprocess.run(['/usr/bin/sips','-s','format','bmp',job['output']['path'],'--out',str(path)],check=True,capture_output=True)
+    data=path.read_bytes(); start=struct.unpack('<I',data[10:14])[0]; width,height=struct.unpack('<ii',data[18:26]); size=struct.unpack('<H',data[28:30])[0]//8; stride=(width*size+3)//4*4
+    def pixel(x,y):
+        at=start+(y if height<0 else height-1-y)*stride+x*size; return data[at+2],data[at+1],data[at]
+    return width,abs(height),pixel
+
+# 拉直照片時不得變糊：週期 5 像素的細條紋轉 2 度後，明暗差仍要接近原來的樣子。
+import math
+stripes=run/'stripes.bmp'; fw,fh=301,203; row=b''.join(bytes([round(128+60*math.sin(2*math.pi*x/5))])*3 for x in range(fw)); row+=b'\0'*(-len(row)%4)
+stripes.write_bytes(b'BM'+struct.pack('<IHHI',54+len(row)*fh,0,0,54)+struct.pack('<IiiHHIIiiII',40,fw,fh,1,24,0,len(row)*fh,2835,2835,0,0)+row*fh)
+contrast=[]
+for angle in (0,2):
+    recipe=copy.deepcopy(recipes['original']); recipe['adjustment']['cropRotation']=angle; recipe['adjustment']['filmEffects']['effects_revision']=2
+    width,height,pixel=bitmap('stripes-%d'%angle,recipe,stripes); values=[pixel(x,y)[1] for y in range(height//2-20,height//2+20) for x in range(width//2-50,width//2+50)]
+    mean=sum(values)/len(values); contrast.append((sum((v-mean)**2 for v in values)/len(values))**.5)
+assert contrast[1]>.9*contrast[0], ('拉直後細節變糊',contrast)
+results.append({'case':'拉直保留細節','passed':True,'contrast':contrast})
+
+# 漏光由指定的邊緣進來：彩色負片偏紅、黑白片不帶顏色，另一側不變。
+for style in ('filmPortra400','filmTriX400'):
+    leaked=[]
+    for amount in (0,60):
+        recipe=copy.deepcopy(recipes[style]); recipe['adjustment']['grain']=0
+        recipe=host('editRecipe',{'recipe':recipe,'changes':[{'key':'lightLeak','value':amount},{'key':'lightLeakSpread','value':10}]}) if amount else recipe
+        width,height,pixel=bitmap('leak-%s-%d'%(style,amount),recipe,flat); leaked.append((pixel(width-2,height//2),pixel(2,height//2)))
+    (edge,far),(bright,still)=leaked
+    assert max(abs(a-b) for a,b in zip(far,still))<=1 and bright[0]-edge[0]>15, (style,leaked)
+    assert (bright[0]-bright[2]>30) if style=='filmPortra400' else abs(bright[0]-bright[2])<=abs(edge[0]-edge[2])+2, (style,leaked)
+results.append({'case':'漏光的位置與顏色','passed':True})
+
 for key,value in [('version',99),('unknownAdjustment',1)]:
     recipe=copy.deepcopy(recipes['original'])
     if key=='version': recipe['version']=value

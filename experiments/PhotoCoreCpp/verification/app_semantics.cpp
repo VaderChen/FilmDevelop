@@ -362,6 +362,27 @@ int main(int argc,char **argv){try{
    if(years==0&&std::abs(luminance(grays.pixels[9])-.18)<1e-3)require(std::abs(luminance(cpu.pixels[9])/luminance(grays.pixels[9])-(profile->viewed_directly?1.25:1))<2e-3,"預先曝光後的中灰不符");
   }
  }
+ // 漏光：CPU 與 GPU 一致；光由指定的邊緣進來、往畫面內減弱，彩色底片偏紅，黑白與即影即有不帶顏色；裁切後留在原處，數位風格不受影響。
+ {
+  Image gray(90,60);std::fill(gray.pixels.begin(),gray.pixels.end(),Pixel{.05f,.05f,.05f,1});
+  for(const char *stock:{"filmPortra400","filmProvia100F","filmTriX400","filmPolaroidSX70","original"})for(double position:{0.,90.,235.}) {
+   const auto found=data.profiles.find(stock);const film_cpu::Profile *profile=found==data.profiles.end()?nullptr:&found->second;const bool mono=profile&&profile->mono;
+   Json effects={{"light_leak",60},{"light_leak_position",position},{"light_leak_spread",35}};auto request=operation("emulsion",Json::object());request["effects"]=effects;request["stock"]=stock;request["monochrome"]=mono;
+   const auto cpu=film_cpu::emulsion(gray,film_cpu::Effects{effects},Json::object(),1,mono,false,false,profile);
+   const auto gpu=compute(gray,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   for(size_t k=0;k<gray.pixels.size();++k)for(int c=0;c<3;++c)require(std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(gpu.pixels[k])[c])<=2e-5*std::max(1.,film_cpu::rgb(cpu.pixels[k])[c]),"漏光 CPU／GPU 不一致");
+   if(!profile){require(cpu.pixels[89].r==gray.pixels[89].r,"數位風格受漏光影響");continue;}
+   if(position==90) {
+    const Pixel edge=cpu.pixels[30*90+89],inside=cpu.pixels[30*90+60],far=cpu.pixels[30*90];
+    require(edge.r>2&&edge.r>3*inside.r&&inside.r>far.r&&far.r<.06f,"漏光的位置或減弱不符");
+    require(profile->red_nearest_base?edge.r>4*edge.g&&edge.g>5*edge.b:std::abs(edge.r-edge.b)<1e-5f*edge.r,"漏光的顏色不符");
+   }
+   effects["_frame_width"]=90;effects["_frame_height"]=60;effects["_origin_x"]=50;effects["_origin_y"]=20;
+   Image part(40,30);std::fill(part.pixels.begin(),part.pixels.end(),gray.pixels[0]);
+   const auto cropped=film_cpu::emulsion(part,film_cpu::Effects{effects},Json::object(),1,mono,false,false,profile);
+   for(size_t y=0;y<30;++y)for(size_t x=0;x<40;++x)require(std::abs(cropped.pixels[y*40+x].r-cpu.pixels[(y+10)*90+x+50].r)<1e-6f,"裁切後漏光移位");
+  }
+ }
  // 中途曝光：CPU 與 GPU 一致；最暗處反轉得比谷底亮，中灰以上不變，其他片種與強度 0 不受影響。
  for(const char *stock:{"filmSolarization","filmFP4"})for(double strength:{0.,.5,1.}) {
   const auto &profile=data.profiles.at(stock);const bool applies=profile.second_exposure&&strength>0;

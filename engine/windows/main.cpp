@@ -321,7 +321,7 @@ class Worker {
         "bloom_radius", "bloom_threshold", "halation_amount", "halation_radius",
         "halation_threshold", "halation_base", "halation_ring", "print_toner", "toner_amount", "base_tint", "base_tint_amount", "film_width_mm", "grain_size",
         "grain_clumping", "grain_chroma", "grain_distribution", "grain_layering", "layer_response",
-        "interimage_amount", "layer_calibration", "color_revision", "effects_revision", "film_sharpness", "film_grain", "push_processing", "reciprocity_data", "dye_fading", "expired_years", "flash_exposure", "flash_color", "taking_light",
+        "interimage_amount", "layer_calibration", "color_revision", "effects_revision", "film_sharpness", "film_grain", "push_processing", "reciprocity_data", "dye_fading", "expired_years", "flash_exposure", "flash_color", "taking_light", "light_leak", "light_leak_position", "light_leak_spread",
         "monochrome_filter", "monochrome_filter_strength", "print_illuminant",
         "scanner_illuminant", "view_illuminant", "coupler_amount", "coupler_radius",
         "print_contrast", "scan_contrast", "scan_density_correction", "scan_exposure",
@@ -400,8 +400,8 @@ class Worker {
       auto found = std::find_if(processing.begin(), processing.end(), [&](const auto &p) { return p.size == size; });
       processingHit = found != processing.end();
       if (!processingHit) {
-        transient.emplace(ProcessingImage{size, resized(cached->image, size), std::nullopt});
-        if (cached->original) transient->original = resized(*cached->original, size);
+        transient.emplace(ProcessingImage{size, film_cpu::limit_to_source(resized(cached->image, size), cached->image), std::nullopt});
+        if (cached->original) transient->original = film_cpu::limit_to_source(resized(*cached->original, size), *cached->original);
         constexpr std::size_t budget = 128 * 1024 * 1024;
         const auto cost = transient->bytes();
         if (cost <= budget) {
@@ -538,7 +538,7 @@ class Worker {
       if (!held) {
         const filmdevelop::CropGeometry comparisonGeometry(source->width, source->height, job.recipe.adjustment);
         result["sourceImage"] = "data:image/jpeg;base64," + base64(comparisonGeometry.is_identity(*source)
-            ? encodePreview(*source) : encodePreview(comparisonGeometry.apply(*source)));
+            ? encodePreview(*source) : encodePreview(comparisonGeometry.apply(*source, true)));
       }
       result["computeRoute"]=accelerated?"vulkan":"cpu";result["computeFallback"]=accelerated?"":gpuFailure;
       auto ms = [](auto a, auto b) {

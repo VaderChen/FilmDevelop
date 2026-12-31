@@ -227,6 +227,8 @@ template <class Function> void gaussian_mix(Image &image, double sigma, bool cla
         }, clamp_edges);
 }
 Image resize_lanczos(const Image &in, double scale, bool clamp_edges = false);
+// 把縮小結果限制在原圖鄰近像素的範圍內。RAW 的亮部可達白點的數倍，Lanczos 會在亮點旁留下黑邊。
+Image limit_to_source(Image reduced, const Image &source);
 // 分段取得 Lanczos 縮圖的影像列，數值與 resize_lanczos 相同；scale 必須小於 1，in 須活得比本物件久。
 class LanczosRows {
     struct TapSet {

@@ -303,6 +303,7 @@ Database::Database(const std::string &folder) {
                 if (!(value > 0)) throw std::runtime_error("中途曝光資料不合法");
         }
         p.viewed_directly = j.value("viewedDirectly", false);
+        p.red_nearest_base = j.value("redNearestBase", false);
         p.transparency = j.value("transparency", false);
         if (p.transparency)
             p.enlarging_dyes = v13(j.at("enlargingDyes"));

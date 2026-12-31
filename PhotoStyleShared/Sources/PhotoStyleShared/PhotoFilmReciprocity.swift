@@ -148,7 +148,7 @@ enum PhotoFilmReciprocity {
             return [.init(0.07, 0), .init(0.3, 0.11), .init(1, 0.29), .init(3, 0.51), .init(10, 0.79), .init(30, 1.06), .init(70, 1.27)]
         // instax 沒有公布；取同廠即影即有 FP-100C（2005 年資料指南）：1/10 秒加 1/3 級與 5Y，1 秒加 1 又 1/3 級與 20Y。
         case .filmInstax: return [.init(0.01, 0), .init(0.1, layers: .init(0.33, 0.33, 0.17)), .init(1, layers: .init(1.33, 1.33, 0.67))]
-        case .filmTechnicolor, .filmTechnicolorTwoColor, .filmCollodion, .filmAutochrome, .filmDufaycolor, .filmPaget, .filmAlbumen: return nil
+        case .filmTechnicolor, .filmTechnicolorTwoColor, .filmCollodion, .filmAutochrome, .filmDufaycolor, .filmPaget, .filmAlbumen, .filmKodachrome1940: return nil
         }
     }
 

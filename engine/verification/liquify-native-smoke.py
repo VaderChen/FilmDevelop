@@ -44,7 +44,7 @@ import CoreImage
    pixels[i]=Float(x)/Float(width-1)*4*a;pixels[i+1]=(Float(y)/Float(height-1)*2-0.25)*a;pixels[i+2]=Float((x+y)%17)/16*a;pixels[i+3]=a
   }}
   let input=CIImage(bitmapData:pixels.withUnsafeBytes{Data($0)},bytesPerRow:width*16,size:CGSize(width:width,height:height),format:.RGBAf,colorSpace:nil)
-  let output=try mesh?.applying(to:input) ?? input
+  let output=try mesh?.applying(to:input,detailed:CommandLine.arguments[5]=="detail") ?? input
   let space=CGColorSpace(name:CGColorSpace.extendedLinearSRGB)!
   let context=CIContext(options:[.workingColorSpace:space,.outputColorSpace:space,.workingFormat:CIFormat.RGBAf.rawValue])
   context.render(output,toBitmap:&pixels,rowBytes:width*16,bounds:input.extent,format:.RGBAf,colorSpace:nil)
@@ -62,7 +62,7 @@ CPP_SOURCE = r'''
 int main(int argc,char **argv) {try {
  nlohmann::json value;std::ifstream(argv[1])>>value;filmdevelop::LiquifyMesh mesh(value);size_t w=std::stoul(argv[2]),h=std::stoul(argv[3]);photocore::Image input(w,h);
  for(size_t y=0;y<h;y++)for(size_t x=0;x<w;x++){float a=x%13==0 ? 0 : (y%7==0 ? .35f : 1);input.pixels[y*w+x]={float(x)/float(w-1)*4*a,(float(y)/float(h-1)*2-.25f)*a,float((x+y)%17)/16*a,a};}
- auto output=filmdevelop::apply_liquify(std::move(input),mesh);std::ofstream file(argv[4],std::ios::binary);file.write((char*)output.pixels.data(),output.pixels.size()*sizeof(photocore::Pixel));
+ auto output=filmdevelop::apply_liquify(std::move(input),mesh,std::string(argv[5])=="detail");std::ofstream file(argv[4],std::ios::binary);file.write((char*)output.pixels.data(),output.pixels.size()*sizeof(photocore::Pixel));
 }catch(const std::exception &e){std::cerr<<e.what()<<std::endl;return 1;}}
 '''
 
@@ -76,20 +76,24 @@ m.beginStroke({x:45,y:45},{radius:30,strength:.8});m.moveStroke({x:58,y:49});m.m
 fs.writeFileSync(process.argv[1],JSON.stringify(m.toData()));
 """,OUT/'mesh.json'])
 (OUT/'identity.json').write_text('null')
-run(['xcrun','swiftc','-O','-parse-as-library','-swift-version','5',ROOT/'PhotoStyleApp/PhotoLiquifyProcessor.swift',OUT/'probe.swift','-o',OUT/'probe-swift'])
+# 取樣公式屬於共用函式庫；只編譯需要的那一個檔案。
+run(['xcrun','swiftc','-O','-emit-library','-static','-emit-module','-module-name','PhotoStyleShared','-parse-as-library','-swift-version','5',
+     ROOT/'PhotoStyleShared/Sources/PhotoStyleShared/PhotoDetailSampler.swift','-emit-module-path',OUT/'PhotoStyleShared.swiftmodule','-o',OUT/'libPhotoStyleShared.a'])
+run(['xcrun','swiftc','-O','-parse-as-library','-swift-version','5','-I',OUT,'-L',OUT,'-lPhotoStyleShared',ROOT/'PhotoStyleApp/PhotoLiquifyProcessor.swift',OUT/'probe.swift','-o',OUT/'probe-swift'])
 run(['c++','-std=c++17','-O2','-Iengine/cpp','-Iexperiments/PhotoCoreCpp/include','-Iexperiments/PhotoCoreCpp/src','-Iexperiments/PhotoCoreCpp/third_party',OUT/'probe.cpp',ROOT/'experiments/PhotoCoreCpp/src/core.cpp','-o',OUT/'probe-cpp'])
 results=[]
-for mesh in ['identity','mesh']:
+for mesh,mode in [('identity','linear'),('identity','detail'),('mesh','linear'),('mesh','detail')]:
     for width,height in [(131,103),(261,205),(67,53)]:
         values={}
         for kind in ['cpp','swift']:
-            output=OUT/f'{mesh}-{width}-{kind}.f32'
-            run([OUT/f'probe-{kind}',OUT/f'{mesh}.json',width,height,output])
+            output=OUT/f'{mesh}-{mode}-{width}-{kind}.f32'
+            run([OUT/f'probe-{kind}',OUT/f'{mesh}.json',width,height,output,mode])
             values[kind]=struct.unpack('<'+'f'*(width*height*4),output.read_bytes())
         left,right=values['cpp'],values['swift']
         assert all(math.isfinite(v) for v in left+right)
         errors=[abs(a-b) for a,b in zip(left,right)]
-        tolerance=0 if mesh=='identity' else 0.0002
+        # Lanczos 的權重有正有負，座標的單精度誤差會放大一些；測試圖的亮度達 4。
+        tolerance=0 if mesh=='identity' else 0.0002 if mode=='linear' else 0.0005
         assert max(errors)<=tolerance,(mesh,width,max(errors))
         assert max(left)>3.9 and max(right)>3.9 and min(left)<0 and min(right)<0
         assert all(-1e-6<=v<=1+1e-6 for v in right[3::4])
@@ -99,7 +103,7 @@ for mesh in ['identity','mesh']:
                 index=(y*width+x)*4
                 if right[index+3]==0:
                     assert all(abs(v)<1e-6 for v in right[index:index+3])
-        results.append({'case':'空網格原樣' if mesh=='identity' else '正式 Web 筆畫網格', 'width':width,'height':height,
+        results.append({'case':'空網格原樣' if mesh=='identity' else '正式 Web 筆畫網格','sampling':mode, 'width':width,'height':height,
                         'maxError':max(errors),'meanError':sum(errors)/len(errors),'tolerance':tolerance,
                         'peakHDR':max(right),'minimumExtendedColor':min(right),'passed':True})
 mesh=json.loads((OUT/'mesh.json').read_text())
@@ -121,7 +125,7 @@ for name,value in invalid.items():
     for kind in ['cpp','swift']:
         target=OUT/f'invalid-{name}-{kind}.f32'
         if target.exists(): target.unlink()
-        p=subprocess.run([str(OUT/f'probe-{kind}'),str(path),'131','103',str(target)],capture_output=True,text=True)
+        p=subprocess.run([str(OUT/f'probe-{kind}'),str(path),'131','103',str(target),'linear'],capture_output=True,text=True)
         assert p.returncode==1 and not target.exists(),(name,kind,p.returncode,p.stderr)
     results.append({'case':'兩平台拒絕'+name,'passed':True})
 windows={'executed':False,'scope':'C++ 像素驗證在 macOS 執行，不等同 Windows 實機驗收。',

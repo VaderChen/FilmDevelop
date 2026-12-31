@@ -1,4 +1,5 @@
 #include "film_expiry.hpp"
+#include "film_light_leak.hpp"
 #include "film_infrared.hpp"
 #include "film_optics.hpp"
 #include "tone_field.hpp"
@@ -355,6 +356,12 @@ static Image capture_grain(Image source, const Effects &e, const Json &adjustmen
 Image emulsion(Image source, const Effects &e, const Json &adjustment, double strength, bool mono, bool preview, bool live, const Profile *profile) {
     const StorageFog fog(e, strength, profile);
     if (fog.active) update_pixels(source, [&](Pixel &p, std::size_t) { p = pixel(rgb(p) + fog.light * p.a, p.a); });
+    if (const LightLeak leak(e, strength, profile, source.width, source.height); leak.active)
+        parallel_rows(source.height, source.width, [&](std::size_t y) {
+            Pixel *row = source.pixels.data() + y * source.width;
+            for (std::size_t x = 0; x < source.width; ++x)
+                row[x] = pixel(rgb(row[x]) + leak.light * (leak.level(x + .5, double(source.height - y) - .5) * row[x].a), row[x].a);
+        });
     source = capture_grain(std::move(source), e, adjustment, strength, mono, preview, live, profile);
     if (fog.balances()) update_pixels(source, [&](Pixel &p, std::size_t) { p = pixel(rgb(p) * fog.gain + fog.offset * p.a, p.a); });
     if (profile && profile->second_exposure && strength > 0) {

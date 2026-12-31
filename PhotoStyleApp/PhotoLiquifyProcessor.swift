@@ -1,6 +1,7 @@
 import CoreImage
 import CryptoKit
 import Foundation
+import PhotoStyleShared
 
 /// 正規化逆向位移網格；預覽與全尺寸匯出共用，不保存低解析度成品。
 struct PhotoLiquifyMesh: Codable {
@@ -77,10 +78,12 @@ struct PhotoLiquifyMesh: Codable {
         map = CIImage(bitmapData: data, bytesPerRow: columns*16,
                       size: CGSize(width: columns,height: rows), format: .RGBAf, colorSpace: nil)
     }
-    func applying(to image: CIImage) throws -> CIImage {
+    /// detailed 為第 2 版計算：改用 Lanczos 取樣，推移過的範圍不會比周圍模糊。
+    func applying(to image: CIImage, detailed: Bool = false) throws -> CIImage {
         guard !isIdentity, image.extent.width >= 2, image.extent.height >= 2 else { return image }
-        guard let kernel = Self.kernel, let map else { throw Failure.unavailableKernel }
-        let extent=image.extent, padX=CGFloat(maxX)*(extent.width-1)+2, padY=CGFloat(maxY)*(extent.height-1)+2
+        guard let kernel = detailed ? Self.detailKernel : Self.kernel, let map else { throw Failure.unavailableKernel }
+        let extent=image.extent, margin = detailed ? PhotoDetailSampler.reach : 2,
+            padX=CGFloat(maxX)*(extent.width-1)+margin, padY=CGFloat(maxY)*(extent.height-1)+margin
         guard let result = kernel.apply(extent: extent, roiCallback: { input, area in
             input == 1 ? map.extent : area.insetBy(dx: -padX,dy: -padY).intersection(extent)
         }, arguments: [image, map, CIVector(cgRect: extent),
@@ -88,10 +91,12 @@ struct PhotoLiquifyMesh: Codable {
                        CIVector(x: CGFloat(columns),y: CGFloat(rows))]) else { throw Failure.unavailableKernel }
         return result
     }
-    private static let kernel: CIKernel? = try? CIKernel.kernels(withMetalString: """
+    private static let kernel = makeKernel(detailed: false), detailKernel = makeKernel(detailed: true)
+    private static func makeKernel(detailed: Bool) -> CIKernel? { try? CIKernel.kernels(withMetalString: """
     #include <metal_stdlib>
     #include <CoreImage/CoreImage.h>
     using namespace metal; using namespace coreimage;
+    \(detailed ? PhotoDetailSampler.metalFunctions : "")
     [[ stitchable ]] float4 photoLiquify(coreimage::sampler src, coreimage::sampler grid, float4 extent, float4 layout, float2 counts, destination dest) {
         float2 size=extent.zw-1.0f;
         float2 uv=float2((dest.coord().x-extent.x-0.5f)/size.x,(extent.y+extent.w-0.5f-dest.coord().y)/size.y);
@@ -107,6 +112,7 @@ struct PhotoLiquifyMesh: Codable {
         if(all(delta==float2(0.0f)))return src.sample(src.transform(dest.coord()));
         float2 warped=clamp(uv+delta,float2(0.0f),float2(1.0f));
         float2 p=float2(warped.x,1.0f-warped.y)*size;
+        \(detailed ? "return photoDetailSample(src,extent.xy+0.5f,size,p);" : "")
         float2 base=floor(p), blend=p-base, high=min(base+1.0f,size);
         float2 origin=extent.xy+0.5f;
         // 明確內插四個像素中心，避免 Metal 線性 sampler 的 8-bit 權重差異。
@@ -116,5 +122,5 @@ struct PhotoLiquifyMesh: Codable {
         float4 s3=src.sample(src.transform(origin+high));
         return mix(mix(s0,s1,blend.x),mix(s2,s3,blend.x),blend.y);
     }
-    """).first
+    """).first }
 }

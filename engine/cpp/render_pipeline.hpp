@@ -68,20 +68,21 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
         // 鏡頭的暗角以原片中心為準；修訂後在裁切、變形與底片階調之前補回。
         if(current && devignette/100*correction>.005) {
           auto repaired=film_cpu::lens_shading(apply_repair_patches(original,patches),{{"devignette",devignette}},correction,database);
-          if(!liquify.identity)repaired=apply_liquify(std::move(repaired),liquify);
+          if(!liquify.identity)repaired=apply_liquify(std::move(repaired),liquify,refined);
           if(geometry.is_identity(repaired))return repaired;
-          return geometry.apply(repaired);
+          return geometry.apply(repaired,refined);
         }
         if(!liquify.identity) {
-          auto warped=apply_liquify(apply_repair_patches(original,patches),liquify);
+          auto warped=apply_liquify(apply_repair_patches(original,patches),liquify,refined);
           if(geometry.is_identity(warped))return warped;
-          return geometry.apply(warped);
+          return geometry.apply(warped,refined);
         }
-        if(!patches.empty() || !geometry.is_identity(original))return apply_repaired_geometry(original, patches, geometry);
+        if(!patches.empty() || !geometry.is_identity(original))return apply_repaired_geometry(original, patches, geometry, refined);
         return original;
       }();
       if (automatic) input = automatic->protect_clipped(std::move(input), strength);
       effects["_origin_x"] = geometry.left; effects["_origin_y"] = geometry.bottom;
+      effects["_frame_width"] = original.width; effects["_frame_height"] = original.height;
       const bool adjustsSkin = correction > 0 && (film_cpu::number(adjustment,"skinWhitening",0,0,100)*correction>.5 || film_cpu::number(adjustment,"skinSmoothing",0,0,100)*correction>.5 || std::abs(film_cpu::number(adjustment,"skinWarmth",0,-100,100))*correction>.1);
       const bool mono = monochromes.value(style, false);
       // 新版不再自動把皮膚拉向固定比例；理由見 PhotoStyleProcessor.swift。

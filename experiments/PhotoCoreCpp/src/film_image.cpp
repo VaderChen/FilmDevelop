@@ -181,6 +181,32 @@ Image resize_lanczos(const Image &in, double scale, bool clamp_edges) {
     });
     return out;
 }
+Image limit_to_source(Image reduced, const Image &source) {
+    if (reduced.width >= source.width || reduced.height >= source.height)
+        return reduced;
+    const double sx = double(source.width) / reduced.width, sy = double(source.height) / reduced.height;
+    auto range = [](std::size_t index, double scale, std::size_t limit) {
+        const double center = (index + .5) * scale - .5, reach = 1.5 * scale;
+        return std::pair{std::size_t(std::max(0., std::ceil(center - reach))),
+                         std::min(limit - 1, std::size_t(std::max(0., std::floor(center + reach))))};
+    };
+    parallel_rows(reduced.height, source.width * 9, [&](std::size_t y) {
+        const auto [top, bottom] = range(y, sy, source.height);
+        for (std::size_t x = 0; x < reduced.width; ++x) {
+            const auto [left, right] = range(x, sx, source.width);
+            Pixel low = source.pixels[top * source.width + left], high = low;
+            for (std::size_t j = top; j <= bottom; ++j)
+                for (std::size_t i = left; i <= right; ++i) {
+                    const Pixel &p = source.pixels[j * source.width + i];
+                    low = {std::min(low.r, p.r), std::min(low.g, p.g), std::min(low.b, p.b), std::min(low.a, p.a)};
+                    high = {std::max(high.r, p.r), std::max(high.g, p.g), std::max(high.b, p.b), std::max(high.a, p.a)};
+                }
+            Pixel &q = reduced.pixels[y * reduced.width + x];
+            q = {std::clamp(q.r, low.r, high.r), std::clamp(q.g, low.g, high.g), std::clamp(q.b, low.b, high.b), std::clamp(q.a, low.a, high.a)};
+        }
+    });
+    return reduced;
+}
 V fit_chroma(V color, double y) {
     V delta = color - y;
     double scale = 1, ceiling = std::max(1., y);

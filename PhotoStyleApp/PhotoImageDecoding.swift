@@ -390,7 +390,16 @@ final class PhotoRAWCanvas {
             return autoreleasepool { sizes.map { image.resizedForWebPreview(maxPixel: $0) } }
         }
         let shared = CIImage(cvPixelBuffer: pixels.buffer, options: [.colorSpace: pixels.colorSpace])
-        let results = autoreleasepool { sizes.map { image.resizedForWebPreview(maxPixel: $0, reading: shared) } }
+        // 較小的一份由剛縮好的較大一份取樣，不必再讀一次原尺寸。
+        var results: [PhotoImage] = []
+        for size in sizes {
+            results.append(autoreleasepool {
+                if let larger = results.last, max(larger.size.width, larger.size.height) >= size * 1.5, larger.cgImage !== cgImage {
+                    return larger.resizedForWebPreview(maxPixel: size)
+                }
+                return image.resizedForWebPreview(maxPixel: size, reading: shared)
+            })
+        }
         return results.contains { $0.cgImage === cgImage } ? nil : results
     }
 }
