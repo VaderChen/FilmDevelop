@@ -154,6 +154,13 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 			t.Errorf("%s 的拍攝光線標記為 %v", id, light)
 		}
 		delete(style, "supportsTakingLight")
+		// 改以相機直出校正的 Fujifilm 風格已含完整影調，預設的 HDR 由 25 改為 0。
+		if id == "fujiClassicChrome" || id == "fujiClassicNeg" {
+			if adjustment["hdrAmount"] != float64(0) || projected["hdrAmount"] != float64(0) {
+				t.Errorf("%s 的預設 HDR 為 %v", id, adjustment["hdrAmount"])
+			}
+			adjustment["hdrAmount"], projected["hdrAmount"] = float64(25), float64(25)
+		}
 		// 有分層顆粒的彩色底片，「彩色比例」由 22 改為 100：新版計算以它控制三層顆粒的獨立程度，100 即原本的外觀。
 		if effects["film_grain"] != nil && effects["film_grain"] != float64(0) && style["isMonochrome"] != true && family != "monochrome" && effects["grain_chroma"] != float64(0) {
 			if effects["grain_chroma"] != float64(100) || projected["grainChroma"] != float64(100) {
@@ -350,8 +357,8 @@ func TestMergedFilmsPointToVisibleFilms(t *testing.T) {
 			t.Errorf("%s 的配方必須保留：%v", id, err)
 		}
 	}
-	if visible != 39 {
-		t.Errorf("選單上有 %d 款底片，應為 39 款", visible)
+	if visible != 40 {
+		t.Errorf("選單上有 %d 款底片，應為 40 款", visible)
 	}
 }
 

@@ -17,11 +17,8 @@
         0
       ],
       "casts": [],
-      "dimension": 65,
-      "file": "autoDetection.rgba32f",
       "id": "autoDetection",
-      "spatial": [],
-      "sha256": "c2075c2be7e5ad5b1f27a1af3350832e23088a03724afbbd9c9fb7972f40a92f"
+      "spatial": []
     },
     {
       "axis": [
@@ -373,22 +370,16 @@
     },
     {
       "casts": [],
-      "dimension": 65,
-      "file": "japaneseBWStandard.rgba32f",
       "id": "japaneseBWStandard",
       "monochromeCurve": "japaneseBWStandard.mono.f32",
       "spatial": [],
-      "sha256": "073434bbcad5f56699d7895329a51af996f7755144315c1bf7fb91e99c6a7c0f",
       "monochromeSHA256": "fc1e5a3e60a8b7c93665d1a6637e070e9662fca94e02c0f68a004c5ee2f7b3aa"
     },
     {
       "casts": [],
-      "dimension": 65,
-      "file": "japaneseBWSoft.rgba32f",
       "id": "japaneseBWSoft",
       "monochromeCurve": "japaneseBWSoft.mono.f32",
       "spatial": [],
-      "sha256": "691055eeb1982927ec9d4eaee4fd8e6ecb609e1e35cffcd0de12271ff550f7af",
       "monochromeSHA256": "291450cf0a30c34ba38469838bc41128cb84036f2c7ff827c480e6ac78055957"
     },
     {
@@ -407,8 +398,6 @@
         0
       ],
       "casts": [],
-      "dimension": 65,
-      "file": "fujiProvia.rgba32f",
       "id": "fujiProvia",
       "outputCurve": "fujiProvia.output.f32",
       "spatial": [
@@ -434,7 +423,6 @@
           }
         }
       ],
-      "sha256": "3ebbc68ccf1a7b03ae4ea7939d6eb40b76115d0593a9f34310fc7d4993efb2db",
       "outputCurveSHA256": "e3356f14c399c2f0b3f0b1d2a03dd9e39263b4e3e4fa3426e23fcc71c6d38e98"
     },
     {
@@ -785,11 +773,8 @@
         0.55
       ],
       "casts": [],
-      "dimension": 65,
-      "file": "gr3-negative.rgba32f",
       "id": "gr3-negative",
-      "spatial": [],
-      "sha256": "ac2c8736d5f1a798106aa84387954b0cefa052e1983128b2475bd53c875091e6"
+      "spatial": []
     },
     {
       "camera": [
@@ -815,11 +800,8 @@
         0.45
       ],
       "casts": [],
-      "dimension": 65,
-      "file": "gr3-sky-orange.rgba32f",
       "id": "gr3-sky-orange",
-      "spatial": [],
-      "sha256": "e120652fb4182aa605494d1e3ccbfa677622a056d60cc2986c5b6e6fe2c288e9"
+      "spatial": []
     },
     {
       "camera": [
@@ -845,11 +827,8 @@
         0
       ],
       "casts": [],
-      "dimension": 65,
-      "file": "gr3-hardmono.rgba32f",
       "id": "gr3-hardmono",
-      "spatial": [],
-      "sha256": "3946e874ce9023ec248fc208171cab3b6973e03c50950dca99e4c91a5a2e268b"
+      "spatial": []
     },
     {
       "camera": [
@@ -875,11 +854,8 @@
         0.7
       ],
       "casts": [],
-      "dimension": 65,
-      "file": "gr4-yellow.rgba32f",
       "id": "gr4-yellow",
-      "spatial": [],
-      "sha256": "7725bf2eb7740e22b94dd354e4be9438fdcc07130e28ef42f6f20a9199472d8b"
+      "spatial": []
     },
     {
       "camera": [
@@ -905,11 +881,68 @@
         0.84
       ],
       "casts": [],
-      "dimension": 65,
-      "file": "gr4-green.rgba32f",
       "id": "gr4-green",
-      "spatial": [],
-      "sha256": "6372171e9c5eaee3e0850ad1d662dc05ab2452619e225b11cb2e26295d2c7380"
+      "spatial": []
+    },
+    {
+      "casts": [],
+      "id": "fuji-bleach-bypass",
+      "measured": [
+        0.016,
+        0.093,
+        0.177,
+        0.229,
+        0.286,
+        0.36,
+        0.451,
+        0.569,
+        0.707,
+        0.809,
+        0.896,
+        0.949,
+        0.997,
+        0.0735,
+        0.08034782608695651,
+        0.06423529411764707,
+        0.054385321100917434,
+        0.06439694656488548,
+        0.08162424242424245,
+        0.10275598086124403,
+        0.12721875,
+        0.11730000000000007,
+        0.09390476190476192,
+        0.06587142857142851,
+        0.050376237623762365,
+        0.045500000000000096,
+        0.622,
+        0.506,
+        0.576,
+        0.0001,
+        0.0001,
+        -0.0014,
+        0.0022,
+        0.4363323129985824,
+        0.095,
+        -0.022689280275926284,
+        -0.146,
+        1.0471975511965976,
+        -0.037,
+        -0.16929693744344995,
+        -0.213,
+        1.8325957145940461,
+        -0.059,
+        -0.017453292519943295,
+        0.112,
+        2.5307274153917776,
+        -0.017,
+        -0.03490658503988659,
+        0.4,
+        4.4505895925855405,
+        -0.092,
+        -0.08726646259971647,
+        0.073
+      ],
+      "spatial": []
     },
     {
       "casts": [],
@@ -921,12 +954,9 @@
     },
     {
       "casts": [],
-      "dimension": 65,
-      "file": "japaneseBWStandard.revised.rgba32f",
       "id": "japaneseBWStandard.revised",
       "monochromeCurve": "japaneseBWStandard.revised.mono.f32",
       "spatial": [],
-      "sha256": "d20eb30fc71ddabe99b202612878fba55257fd78a61e3742f113ccb75ee24129",
       "monochromeSHA256": "75d5d2cef4f4251ea51aca459fea218ee89d267695e24fd58d6257251daa4b20"
     },
     {
@@ -1149,11 +1179,132 @@
       "spatial": [],
       "sha256": "c7ce5deaf1f236507b45a8462710cb84ce12fe3061588e5b7956aee1f861ef3c",
       "outputCurveSHA256": "a77c6b5fb5a1f953f8871aeee935065c422850f878defcde009d488a6250b31e"
+    },
+    {
+      "casts": [],
+      "id": "fujiClassicChrome.refined",
+      "measured": [
+        0,
+        0.053,
+        0.136,
+        0.219,
+        0.307,
+        0.397,
+        0.488,
+        0.584,
+        0.677,
+        0.765,
+        0.848,
+        0.926,
+        0.998,
+        0.03799999999999999,
+        0.06469117647058824,
+        0.083,
+        0.08542690058479531,
+        0.08898876404494382,
+        0.09049723756906078,
+        0.09343315508021387,
+        0.09447619047619049,
+        0.09043093922651936,
+        0.08542690058479528,
+        0.08042236024844722,
+        0.07488,
+        0.0689999999999999,
+        0.936,
+        0.751,
+        0.701,
+        0.0013,
+        0,
+        -0.0028,
+        0.0009,
+        0.4363323129985824,
+        0.091,
+        0.019198621771937627,
+        0.007,
+        1.0471975511965976,
+        -0.014,
+        -0.12042771838760874,
+        -0.222,
+        1.8325957145940461,
+        0.003,
+        -0.15707963267948966,
+        0.268,
+        2.5307274153917776,
+        -0.043,
+        0.04363323129985824,
+        -0.102,
+        4.4505895925855405,
+        0.03,
+        -0.1989675347273536,
+        -0.039
+      ],
+      "spatial": []
+    },
+    {
+      "casts": [],
+      "id": "fujiClassicNeg.refined",
+      "measured": [
+        0,
+        0.061,
+        0.158,
+        0.23,
+        0.298,
+        0.378,
+        0.479,
+        0.598,
+        0.724,
+        0.823,
+        0.907,
+        0.957,
+        0.999,
+        0.043,
+        0.0748987341772152,
+        0.08265088757396451,
+        0.06994285714285714,
+        0.0735135135135135,
+        0.0892817679558011,
+        0.10926363636363637,
+        0.12240000000000001,
+        0.11087999999999998,
+        0.09088524590163938,
+        0.06268656716417907,
+        0.04565217391304347,
+        0.03800000000000009,
+        0.965,
+        0.469,
+        0.536,
+        -0.0071,
+        0.0026,
+        0.0141,
+        0.0125,
+        0.4363323129985824,
+        0.245,
+        0.2181661564992912,
+        -0.077,
+        1.0471975511965976,
+        -0.02,
+        -0.06981317007977318,
+        -0.264,
+        1.8325957145940461,
+        -0.2,
+        0.03316125578789226,
+        -0.025,
+        2.5307274153917776,
+        0.068,
+        0.2530727415391778,
+        0.268,
+        4.4505895925855405,
+        0.116,
+        -0.047123889803846894,
+        0.036
+      ],
+      "spatial": []
     }
   ],
   "sources": {
-    "PhotoStyleApp/PhotoStyleProcessor.swift": "dac877f908089e06b3c81a0db93b0268f3a8307ea09809c2b737a7c68394d7f5",
-    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoCameraProcessor.swift": "0488a90519168ceb12e9cd924b04c9ebc45457993dbd9a96e9cef5d56d4c45e3",
+    "PhotoStyleApp/PhotoStyleProcessor.swift": "5b47d27fece56a662cc20bf9d6002a20cb7f6e8271e4118e36a58b3cfeb5f55b",
+    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoCameraProcessor.swift": "c729b3333a9030b680fd9aba0ad307742c7fc2d4a80a019361f13ad83a471302",
+    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoMeasuredLook.swift": "21d6a4700da9f55481a5bb37d743f868c5e2851b0a8b52ca74563b0d9de6faaa",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoImageEffectsProcessor.swift": "990a5bd733badae8f0d02b43f08405508233ad7037e459171708ab858a7a10c1"
   }
 }

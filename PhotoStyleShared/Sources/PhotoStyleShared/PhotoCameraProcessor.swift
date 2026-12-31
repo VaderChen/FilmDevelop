@@ -13,7 +13,10 @@ public struct PhotoCameraProfile: Sendable {
     let hueShift: [Double]
     let split: [Double]
     let protection: Double
+    /// 由相機直出照片量得的風格改用 PhotoMeasuredLook，上面的參數不使用。
+    public private(set) var measured = false
     public var palette: [String] {
+        if id == "fuji-bleach-bypass" { return ["#23262a", "#7d7a74", "#d8dad8"] }
         if isMonochrome { return ["#202322", "#797e79", "#dfdfd7"] }
         if id == "gr3-sky-orange" { return ["#168aa6", "#ce864c", "#ece5d8"] }
         return split[2] < 0 && split[3] > 0.04 ? ["#47585d", "#a89b58", "#dfc879"] :
@@ -28,13 +31,22 @@ public struct PhotoCameraProfile: Sendable {
         .init(id: "gr3-hardmono", title: "GR III・高反差黑白", subtitle: "深黑與亮白、強化明暗幾何；強度 50 仍維持黑白", isMonochrome: true, tone: [1.95, 0.6, 0.0, 1.0], saturation: 0, hueGain: [0, 0, 0, 0], hueShift: [0, 0, 0, 0], split: [0, 0, 0, 0], protection: 0),
         .init(id: "gr4-yellow", title: "GR IV・Cinema Yellow", subtitle: "黃色亮部、冷陰影、收斂彩度的電影反差", isMonochrome: false, tone: [1.5, 0.6, 0.012, 0.985], saturation: 0.76, hueGain: [0.08, -0.03, -0.18, -0.2], hueShift: [-2, -10, -12, -12], split: [-0.018, -0.012, -0.007, 0.065], protection: 0.7),
         .init(id: "gr4-green", title: "GR IV・Cinema Green", subtitle: "偏綠陰影、偏冷亮部與低彩度都市色調", isMonochrome: false, tone: [1.32, 0.62, 0.015, 0.985], saturation: 0.72, hueGain: [0.05, -0.08, -0.06, -0.05], hueShift: [2, 2, -12, -18], split: [-0.047, 0.02, -0.004, -0.01], protection: 0.84),
+        measured("fuji-bleach-bypass", "Fujifilm・Bleach Bypass", "銀殘留電影感：高反差、低彩度、壓暗的紅色；由相機直出照片量得"),
     ]
+}
+
+extension PhotoCameraProfile {
+    private static func measured(_ id: String, _ title: String, _ subtitle: String) -> PhotoCameraProfile {
+        .init(id: id, title: title, subtitle: subtitle, isMonochrome: false, tone: [1, 0.5, 0, 1], saturation: 1,
+              hueGain: [0, 0, 0, 0], hueShift: [0, 0, 0, 0], split: [0, 0, 0, 0], protection: 0, measured: true)
+    }
 }
 
 /// 與離線樣張共用 Oklab 核心；完整效果由上層統一混合強度，避免重複衰減。
 public enum PhotoCameraProcessor {
     private static let linear = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
     public static func apply(to image: CIImage, profile p: PhotoCameraProfile) -> CIImage {
+        if p.measured { return PhotoMeasuredLookProcessor.apply(to: image, id: p.id) }
         guard let kernel, let input = image.matchedFromWorkingSpace(to: linear) else { return image }
         func vector(_ a: [Double]) -> CIVector { a.map { CGFloat($0) }.withUnsafeBufferPointer { CIVector(values: $0.baseAddress!, count: a.count) } }
         guard let output = kernel.apply(extent: image.extent, roiCallback: { _, rect in rect }, arguments: [
@@ -44,7 +56,7 @@ public enum PhotoCameraProcessor {
         return matched.cropped(to: image.extent)
     }
     private static let kernel: CIKernel? = try? CIKernel.kernels(withMetalString: source).first { $0.name == "grLook" }
-    private static let source = """
+    static let source = """
 #include <metal_stdlib>
 #include <CoreImage/CoreImage.h>
 using namespace metal;

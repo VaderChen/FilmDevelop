@@ -70,3 +70,21 @@ vec3 cameraLook(vec3 rgb) {
     }
  return result;
 }
+// 由相機直出照片量得的風格；p[0] 是色相中心的數量，其後的順序見 PhotoMeasuredLook.swift。
+vec3 measuredLook(vec3 rgb) {
+    vec3 lab=grToLab(clamp(rgb,0,1));
+    float source=clamp(lab.x,0,1);
+    int k=min(int(source*12),11);
+    float u=source*12-k, v=1-u;
+    float L=(1+2*u)*v*v*p[1+k]+u*v*v*p[14+k]+u*u*(3-2*u)*p[2+k]-u*u*v*p[15+k];
+    float chroma=length(lab.yz), hue=atan(lab.z,lab.y), reliability=smoothstep(.015,.065,chroma);
+    vec3 change=vec3(0);
+    for(int i=0;i<int(p[0]);++i){int j=34+i*4;change+=exp(9*(cos(hue-p[j])-1))*reliability*vec3(p[j+1],p[j+2],p[j+3]);}
+    L=clamp(L*(1+change.z*smoothstep(0.,.20,chroma)),0,1);
+    float shadow=1-smoothstep(.20,.70,source), highlight=smoothstep(.40,.90,source);
+    float gain=max(p[27]+change.x,0)*mix(1,p[28],shadow)*mix(1,p[29],highlight);
+    float cs=cos(change.y), sn=sin(change.y);
+    vec2 ab=vec2(cs*lab.y-sn*lab.z,sn*lab.y+cs*lab.z)*gain;
+    ab+=(vec2(p[30],p[31])*shadow+vec2(p[32],p[33])*highlight)*smoothstep(0.,.12,L)*(1-smoothstep(.88,1.,L));
+    return grGamut(vec3(L,ab));
+}

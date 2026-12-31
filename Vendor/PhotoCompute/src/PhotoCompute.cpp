@@ -19,7 +19,7 @@ class AppBridge {
         const double strength = number(request, "strength", 1, 0, 1);
         const bool mono = request.value("monochrome", false), current = revised(e);
         if (stage == "denoise") { double amount=number(request.at("adjustment"),"denoise",0,0,100)/100*strength;return amount>.005?p.denoise(image,amount,current,visible_frame(e)):image; }
-        if (stage == "skinMask") return p.skin_mask(std::move(image), {}, current);
+        if (stage == "skinMask") return p.skin_mask(std::move(image), {}, current, refined(e));
         if (stage == "digitalLook") return p.digital_look(std::move(image), digital_style(p.database, e, request.at("style").get<std::string>()));
         if (stage == "localTone") return p.local_tone(std::move(image), request.at("adjustment"), strength, request.value("hdr", true));
         if (stage == "planTone") return p.plan_tone(std::move(image), request.at("adjustment"), strength, mono);
@@ -135,11 +135,11 @@ class AppBridge {
                     images[i+1]=std::move(out);
                 }
             } else if(op.at("stage")=="skinMask" && node.contains("secondary")) {
-                images[i+1]=p.skin_mask(images[source],images[node.at("secondary").get<size_t>()],film_cpu::revised(film_cpu::Effects{op.value("effects",film_cpu::Json::object())}));
+                images[i+1]=p.skin_mask(images[source],images[node.at("secondary").get<size_t>()],film_cpu::revised(film_cpu::Effects{op.value("effects",film_cpu::Json::object())}),film_cpu::refined(film_cpu::Effects{op.value("effects",film_cpu::Json::object())}));
             } else if(op.at("stage")=="skinWhiteBalance") {
                 images[i+1]=p.skin_white_balance(images[source],images[node.at("secondary").get<size_t>()],film_cpu::number(op,"strength",1,0,1));
             } else if(op.at("stage")=="backgroundBlur") {
-                images[i+1]=p.background_blur(images[source],images[node.at("secondary").get<size_t>()],images[node.at("tertiary").get<size_t>()],film_cpu::number(op.at("adjustment"),"backgroundBlur",0,0,100)/100,op.value("focusedDepth",false));
+                images[i+1]=p.background_blur(images[source],images[node.at("secondary").get<size_t>()],images[node.at("tertiary").get<size_t>()],film_cpu::number(op.at("adjustment"),"backgroundBlur",0,0,100)/100,op.value("focusedDepth",false),film_cpu::refined(film_cpu::Effects{op.value("effects",film_cpu::Json::object())}));
             } else if(op.at("stage")=="skinEnhancement") {
                 images[i+1]=p.skin_enhance(images[source],images[node.at("secondary").get<size_t>()],op.at("adjustment"),film_cpu::number(op,"strength",1,0,1),film_cpu::revised(film_cpu::Effects{op.value("effects",film_cpu::Json::object())}),film_cpu::refined(film_cpu::Effects{op.value("effects",film_cpu::Json::object())}));
             } else images[i+1]=apply(p,images[source],op);

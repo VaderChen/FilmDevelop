@@ -16,6 +16,15 @@ public enum PhotoBackgroundBlurProcessor {
     }
     """)
 
+    // 頭髮與衣服邊緣常有幾個像素落在遮罩外，會被當成背景模糊成一圈暗暈（白背景最明顯）。
+    // 第二版產生散景時，連同主體外圍的一圈也不取樣；合成用的遮罩不變。C++ 與 Vulkan 使用相同公式。
+    private static let exclusionKernel = CIColorKernel(source: """
+    kernel vec4 subjectExclusion(__sample mask, __sample spread) {
+        float value = max(clamp(mask.r, 0.0, 1.0), clamp(4.0 * spread.r, 0.0, 1.0));
+        return vec4(value, value, value, 1.0);
+    }
+    """)
+
     private static let normalizeKernel = CIColorKernel(source: """
     kernel vec4 normalizedBackground(__sample blurred, __sample coverage, __sample source) {
         // 散景捲積在接近全遮罩處可能有微小負值，不能除以接近零的權重。
@@ -31,7 +40,8 @@ public enum PhotoBackgroundBlurProcessor {
         amount: Double,
         faceCenter: CGPoint? = nil,
         depthMask: CIImage? = nil,
-        revised: Bool = false
+        revised: Bool = false,
+        refined: Bool = false
     ) -> CIImage {
         guard amount.isFinite else { return image }
         let amount = min(max(amount, 0), 1)
@@ -41,8 +51,13 @@ public enum PhotoBackgroundBlurProcessor {
         let radius = blurRadius(for: extent, amount: amount)
         let softenedMask = refinedSubjectMask(personMask, extent: extent, blurRadius: radius, guidance: image, revised: revised)
             .insertingIntermediate(cache: true)
-        guard let backgroundMask = coverageKernel?.apply(extent: extent, arguments: [image, softenedMask]),
-              let isolated = backgroundKernel?.apply(extent: extent, arguments: [image, softenedMask]) else {
+        var excluded = softenedMask
+        if refined {
+            let spread = PhotoBoxMeanFilter.apply(softenedMask, radius: min(64, max(4 * resolutionScale(for: extent), radius * 0.35).rounded()))
+            excluded = exclusionKernel?.apply(extent: extent, arguments: [softenedMask, spread]) ?? softenedMask
+        }
+        guard let backgroundMask = coverageKernel?.apply(extent: extent, arguments: [image, excluded]),
+              let isolated = backgroundKernel?.apply(extent: extent, arguments: [image, excluded]) else {
             return image
         }
         // 排除主體後才產生散景，再按有效背景權重正規化，避免人物顏色滲入背景。

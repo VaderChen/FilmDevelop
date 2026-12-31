@@ -21,8 +21,8 @@ Surface Pipeline::refine_mask(Surface image,Surface raw,double radius,double eps
     slope=resample(box_mean(slope,r),image.width,image.height);intercept=resample(box_mean(intercept,r),image.width,image.height);
     auto out=context.create(image.width,image.height);context.dispatch(65,image,slope,intercept,out,out,{},table,0,"skin-mask-reconstruct");return out;
 }
-Surface Pipeline::skin_mask(Surface image,Surface person,bool revised) {
-    auto raw=unary(56,image,{revised?1.f:0.f},"skin-mask-raw");
+Surface Pipeline::skin_mask(Surface image,Surface person,bool revised,bool refined_) {
+    auto raw=unary(56,image,{revised?1.f:0.f,refined_?1.f:0.f},"skin-mask-raw");
     if(person.buffer){auto out=context.create(image.width,image.height);context.dispatch(70,raw,person,person,out,out,{},table,0,"skin-subject-mask");raw=out;}
     auto refined=refine_mask(image,raw,std::max(2.,4*std::max(std::min(image.width,image.height)/1600.,.5)),.0004);
     auto out=context.create(image.width,image.height);context.dispatch(86,refined,raw,raw,out,out,{},table,0,"skin-mask-protection");return out;
@@ -77,17 +77,31 @@ Surface Pipeline::skin_white_balance(Surface image,Surface mask,double strength)
     while(sum.width*sum.height>1){auto next=context.create((sum.width*sum.height+255)/256,1);context.dispatch(72,sum,sum,sum,next,next,{},table,0,"skin-reduce");sum=next;}
     auto out=context.create(image.width,image.height);context.dispatch(73,image,sum,mask,out,out,{float(image.width*image.height),float(strength)},table,0,"skin-white-balance");return out;
 }
-Surface Pipeline::bokeh(Surface image,double radius) {
+Surface Pipeline::bokeh(Surface image,double radius,bool refined) {
     if(radius<.05)return image;
+    if(refined) {
+        // 均勻的圓盤；縮小、逐列前綴和、合計各列、放大。見 skin_math.hpp 的 DiscBlur。
+        const film_cpu::DiscShape shape(radius);const size_t step=size_t(shape.step),width=image.width,height=image.height;
+        if(step>1){auto out=context.create((width+step-1)/step,(height+step-1)/step);context.dispatch(106,image,image,image,out,out,{float(step)},table,0,"disc-reduce");image=out;}
+        const bool direct=radius/shape.step<4;auto sums=image;
+        // 小圓盤直接逐點相加，避免單精度前綴和的誤差出現在暗部。
+        if(!direct)for(size_t stride=1;stride<image.width;stride*=2)sums=unary(107,sums,{float(stride)},"disc-prefix");
+        std::vector<float> parameters{float(shape.half.size()),float(shape.weight),direct?1.f:0.f};parameters.insert(parameters.end(),shape.half.begin(),shape.half.end());
+        auto disc=context.create(image.width,image.height);context.dispatch(108,image,sums,sums,disc,disc,parameters,table,0,"disc-blur");sums={};image={};
+        if(step==1)return disc;
+        auto out=context.create(width,height);context.dispatch(109,disc,disc,disc,out,out,{float(step)},table,0,"disc-enlarge");return out;
+    }
     return unary(75,image,film_cpu::bokeh_samples(radius),"lens-bokeh");
 }
-Surface Pipeline::background_blur(Surface image,Surface subject,Surface depth,double amount,bool focus) {
+Surface Pipeline::background_blur(Surface image,Surface subject,Surface depth,double amount,bool focus,bool refined) {
     if(amount<=.005)return image;
     double scale=std::max(image.width,image.height)/1024.,radius=std::min(500.,amount*24*scale);
     auto mask=refine_mask(image,subject,std::max(2.,std::max(4*scale,radius*.35)),.0001);
-    auto isolated=context.create(image.width,image.height);context.dispatch(74,image,mask,mask,isolated,isolated,{},table,0,"isolate-background");
+    // 第二版連同主體外圍的一圈也不取樣；見 PhotoBackgroundBlurProcessor.swift。
+    auto spread=refined?box_mean(mask,int(std::min(64.,std::round(std::max(4*scale,radius*.35))))):mask;
+    auto isolated=context.create(image.width,image.height);context.dispatch(74,image,mask,spread,isolated,isolated,{refined?4.f:0.f},table,0,"isolate-background");spread={};
     auto normalized=[&](Surface blurred){auto out=context.create(image.width,image.height);context.dispatch(76,image,blurred,blurred,out,out,{},table,0,"background-normalize");return out;};
-    auto nearBlur=normalized(bokeh(isolated,radius*.2)),farBlur=normalized(bokeh(isolated,radius));isolated={};
+    auto nearBlur=normalized(bokeh(isolated,radius*.2,refined)),farBlur=normalized(bokeh(isolated,radius,refined));isolated={};
     auto blurred=context.create(image.width,image.height);context.dispatch(77,nearBlur,farBlur,depth,blurred,blurred,{},table,0,"background-depth");nearBlur={};farBlur={};
     auto masks=context.create(image.width,image.height);context.dispatch(79,mask,depth,depth,masks,masks,{},table,0,"background-masks");mask={};
     auto out=context.create(image.width,image.height);context.dispatch(78,image,blurred,masks,out,out,{focus?1.f:0.f},table,0,"subject-protection");return out;

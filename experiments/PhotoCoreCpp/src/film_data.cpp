@@ -78,8 +78,13 @@ Database::Database(const std::string &folder) {
         Json manifest; looks >> manifest;
         if (manifest.at("schema") != 1) throw std::runtime_error("數位風格資料版本不符");
         for (const auto &item : manifest.at("styles")) {
-            DigitalLook look; look.dimension = item.at("dimension");
-            if (look.dimension < 2 || look.dimension > 129) throw std::runtime_error("風格色彩表尺寸不符");
+            DigitalLook look;
+            // 只有參數、矩陣或灰階曲線的風格沒有三維表，尺寸為 0。
+            if (item.contains("file")) {
+                look.dimension = item.at("dimension");
+                if (look.dimension < 2 || look.dimension > 129) throw std::runtime_error("風格色彩表尺寸不符");
+            }
+            else if (!item.contains("camera") && !item.contains("measured") && !item.contains("affine") && !item.contains("monochromeCurve")) throw std::runtime_error("風格缺少色彩表");
             if(item.contains("axis")) {
                 look.axis=item.at("axis").get<std::vector<float>>();
                 if(look.axis.size()!=std::size_t(look.dimension))throw std::runtime_error("風格色彩座標數量不符");
@@ -91,13 +96,15 @@ Database::Database(const std::string &folder) {
                 if(look.affine.size()!=12)throw std::runtime_error("風格色彩矩陣尺寸不符");
                 for(float v:look.affine)if(!std::isfinite(v))throw std::runtime_error("風格色彩矩陣非有限值");
             }
-            const auto name = item.at("file").get<std::string>();
-            if (std::filesystem::path(name).filename() != name) throw std::runtime_error("風格色彩表路徑不符");
-            std::ifstream table(root / "digital-looks" / name, std::ios::binary | std::ios::ate);
-            const auto count = std::size_t(look.dimension) * look.dimension * look.dimension * 4;
-            if (!table || table.tellg() != std::streamoff(count * sizeof(float))) throw std::runtime_error("風格色彩表缺少或長度不符");
-            look.table.resize(count); table.seekg(0); table.read(reinterpret_cast<char *>(look.table.data()), count * sizeof(float));
-            for (float v : look.table) if (!std::isfinite(v)) throw std::runtime_error("風格色彩表非有限值");
+            if (item.contains("file")) {
+                const auto name = item.at("file").get<std::string>();
+                if (std::filesystem::path(name).filename() != name) throw std::runtime_error("風格色彩表路徑不符");
+                std::ifstream table(root / "digital-looks" / name, std::ios::binary | std::ios::ate);
+                const auto count = std::size_t(look.dimension) * look.dimension * look.dimension * 4;
+                if (!table || table.tellg() != std::streamoff(count * sizeof(float))) throw std::runtime_error("風格色彩表缺少或長度不符");
+                look.table.resize(count); table.seekg(0); table.read(reinterpret_cast<char *>(look.table.data()), count * sizeof(float));
+                for (float v : look.table) if (!std::isfinite(v)) throw std::runtime_error("風格色彩表非有限值");
+            }
             look.casts = item.at("casts"); look.spatial = item.at("spatial");
             if(item.contains("monochromeCurve")) {
                 auto name=item.at("monochromeCurve").get<std::string>();
@@ -119,6 +126,11 @@ Database::Database(const std::string &folder) {
                 look.camera=item.at("camera").get<std::vector<float>>();
                 if(look.camera.size()!=20)throw std::runtime_error("相機配方參數數量不符");
                 for(float v:look.camera)if(!std::isfinite(v))throw std::runtime_error("相機配方參數非有限值");
+            }
+            if(item.contains("measured")) {
+                look.measured=item.at("measured").get<std::vector<float>>();
+                if(look.measured.size()<33 || (look.measured.size()-33)%4)throw std::runtime_error("實測風格參數數量不符");
+                for(float v:look.measured)if(!std::isfinite(v))throw std::runtime_error("實測風格參數非有限值");
             }
             if(item.contains("pre")) {
                 look.pre=item.at("pre").get<std::vector<double>>();

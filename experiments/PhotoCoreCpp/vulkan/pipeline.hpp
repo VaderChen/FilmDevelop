@@ -33,11 +33,11 @@ class Pipeline {
     Surface tone_masks(Surface);
     Surface guided(Surface, double);
     Surface box_mean(Surface, int);
-    Surface skin_mask(Surface, Surface, bool);
+    Surface skin_mask(Surface, Surface, bool, bool = false);
     Surface refine_mask(Surface, Surface, double, double);
     Surface skin_white_balance(Surface, Surface, double);
-    Surface background_blur(Surface, Surface, Surface, double, bool);
-    Surface bokeh(Surface, double);
+    Surface background_blur(Surface, Surface, Surface, double, bool, bool = false);
+    Surface bokeh(Surface, double, bool);
     Surface skin_enhance(Surface, Surface, const film_cpu::Json &, double, bool, bool refined = false);
     Surface smooth_channels(Surface, double, double);
     Surface denoise(Surface, double, bool, double);

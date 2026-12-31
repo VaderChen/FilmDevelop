@@ -38,6 +38,7 @@ Surface Pipeline::digital_look(Surface source,const DigitalLook &look) {
         for(double value:look.pre)parameters.push_back(float(value));
     }
     if(!look.camera.empty()){operation=81;parameters=look.camera;}
+    if(!look.measured.empty()){operation=105;parameters={float((look.measured.size()-33)/4)};parameters.insert(parameters.end(),look.measured.begin(),look.measured.end());}
     context.dispatch(operation,source,source,source,image,image,parameters,it->second,0,"digital-look");
     for(const auto &stage:look.spatial) {
         const auto name=stage.at("filter").get<std::string>();const auto &params=stage.at("parameters");

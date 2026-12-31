@@ -99,6 +99,7 @@ enum PhotoStyle: String, CaseIterable, Identifiable {
     case filmSwitchAzure
     case filmPalladium
     case filmPaget
+    case fujiBleachBypass = "fuji-bleach-bypass"
 
     /// 精簡收藏入口；舊識別碼與配方保留，避免改變已儲存照片及自訂底片。
     ///
@@ -135,7 +136,8 @@ enum PhotoStyle: String, CaseIterable, Identifiable {
     var isLibraryLook: Bool { filmStock != nil || cameraProfile != nil }
     var libraryFamily: String { cameraProfile != nil ? "camera" : (filmStock?.family ?? "") }
     var libraryFamilyTitle: String { cameraProfile != nil ? "模擬相機" : (filmStock?.familyTitle ?? "") }
-    var libraryAlgorithm: String { cameraProfile != nil ? "以 Oklab 明度曲線、色相分離、陰影與亮部色調模擬相機風格；獨立近似，並非原廠 LUT。" : (filmStock?.algorithmDescription ?? "") }
+    var libraryAlgorithm: String { cameraProfile?.measured == true
+        ? "比較同一場景以標準模式與此模式直出的照片，量得明度曲線與各色相的彩度、色相、明度變化；獨立近似，並非原廠 LUT。" : cameraProfile != nil ? "以 Oklab 明度曲線、色相分離、陰影與亮部色調模擬相機風格；獨立近似，並非原廠 LUT。" : (filmStock?.algorithmDescription ?? "") }
 
     var filmStock: PhotoFilmStock? { PhotoFilmStock(rawValue: rawValue) }
 
@@ -769,7 +771,8 @@ extension StyleAdjustment {
         adjustment.filmEffects = .neutral
         adjustment.filmEffects.effectsRevision = PhotoFilmEffects.currentRevision
         adjustment.filmEffects.monochromeFilterStrength = 0
-        if style == .original || style.cameraProfile != nil { adjustment.hdrAmount = 0 }
+        // 相機風格與實測的 Fujifilm 風格已含完整影調，不再另加局部對比。
+        if style == .original || style.cameraProfile != nil || PhotoMeasuredLook.look(id: style.rawValue) != nil { adjustment.hdrAmount = 0 }
         if style == .original { adjustment.filmEffects.scannerProfile = .neutral }
         if style == .japaneseBWStandard { adjustment.contrast = 3 }
         return adjustment

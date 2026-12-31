@@ -262,6 +262,11 @@ vec3 refinedColor(vec3 rgb, float vibrance, float saturation) {
     return labColorRGB(fy, ab * (1 + wanted / sqrt(sqrt(1 + ratio * ratio))));
 }
 bool digital(uint i) {
+    if (work.op == 105) {
+        vec4 q = a[i];
+        dst[i] = q.a > 0 ? vec4(measuredLook(q.rgb / q.a) * q.a, q.a) : vec4(0);
+        return true;
+    }
     if (work.op >= 100 && work.op <= 102) {
         vec4 q = a[i];
         if (work.op == 100) q = vec4(vec3(tonalSignal(straight(q))), 1);

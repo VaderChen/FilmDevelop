@@ -156,6 +156,8 @@ struct DigitalLook {
     std::vector<float> monochrome_curve;
     std::vector<float> output_curve;
     std::vector<float> camera;
+    // 由相機直出照片量得的風格參數；空的表示沒有。
+    std::vector<float> measured;
 };
 struct ToneMapping {
     Matrix rows;

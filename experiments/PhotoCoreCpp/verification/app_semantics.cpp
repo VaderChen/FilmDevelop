@@ -529,6 +529,20 @@ int main(int argc,char **argv){try{
  auto noBlur=film_cpu::background_blur(source,subject,depth,0,true);require(noBlur.pixels.size()==source.pixels.size() && std::memcmp(noBlur.pixels.data(),source.pixels.data(),source.pixels.size()*sizeof(Pixel))==0,"零強度仍套用散景");
  bool focus=false;auto mask=filmdevelop::depth_blur_mask(subject,depth,.8,&focus);require(focus && mask.pixels[height/2*width+width/2].r==0,"景深焦平面未保持清晰");
  auto blurred=film_cpu::background_blur(source,subject,mask,.8,focus);require(std::abs(blurred.pixels[height/2*width+width/2].r-source.pixels[height/2*width+width/2].r)<1e-6,"主體中心被模糊");
+ // 第二版的散景：背景燈點模糊成均勻的圓，不會拆成點陣；CPU 與 GPU 一致。寬度讓圓盤半徑分別落在不縮小與縮小的範圍。
+ for(size_t wide:{size_t(1024),size_t(3000)}) {
+  Image night(wide,400),nobody(wide,400),far(wide,400);for(auto &p:night.pixels)p={.02f,.02f,.02f,1};for(auto &p:nobody.pixels)p={0,0,0,1};for(auto &p:far.pixels)p={1,1,1,1};
+  for(size_t y=195;y<205;++y)for(size_t x=wide/2-5;x<wide/2+5;++x)night.pixels[y*wide+x]={30,20,10,1};
+  Json request=operation("backgroundBlur",{{"backgroundBlur",80}});request["effects"]={{"effects_revision",2}};request["focusedDepth"]=false;
+  Json first={{"schema",1},{"stage","external"},{"input",0}},second=first;second["input"]=1;
+  Json plan={{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",first}},{{"source",0},{"operation",second}},{{"source",0},{"secondary",1},{"tertiary",2},{"operation",request}}})}};
+  auto cpu=film_cpu::background_blur(night,nobody,far,.8,false,true),gpu=compute(night,plan,{nobody,far});
+  double difference=0;for(size_t i=0;i<cpu.pixels.size();++i)difference=std::max(difference,double(std::abs(cpu.pixels[i].r-gpu.pixels[i].r)));
+  require(difference<.0005,"散景 CPU 與 GPU 不一致");
+  const double radius=.8*24*wide/1024.;double low=1e9,high=0;
+  for(int y=-int(radius*.6);y<=int(radius*.6);++y)for(int x=-int(radius*.6);x<=int(radius*.6);++x)if(x*x+y*y<radius*radius*.36){double v=cpu.pixels[size_t(200+y)*wide+size_t(long(wide)/2+x)].r;low=std::min(low,v);high=std::max(high,v);}
+  require(low>.03 && high<low*1.05,"散景燈點不均勻");
+ }
  for(const auto &frame:{"whitePaperThin","whitePaperWide","whitePaperPolaroid","blackLine","filmStrip","cleanInset"}){
   auto a=neutral;a["frameEnabled"]=true;a["frameStyle"]=frame;auto framed=filmdevelop::decorate(source,a);filmdevelop::FrameGeometry expected(width,height,a);require(framed.width==expected.width && framed.height==expected.height,"外框尺寸不符");require(framed.width>width && framed.height>height,"外框未增加畫布");}
  for(const auto &date:{"numeric","slash","compact","japanese"}){auto a=neutral;a["dateEnabled"]=true;a["dateStyle"]=date;auto stamped=filmdevelop::decorate(source,a);require(stamped.width==width && stamped.height==height,"日期改變畫布尺寸");double change=0;for(size_t i=0;i<source.pixels.size();++i)change+=std::abs(stamped.pixels[i].r-source.pixels[i].r);require(change>.01,"日期沒有顯示");}

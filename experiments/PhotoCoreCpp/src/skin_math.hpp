@@ -1,4 +1,5 @@
 #pragma once
+#include <optional>
 #include "film_revision.hpp"
 #include "digital_math.hpp"
 #include "tone_field.hpp"
@@ -105,7 +106,7 @@ public:
         return float(std::clamp(dot(rgb(k),guide(source))+k.a,0.,1.));
     }
 };
-inline double skin_coverage(V v,bool revised=false) {
+inline double skin_coverage(V v,bool revised=false,bool refined=false) {
     const double sourceLuma=dot(v,w);
     // 僅正規化膚色辨識訊號，照片像素與曝光控制保持原樣。
     v*=std::max(1.,.18/std::max(sourceLuma,.00001));
@@ -118,15 +119,16 @@ inline double skin_coverage(V v,bool revised=false) {
     const double bright=smooth(.72,.86,r)*smooth(.66,.82,g)*smooth(.54,.72,b)*(1-smooth(.06,.18,std::abs(r-g)))*smooth(-.02,.07,r-b)*smooth(-.02,.07,g-b);
     const double ycbcr=smooth(-.245,-.185,cb)*(1-smooth(.010,.070,cb))*smooth(.015,.070,cr)*(1-smooth(.205,.280,cr));
     const double hueWeight=std::max(1-smooth(48,76,hue),smooth(332,348,hue));
-    const double hsv=hueWeight*smooth(.05,.18,saturation)*(1-smooth(.72,.92,saturation))*smooth(.12,.24,maxc);
+    const double hsv=hueWeight*smooth(.05,.18,saturation)*(1-(refined?smooth(.93,1,saturation):smooth(.72,.92,saturation)))*smooth(.12,.24,maxc);
     const double warm=smooth(-.16,.035,r-b)*(1-smooth(.30,.58,std::abs(r-g)))*(1-smooth(.04,.24,g-r));
     // 過度偏紅通常包含唇色；只作保守色彩保護，不宣稱具備語意辨識。
     // 修訂後放寬上限：暖光下的棕色皮膚在線性光中的彩度可達 0.9，原本會被切成斑塊。
-    const double redness=(r-g)/std::max(r+g+b,.00001),redProtection=revised?1-smooth(.48,.56,redness):1-smooth(.35,.55,redness);
+    const double redness=(r-g)/std::max(r+g+b,.00001),// 第二版納入曬紅的臉頰；大紅衣物與唇膏在 0.8 以上，仍然排除。
+        redProtection=refined?1-smooth(.60,.74,redness):revised?1-smooth(.48,.56,redness):1-smooth(.35,.55,redness);
     return std::clamp(luma*sat*std::max({normal,bright,ycbcr,hsv,warm})*hueWeight*redProtection,0.,1.);
 }
-template<class Subject=Image> Image skin_mask(const Image &image,const Subject *subject=nullptr,bool revised=false) {
-    auto mask=transform(image,[&](Pixel p,size_t x,size_t y){double v=p.a>0?skin_coverage(straight(p),revised):0;if(subject)v*=std::clamp(double(mask_value(*subject,y*image.width+x)),0.,1.);return pixel(V(v),1);});
+template<class Subject=Image> Image skin_mask(const Image &image,const Subject *subject=nullptr,bool revised=false,bool refined_=false) {
+    auto mask=transform(image,[&](Pixel p,size_t x,size_t y){double v=p.a>0?skin_coverage(straight(p),revised,refined_):0;if(subject)v*=std::clamp(double(mask_value(*subject,y*image.width+x)),0.,1.);return pixel(V(v),1);});
     const GuidedMask refined(image,mask,std::max(2.,4*std::max(std::min(image.width,image.height)/1600.,.5)),.0004);
     return transform_owned(std::move(mask),[&](Pixel raw,size_t x,size_t y){return pixel(V(std::clamp(double(refined(image.pixels[y*image.width+x],x,y)),0.,1.)*smooth(0,.15,raw.r)),1);});
 }
@@ -315,15 +317,80 @@ public:
         return result;
     }
 };
-template<class Mask> Image background_blur(Image image,const Mask &subject,const Mask &depth,double amount,bool focus) {
+// 第二版的散景：均勻的圓盤，與 macOS 的 CIBokehBlur 相同；64 點取樣在大半徑時會把燈點拆成點陣。
+// 半徑大時先縮小，讓圓盤半徑維持在 16–32 像素；half 是中央起每一列涵蓋的半寬，已對列高平均。
+struct DiscShape {
+    int step;double weight;std::vector<float> half;
+    explicit DiscShape(double radius) : step(std::max(1,int(radius/16))) {
+        const double r=radius/step;weight=1/(std::acos(-1.)*r*r);
+        auto area=[&](double t){t=std::clamp(t,-r,r);return .5*(t*std::sqrt(std::max(0.,r*r-t*t))+r*r*std::asin(std::clamp(t/r,-1.,1.)));};
+        for(int k=0;k-.5<r;++k)half.push_back(float(area(k+.5)-area(k-.5)));
+    }
+};
+class DiscBlur {
+    const Image &input_;
+    std::optional<DiscShape> shape_;
+    std::optional<Image> small_;
+    // 每列先累加前綴和，圓盤在該列的總和就是兩端相減；邊界外延伸最外側的像素。
+    std::vector<Pixel> filtered(const Image &source,size_t y) const {
+        const long width=long(source.width),reach=long(shape_->half.size())-1;
+        std::vector<double> total(size_t(width)*4),prefix;
+        for(long dy=-reach;dy<=reach;++dy) {
+            const Pixel *line=source.pixels.data()+size_t(std::clamp(long(y)+dy,0L,long(source.height)-1))*width;
+            const double half=shape_->half[size_t(std::abs(dy))];const long pad=long(half)+2;
+            prefix.assign(size_t(width+2*pad+1)*4,0);
+            for(long x=0;x<width+2*pad;++x){const Pixel &p=line[std::clamp(x-pad,0L,width-1)];const float v[]{p.r,p.g,p.b,p.a};for(int c=0;c<4;++c)prefix[size_t(x+1)*4+c]=prefix[size_t(x)*4+c]+v[c];}
+            const long right=long(std::floor(.5+half)),left=long(std::floor(.5-half));const double fr=.5+half-right,fl=.5-half-left;
+            const double *a=prefix.data()+size_t(pad+right)*4,*b=prefix.data()+size_t(pad+left)*4;
+            for(size_t k=0;k<total.size();++k)total[k]+=a[k]+(a[k+4]-a[k])*fr-b[k]-(b[k+4]-b[k])*fl;
+        }
+        std::vector<Pixel> result(source.width);
+        for(size_t x=0;x<result.size();++x){const double *t=total.data()+x*4;result[x]=pixel(V(t[0],t[1],t[2])*shape_->weight,float(t[3]*shape_->weight));}
+        return result;
+    }
+public:
+    DiscBlur(const Image &input,double radius) : input_(input) {
+        if(radius<.05)return;
+        shape_.emplace(radius);const size_t step=size_t(shape_->step);if(step==1)return;
+        Image reduced((input.width+step-1)/step,(input.height+step-1)/step);
+        parallel_rows(reduced.height,input.width*step,[&](size_t y) {
+            for(size_t x=0;x<reduced.width;++x) {
+                V sum(0);double alpha=0;
+                for(size_t v=0;v<step;++v)for(size_t u=0;u<step;++u){const Pixel &p=input.pixels[std::min(y*step+v,input.height-1)*input.width+std::min(x*step+u,input.width-1)];sum+=rgb(p);alpha+=p.a;}
+                reduced.pixels[y*reduced.width+x]=pixel(sum/double(step*step),float(alpha/double(step*step)));
+            }
+        });
+        small_.emplace(reduced.width,reduced.height);
+        parallel_rows(reduced.height,reduced.width*64,[&](size_t y){const auto line=filtered(reduced,y);std::copy(line.begin(),line.end(),small_->pixels.begin()+long(y*reduced.width));});
+    }
+    std::vector<Pixel> row(size_t y) const {
+        if(!shape_)return {input_.pixels.begin()+long(y*input_.width),input_.pixels.begin()+long((y+1)*input_.width)};
+        if(!small_)return filtered(input_,y);
+        const double sy=std::max(0.,(y+.5)/shape_->step-.5);const size_t top=std::min(size_t(sy),small_->height-1),bottom=std::min(top+1,small_->height-1);
+        const Pixel *upper=small_->pixels.data()+top*small_->width,*lower=small_->pixels.data()+bottom*small_->width;const double fy=sy-double(top);
+        std::vector<Pixel> result(input_.width);
+        for(size_t x=0;x<result.size();++x) {
+            const double sx=std::max(0.,(x+.5)/shape_->step-.5);const size_t l=std::min(size_t(sx),small_->width-1),r=std::min(l+1,small_->width-1);const double fx=sx-double(l);
+            result[x]=pixel(mix(mix(rgb(upper[l]),rgb(upper[r]),fx),mix(rgb(lower[l]),rgb(lower[r]),fx),fy),float((upper[l].a*(1-fx)+upper[r].a*fx)*(1-fy)+(lower[l].a*(1-fx)+lower[r].a*fx)*fy));
+        }
+        return result;
+    }
+};
+template<class Mask> Image background_blur(Image image,const Mask &subject,const Mask &depth,double amount,bool focus,bool refined=false) {
     if(amount<=.005)return image;
     double scale=std::max(image.width,image.height)/1024.,radius=std::min(500.,amount*24*scale);
     const GuidedMask mask(image,subject,std::max(2.,std::max(4*scale,radius*.35)),.0001);
-    const auto isolated=transform(image,[&](Pixel p,size_t x,size_t y){double weight=1-std::clamp(double(mask(p,x,y)),0.,1.);return pixel(rgb(p)*weight,p.a*weight);});
+    auto subjectAt=[&](Pixel p,size_t x,size_t y){return std::clamp(double(mask(p,x,y)),0.,1.);};
+    const Image isolated=[&] {
+        if(!refined)return transform(image,[&](Pixel p,size_t x,size_t y){const double weight=1-subjectAt(p,x,y);return pixel(rgb(p)*weight,p.a*weight);});
+        // 主體外圍的一圈也不取樣，避免遮罩外的髮絲模糊成暗暈；見 PhotoBackgroundBlurProcessor.swift。
+        auto spread=box_mean(transform(image,[&](Pixel p,size_t x,size_t y){return pixel(V(mask(p,x,y)),1);}),int(std::min(64.,std::round(std::max(4*scale,radius*.35)))));
+        update_pixels(spread,[&](Pixel &q,size_t i){const Pixel p=image.pixels[i];const double weight=1-std::max(subjectAt(p,i%image.width,i/image.width),std::clamp(4*double(q.r),0.,1.));q=pixel(rgb(p)*weight,p.a*weight);});
+        return spread;
+    }();
     auto normalized=[](Pixel q,Pixel p){V color=max(rgb(p),V(0))/std::max(double(p.a),.05);return rgb(pixel(mix(rgb(q),color*q.a,smooth(.05,.20,p.a))));};
-    const Bokeh nearBlur(isolated,radius*.2),farBlur(isolated,radius);
     // 模糊只讀取 isolated，原影像可逐列合成後直接覆寫。
-    parallel_rows(image.height,image.width*8,[&](size_t y) {
+    auto composite=[&](const auto &nearBlur,const auto &farBlur){parallel_rows(image.height,image.width*8,[&](size_t y) {
         const auto nearRow=nearBlur.row(y),farRow=farBlur.row(y);
         for(size_t x=0;x<image.width;++x) {
             const size_t i=y*image.width+x;auto &p=image.pixels[i];double d=mask_value(depth,i),m=mask(p,x,y);
@@ -331,7 +398,9 @@ template<class Mask> Image background_blur(Image image,const Mask &subject,const
             if(focus)background=mix(rgb(p),background,std::clamp(d*5,0.,1.));
             p=pixel(mix(background,rgb(p),m),p.a);
         }
-    });
+    });};
+    if(refined)composite(DiscBlur(isolated,radius*.2),DiscBlur(isolated,radius));
+    else composite(Bokeh(isolated,radius*.2),Bokeh(isolated,radius));
     return image;
 }
 }

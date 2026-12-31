@@ -5,7 +5,7 @@ from pathlib import Path
 from swift_package_product import build_product
 root=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser();parser.add_argument('--check',action='store_true');args=parser.parse_args()
-sources=['PhotoStyleApp/PhotoStyleProcessor.swift','PhotoStyleShared/Sources/PhotoStyleShared/PhotoCameraProcessor.swift','PhotoStyleShared/Sources/PhotoStyleShared/PhotoImageEffectsProcessor.swift']
+sources=['PhotoStyleApp/PhotoStyleProcessor.swift','PhotoStyleShared/Sources/PhotoStyleShared/PhotoCameraProcessor.swift','PhotoStyleShared/Sources/PhotoStyleShared/PhotoMeasuredLook.swift','PhotoStyleShared/Sources/PhotoStyleShared/PhotoImageEffectsProcessor.swift']
 output=root/'experiments/PhotoCoreCpp/data/digital-looks';manifest=output/'manifest.json'
 fingerprint={p:hashlib.sha256((root/p).read_bytes()).hexdigest() for p in sources}
 if args.check:
@@ -36,6 +36,7 @@ var toneCurve: [String:Any] = [:]
 var toeCurve: ((CIImage)->CIImage)?
 // 修訂後的風格另存一份，識別碼加上 .revised；反差與色偏的漸入是解析式，拆到查表之前計算，表內只留系統濾鏡。
 var revised=false
+let refined=false // 實測的第二版只有參數，不經過這裡的濾鏡
 var splitPre=false
 var pre: [Double]=[]
 typealias SharedEffects=PhotoImageEffectsProcessor // 別名避開下方的來源取代
@@ -103,14 +104,29 @@ code+='''
   let input=CIImage(bitmapData:data,bytesPerRow:width*16,size:CGSize(width:width,height:height),format:.RGBAf,colorSpace:space)
   let ids=["autoDetection","japaneseColor1","japaneseColor2","japaneseBWStrong","japaneseBWStandard","japaneseBWSoft","fujiProvia","fujiClassicChrome","fujiClassicNeg"]+PhotoCameraProfile.all.map(\\.id)
    + ["japaneseBWStrong","japaneseBWStandard","fujiClassicChrome","fujiClassicNeg"].map{$0+".revised"}
+   + PhotoMeasuredLook.revisedIDs.map{$0+".refined"}
   let folder=URL(fileURLWithPath:CommandLine.arguments[1]);var styles:[[String:Any]]=[]
   for id in ids {
+   // 相機風格只用參數計算，不需要色彩表。
+   let name=id+".rgba32f"
+   if let look=PhotoMeasuredLook.look(id:id.hasSuffix(".refined") ? String(id.dropLast(8)):id), id.hasSuffix(".refined") || PhotoCameraProfile.profile(id:id) != nil {
+    styles.append(["id":id,"casts":[] as [Any],"spatial":[] as [Any],"measured":look.parameters]);continue
+   }
+   if let camera=PhotoCameraProfile.profile(id:id) {
+    let fields=Dictionary(uniqueKeysWithValues:Mirror(reflecting:camera).children.compactMap{child in child.label.map{($0,child.value)}})
+    var controls=[Double]()
+    for name in ["tone","hueGain","hueShift","split"] {
+     let values=fields[name] as! [Double]
+     controls += name == "hueShift" ? values.map{$0 * .pi / 180}:values
+    }
+    controls += [1,fields["saturation"] as! Double,camera.isMonochrome ? 1:0,fields["protection"] as! Double]
+    styles.append(["id":id,"casts":[] as [Any],"spatial":[] as [Any],"camera":controls]);continue
+   }
    casts=[];spatial=[];splitToneCurve=false;toneCurve=[:];toeCurve=nil;splitPre=false;pre=[]
    revised=id.hasSuffix(".revised")
    let look=revised ? String(id.dropLast(8)):id
    var result:CIImage
-   if let camera=PhotoCameraProfile.profile(id:id) {result=PhotoCameraProcessor.apply(to:input,profile:camera)}
-   else {result=try Reference.look(look,input)}
+   result=try Reference.look(look,input)
    // 色調曲線在色彩混合之後執行；不可把夾限邊界一起烘焙進低解析三維表。
    if !casts.isEmpty || toeCurve != nil {
     casts=[];spatial=[];splitToneCurve=true;splitPre=revised;pre=[]
@@ -119,7 +135,6 @@ code+='''
    var values=[Float](repeating:0,count:pixels.count)
    context.render(result,toBitmap:&values,rowBytes:width*16,bounds:input.extent,format:.RGBAf,colorSpace:space)
    guard values.allSatisfy({$0.isFinite}) else {throw NSError(domain:"色彩表非有限值",code:1)}
-   let name=id+".rgba32f"
    try values.withUnsafeBytes{try Data($0).write(to:folder.appendingPathComponent(name))}
    for i in spatial.indices where spatial[i]["filter"] as? String == "CISharpenLuminance" {
     let params=spatial[i]["parameters"] as! [String:Double], amount=params[kCIInputSharpnessKey]!
@@ -147,8 +162,7 @@ code+='''
     defer {casts=savedCasts;spatial=savedSpatial}
     let image=CIImage(bitmapData:pixels.withUnsafeBytes{Data($0)},bytesPerRow:width*16,size:CGSize(width:width,height:height),format:.RGBAf,colorSpace:space)
     let result:CIImage
-    if let camera=PhotoCameraProfile.profile(id:id) {result=PhotoCameraProcessor.apply(to:image,profile:camera)}
-    else {result=try Reference.look(look,image)}
+    result=try Reference.look(look,image)
     var sampled=[Float](repeating:0,count:pixels.count)
     context.render(result,toBitmap:&sampled,rowBytes:width*16,bounds:image.extent,format:.RGBAf,colorSpace:space)
     return sampled
@@ -166,8 +180,7 @@ code+='''
     func run(_ pixels:[Float],_ width:Int,_ height:Int) throws -> [Float] {
      let image=CIImage(bitmapData:pixels.withUnsafeBytes{Data($0)},bytesPerRow:width*16,size:CGSize(width:width,height:height),format:.RGBAf,colorSpace:space)
      let result:CIImage
-     if let camera=PhotoCameraProfile.profile(id:id) {result=PhotoCameraProcessor.apply(to:image,profile:camera)}
-     else {result=try Reference.look(look,image)}
+     result=try Reference.look(look,image)
      var sampled=[Float](repeating:0,count:pixels.count)
      context.render(result,toBitmap:&sampled,rowBytes:width*16,bounds:image.extent,format:.RGBAf,colorSpace:space)
      return sampled
@@ -240,15 +253,10 @@ code+='''
     try Array(curve.prefix(count*4)).withUnsafeBytes{try Data($0).write(to:folder.appendingPathComponent(file))}
     metadata["outputCurve"]=file
    }
-   if let camera=PhotoCameraProfile.profile(id:id) {
-    let fields=Dictionary(uniqueKeysWithValues:Mirror(reflecting:camera).children.compactMap{child in child.label.map{($0,child.value)}})
-    var controls=[Double]()
-    for name in ["tone","hueGain","hueShift","split"] {
-     let values=fields[name] as! [Double]
-     controls += name == "hueShift" ? values.map{$0 * .pi / 180}:values
-    }
-    controls += [1,fields["saturation"] as! Double,camera.isMonochrome ? 1:0,fields["protection"] as! Double]
-    metadata["camera"]=controls
+   // 灰階曲線與線性矩陣已完整描述風格時，三維表不會被讀取，不放進成品。
+   if metadata["monochromeCurve"] != nil || metadata["affine"] != nil {
+    metadata["file"]=nil;metadata["dimension"]=nil
+    try FileManager.default.removeItem(at:folder.appendingPathComponent(name))
    }
    styles.append(metadata)
   }
@@ -273,10 +281,12 @@ for file in sorted(fresh.iterdir()):
   if rounding(file,output/file.name):continue
   changed.append(file.name)
  shutil.copyfile(file,output/file.name)
+for file in output.iterdir():
+ if not (fresh/file.name).exists():changed.append(file.name+'（移除）');file.unlink()
 print('內容有變的色彩表：',changed or '無')
 data=json.loads(manifest.read_text());data['sources']=fingerprint
 for style in data['styles']:
- style['sha256']=hashlib.sha256((output/style['file']).read_bytes()).hexdigest()
+ if 'file' in style:style['sha256']=hashlib.sha256((output/style['file']).read_bytes()).hexdigest()
  if 'outputCurve' in style:style['outputCurveSHA256']=hashlib.sha256((output/style['outputCurve']).read_bytes()).hexdigest()
  if 'monochromeCurve' in style:style['monochromeSHA256']=hashlib.sha256((output/style['monochromeCurve']).read_bytes()).hexdigest()
 manifest.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')

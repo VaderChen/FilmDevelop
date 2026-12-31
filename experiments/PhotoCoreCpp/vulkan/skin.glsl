@@ -56,7 +56,7 @@ vec4 rawSkinMask(vec4 s) {
             float hueHigh = smoothstep(332.0, 348.0, hue);
             float hsvFamily = max(hueLow, hueHigh)
                 * smoothstep(0.05, 0.18, saturation)
-                * (1.0 - smoothstep(0.72, 0.92, saturation))
+                * (1.0 - (p[1]>0?smoothstep(0.93, 1.0, saturation):smoothstep(0.72, 0.92, saturation)))
                 * smoothstep(0.12, 0.24, maxc);
 
             float warmFamily = smoothstep(-0.16, 0.035, r - b)
@@ -65,7 +65,7 @@ vec4 rawSkinMask(vec4 s) {
 
             float skinFamily = max(max(rgbNormal, rgbBright), max(ycbcrFamily, max(hsvFamily, warmFamily)));
             // 亮度正規化不應把非膚色色相擴充進遮罩。
-            float redness=(r-g)/max(r+g+b,0.00001),redProtection=1.0-(p[0]>0?smoothstep(0.48,0.56,redness):smoothstep(0.35,0.55,redness));
+            float redness=(r-g)/max(r+g+b,0.00001),redProtection=1.0-(p[1]>0?smoothstep(0.60,0.74,redness):p[0]>0?smoothstep(0.48,0.56,redness):smoothstep(0.35,0.55,redness));
             float m = s.a>0 ? clamp(lumaMask * saturationMask * skinFamily * max(hueLow, hueHigh)*redProtection, 0.0, 1.0) : 0;
             return vec4(m, m, m, 1.0);
 }
@@ -85,7 +85,31 @@ vec3 skinLuminance(vec3 color,float targetY) {
     }
     return result;
 }
+// 前綴和 b 在一列上位置 t 的值（像素 k 佔 k 到 k+1）；邊界外延伸最外側的像素。
+vec4 discSum(int row,float t) {
+    int w=int(work.width),first=row*w;
+    if(t<=0)return t*a[first];
+    if(t>=w)return b[first+w-1]+(t-w)*a[first+w-1];
+    int k=int(t);return (k>0?b[first+k-1]:vec4(0))+(t-k)*a[first+k];
+}
+bool disc(uint i) {
+    if(work.op<106 || work.op>109)return false;
+    ivec2 q=ivec2(i%work.width,i/work.width);int n=int(p[0]);vec4 total=vec4(0);
+    if(work.op==106){for(int v=0;v<n;++v)for(int u=0;u<n;++u)total+=sampleA(q*n+ivec2(u,v));total/=float(n*n);}
+    else if(work.op==107)total=q.x>=n?a[i]+a[i-n]:a[i];
+    else if(work.op==108) {
+        for(int dy=1-n;dy<n;++dy) {
+            float span=p[3+abs(dy)];int row=clamp(q.y+dy,0,int(work.height)-1);
+            if(p[2]>0){int m=int(ceil(span));for(int k=-m;k<=m;++k)total+=sampleA(ivec2(q.x+k,row))*clamp(min(k+.5,span)-max(k-.5,-span),0,1);}
+            else total+=discSum(row,q.x+.5+span)-discSum(row,q.x+.5-span);
+        }
+        total*=p[1];
+    }
+    else total=linearA((vec2(q)+.5)/n-.5);
+    dst[i]=total;return true;
+}
 bool skin(uint i) {
+    if(disc(i))return true;
     if(work.op<56 || (work.op>80 && work.op!=83 && work.op!=84 && (work.op<86 || work.op>89) && work.op!=103 && work.op!=104))return false;
     vec4 px=a[i],result=px;
     if(work.op==56)result=rawSkinMask(px);
@@ -169,7 +193,7 @@ bool skin(uint i) {
             }
         }
     }
-    else if(work.op==74) {float weight=1-clamp(b[i].r,0,1);result=px*weight;}
+    else if(work.op==74) {float weight=1-max(clamp(b[i].r,0,1),clamp(p[0]*c[i].r,0,1));result=px*weight;}
     else if(work.op==75) {vec4 total=vec4(0);vec2 pos=vec2(i%work.width,i/work.width);for(int k=0;k<int(p[0]);++k)total+=linearA(pos+vec2(p[1+k*3],p[2+k*3]))*p[3+k*3];result=total;}
     else if(work.op==76) {vec4 blurred=b[i];vec3 color=max(blurred.rgb,vec3(0))/max(blurred.a,.05);result=vec4(mix(px.rgb,color*px.a,smoothstep(.05,.20,blurred.a)),px.a);}
     else if(work.op==77) result=vec4(mix(px.rgb,b[i].rgb,c[i].r),px.a);

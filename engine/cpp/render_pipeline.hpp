@@ -81,7 +81,8 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       effects["_origin_x"] = geometry.left; effects["_origin_y"] = geometry.bottom;
       const bool adjustsSkin = correction > 0 && (film_cpu::number(adjustment,"skinWhitening",0,0,100)*correction>.5 || film_cpu::number(adjustment,"skinSmoothing",0,0,100)*correction>.5 || std::abs(film_cpu::number(adjustment,"skinWarmth",0,-100,100))*correction>.1);
       const bool mono = monochromes.value(style, false);
-      const bool adjustsSkinWB = subjectMask && strength > 0 && !mono && style != "original";
+      // 新版不再自動把皮膚拉向固定比例；理由見 PhotoStyleProcessor.swift。
+      const bool adjustsSkinWB = !refined && subjectMask && strength > 0 && !mono && style != "original";
       const double blurAmount=film_cpu::number(adjustment,"backgroundBlur",0,0,100)/100;
       // 遮罩與深度只在有階段使用時才轉換到成品尺寸。
       const bool blursBackground = subjectMask && blurAmount>.005;
@@ -202,7 +203,7 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       auto subjectPlane = compact(subject); const auto blurPlane = compact(blurMask);
       input = calibrateInput(std::move(input), "input");
       std::optional<film_cpu::MaskPlane> skinMask;
-      if(adjustsSkin || adjustsSkinWB)skinMask=film_cpu::mask_plane(film_cpu::skin_mask(input,subjectPlane?&*subjectPlane:nullptr,current));
+      if(adjustsSkin || adjustsSkinWB)skinMask=film_cpu::mask_plane(film_cpu::skin_mask(input,subjectPlane?&*subjectPlane:nullptr,current,refined));
       if(!blurPlane)subjectPlane.reset();
       if(adjustsSkinWB)input=film_cpu::skin_white_balance(std::move(input),*skinMask,strength);
       if(!adjustsSkin)skinMask.reset();
@@ -285,7 +286,7 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       auto hdr = adjustment; hdr["contrast"] = 0; hdr["brightness"] = 50;
       input = film_cpu::local_tone(std::move(input), hdr, strength, !job.policy || job.policy->hdr);
       input = film_cpu::lens_shading(std::move(input), adjustment, correction, database, current);
-      if(blurPlane)input=film_cpu::background_blur(std::move(input),*subjectPlane,*blurPlane,blurAmount,focusedDepth);
+      if(blurPlane)input=film_cpu::background_blur(std::move(input),*subjectPlane,*blurPlane,blurAmount,focusedDepth,refined);
       if (mono) film_cpu::update_pixels(input, [&](Pixel &p, size_t) { p = gray(p); });
       if (!digital) mixStage(film_cpu::scanner_stage(film_cpu::Effects{scanning}, database, false), mono);
       if (const auto toner = mono ? film_cpu::print_toner(e, strength) : std::nullopt)

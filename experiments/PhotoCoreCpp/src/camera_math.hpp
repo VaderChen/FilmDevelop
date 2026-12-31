@@ -30,4 +30,24 @@ inline V camera_look(V rgb,const std::vector<float> &p) {
     if(!fits(result)){double low=0,high=1;for(int i=0;i<14;++i){double mid=(low+high)*.5;if(fits(camera_to_rgb({L,a*mid,b*mid})))low=mid;else high=mid;}result=clamp(camera_to_rgb({L,a*low,b*low}),0,1);}
     return result;
 }
+// 由相機直出照片量得的風格；公式與參數順序見 PhotoMeasuredLook.swift。
+constexpr std::size_t measured_nodes=13,measured_hues=2*measured_nodes+7;
+inline V measured_look(V rgb,const std::vector<float> &p) {
+    const V lab=camera_to_lab(clamp(rgb,0,1));
+    const double source=std::clamp(lab.x,0.,1.);const int k=std::min(int(source*12),11);const double u=source*12-k,v=1-u;
+    const float *slope=p.data()+measured_nodes,*tint=slope+measured_nodes,*split=tint+3;
+    double L=(1+2*u)*v*v*p[k]+u*v*v*slope[k]+u*u*(3-2*u)*p[k+1]-u*u*v*slope[k+1];
+    const double chroma=std::hypot(lab.y,lab.z),hue=std::atan2(lab.z,lab.y),reliability=smooth(.015,.065,chroma);
+    V change(0);
+    for(std::size_t i=measured_hues;i<p.size();i+=4)change+=V(p[i+1],p[i+2],p[i+3])*(std::exp(9*(std::cos(hue-p[i])-1))*reliability);
+    L=std::clamp(L*(1+change.z*smooth(0,.20,chroma)),0.,1.);
+    const double shadow=1-smooth(.20,.70,source),highlight=smooth(.40,.90,source);
+    const double gain=std::max(tint[0]+change.x,0.)*(1+(tint[1]-1)*shadow)*(1+(tint[2]-1)*highlight),taper=smooth(0,.12,L)*(1-smooth(.88,1,L));
+    const double a=(std::cos(change.y)*lab.y-std::sin(change.y)*lab.z)*gain+(split[0]*shadow+split[2]*highlight)*taper;
+    const double b=(std::sin(change.y)*lab.y+std::cos(change.y)*lab.z)*gain+(split[1]*shadow+split[3]*highlight)*taper;
+    auto fits=[](V c){return std::min({c.x,c.y,c.z})>=0 && std::max({c.x,c.y,c.z})<=1;};
+    V result=camera_to_rgb({L,a,b});
+    if(!fits(result)){double low=0,high=1;for(int i=0;i<14;++i){double mid=(low+high)*.5;if(fits(camera_to_rgb({L,a*mid,b*mid})))low=mid;else high=mid;}result=clamp(camera_to_rgb({L,a*low,b*low}),0,1);}
+    return result;
+}
 }

@@ -142,6 +142,8 @@ struct WhiteBalance {
 };
 // 修訂後的數位風格另有色彩表；沒有的風格與修訂前相同。
 inline const DigitalLook &digital_style(const Database &data, const Effects &e, const std::string &style) {
+    if (refined(e))
+        if (const auto found = data.digital.find(style + ".refined"); found != data.digital.end()) return found->second;
     if (revised(e))
         if (const auto found = data.digital.find(style + ".revised"); found != data.digital.end()) return found->second;
     return data.digital.at(style);

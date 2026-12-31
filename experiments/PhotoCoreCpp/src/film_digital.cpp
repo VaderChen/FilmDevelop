@@ -29,6 +29,7 @@ V lookup(const DigitalLook &look, V color) {
         return result;
     };
     if(!look.camera.empty())return finish(camera_look(color,look.camera));
+    if(!look.measured.empty())return finish(measured_look(color,look.measured));
     if(!look.affine.empty()) {
         V result;
         for(int c=0;c<3;++c)result[c]=color.x*look.affine[c*4]+color.y*look.affine[c*4+1]+color.z*look.affine[c*4+2]+look.affine[c*4+3];

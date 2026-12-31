@@ -308,12 +308,13 @@ enum PhotoStyleProcessor {
                             ?? (shouldDetectSubjectMask ? makeSubjectMask(from: input, extent: input.extent) : nil)
                     }
                     if let depth = source.depth { _ = try resolveDepth(depth) }
-                    let adjustsSkinWB = strength > 0 && !style.isMonochrome && style != .original && resolvedSubjectMask != nil
+                    // 舊版一偵測到人物就把皮膚拉向固定比例，連帶影響整張照片；只調背景虛化或磨皮也會改變膚色，新版不再這麼做。
+                    let adjustsSkinWB = !effects.refined && strength > 0 && !style.isMonochrome && style != .original && resolvedSubjectMask != nil
                     if adjustsSkin || adjustsSkinWB {
                         // Both skin operations use the same pre-WB mask. Store just its
                         // scalar samples; retaining its lazy graph would retain an old buffer.
                         skinMask = try pipeline.inspect("skin-mask") {
-                            try pipeline.mask(PhotoSkinMaskGenerator.make(from: $0, personMask: resolvedSubjectMask, profile: .app, revised: effects.revised))
+                            try pipeline.mask(PhotoSkinMaskGenerator.make(from: $0, personMask: resolvedSubjectMask, profile: .app, revised: effects.revised, refined: effects.refined))
                         }
                         if adjustsSkinWB, let skinMask {
                             try pipeline.process("skin-white-balance") {
@@ -495,7 +496,7 @@ enum PhotoStyleProcessor {
                 try pipeline.process("depth-blur") {
                     let input = try resolveDepth(depth)
                     return try applyDepthLensBlur(to: $0, depthMap: input.depth, subjectMask: input.mask,
-                        amount: adjustment.backgroundBlur / 100, geometryTransform: geometry.1, liquify: liquify, revised: effects.revised)
+                        amount: adjustment.backgroundBlur / 100, geometryTransform: geometry.1, liquify: liquify, revised: effects.revised, refined: effects.refined)
                 }
             }
             if style.isMonochrome {
@@ -559,7 +560,7 @@ enum PhotoStyleProcessor {
         let styleBaseImage = style.isMonochrome
             ? applyMonochrome(to: monochromeSource, style: style)
             : correctedBaseImage
-        let filtered: CIImage, revised = adjustment.filmEffects.revised
+        let filtered: CIImage, revised = adjustment.filmEffects.revised, refined = adjustment.filmEffects.refined
 
         switch style {
         case .original:
@@ -631,9 +632,11 @@ enum PhotoStyleProcessor {
             let contrasted = PhotoImageEffectsProcessor.toeContrast(toned, contrast: 1.09, brightness: 0.004, toe: 0.06)
             filtered = PhotoImageEffectsProcessor.sharpenLuminance(contrasted, sharpness: 0.24)
         case .fujiClassicChrome:
-            filtered = applyFujiClassicChromeSignature(to: correctedBaseImage, renderContext: renderContext, revised: revised)
+            filtered = refined ? PhotoMeasuredLookProcessor.apply(to: correctedBaseImage, id: "fujiClassicChrome")
+                : applyFujiClassicChromeSignature(to: correctedBaseImage, renderContext: renderContext, revised: revised)
         case .fujiClassicNeg:
-            filtered = applyFujiClassicNegSignature(to: correctedBaseImage, renderContext: renderContext, revised: revised)
+            filtered = refined ? PhotoMeasuredLookProcessor.apply(to: correctedBaseImage, id: "fujiClassicNeg")
+                : applyFujiClassicNegSignature(to: correctedBaseImage, renderContext: renderContext, revised: revised)
         default:
             if let stock = style.filmStock {
                 // Sensitivity weights must see RGB before any grayscale conversion.
@@ -1335,12 +1338,13 @@ enum PhotoStyleProcessor {
         amount: Double,
         geometryTransform: CGAffineTransform = .identity,
         liquify: PhotoLiquifyMesh? = nil,
-        revised: Bool = false
+        revised: Bool = false,
+        refined: Bool = false
     ) throws -> CIImage {
         let amount = amount.clamped(to: 0...1)
         guard amount > 0.005, let subjectMask else { return image }
         guard let depthMap else {
-            return PhotoBackgroundBlurProcessor.apply(to: image, personMask: subjectMask, amount: amount, revised: revised)
+            return PhotoBackgroundBlurProcessor.apply(to: image, personMask: subjectMask, amount: amount, revised: revised, refined: refined)
         }
         let warpedDepth = try liquify?.applying(to: depthMap) ?? depthMap
         let croppedDepthMap = warpedDepth.transformed(by: geometryTransform).cropped(to: image.extent)
@@ -1350,12 +1354,13 @@ enum PhotoStyleProcessor {
                 to: image,
                 personMask: subjectMask,
                 amount: amount,
-                revised: revised
+                revised: revised,
+                refined: refined
             )
         }
 
         return PhotoBackgroundBlurProcessor.apply(
-            to: image, personMask: subjectMask, amount: amount, depthMask: blurMask, revised: revised
+            to: image, personMask: subjectMask, amount: amount, depthMask: blurMask, revised: revised, refined: refined
         )
     }
 

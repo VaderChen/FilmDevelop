@@ -590,6 +590,9 @@ window.PhotoLocalizationData = {
   "偏綠陰影、偏冷亮部與低彩度都市色調": ["Green shadows, cool highlights and muted urban color", "緑寄りの影、冷たいハイライト、低彩度の都市色調", "녹색 그림자, 차가운 밝은 영역과 저채도 도시 색감"],
   "以 Oklab 明度曲線、色相分離、陰影與亮部色調模擬相機風格；獨立近似，並非原廠 LUT。": ["Camera-inspired Oklab tone, hue separation and split toning; independently designed, not a manufacturer LUT.", "Oklabの明度曲線、色相分離、シャドウとハイライトでカメラの色調を近似。メーカー純正LUTではありません。", "Oklab 명도 곡선, 색상 분리와 분할 색조로 카메라 색감을 근사합니다. 제조사 LUT가 아닙니다."],
 
+  "Fujifilm・Bleach Bypass": ["Fujifilm · Bleach Bypass", "Fujifilm・ブリーチバイパス", "Fujifilm · 블리치 바이패스"],
+  "銀殘留電影感：高反差、低彩度、壓暗的紅色；由相機直出照片量得": ["Silver-retention cinema look: high contrast, low saturation and darkened reds; measured from in-camera JPEGs", "銀残し風の映画調：高コントラスト、低彩度、暗く沈む赤。カメラ撮って出しの写真から測定", "은잔류 영화풍: 높은 대비, 낮은 채도, 어둡게 가라앉은 빨강. 카메라 JPEG 원본에서 측정"],
+  "比較同一場景以標準模式與此模式直出的照片，量得明度曲線與各色相的彩度、色相、明度變化；獨立近似，並非原廠 LUT。": ["Tone curve and per-hue chroma, hue and lightness changes measured by comparing in-camera JPEGs of the same scenes in standard mode and in this mode; an independent approximation, not a manufacturer LUT.", "同じ場面を標準モードとこのモードで撮影したカメラ JPEG を比較し、階調曲線と色相ごとの彩度・色相・明度の変化を測定。独自の近似であり、メーカー製 LUT ではありません。", "같은 장면을 표준 모드와 이 모드로 촬영한 카메라 JPEG를 비교해 계조 곡선과 색상별 채도·색상·명도 변화를 측정했습니다. 독자적인 근사이며 제조사 LUT가 아닙니다."],
   "模擬相機": ["Camera Simulation", "カメラシミュレーション", "카메라 시뮬레이션"],
   "底片庫": ["Film Library", "フィルムライブラリ", "필름 라이브러리"],
   "修復筆刷": ["Repair brush", "修復ブラシ", "복구 브러시"],

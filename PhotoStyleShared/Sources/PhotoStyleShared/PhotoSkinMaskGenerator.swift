@@ -7,7 +7,7 @@ public enum PhotoSkinMaskProfile: Sendable {
 
 public enum PhotoSkinMaskGenerator {
     private static let kernel = CIColorKernel(source: """
-        kernel vec4 skinMask(__sample s, float revised) {
+        kernel vec4 skinMask(__sample s, float revised, float refined) {
             if(s.a<=0.0) return vec4(0.0,0.0,0.0,1.0);
             vec3 rgb = s.rgb / s.a;
             float sourceLuma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
@@ -67,7 +67,7 @@ public enum PhotoSkinMaskGenerator {
             float hueHigh = smoothstep(332.0, 348.0, hue);
             float hsvFamily = max(hueLow, hueHigh)
                 * smoothstep(0.05, 0.18, saturation)
-                * (1.0 - smoothstep(0.72, 0.92, saturation))
+                * (1.0 - smoothstep(mix(0.72, 0.93, refined), mix(0.92, 1.0, refined), saturation))
                 * smoothstep(0.12, 0.24, maxc);
 
             float warmFamily = smoothstep(-0.16, 0.035, r - b)
@@ -77,7 +77,9 @@ public enum PhotoSkinMaskGenerator {
             float skinFamily = max(max(rgbNormal, rgbBright), max(ycbcrFamily, max(hsvFamily, warmFamily)));
             // 亮度正規化不應把非膚色色相擴充進遮罩。
             // 修訂後放寬上限：暖光下的棕色皮膚在線性光中的彩度可達 0.9，原本會被切成斑塊。
-            float redProtection = 1.0-smoothstep(mix(0.35,0.48,revised),mix(0.55,0.56,revised),(r-g)/max(r+g+b,0.00001));
+            // 第二版再放寬：曬紅或紅潤的臉頰原本落在門檻外，美白時周圍變亮而它不變，紅斑反而更明顯。
+            // 大紅衣物與唇膏的比值在 0.8 以上，仍然排除。
+            float redProtection = 1.0-smoothstep(mix(mix(0.35,0.48,revised),0.60,refined),mix(mix(0.55,0.56,revised),0.74,refined),(r-g)/max(r+g+b,0.00001));
             float m = s.a>0.0 ? clamp(lumaMask * saturationMask * skinFamily * max(hueLow, hueHigh) * redProtection, 0.0, 1.0) : 0.0;
             return vec4(m, m, m, 1.0);
         }
@@ -95,12 +97,13 @@ public enum PhotoSkinMaskGenerator {
         return vec4(m,m,m,1.0);
         """)
 
-    public static func make(from image: CIImage, personMask: CIImage?, profile: PhotoSkinMaskProfile, revised: Bool = false) -> CIImage {
+    public static func make(from image: CIImage, personMask: CIImage?, profile: PhotoSkinMaskProfile, revised: Bool = false,
+                            refined isRefined: Bool = false) -> CIImage {
         let extent = image.extent
         guard !extent.isEmpty, !extent.isInfinite else { return CIImage.empty() }
         let rawMask: CIImage
         if let kernel,
-           let output = kernel.apply(extent: extent, arguments: [image, revised ? 1 : 0]) {
+           let output = kernel.apply(extent: extent, arguments: [image, revised ? 1 : 0, isRefined ? 1 : 0]) {
             rawMask = output
         } else {
             rawMask = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 1)).cropped(to: extent)
