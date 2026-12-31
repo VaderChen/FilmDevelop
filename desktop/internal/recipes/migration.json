@@ -704,6 +704,26 @@
       "red": 0,
       "speedEV": 0
     },
+    "filmPortraitXPS160": {
+      "acutance": 12,
+      "blue": 0,
+      "compensation": 34,
+      "contrast": 0.96,
+      "grain": 3,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
+    },
+    "filmUltra50": {
+      "acutance": 20,
+      "blue": 0,
+      "compensation": 18,
+      "contrast": 1.06,
+      "grain": 3,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
+    },
     "filmScala200": {
       "acutance": 22,
       "blue": 0,
@@ -880,6 +900,16 @@
       "compensation": 24,
       "contrast": 1,
       "grain": 24,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
+    },
+    "filmNeopan1600": {
+      "acutance": 20,
+      "blue": 0,
+      "compensation": 20,
+      "contrast": 1,
+      "grain": 22,
       "green": 0,
       "red": 0,
       "speedEV": 0

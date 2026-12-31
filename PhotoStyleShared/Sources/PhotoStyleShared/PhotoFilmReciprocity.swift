@@ -80,10 +80,14 @@ enum PhotoFilmReciprocity {
         case .filmPortra400BW: return [.init(120, 0), .init(1200, 1)]
         // Agfa F-AF-E6 與 F-PF-D3。
         case .filmUltra100: return [.init(1, 0), .init(10, 0.5)]
+        // Agfa 專業底片技術資料（1998 年 9 月）。
+        case .filmPortraitXPS160, .filmUltra50: return [.init(1, 0), .init(10, 1), .init(100, 2)]
         case .filmVista200: return [.init(1, 0), .init(10, 1)]
         case .filmScala200: return [.init(0.5, 0), .init(1, 0.5), .init(10, 1), .init(100, 2)]
         // HARMAN 2017 年各片的指數；Ortho Plus 不在表內，取第三方轉載的 1.25。
         case .filmHP5, .filmPhoenix200: return power(1.31)
+        // Fujifilm 沒有公布 Neopan 1600 的補償；同為傳統顆粒的高感度片，取 HP5 的指數。
+        case .filmNeopan1600: return power(1.31)
         // 藍曬以 FP4 PLUS 的底片計算；印相的曝光時間另由紙張決定。
         case .filmFP4, .filmCyanotype: return power(1.26)
         case .filmDelta3200: return power(1.33)

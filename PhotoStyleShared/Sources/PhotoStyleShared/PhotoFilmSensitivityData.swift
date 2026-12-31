@@ -16,6 +16,7 @@ import simd
 /// - Ektachrome P1600：Kodak E-147（2007）；Polaroid 667 與 55：Polaroid T-667、T-55 資料表
 /// - Kodak 2475：Kodak Recording Film 2475 資料表；Konica Infrared 750：Konica TDSB-701
 /// - VERITA 200D：Kodak H-1-5206；Ektachrome 7239：Kodak H-1-5239
+/// - Agfa Portrait XPS 160、Ultra 50：Agfa Range of Films Professional（1998）；Neopan 1600：Fujifilm Professional Data Guide（2005）
 /// - Agfa Ultra 100、Vista 200：Agfa F-AF-E6；Agfa Scala 200x：Agfa F-PF-D4
 /// - PRO 400H、Superia X-TRA 400：Fujifilm Professional Film Data Guide
 /// - Portra 160／400／800：Kodak E-4051、E-4050、E-4040；Ektar 100：E-4046；Gold 200：E-7022；Ektachrome E100：E-4000
@@ -94,6 +95,8 @@ struct PhotoFilmSensitivityData: Sendable {
         case .filmTMax100: return [0.1014, 0.1243, 0.1266, 0.1047, 0.1065, 0.1308, 0.128, 0.0984, 0.0597, 0.0196, 0, 0, 0]
         // Kodak F-4001；同樣取淨密度 0.3 與 1.0 的平均，圖從 420 nm 開始，以下沿用該處的感度。
         case .filmTMaxP3200: return [0.0722, 0.1048, 0.1327, 0.1235, 0.1218, 0.1439, 0.1331, 0.1002, 0.0559, 0.0119, 0, 0, 0]
+        // Fujifilm Professional Data Guide（2005）的日光光譜圖；算出的 8、21、25 號濾鏡倍數為 2.0、2.9、6.5，原廠為 2、4、8。
+        case .filmNeopan1600: return [0.1061, 0.1361, 0.119, 0.085, 0.0777, 0.0995, 0.1073, 0.1215, 0.087, 0.0582, 0.0027, 0, 0]
         // Polaroid T-667 與 T-55。由曲線算出的日光濾鏡倍數，T-55 的 8、15、25、47、58 號與原廠相差 0.2 級以內，T-667 在 0.45 級以內。
         case .filmPolaroid667: return [0.0618, 0.137, 0.1842, 0.1046, 0.067, 0.0844, 0.0975, 0.0756, 0.0523, 0.0677, 0.0678, 0, 0]
         case .filmPolaroid55: return [0.1098, 0.0879, 0.1087, 0.0754, 0.0949, 0.1652, 0.156, 0.1285, 0.0735, 0, 0, 0, 0]
@@ -209,6 +212,18 @@ struct PhotoFilmSensitivityData: Sendable {
                 green: [0, 0, 0.0005, 0.0054, 0.0822, 0.2165, 0.5534, 0.1415, 0.0004, 0, 0, 0, 0],
                 blue: [0.1477, 0.2199, 0.279, 0.3393, 0.0124, 0.0017, 0.0001, 0, 0, 0, 0, 0, 0],
                 calibration: [.init(0.739, 0.218, 0.043), .init(-0.303, 1.337, -0.033), .init(0.024, -0.016, 0.992)])
+        case .filmPortraitXPS160: // Agfa 專業底片技術資料（1998 年 9 月）
+            return .init(
+                red: [0, 0, 0, 0, 0, 0, 0.0002, 0.0055, 0.1045, 0.3078, 0.4557, 0.1245, 0.0018],
+                green: [0, 0.0001, 0.0027, 0.0117, 0.0446, 0.1836, 0.4641, 0.2833, 0.0098, 0.0003, 0, 0, 0],
+                blue: [0.1178, 0.2908, 0.3514, 0.2157, 0.0232, 0.0011, 0, 0, 0, 0, 0, 0, 0],
+                calibration: [.init(0.819, 0.116, 0.065), .init(-0.349, 1.372, -0.023), .init(0.023, -0.010, 0.987)])
+        case .filmUltra50: // Agfa 專業底片技術資料（1998 年 9 月）
+            return .init(
+                red: [0, 0, 0, 0, 0, 0, 0.0001, 0.0044, 0.0983, 0.33, 0.4593, 0.1062, 0.0015],
+                green: [0, 0, 0.0002, 0.0042, 0.0448, 0.2434, 0.4878, 0.2118, 0.0076, 0.0002, 0, 0, 0],
+                blue: [0.0867, 0.3386, 0.3909, 0.1744, 0.0091, 0.0002, 0, 0, 0, 0, 0, 0, 0],
+                calibration: [.init(0.824, 0.114, 0.062), .init(-0.311, 1.337, -0.026), .init(0.027, -0.013, 0.986)])
         case .filmVista200:
             return .init(
                 red: [0, 0, 0, 0.001, 0.0028, 0.0064, 0.0121, 0.0474, 0.2931, 0.4531, 0.1818, 0.0023, 0],

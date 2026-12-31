@@ -52,6 +52,8 @@ struct PhotoFilmSharpness {
         case .filmEktachrome100VS: return .init(0.135, 16.0, (0.522, 4.45, 14.32), (0.538, 3.04, 9.28), (0.516, 1.41, 5.92))
         case .filmEktachromeP1600: return .init(0.350, 16.4, (0.449, 4.86, 20.00))
         case .filmUltra100: return .init(0.346, 60.0, (0.200, 2.01, 4.99))
+        case .filmPortraitXPS160: return .init(0.118, 60.0, (0.576, 3.65, 9.76))
+        case .filmUltra50: return .init(0.202, 60.0, (0.406, 2.83, 6.87))
         case .filmScala200: return .init(0.047, 60.0, (0.495, 3.59, 10.11))
         case .filmVista200: return .init(0.146, 60.0, (0.741, 3.22, 11.04))
         // T-990 在相片上量到每 mm 3.1 線對，沒有鄰接效應；寬度為相片上的實際尺寸。
@@ -73,7 +75,7 @@ struct PhotoFilmSharpness {
         case .filmTechnicalPan: return .init(0.254, 45.8, (0.256, 0.50, 3.00))
         // 以下沒有公布 MTF，取同級底片的數值。ACROS 的解像力（60／200 線）與 T-MAX 100（63／200 線）相當。
         case .filmAcros100: return measured(.filmTMax100)
-        case .filmHP5, .filmSFX200, .filmDelta3200: return measured(.filmTriX400)
+        case .filmHP5, .filmSFX200, .filmDelta3200, .filmNeopan1600: return measured(.filmTriX400)
         // 只有「顆粒細、解析力優異」的文字說明。
         case .filmFP4, .filmOrtho80, .filmKonicaInfrared750: return measured(.filmTMax400)
         case .filmGold200, .filmLomoPurple, .filmRedscale, .filmPortra400BW: return measured(.filmPortra400)

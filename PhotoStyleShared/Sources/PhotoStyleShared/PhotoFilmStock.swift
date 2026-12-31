@@ -24,6 +24,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     case filmEktachromeP1600, filmPolaroid667, filmPolaroid55
     case filmRecording2475, filmKonicaInfrared750
     case filmPolaroid600
+    case filmPortraitXPS160, filmUltra50, filmNeopan1600
 
     public var title: String { descriptor.title }
     public var subtitle: String { descriptor.subtitle }
@@ -31,7 +32,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         switch self {
         case .filmPortra160, .filmPortra400, .filmPortra800, .filmEktar100, .filmGold200,
              .filmPro400H, .filmSuperia400, .filmPhoenix200, .filmReala100, .filmSuperia1600,
-             .filmUltra100, .filmVista200: return "negative"
+             .filmUltra100, .filmVista200, .filmPortraitXPS160, .filmUltra50: return "negative"
         case .filmVision50D, .filmVision250D, .filmVision200T, .filmVision500T, .filmCineStill800T,
              .filmEternaVivid160, .filmVerita200D, .filmEastman5247, .filmEastman5248: return "cinema"
         case .filmEktachrome100, .filmVelvia50, .filmVelvia100, .filmProvia100F, .filmKodachrome64, .filmAerochrome,
@@ -39,7 +40,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmHP5, .filmFP4, .filmOrtho80, .filmSFX200, .filmInfrared400, .filmDelta3200,
              .filmTriX400, .filmAcros100, .filmCollodion, .filmDoubleX, .filmTMax400, .filmTMax100,
              .filmScala200, .filmTechnicalPan, .filmHighSpeedInfrared, .filmPortra400BW, .filmTMaxP3200,
-             .filmRecording2475, .filmKonicaInfrared750: return "monochrome"
+             .filmRecording2475, .filmKonicaInfrared750, .filmNeopan1600: return "monochrome"
         case .filmBleachBypass, .filmCrossProcess, .filmLomoPurple,
              .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmAutochrome, .filmDufaycolor, .filmCyanotype, .filmAlbumen, .filmAgfacolor: return "creative"
         case .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmPolaroid667, .filmPolaroid55, .filmPolaroid600: return "instant"
@@ -162,6 +163,9 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         // 釋放層的高彩度配方（約 100）附近；24 色卡的平均彩度與 Velvia 100 相同，紅、膚的彩度還原率為 1.25、1.11。
         case .filmEktachrome100VS: effects.interimageAmount = 90
         case .filmUltra100: effects.interimageAmount = 50
+        // 原廠把 Ultra 50 列為「極高彩度」、Portrait XPS 160 列為「低彩度」；沒有層間效應的數值，兩者為設計值。
+        case .filmUltra50: effects.interimageAmount = 90
+        case .filmPortraitXPS160: effects.interimageAmount = 15
         case .filmVista200: effects.interimageAmount = 40
         // 9×12 公分玻璃版與 6×9 公分片幅；單一乳劑沒有層間效應。
         case .filmAutochrome: effects.filmWidthMM = 120
@@ -222,7 +226,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         switch self {
         case .filmVision50D, .filmVision250D, .filmVision200T, .filmVision500T, .filmEastman5247, .filmEastman5248: effects.scanDensityCorrection = 35
         // 其餘染料重疊明顯、綠葉過濃的負片取 60：掃描與同一張負片的印片在色度上的平均差距降 1～5（24 色卡），膚色偏黃仍在可接受範圍。
-        case .filmSuperia400, .filmSuperia1600, .filmUltra100, .filmEktar100, .filmReala100, .filmEternaVivid160, .filmVerita200D:
+        case .filmSuperia400, .filmSuperia1600, .filmUltra100, .filmUltra50, .filmPortraitXPS160, .filmEktar100, .filmReala100, .filmEternaVivid160, .filmVerita200D:
             effects.scanDensityCorrection = 60
         case .filmVista200: effects.scanDensityCorrection = 70 // 再低會與 VISION3 50D 太接近。
         default: break
@@ -292,12 +296,12 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmEastman5248: return (16, 4, 4, 7)
         case .filmEktachrome100VS: return (14, 2, 2, 0)
         case .filmPortra400BW: return (18, 3, 0, 0)
-        case .filmTMaxP3200: return (40, 5, 0, 0)
+        case .filmTMaxP3200, .filmNeopan1600: return (40, 5, 0, 0)
         case .filmRecording2475: return (54, 8, 0, 0)
         case .filmKonicaInfrared750: return (10, 2, 0, 0)
         case .filmEktachrome7239: return (26, 5, 2, 0)
         case .filmEktachrome64T: return (16, 3, 2, 0)
-        case .filmUltra100: return (12, 2, 4, 0)
+        case .filmUltra100, .filmPortraitXPS160, .filmUltra50: return (12, 2, 4, 0)
         case .filmScala200: return (24, 4, 0, 0)
         case .filmVista200: return (16, 3, 5, 2)
         case .filmAutochrome: return (20, 14, 0, 0)
@@ -353,6 +357,9 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmRecording2475: return "依原廠曲線與濾鏡倍數重建的高感度紀錄用黑白片，以感光度 3200、DK-50 沖洗 8 分鐘為準；顆粒粗獷、反差強、線條柔，對紅色特別敏感，燈光與膚色偏亮、藍色偏暗，帶有監視與新聞照片的氣氛。"
         case .filmKonicaInfrared750: return "依原廠資料重建的 750 nm 紅外線黑白片，加紅濾鏡拍攝；綠葉雪白、藍天與水面沉黑，反差強，顆粒細、輪廓俐落，沒有 HIE 那樣的光暈。"
         case .filmPolaroid600: return "依原廠分層曲線與實測染料重建的 600 系列即影即有；反差強，暗部偏藍、亮部偏黃綠，黑色比 Spectra 深，亮部很快全白，細節柔軟。"
+        case .filmPortraitXPS160: return "依原廠資料重建的專業人像負片；原廠定位為低彩度、低反差，用來壓低過濃的顏色與過強的光比，顆粒極細。"
+        case .filmUltra50: return "依原廠資料重建的低感度負片；原廠定位為「極高彩度」，連薄霧裡的淡色也會變濃，紅、綠、藍都比 Ultra 100 強烈。"
+        case .filmNeopan1600: return "依原廠資料重建的高感度黑白片，以感光度 1600、D-76 沖洗 7½ 分鐘為準；中間調反差強、暗部濃黑，亮部轉緩而保留層次，適合舞台、夜間與新聞題材。"
         case .filmUltra100: return "依原廠資料重建的高彩度日用負片；三層感光分得很開，紅與綠鮮豔飽滿，中頻清晰度高、顆粒極細。"
         case .filmScala200: return "依原廠資料重建的黑白幻燈片；直接沖成正片，黑色深、反差強，紅色偏暗，銀粒在暗部較明顯。"
         case .filmVista200: return "依原廠資料重建的 Agfa 日用負片；反差扎實，紅色偏暖、綠色濃，帶有明亮假日快照的感覺。"
@@ -418,6 +425,9 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmRecording2475: method = "very high-speed black-and-white recording film with extended red sensitivity, rebuilt from published curves and filter factors at EI 3200; raw coarse grain, strong contrast, soft detail, light lamps and skin, darker blue"
         case .filmKonicaInfrared750: method = "Konica Infrared 750 black-and-white film shot through a red filter, rebuilt from published sensitivity and curve; snow-white foliage, black skies and water, strong contrast, fine grain and crisp edges without halation glow"
         case .filmPolaroid600: method = "integral 600-series instant print with published layer curves and measured dye spectra; strong contrast with a narrow exposure range, blue shadows, yellow-green highlights, fairly deep blacks, highlights that reach white quickly and soft detail"
+        case .filmPortraitXPS160: method = "professional portrait negative with published layer sensitivities and curve; restrained saturation, gentle contrast, neutral soft skin and very fine grain"
+        case .filmUltra50: method = "slow, extremely saturated negative with published layer sensitivities and curve; intense reds, greens and blues that enrich even pale colors, firm contrast and fine grain"
+        case .filmNeopan1600: method = "fast press monochrome exposed at EI 1600 with published sensitivity and curve; hard midtone contrast, deep blacks, highlights that ease off and keep detail, visible grain"
         case .filmUltra100: method = "very saturated consumer negative with published layer sensitivities and curve; well separated layers, bold reds and greens, crisp mid-frequency detail and very fine grain"
         case .filmScala200: method = "black-and-white slide film with published sensitivity and curve; processed directly to a positive, deep blacks, strong contrast, darker reds and grain that shows most in the shadows"
         case .filmVista200: method = "everyday consumer negative with published layer sensitivities and curve; firm contrast, warm reds, dense greens and a bright holiday-snapshot look"
@@ -457,6 +467,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     /// 反轉片取密度 1.0，負片取淨密度 1.0（約中灰以上 1.2 級），以負片斜率 0.6 折算；彩色片以三層合成的亮度計算。
     /// RMS：Velvia 50 為 9、Provia 100F 為 8、E100 為 8、Astia 100F 為 7、Kodachrome 64 為 10、EIR 為 17、Velvia 100 為 8、Ektachrome 7239 為 14、E100VS 為 11、Ektachrome P1600 為 34；
     /// Tri-X 為 17、Double-X 為 14、T-MAX 400 為 10、T-MAX 100 為 8、ACROS 為 7、Scala 200x 為 11、Portra 400BW 為 9、T-MAX P3200 為 18；
+    /// Agfa Portrait XPS 160 為 3.5、Ultra 50 為 4.3；Neopan 1600 沒有公布，取成品顆粒與 Tri-X、T-MAX P3200 相當的設計值；
     /// PRO 400H、Superia 400 與 Reala 為 4、ETERNA Vivid 160 為 3.5、Superia 1600 為 7、Agfa Ultra 100 為 3.8。
     /// VISION3 四款、VERITA 與 5248 取自分層 RMS 曲線在中灰的數值（5248 為 4.9）；5247 只標示「小於 5」，取相同的量；CineStill 800T 是同一種乳劑，沿用 500T 並維持原本的比例。
     /// Portra、Ektar、Gold 只有 Kodak Print Grain Index。Ilford 未公布 RMS，HP5、FP4、ORTHO 為比照同級底片的推估；
@@ -519,6 +530,9 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmRecording2475: return .init("Kodak 2475", "夜間紀錄・粗獷顆粒", ["CFCCC6", "76746F", "1B1B1C"], 56, 2.0, 32)
         case .filmKonicaInfrared750: return .init("Konica Infrared 750", "紅外線底片・細膩俐落的白葉黑天", ["F3F2EE", "9C9B96", "111112"], 18, 0.8, 10)
         case .filmPolaroid600: return .init("Polaroid 600", "即影即有・藍暗部黃綠亮部", ["EEEBCB", "B0664A", "2E3C58"], 6, 0.6, 8)
+        case .filmPortraitXPS160: return .init("Agfa Portrait XPS 160", "低彩人像・柔和中性", ["D8B49C", "9CA596", "8497A8"], 24, 0.6, 8)
+        case .filmUltra50: return .init("Agfa Ultra 50", "極高彩度負片・濃烈原色", ["D21F2B", "1F9A3C", "1F4FB4"], 20, 0.65, 8)
+        case .filmNeopan1600: return .init("Neopan 1600", "新聞高感・濃黑硬調", ["DAD7D1", "6F6D6A", "131314"], 44, 1.3, 24)
         case .filmUltra100: return .init("Agfa Ultra 100", "極豔負片・飽滿紅綠", ["D23B34", "3F9A4B", "2F62A8"], 20, 0.65, 8)
         case .filmScala200: return .init("Agfa Scala 200x", "黑白幻燈・深黑強反差", ["EDEBE6", "7F7D79", "141416"], 12, 0.9, 14)
         case .filmVista200: return .init("Agfa Vista 200", "假日負片・暖紅濃綠", ["CF6A3C", "6A8E4C", "3D6C95"], 18, 0.9, 12)

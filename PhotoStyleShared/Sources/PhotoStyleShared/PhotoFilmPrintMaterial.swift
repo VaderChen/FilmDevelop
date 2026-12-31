@@ -43,6 +43,7 @@ struct PhotoFilmPrintMaterial: Sendable {
         case .filmEastman5248: 0.593
         case .filmPortra400BW: 0.603
         case .filmTMaxP3200: 0.705
+        case .filmNeopan1600: 0.864
         case .filmRecording2475: 0.866
         case .filmKonicaInfrared750: 1.566
         case .filmSuperia1600: 0.736
@@ -51,6 +52,8 @@ struct PhotoFilmPrintMaterial: Sendable {
         case .filmHighSpeedInfrared: 0.851
         case .filmVerita200D: 0.510
         case .filmUltra100: 0.644
+        case .filmPortraitXPS160: 0.579
+        case .filmUltra50: 0.664
         case .filmVista200: 0.702
         case .filmOrtho80: 0.704
         case .filmSFX200: 0.643

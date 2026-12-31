@@ -169,11 +169,11 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmRedscale: break
         case .filmPro400H, .filmSuperia400, .filmPhoenix200, .filmTriX400, .filmAcros100,
              .filmReala100, .filmDoubleX, .filmTMax400, .filmVelvia100, .filmEternaVivid160,
-             .filmSuperia1600, .filmTMax100, .filmVerita200D, .filmUltra100, .filmScala200,
+             .filmSuperia1600, .filmTMax100, .filmVerita200D, .filmUltra100, .filmPortraitXPS160, .filmUltra50, .filmScala200,
              .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmAgfacolor, .filmHighSpeedInfrared, .filmEktachrome64T,
              .filmEastman5247, .filmEastman5248, .filmEktachrome100VS, .filmPortra400BW, .filmTMaxP3200,
              .filmEktachromeP1600, .filmPolaroid667, .filmPolaroid55,
-             .filmRecording2475, .filmKonicaInfrared750:
+             .filmRecording2475, .filmKonicaInfrared750, .filmNeopan1600:
             break
         case .filmEktachrome7239: dyeWidth = 1.06
         // 只在不使用原廠感光資料時採用；平時的染料見 PhotoFilmDyeData。
@@ -305,6 +305,9 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmTMaxP3200:
             toe = -7.0; shoulder = 4.6; bend = 1.2; printSlope = 1.30
             monoWeights = .init(0.02, 0.52, 0.46)
+        case .filmNeopan1600:
+            toe = -6.6; shoulder = 4.2; bend = 1.2; printSlope = 1.55
+            monoWeights = .init(0.14, 0.38, 0.48)
         case .filmTechnicalPan:
             toe = -7.3; shoulder = 4.8; bend = 1.15; printSlope = 1.20
             monoWeights = .init(0.38, 0.28, 0.34)
@@ -335,6 +338,11 @@ struct PhotoFilmSpectralProfile: Sendable {
             monoWeights = .init(0.12, 0.74, 0.14)
         case .filmUltra100:
             toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 1.04; scannerChroma = 1.36
+        // 掃描的中灰斜率取負片斜率的 1.6 倍（與其他負片一致）；彩度依原廠的分級「低」與「極高」，為設計值。
+        case .filmPortraitXPS160:
+            toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 1.18; scannerChroma = 0.85
+        case .filmUltra50:
+            toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 1.15; scannerChroma = 1.36
         // 兩款反轉片直接採用原廠曲線：Kodak H-1-5239 三層平均；Agfa F-PF-D4 的標準沖洗。
         case .filmEktachrome7239:
             reversal = true; toe = -3.01; shoulder = 0.10; bend = 0.83; maxDensity = 3.04
@@ -434,6 +442,8 @@ struct PhotoFilmSpectralProfile: Sendable {
         // Kodak F-4012；擬合誤差為密度 0.007。
         case .filmPortra400BW: measuredCurve = .init(-4.03, 6.12, 1.55, 2.78)
         case .filmUltra100: measuredCurve = .init(-4.83, 5.27, 1.50, 2.74)
+        case .filmPortraitXPS160: measuredCurve = .init(-4.13, 5.32, 1.10, 2.60)
+        case .filmUltra50: measuredCurve = .init(-5.48, 4.41, 1.10, 2.71)
         case .filmVista200: measuredCurve = .init(-4.51, 5.04, 1.16, 2.61)
         // 中灰取原廠公布的 18% 灰卡紅濾鏡濃度 1.02～1.20 的中點，落在 log H −1.03。
         case .filmReala100: measuredCurve = .init(-4.55, 7.10, 0.82, 3.07)
@@ -457,6 +467,9 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmTMax100: measuredCurve = .init(-4.43, 5.30, 2.31, 2.31)
         // Kodak F-4001，T-MAX 顯影劑 20°C 12 分鐘（EI 3200），由 11 與 13 分鐘內插；中灰為 14.5／3200，擬合誤差為密度 0.008。
         case .filmTMaxP3200: measuredCurve = .init(-3.39, 4.63, 2.55, 2.18)
+        // Fujifilm Professional Data Guide（2005），D-76 20°C 7½ 分鐘（EI 1600）；中灰為 14.5／1600，曲線推得 ISO 703。
+        // 實際曲線在中灰附近由陡轉緩，亮部仍以較小的斜率上升；中灰以上 4 級以內的擬合誤差為密度 0.037。
+        case .filmNeopan1600: measuredCurve = .init(-3.14, 3.54, 1.77, 1.82)
         // 原廠給監視攝影的起點：EI 3200、DK-50 20°C 8 分鐘。中灰為 14.5／3200，曲線推得 ISO 1626，擬合誤差為密度 0.015。
         case .filmRecording2475: measuredCurve = .init(-3.15, 3.78, 1.72, 1.82)
         // TDSB-701，Konicadol DP（同 D-76）20°C 6 分鐘；推得 ISO 30（標示 32），中灰為 14.5／32，擬合誤差為密度 0.005。
