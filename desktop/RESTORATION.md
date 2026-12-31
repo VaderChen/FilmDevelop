@@ -1158,3 +1158,25 @@ Windows 仍為未簽 Authenticode 的 Beta。本輪沒有在 macOS 14–26 實�
 - **已知差距**：Velvia 50 的藍天比公開的實拍照片淡，下一版再處理。
 - **舊照片**：以 build 1827 的引擎比較 71 款既有風格各 6 組設定共 426 組、不同強度 497 組、RAW 156 組（兩種解碼器），全部逐位元相同；C++ CPU 與 Vulkan 各 580 組相同。新版調整過的紀錄無法用舊版程式讀取。
 - **隨機設定測試**：280 組隨機但合法的設定，macOS 與 Vulkan 平均差最大 0.048／255。
+
+正式成品驗證（**Windows 未在實機執行**）：
+
+| 驗證項目 | 結果 |
+| --- | --- |
+| macOS 正式 DMG | 標準與舊 Swift 升級相容包均通過 Developer ID 簽章、Apple 公證、票證與 Gatekeeper；所有執行檔的最低系統版本均不高於 macOS 14。標準 DMG 掛載後可用隔離資料啟動。 |
+| DMG 內的引擎 | 12 組完整尺寸 NEF 匯出與建置目錄內的引擎逐位元相同。66 張 RAW 測試原檔以系統與內建 LibRaw 兩種解碼都能開啟；原片中灰 L* 50 套用三款風格後的中位數，系統解碼 51 張為 50.2～50.7，LibRaw 55 張為 50.1～50.7。 |
+| macOS 實際介面 | 真實 Wails 一般操作 59 項、滑桿、移植與預覽快取 Smoke 通過。使用同一份原始碼與原生引擎，不是直接操作 DMG 內的 App。本輪未重跑液化的介面測試。 |
+| Go 與封裝 | 12 個 internal 套件 race 與 vet、Windows 封裝 11 項通過；Windows 183 個檔案通過私密資料稽核。 |
+| Swift 共用模組 | 538 項測試，4 項略過，沒有失敗。 |
+| Windows 正式 ZIP | 完整引擎交叉編譯與連結成功，183 個檔案的雜湊、x64 相依與解壓內容核對通過。**沒有在 Windows 啟動，也沒有執行 CPU、Vulkan、RAW、WebView2 或更新測試。** |
+| CPU／Vulkan 替代檢查 | 同一份 C++ 在 Mac（MoltenVK）執行 19 項測試全部通過。這不能取代 Windows 實機。 |
+
+| 正式附件 | 大小 | SHA-256 |
+| --- | ---: | --- |
+| `FilmDevelop-1.26.1231-build1707-macos-arm64.dmg` | 88,809,795 bytes | `6c22409ed496f672f3607e139291bf4830915650b97a52d2ce981a90f0f23680` |
+| `FilmYourPhoto-1.26.1231-build-1707-arm64.dmg` | 94,483,763 bytes | `ad2682f6d88b3cefe5fdd6a4152379adb91da81f29df2db97dbdff6e24254349` |
+| `FilmDevelop-1.26.1231-build1707-windows-x64-portable.zip` | 325,273,800 bytes | `03f989f889eca743b29d756106b5e84fc40ef2b2a981347ec54af26864fbbd23` |
+
+兩個平台的成品來源均為 `c212ac1`；封裝後僅更新本驗證文件。Release 隨附 `SHA256SUMS.txt` 與 `release-validation.json`。
+
+Windows 仍為未簽 Authenticode 的 Beta。本輪沒有在 macOS 14–26 實機測試，也沒有執行 MLX／GGUF 模型推論。
