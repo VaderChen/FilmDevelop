@@ -2,6 +2,7 @@
 #include "Contract.generated.hpp"
 #include "film_internal.hpp"
 #include "film_revision.hpp"
+#include "auto_correction.hpp"
 #include "film_toner.hpp"
 #include "geometry.hpp"
 #include "repair_patches.hpp"
@@ -42,6 +43,7 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
     };
     // 只有拖曳會要求 1024；放開後的一般與原尺寸預覽仍使用完整顆粒取樣。
     const bool live = job.preview && job.previewMaxPixel <= 1024 && !(job.policy && job.policy->fullResolution);
+    std::optional<film_cpu::AutoCorrection> automatic;
     auto process = [&](const Image &original, const Json &adjustment, const film_cpu::Profile *profile, const std::string &style, bool useGPU) {
       const CropGeometry geometry(original.width, original.height, job.recipe.adjustment);
       auto auxiliaryGeometry=[&](const Image &image) {
@@ -78,6 +80,7 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
         if(!patches.empty() || !geometry.is_identity(original))return apply_repaired_geometry(original, patches, geometry);
         return original;
       }();
+      if (automatic) input = automatic->protect_clipped(std::move(input), strength);
       effects["_origin_x"] = geometry.left; effects["_origin_y"] = geometry.bottom;
       const bool adjustsSkin = correction > 0 && (film_cpu::number(adjustment,"skinWhitening",0,0,100)*correction>.5 || film_cpu::number(adjustment,"skinSmoothing",0,0,100)*correction>.5 || std::abs(film_cpu::number(adjustment,"skinWarmth",0,-100,100))*correction>.1);
       const bool mono = monochromes.value(style, false);
@@ -300,6 +303,12 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
     auto finish = [&](bool useGPU) {
       auto adjustment = job.recipe.adjustment;
       const double intensity = film_cpu::number(adjustment, "intensity", 50, 0, 100);
+      // 「自然色彩」依原圖自動修正曝光與白平衡，換算成既有的調整。AI 分析過的照片由 AI 決定，不再疊加。
+      if (job.recipe.style == "autoDetection" && intensity > 0 && film_cpu::refined(film_cpu::Effects{adjustment.at("filmEffects")}) &&
+          adjustment.value("sourceToneZones", Json()).is_null()) {
+        automatic = film_cpu::AutoCorrection::measure(source);
+        automatic->apply(adjustment, intensity / 100);
+      }
       const double baseline = stock ? stock->strength_anchor : 50;
       if (stock && intensity < baseline) {
         // 修訂後的風格強度只淡化底片；使用者的曝光、白平衡等修正在原片上同樣完整保留。

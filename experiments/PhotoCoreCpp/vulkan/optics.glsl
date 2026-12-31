@@ -111,6 +111,12 @@ bool optics(uint i,uint x,uint y) {
         dst[i]=vec4(mix(px.rgb,b[i].rgb/p[0],contrast)+c[i].rgb*mix(coverage,mix(1,coverage,grain),p[1]),px.a);return true;
     }
     // 原廠清晰度，與 film_optics.cpp 的 measured_sharpness 同步：窄核與鄰接亮度寫入一張，寬核寫入另一張。
+    // 顯影中途的第二次曝光；a 為第一次曝光，b 為擴散到周圍的光。
+    if(work.op==110) {
+        vec4 s=a[i],n=b[i];const vec3 w=vec3(.2126729,.7151522,.0721750);
+        float own=dot(s.rgb,w)/max(s.a,1e-20),level=max(mix(own,dot(n.rgb,w)/max(n.a,.0001),p[3]),0);
+        dst[i]=s.a>0?vec4(s.rgb+vec3(p[0]*exp(-pow(level/p[1],p[2]))*s.a),s.a):vec4(0);return true;
+    }
     if(work.op==93) {
         int narrow=int(p[0]),wide=int(p[1]),spread=7+4*(narrow+1);
         precise vec4 core=vec4(a[i].rgb,dot(a[i].rgb,W))*vec4(pv(7),p[10]);

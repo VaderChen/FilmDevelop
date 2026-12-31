@@ -33,7 +33,7 @@ struct PhotoFilmPrintMaterial: Sendable {
         case .filmVision500T: 0.534
         case .filmCineStill800T: 0.533
         case .filmHP5: 0.651
-        case .filmFP4: 0.792
+        case .filmFP4, .filmSolarization: 0.792
         case .filmTriX400: 0.631
         case .filmAcros100: 0.605
         case .filmReala100: 0.666

@@ -5,7 +5,7 @@
   "dimension": 141,
   "sources": {
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoToneProcessor.swift": "adb41054f3f217bbf95a09b3a838e704ff464edd9d42c82681a855e4b0204c65",
-    "PhotoStyleApp/PhotoStyleProcessor.swift": "5b47d27fece56a662cc20bf9d6002a20cb7f6e8271e4118e36a58b3cfeb5f55b",
+    "PhotoStyleApp/PhotoStyleProcessor.swift": "a694ecd045793c57698d9eefe7c3400d2141408d071ced68e9f59c291d43684c",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoVignetteProcessor.swift": "d400d1ae702f29db5d6521624e17035fd3fe278a894565a4ba9d821f509a902a"
   },
   "sha256": "7991e5ff2baab674591bc724232049b98884e10cb90068dbf3ec830142106023",
@@ -20,11 +20,11 @@
     "fujiProvia-0.f32": "0847e09d64c08868beddf4e4d837094c481ea0115acc3a4ede3bd2a2f5f58c5f",
     "fujiClassicNeg-2.f32": "9cb1b2dca72d14b60cc6c83db24a89a9d23deefc41f78d05c2fbed9bbf80f116",
     "autoDetection-2.f32": "8403a42dff0ce8cea74b18e52f4ef7a174de47cccde583828ce5ca9a644de98e",
-    "tone-zones.json": "e105d52ae5f5044c34768d8571b53b180d718962b6795e92c24c0993ca9ea5c7",
+    "tone-zones.json": "3a168efa53de94439ce179cabe32642fb1441f74ed26c8332751766dad3d7abc",
     "fujiClassicChrome-2.f32": "2cf6333b9499197c06a5884af89349efa151d3e192c42e11507c96e68e33c189",
     "fujiClassicChrome-0.f32": "97cc2818f594e49db29835ba9e5240d33b6a4381e7f0839d15ef230fabc933d6",
     "fujiClassicNeg-1.f32": "db88019cfe413e86a6bbff827f32f02307cbbff67976c0db0a097fb30830276b",
-    "frame-sampling.json": "7a100fa826c130561cc09fa88eb30688a84def3bb33f32ffb050294753a05a17",
+    "frame-sampling.json": "cb575c15332d6736ce3ca572665aefe71e07444bbc0a5ac126e37ea270474a6e",
     "autoDetection-0.f32": "989f78c28c688d0232f970ccccc80d314d621e27a7e9bcc6e867188ad402a064",
     "fujiClassicNeg-0.f32": "9f8a3414ea1eafbb37c63ecaef820e129c30f71cba17b430dc86e2ee61de8ace",
     "fujiProvia-2.f32": "612e10261d9240a78105b3869d0c6f7879c4fec8d437a415258c1b804100e6b4",

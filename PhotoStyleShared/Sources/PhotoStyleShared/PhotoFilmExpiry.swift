@@ -37,7 +37,7 @@ public enum PhotoFilmExpiry {
         case .filmEktar100, .filmEktachrome100, .filmProvia100F, .filmAstia100F, .filmVelvia100, .filmAcros100,
              .filmReala100, .filmTMax100, .filmUltra100, .filmCrossProcess, .filmEastman5248,
              .filmEktachrome100VS: return 100
-        case .filmFP4, .filmEastman5247, .filmSwitchAzure: return 125
+        case .filmFP4, .filmEastman5247, .filmSwitchAzure, .filmSolarization: return 125
         case .filmPortra160, .filmPortraitXPS160, .filmEternaVivid160, .filmEktachrome7239: return 160
         case .filmVision200T, .filmSFX200, .filmGold200, .filmPhoenix200, .filmVerita200D, .filmScala200, .filmVista200: return 200
         case .filmVision250D, .filmDoubleX: return 250

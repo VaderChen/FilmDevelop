@@ -99,6 +99,7 @@ enum PhotoStyle: String, CaseIterable, Identifiable {
     case filmSwitchAzure
     case filmPalladium
     case filmPaget
+    case filmSolarization
     case fujiBleachBypass = "fuji-bleach-bypass"
 
     /// 精簡收藏入口；舊識別碼與配方保留，避免改變已儲存照片及自訂底片。
@@ -186,7 +187,7 @@ enum PhotoStyle: String, CaseIterable, Identifiable {
         case .original:
             "保留原始曝光與色調，不套用底片效果"
         case .autoDetection:
-            "曝光、白平衡自然修正"
+            "自動修正曝光與白平衡；正常的照片維持原貌"
         case .japaneseColor1:
             "青藍清透、柔亮空氣感"
         case .japaneseColor2:
@@ -775,7 +776,16 @@ extension StyleAdjustment {
         if style == .original || style.cameraProfile != nil || PhotoMeasuredLook.look(id: style.rawValue) != nil { adjustment.hdrAmount = 0 }
         if style == .original { adjustment.filmEffects.scannerProfile = .neutral }
         if style == .japaneseBWStandard { adjustment.contrast = 3 }
+        // 自動修正本來就依照片決定用量，新選用時全部套用。
+        if style == .autoDetection { adjustment.intensity = 100 }
         return adjustment
+    }
+
+    mutating func apply(_ automatic: PhotoAutoCorrection, strength: Double) {
+        exposure = automatic.exposure(addingTo: exposure, strength: strength)
+        midtoneExposure = automatic.midtoneExposure(addingTo: midtoneExposure, strength: strength)
+        whiteBalanceWarmth = automatic.warmth(addingTo: whiteBalanceWarmth, strength: strength)
+        whiteBalanceTint = automatic.tint(addingTo: whiteBalanceTint, strength: strength)
     }
 }
 

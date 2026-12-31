@@ -62,6 +62,7 @@ extension PhotoFilmStock {
         // 補償顯影會收攏亮部，與製版片「不留中間調」的用途相反。
         case .filmKodalith: return .init(compensation: 6, grain: 1, acutance: 30)
         case .filmCommercial: return .init(compensation: 14, grain: 6, acutance: 20)
+        case .filmSolarization: return .init(compensation: 12, grain: 6, acutance: 26)
         case .filmLomoTurquoise, .filmLomoMetropolis: return .init(contrast: 1.02, compensation: 26, grain: 9, acutance: 12)
         case .filmSwitchAzure: return .init(contrast: 1.02, compensation: 26, grain: 6, acutance: 14)
         case .filmRecording2475: return .init(compensation: 22, grain: 28, acutance: 14)

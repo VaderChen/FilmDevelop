@@ -199,12 +199,13 @@ enum PhotoStyleAdjustmentMapper {
 
     #endif
     static func imageBasedAutoCorrection(for image: PhotoImage, baseAdjustment: StyleAdjustment) -> StyleAdjustment? {
-        guard let stats = AutoImageStats(image: image) else { return nil }
+        guard let stats = AutoImageStats(image: image), let source = CIImage(image: image),
+              let automatic = PhotoAutoCorrection.measure(source, context: statisticsContext) else { return nil }
 
         var adjustment = baseAdjustment
-        adjustment.exposure = stats.exposureSliderValue
-        adjustment.whiteBalanceWarmth = stats.warmthCorrection
-        adjustment.whiteBalanceTint = stats.tintCorrection
+        adjustment.exposure = 0; adjustment.midtoneExposure = 0
+        adjustment.whiteBalanceWarmth = 0; adjustment.whiteBalanceTint = 0
+        adjustment.apply(automatic, strength: 1)
         adjustment.brightness = 50
         adjustment.contrast = stats.contrastSliderValue
         return adjustment
@@ -218,7 +219,7 @@ enum PhotoStyleAdjustmentMapper {
         }
         let faces = faceLuminances(in: image)
         let subjectSummary = faces.isEmpty
-            ? "A conservative whole-image exposure estimate is \(number(PhotoExposureScale.ev(fromSlider: stats.exposureSliderValue))) EV before style-strength attenuation."
+            ? "A conservative whole-image exposure estimate is \(number(stats.exposureEV)) EV before style-strength attenuation."
             : "Detected face-region median luminances: \(faces.map(number).joined(separator: ", ")). The whole-image histogram may be dominated by the background; judge subject exposure separately. Face brightness is evidence, not a fixed skin-tone target."
         return "Measured input linear-light luminance (0=black, 1=white): median=\(number(stats.medianLuminance)), mean=\(number(stats.meanLuminance)), p95=\(number(stats.highlightLuminance)). \(subjectSummary) These measurements are advisory: distinguish intentional low-key scenes and protect bright backgrounds. They are not requested slider values."
     }
@@ -244,10 +245,8 @@ enum PhotoStyleAdjustmentMapper {
         let medianLuminance: Double
         let meanLuminance: Double
         let highlightLuminance: Double
-        let exposureSliderValue: Double
+        let exposureEV: Double
         let contrastSliderValue: Double
-        let warmthCorrection: Double
-        let tintCorrection: Double
 
         init?(image: PhotoImage) {
             let maxSide: CGFloat = 192
@@ -272,10 +271,8 @@ enum PhotoStyleAdjustmentMapper {
 
             var lumas: [Double] = []
             lumas.reserveCapacity(width * height)
-            var redSum = 0.0
-            var greenSum = 0.0
-            var blueSum = 0.0
-            var neutralCount = 0.0
+            var pixels: [SIMD3<Double>] = []
+            pixels.reserveCapacity(width * height)
 
             stride(from: 0, to: rgba.count, by: 4).forEach { index in
                 let alpha = Double(rgba[index + 3])
@@ -286,15 +283,7 @@ enum PhotoStyleAdjustmentMapper {
                 guard red.isFinite, green.isFinite, blue.isFinite else { return }
                 let luma = 0.2126 * red + 0.7152 * green + 0.0722 * blue
                 lumas.append(luma)
-
-                let maxChannel = max(red, max(green, blue))
-                let minChannel = min(red, min(green, blue))
-                if luma > 0.06, luma < 0.88, maxChannel - minChannel < 0.16 {
-                    redSum += red
-                    greenSum += green
-                    blueSum += blue
-                    neutralCount += 1
-                }
+                pixels.append(.init(min(1, red), min(1, green), min(1, blue)))
             }
 
             guard lumas.count > 32 else { return nil }
@@ -309,12 +298,6 @@ enum PhotoStyleAdjustmentMapper {
             meanLuminance = mean
             highlightLuminance = p95
 
-            let exposure = PhotoAutoExposureCalculator.sliderValue(
-                p50: p50,
-                mean: mean,
-                p95: p95
-            )
-
             let tonalSpan = p90 - p10
             var contrastOffset = 0.0
             if tonalSpan < 0.34 {
@@ -324,22 +307,8 @@ enum PhotoStyleAdjustmentMapper {
             }
             let contrast = (abs(contrastOffset) < 3 ? 0 : contrastOffset).clamped(to: -16...24)
 
-            var warmth = 0.0
-            var tint = 0.0
-            if neutralCount > 16 {
-                let redAverage = redSum / neutralCount
-                let greenAverage = greenSum / neutralCount
-                let blueAverage = blueSum / neutralCount
-                warmth = ((blueAverage - redAverage) * 180).clamped(to: -42...42)
-                tint = ((greenAverage - (redAverage + blueAverage) * 0.5) * 170).clamped(to: -36...36)
-                if abs(warmth) < 4 { warmth = 0 }
-                if abs(tint) < 4 { tint = 0 }
-            }
-
-            exposureSliderValue = exposure.clamped(to: -100...100)
+            exposureEV = PhotoAutoCorrection.exposureEV(pixels)
             contrastSliderValue = contrast
-            warmthCorrection = warmth
-            tintCorrection = tint
         }
 
         private static func percentile(_ percentile: Double, values: [Double]) -> Double {

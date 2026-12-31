@@ -17,6 +17,9 @@ struct FrameGeometry {
         else if(style=="filmStrip"){left=right=std::max(shortSide*.090,34.);top=bottom=std::max(shortSide*.025,10.);gray=.030;}
         else if(style=="cleanInset"){left=right=top=bottom=std::max(shortSide*.055,22.);gray=.955;}
         else throw std::invalid_argument("外框樣式不符");
+        // 外框寬度帶小數時，照片會落在像素之間而整張重新取樣變糊；新計算一律取整數像素。
+        if(a.contains("filmEffects") && photocore::film_cpu::refined(photocore::film_cpu::Effects{a.at("filmEffects")}))
+            for(double *inset:{&left,&right,&top,&bottom})*inset=std::round(*inset);
         width=size_t(std::lround(w+left+right));height=size_t(std::lround(h+top+bottom));
     }
 };

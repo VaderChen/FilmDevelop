@@ -1051,10 +1051,10 @@ window.PhotoLocalizationData = {
     "元の露出と色調を保ち、フィルム効果を適用しません",
     "필름 효과 없이 원래 노출과 색조 유지"
   ],
-  "曝光、白平衡自然修正": [
-    "Natural exposure and white balance",
-    "自然な露出とホワイトバランス",
-    "자연스러운 노출과 화이트 밸런스"
+  "自動修正曝光與白平衡；正常的照片維持原貌": [
+    "Automatic exposure and white balance; well-exposed photos stay as they are",
+    "露出とホワイトバランスを自動補正。適正な写真はそのまま保ちます",
+    "노출과 화이트 밸런스를 자동 보정하며, 정상적인 사진은 그대로 유지합니다"
   ],
   "青藍清透、柔亮空氣感": [
     "Clear cyan and airy highlights",
@@ -4702,6 +4702,8 @@ window.PhotoLocalizationData = {
   "Windows 影像解析器無法開啟來源照片；檔案可能已損壞或格式不受支援。": ["The image decoder couldn't open the source photo; the file may be damaged or the format unsupported.", "画像デコーダーが元の写真を開けません。ファイルが破損しているか、対応していない形式の可能性があります。", "이미지 디코더가 원본 사진을 열 수 없습니다. 파일이 손상되었거나 지원하지 않는 형식일 수 있습니다."],
   "影像元件發生錯誤": ["An image component reported an error", "画像コンポーネントでエラーが発生しました", "이미지 구성 요소에서 오류가 발생했습니다"],
   "共用底片目錄不完整": ["The shared film catalog is incomplete", "共有フィルムカタログが不完全です", "공유 필름 카탈로그가 불완전합니다"],
+  "中途曝光・黑線勾邊": ["Re-exposed mid-development, dark outlines", "現像途中の再露光・黒い縁取り", "현상 중 재노광・검은 윤곽선"],
+  "依中途曝光（Sabattier 效應，曼・雷常用的暗房技法）的文獻曲線計算：顯影到一半再照一次光，亮部維持正常，最暗處反轉成灰，明暗交界留下一道黑線。底片沿用 FP4 PLUS 的原廠資料並配硬調相紙；調整曝光可以改變反轉的範圍。反轉後的灰階與黑線寬度為設計值。": ["Computed from published curves of the Sabattier effect, the darkroom technique Man Ray made famous. The film is exposed to light again halfway through development: highlights stay normal, the deepest shadows reverse to gray, and a dark line forms where light meets dark. Uses FP4 PLUS manufacturer data with hard-grade paper. Adjust exposure to change how much of the picture reverses. The gray level after reversal and the line width are design values.", "マン・レイで知られる暗室技法、サバティエ効果の文献曲線から計算します。現像の途中でもう一度光を当てるため、明部は通常のまま、最も暗い部分は反転してグレーになり、明暗の境目に黒い線が残ります。フィルムは FP4 PLUS のメーカーデータを使い、硬調の印画紙を組み合わせています。露出を変えると反転する範囲が変わります。反転後の濃さと線の太さは設計値です。", "만 레이의 기법으로 알려진 사바티에 효과의 문헌 곡선으로 계산합니다. 현상 도중에 다시 빛을 비추므로 밝은 부분은 그대로이고, 가장 어두운 부분은 회색으로 반전되며, 명암 경계에 검은 선이 남습니다. 필름은 FP4 PLUS의 제조사 자료를 쓰고 경조 인화지를 조합했습니다. 노출을 조정하면 반전되는 범위가 달라집니다. 반전 후의 회색 농도와 선의 굵기는 설계값입니다."],
   "雙屏乾版・淡彩藍灰": ["Two-screen plate · Muted blue-gray color", "二枚スクリーンの乾板・淡い青灰の色", "이중 스크린 건판 · 옅은 청회색"],
   "依存世原作的色調重建的 1913 年彩色乾版；拍攝與觀看各用一片濾色網屏，觀看的那片染得很淡，成品彩度很低、整體偏藍灰，黑色不沉。濾色片沒有公布光譜，拍攝時的感色取同時代做法相近的 Dufaycolor；不畫出網格。": ["A 1913 color plate rebuilt from the tone of surviving originals. It used one color screen for taking and another for viewing; the viewing screen was only lightly dyed, so color is very muted with an overall blue-gray cast and blacks that stay open. No filter spectra were published, so the taking sensitivity follows Dufaycolor, a closely related process. The grid itself is not drawn.", "現存する作品の色調から再構成した 1913 年のカラー乾板。撮影用と鑑賞用に別々の色スクリーンを使い、鑑賞用は淡く染められていたため、彩度がとても低く、全体が青灰色に寄り、黒は沈みません。色フィルターの分光資料は公表されていないため、撮影時の感色性は近い方式の Dufaycolor を採用しています。格子模様は描きません。", "남아 있는 원작의 색조로 재구성한 1913년 컬러 건판입니다. 촬영용과 감상용 색 스크린을 따로 썼고 감상용은 옅게 염색되어, 채도가 매우 낮고 전체적으로 청회색을 띠며 검정이 깊지 않습니다. 색 필터의 분광 자료는 공개되지 않아 촬영 시 감색성은 비슷한 방식인 Dufaycolor를 따릅니다. 격자 무늬는 그리지 않습니다."],
   "新選用時採用依實拍照片校正的色調：暗部深紅，亮部轉為明亮的黃色。0 為校正前較暗的橘紅色，早先儲存的照片維持不變。": ["Used for newly selected film: color calibrated against real photographs, with deep red shadows turning to bright yellow in the highlights. 0 is the earlier, darker orange-red look. Previously saved photos do not change.", "新しく選んだときは、実写に合わせて調整した色調を使います。暗部は深い赤、明部は明るい黄色に変わります。0 は調整前の暗めの橙赤色です。以前に保存した写真は変わりません。", "새로 선택하면 실제 사진에 맞춰 보정한 색조를 사용합니다. 암부는 짙은 빨강, 명부는 밝은 노랑으로 바뀝니다. 0은 보정 전의 더 어두운 주황빛 빨강입니다. 이전에 저장한 사진은 바뀌지 않습니다."]

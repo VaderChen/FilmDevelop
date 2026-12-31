@@ -1,6 +1,7 @@
 #pragma once
 #include "codec.hpp"
 #include "vision.hpp"
+#include "auto_correction.hpp"
 #include <iomanip>
 #include <numeric>
 #include <sstream>
@@ -19,11 +20,13 @@ inline Json analyze_photo(const photocore::Image &source,Codec &codec,const std:
         std::sort(luminances.begin(),luminances.end());
         auto percentile=[&](double p){double at=p*(luminances.size()-1);size_t low=size_t(at),high=std::min(low+1,luminances.size()-1);return luminances[low]+(luminances[high]-luminances[low])*(at-low);};
         double median=percentile(.5),p95=percentile(.95),mean=std::accumulate(luminances.begin(),luminances.end(),0.)/luminances.size();
-        double ev=std::log2(.20/std::max(median,.015));
-        if(mean<.12)ev=std::max(ev,std::log2(.16/std::max(mean,.015)));
-        if(mean>.45)ev=std::min(ev,std::log2(.36/std::max(mean,.015)));
-        if(ev>0 && p95>.72)ev=std::min(ev,std::log2(.94/std::max(p95,.015)));
-        ev=std::clamp(ev,-1.2,1.2);if(std::abs(ev)<.12)ev=0;
+        // 與 PhotoAutoCorrection 相同的估計；過亮時為中間調的量。
+        photocore::film_cpu::AutoCorrection::Sample measured;
+        for(const auto &pixel:sample.pixels)if(std::isfinite(pixel.a) && pixel.a>24./255 && std::isfinite(pixel.r) && std::isfinite(pixel.g) && std::isfinite(pixel.b)) {
+            auto unit=[&](double v){return std::clamp(v/pixel.a,0.,1.);};
+            measured.pixels.push_back(photocore::film_cpu::V(unit(pixel.r),unit(pixel.g),unit(pixel.b)));
+        }
+        const auto exposed=photocore::film_cpu::AutoCorrection::exposure(measured);const double ev=exposed.global+exposed.midtones;
         std::ostringstream text;text.imbue(std::locale::classic());text<<std::fixed<<std::setprecision(3);
         text<<"Measured input linear-light luminance (0=black, 1=white): median="<<median<<", mean="<<mean<<", p95="<<p95<<". A conservative whole-image exposure estimate is "<<ev<<" EV before style-strength attenuation. These measurements are advisory: distinguish intentional low-key scenes and protect bright backgrounds. They are not requested slider values.";
         if(!faces.empty()) {

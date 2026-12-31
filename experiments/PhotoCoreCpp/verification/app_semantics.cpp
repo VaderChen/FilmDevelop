@@ -362,6 +362,24 @@ int main(int argc,char **argv){try{
    if(years==0&&std::abs(luminance(grays.pixels[9])-.18)<1e-3)require(std::abs(luminance(cpu.pixels[9])/luminance(grays.pixels[9])-(profile->viewed_directly?1.25:1))<2e-3,"預先曝光後的中灰不符");
   }
  }
+ // 中途曝光：CPU 與 GPU 一致；最暗處反轉得比谷底亮，中灰以上不變，其他片種與強度 0 不受影響。
+ for(const char *stock:{"filmSolarization","filmFP4"})for(double strength:{0.,.5,1.}) {
+  const auto &profile=data.profiles.at(stock);const bool applies=profile.second_exposure&&strength>0;
+  auto request=operation("emulsion",Json::object());request["effects"]=Json::object();request["stock"]=stock;request["monochrome"]=true;request["strength"]=strength;
+  // 不同灰階互相隔開，擴散光不影響這裡要看的曲線。
+  for(size_t k=0;k<grays.pixels.size();++k) {
+   Image flat(8,8);std::fill(flat.pixels.begin(),flat.pixels.end(),grays.pixels[k]);
+   const auto cpu=film_cpu::emulsion(flat,film_cpu::Effects{Json::object()},Json::object(),strength,true,false,false,&profile);
+   const auto gpu=compute(flat,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   const double x=cpu.pixels[27].g,o=flat.pixels[27].g,level=.2126729*flat.pixels[27].r+.7151522*o+.0721750*flat.pixels[27].b;
+   require(std::abs(x-gpu.pixels[27].g)<=2e-6*std::max(1.,x),"中途曝光 CPU／GPU 不一致");
+   if(!applies)require(std::abs(x-o)<1e-7,"中途曝光的適用範圍不符");
+   else {
+    if(level>.3)require(std::abs(x-o)<1e-4,"中途曝光改變了亮部");
+    if(level<.002)require(x>.2*strength,"最暗處沒有反轉");
+   }
+  }
+ }
  // 拍攝光線：CPU 與 GPU 一致；正值偏暖、負值偏藍，0 與不適用的片種完全不變。
  for(const char *stock:{"filmPortra400","filmVision500T","filmProvia100F","filmEktachrome64T","filmPolaroidSX70","filmAutochrome","filmTriX400","filmAerochrome"}) {
   const auto &profile=data.profiles.at(stock);
@@ -544,7 +562,10 @@ int main(int argc,char **argv){try{
   require(low>.03 && high<low*1.05,"散景燈點不均勻");
  }
  for(const auto &frame:{"whitePaperThin","whitePaperWide","whitePaperPolaroid","blackLine","filmStrip","cleanInset"}){
-  auto a=neutral;a["frameEnabled"]=true;a["frameStyle"]=frame;auto framed=filmdevelop::decorate(source,a);filmdevelop::FrameGeometry expected(width,height,a);require(framed.width==expected.width && framed.height==expected.height,"外框尺寸不符");require(framed.width>width && framed.height>height,"外框未增加畫布");}
+  auto a=neutral;a["frameEnabled"]=true;a["frameStyle"]=frame;auto framed=filmdevelop::decorate(source,a);filmdevelop::FrameGeometry expected(width,height,a);require(framed.width==expected.width && framed.height==expected.height,"外框尺寸不符");require(framed.width>width && framed.height>height,"外框未增加畫布");
+  // 新計算的外框寬度取整數像素，照片內容必須與加框前逐像素相同；半透明處會露出底紙，不比較。
+  a["filmEffects"]["effects_revision"]=2;framed=filmdevelop::decorate(source,a);filmdevelop::FrameGeometry whole(width,height,a);
+  for(size_t y=0;y<height;++y)for(size_t x=0;x<width;++x){const auto &p=framed.pixels[(size_t(whole.top)+y)*framed.width+size_t(whole.left)+x],&q=source.pixels[y*width+x];if(q.a==1)require(std::abs(p.r-q.r)<1e-6 && std::abs(p.g-q.g)<1e-6 && std::abs(p.b-q.b)<1e-6,"外框改變了照片內容");}}
  for(const auto &date:{"numeric","slash","compact","japanese"}){auto a=neutral;a["dateEnabled"]=true;a["dateStyle"]=date;auto stamped=filmdevelop::decorate(source,a);require(stamped.width==width && stamped.height==height,"日期改變畫布尺寸");double change=0;for(size_t i=0;i<source.pixels.size();++i)change+=std::abs(stamped.pixels[i].r-source.pixels[i].r);require(change>.01,"日期沒有顯示");}
  std::cout<<Json{{"passed",true},{"cases",report},{"naturalSkinCases",skinCases},{"naturalSkinMaxError",skinMaximum},{"denoiseEnergyRatio",after/before},{"fadeCases",21},{"underexposedSkinCases",4},{"coverageDenoiseCases",3},{"hdrToeCases",24},{"toneZoneAlphaCases",8},{"frameCases",6},{"dateCases",4}}.dump()<<std::endl;
  return 0;

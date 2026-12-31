@@ -228,7 +228,8 @@ struct PhotoImage: Sendable {
         let target = CGRect(x: 0, y: 0,
             width: max(1, (Double(cgImage.width) * scale).rounded()),
             height: max(1, (Double(cgImage.height) * scale).rounded()))
-        let resized = CIImage(image: self)!.applyingFilter("CILanczosScaleTransform",
+        // 先延展邊緣；否則長寬不能整除時，最外一列與一欄會混入透明，JPEG 留下淺線、PNG 留下深線。
+        let resized = CIImage(image: self)!.clampedToExtent().applyingFilter("CILanczosScaleTransform",
             parameters: [kCIInputScaleKey: scale, kCIInputAspectRatioKey: 1]).cropped(to: target)
         return PhotoImageRenderPrecision.renderedImage(from: resized, context: Self.context,
             highPrecision: true, colorSpace: cgImage.colorSpace, deferred: false)
@@ -371,6 +372,14 @@ struct PhotoSharedPixels: @unchecked Sendable {
         self.buffer = buffer
         self.colorSpace = colorSpace
         cgImage = view
+    }
+
+    /// cgImage 存在期間已鎖定為唯讀，可直接讀取。
+    func cellMeans() -> CIImage? {
+        CVPixelBufferGetBaseAddress(buffer).flatMap {
+            PhotoAutoCorrection.cellMeans($0, width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer),
+                                          rowBytes: CVPixelBufferGetBytesPerRow(buffer), colorSpace: colorSpace)
+        }
     }
 
     func isFor(_ image: CGImage) -> Bool { image === cgImage && CVPixelBufferGetIOSurface(buffer) != nil }

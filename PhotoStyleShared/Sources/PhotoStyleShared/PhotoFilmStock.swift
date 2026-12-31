@@ -29,6 +29,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     case filmSwitchAzure
     case filmPalladium
     case filmPaget
+    case filmSolarization
 
     public var title: String { descriptor.title }
     public var subtitle: String { descriptor.subtitle }
@@ -44,7 +45,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmHP5, .filmFP4, .filmOrtho80, .filmSFX200, .filmInfrared400, .filmDelta3200,
              .filmTriX400, .filmAcros100, .filmCollodion, .filmDoubleX, .filmTMax400, .filmTMax100,
              .filmScala200, .filmTechnicalPan, .filmHighSpeedInfrared, .filmPortra400BW, .filmTMaxP3200,
-             .filmRecording2475, .filmKonicaInfrared750, .filmNeopan1600, .filmKodalith, .filmCommercial: return "monochrome"
+             .filmRecording2475, .filmKonicaInfrared750, .filmNeopan1600, .filmKodalith, .filmCommercial, .filmSolarization: return "monochrome"
         case .filmBleachBypass, .filmCrossProcess, .filmLomoPurple, .filmLomoTurquoise, .filmLomoMetropolis, .filmSwitchAzure,
              .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmAutochrome, .filmDufaycolor, .filmPaget, .filmCyanotype, .filmAlbumen, .filmPalladium, .filmAgfacolor: return "creative"
         case .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmPolaroid667, .filmPolaroid55, .filmPolaroid600: return "instant"
@@ -101,11 +102,11 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     /// 黑白幻燈片、染料成像的黑白片與接觸印相沿用原本的顆粒分配，「底片顆粒特性」不起作用；Autochrome 由它控制澱粉粒的色斑。
     public var supportsFilmGrain: Bool { PhotoFilmGrain.layers(self) != nil || self == .filmAutochrome || (isMonochrome && !isMonochromeReversal && !isChromogenic) }
     /// 能否以增感或減感沖洗。即影即有、濕版、特藝彩色、反裝底片、接觸印相與 Agfacolor 沒有對應的沖洗方式；
-    /// Kodalith 的影調範圍只有約兩級，少曝光一級就全黑，沒有增感的餘地；HARMAN 不建議 Switch Azure 增減感。
+    /// Kodalith 的影調範圍只有約兩級，少曝光一級就全黑，沒有增感的餘地；HARMAN 不建議 Switch Azure 增減感；中途曝光的顯影時間是固定的。
     public var supportsPushProcessing: Bool {
         switch self {
         case .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmPolaroid667, .filmPolaroid55, .filmPolaroid600, .filmCollodion, .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale,
-             .filmAutochrome, .filmDufaycolor, .filmPaget, .filmCyanotype, .filmAlbumen, .filmPalladium, .filmAgfacolor, .filmKodalith, .filmSwitchAzure: return false
+             .filmAutochrome, .filmDufaycolor, .filmPaget, .filmCyanotype, .filmAlbumen, .filmPalladium, .filmAgfacolor, .filmKodalith, .filmSwitchAzure, .filmSolarization: return false
         default: return true
         }
     }
@@ -115,7 +116,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     public var defaultStrength: Double {
         switch self {
         case .filmHighSpeedInfrared, .filmKonicaInfrared750, .filmKodalith, .filmLomoPurple, .filmLomoTurquoise, .filmLomoMetropolis,
-             .filmSwitchAzure: return 100
+             .filmSwitchAzure, .filmSolarization: return 100
         default: return strengthAnchor
         }
     }
@@ -297,6 +298,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmProvia100F: return (10, 2, 2, 0)
         case .filmHP5: return (38, 6, 0, 0)
         case .filmFP4: return (16, 3, 0, 0)
+        case .filmSolarization: return (10, 2, 0, 0)
         case .filmOrtho80, .filmCommercial: return (12, 2, 0, 0)
         case .filmSFX200: return (26, 5, 0, 0)
         case .filmInfrared400: return (30, 5, 0, 0)
@@ -409,6 +411,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmVista200: return "依原廠資料重建的 Agfa 日用負片；反差扎實，紅色偏暖、綠色濃，帶有明亮假日快照的感覺。"
         case .filmAutochrome: return "依實測光譜重建的 1907 年彩色乾版；光穿過橘紅、綠、藍紫三色澱粉粒後相加成色，黃色偏淡、紅色帶玫瑰味，整體柔和。沒有公布特性曲線，反差為設計值。"
         case .filmDufaycolor: return "依實測光譜重建的 1935 年加色彩色片；紅、綠、藍細網屏讓光相加成色，黃色收斂、紅色鮮而偏橘，暗部厚實。不畫出規則網格，反差為設計值。"
+        case .filmSolarization: return "依中途曝光（Sabattier 效應，曼・雷常用的暗房技法）的文獻曲線計算：顯影到一半再照一次光，亮部維持正常，最暗處反轉成灰，明暗交界留下一道黑線。底片沿用 FP4 PLUS 的原廠資料並配硬調相紙；調整曝光可以改變反轉的範圍。反轉後的灰階與黑線寬度為設計值。"
         case .filmPaget: return "依存世原作的色調重建的 1913 年彩色乾版；拍攝與觀看各用一片濾色網屏，觀看的那片染得很淡，成品彩度很低、整體偏藍灰，黑色不沉。濾色片沒有公布光譜，拍攝時的感色取同時代做法相近的 Dufaycolor；不畫出網格。"
         case .filmPolaroidSpectra: return "依原廠曲線與實測染料重建的即影即有；反差強、寬容度窄，亮部很快全白，黑色偏淺並微微偏紫，細節柔軟。"
         case .filmInstax: return "依原廠曲線與染料光譜重建的即影即有；色彩乾淨、黑色較深並微微偏紫，亮部很快全白，細節柔軟。"
@@ -484,6 +487,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmVista200: method = "everyday consumer negative with published layer sensitivities and curve; firm contrast, warm reds, dense greens and a bright holiday-snapshot look"
         case .filmAutochrome: method = "1907 additive color plate rebuilt from measured filter spectra; dyed starch grains add their light, giving pale yellows, rosy reds, muted greens and visible color speckle"
         case .filmDufaycolor: method = "1935 additive color film rebuilt from measured filter spectra; a fine red, green and blue screen adds its light, giving restrained yellows, vivid orange-leaning reds and deep shadows"
+        case .filmSolarization: method = "Sabattier effect (Man Ray style solarization): the negative is re-exposed halfway through development, so highlights stay normal, the deepest shadows reverse to mid grey and dark outlines appear along tonal edges; exposure decides how much of the image reverses"
         case .filmPaget: method = "1913 additive color plate rebuilt from the tone of surviving plates; separate taking and viewing screens, the viewing one only lightly dyed, giving very muted color, an overall cool blue-gray cast and open blacks"
         case .filmPolaroidSpectra: method = "integral instant print with published layer sensitivities, curves and sharpness and measured dye spectra; strong contrast with a narrow exposure range, highlights that reach white quickly, shallow blacks with a faint violet tint and soft detail"
         case .filmInstax: method = "integral instant print rebuilt from the published layer sensitivities, curves and dye spectra; clean color, fairly deep blacks with a faint violet tint, highlights that reach white quickly and soft detail"
@@ -596,6 +600,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmVista200: return .init("Agfa Vista 200", "假日負片・暖紅濃綠", ["CF6A3C", "6A8E4C", "3D6C95"], 18, 0.9, 12)
         case .filmAutochrome: return .init("Autochrome", "澱粉彩粒・淡黃玫紅", ["B9736B", "7F8A63", "4C5A86"], 12, 1.0, 10)
         case .filmDufaycolor: return .init("Dufaycolor", "網屏加色・三〇年代", ["C5673F", "6F9A5C", "3F5FA0"], 24, 1.4, 10)
+        case .filmSolarization: return .init("Solarization", "中途曝光・黑線勾邊", ["DDDBD5", "2B2A29", "8F8D88"], 26, 0.8, 10)
         case .filmPaget: return .init("Paget Plate", "雙屏乾版・淡彩藍灰", ["C9A9A6", "8E9A94", "5E6E8E"], 14, 1.0, 10)
         case .filmPolaroidSpectra: return .init("Polaroid Spectra", "即影即有・強反差窄寬容", ["E7DCC6", "A9604A", "3F6A78"], 6, 0.6, 8)
         case .filmInstax: return .init("Fujifilm Instax", "即影即有・乾淨色彩微紫暗部", ["EFE9DD", "B5654F", "4A6C93"], 6, 0.6, 8)

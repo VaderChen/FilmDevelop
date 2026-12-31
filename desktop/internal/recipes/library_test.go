@@ -154,6 +154,13 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 			t.Errorf("%s 的拍攝光線標記為 %v", id, light)
 		}
 		delete(style, "supportsTakingLight")
+		// 「自然色彩」依照片自動修正，新選用時全部套用；說明文字也改為實際的作用。
+		if id == "autoDetection" {
+			if adjustment["intensity"] != float64(100) || projected["intensity"] != float64(100) || style["subtitle"] != "自動修正曝光與白平衡；正常的照片維持原貌" {
+				t.Errorf("%s 的預設強度為 %v，說明為 %v", id, adjustment["intensity"], style["subtitle"])
+			}
+			adjustment["intensity"], projected["intensity"], style["subtitle"] = float64(50), float64(50), "曝光、白平衡自然修正"
+		}
 		// 改以相機直出校正的 Fujifilm 風格已含完整影調，預設的 HDR 由 25 改為 0。
 		if id == "fujiClassicChrome" || id == "fujiClassicNeg" {
 			if adjustment["hdrAmount"] != float64(0) || projected["hdrAmount"] != float64(0) {
@@ -357,8 +364,8 @@ func TestMergedFilmsPointToVisibleFilms(t *testing.T) {
 			t.Errorf("%s 的配方必須保留：%v", id, err)
 		}
 	}
-	if visible != 40 {
-		t.Errorf("選單上有 %d 款底片，應為 40 款", visible)
+	if visible != 41 {
+		t.Errorf("選單上有 %d 款底片，應為 41 款", visible)
 	}
 }
 

@@ -546,7 +546,8 @@ photocore::Image resized(const photocore::Image &image, unsigned maxPixel) {
   if (!maxPixel || std::max(image.width, image.height) <= maxPixel)
     return image;
   const double scale = double(maxPixel) / std::max(image.width, image.height);
-  auto result = photocore::film_cpu::resize_lanczos(image, scale);
+  // 先延展邊緣；否則長寬不能整除時，最外一列與一欄會混入透明。
+  auto result = photocore::film_cpu::resize_lanczos(image, scale, true);
   const auto width = std::max(std::size_t(1), std::size_t(std::lround(image.width * scale)));
   const auto height = std::max(std::size_t(1), std::size_t(std::lround(image.height * scale)));
   if (result.width == width && result.height == height)

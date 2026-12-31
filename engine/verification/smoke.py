@@ -107,9 +107,11 @@ for name,recipe,backend,fmt,depth in variants:
 # 裁切框落在像素中間時，最外一列不得變成半透明的暗線；均勻影像的成品必須處處相同。
 flat=run/'flat.bmp'; fw,fh=301,203; row=b'\x8c'*(fw*3); row+=b'\0'*(-len(row)%4)
 flat.write_bytes(b'BM'+struct.pack('<IHHI',54+len(row)*fh,0,0,54)+struct.pack('<IiiHHIIiiII',40,fw,fh,1,24,0,len(row)*fh,2835,2835,0,0)+row*fh)
-for name,crop in [('fourThree',{'cropAspectRatio':'fourThree','cropScale':77}),('free',{'cropAspectRatio':'free','cropWidth':71,'cropHeight':53,'cropHorizontalPosition':13,'cropRotation':-17})]:
+for name,crop in [('resized',{}),('fourThree',{'cropAspectRatio':'fourThree','cropScale':77}),('free',{'cropAspectRatio':'free','cropWidth':71,'cropHeight':53,'cropHorizontalPosition':13,'cropRotation':-17})]:
     recipe=copy.deepcopy(recipes['original']); recipe['adjustment'].update(crop)
-    job=make_job(recipe,run/('crop-'+name+'.tiff'),fmt='tiff'); job['input']['path']=str(flat); job['output']['tiffCompression']=1; native('render',job)
+    job=make_job(recipe,run/('crop-'+name+'.tiff'),fmt='tiff'); job['input']['path']=str(flat); job['output']['tiffCompression']=1
+    if name=='resized': job['output']['maxPixel']=100  # 203 列縮成 67.4 列，邊緣不能整除
+    native('render',job)
     data=Path(job['output']['path']).read_bytes(); order='<' if data[:2]==b'II' else '>'; start=struct.unpack(order+'I',data[4:8])[0]; tags={}
     for i in range(struct.unpack(order+'H',data[start:start+2])[0]):
         tag,kind,count=struct.unpack(order+'HHI',data[start+2+12*i:start+10+12*i]); size={3:2,4:4}.get(kind,0)*count
@@ -117,7 +119,20 @@ for name,crop in [('fourThree',{'cropAspectRatio':'fourThree','cropScale':77}),(
         if size: tags[tag]=struct.unpack(order+{3:'H',4:'I'}[kind]*count,data[at:at+size])
     samples=struct.unpack(order+'%dH'%(sum(tags[279])//2),b''.join(data[a:a+n] for a,n in zip(tags[273],tags[279]))); channels=tags[277][0]
     assert all(max(samples[c::channels])-min(samples[c::channels])<=2 for c in range(channels)), ('裁切邊緣出現半透明像素',name)
-results.append({'case':'裁切邊緣完整','passed':True})
+results.append({'case':'裁切與縮小的邊緣完整','passed':True})
+
+# 外框只能加在照片四周；照片本身必須與不加外框時逐像素相同，不得因邊框寬度帶小數而重新取樣變糊。
+framed={}
+for enabled in (False,True):
+    recipe=copy.deepcopy(recipes['original']); recipe['adjustment'].update({'frameEnabled':enabled,'frameStyle':'whitePaperThin'})
+    path=run/('frame-%d.bmp'%enabled); job=make_job(recipe,run/('frame-%d.png'%enabled),depth=8); native('render',job)
+    subprocess.run(['/usr/bin/sips','-s','format','bmp',job['output']['path'],'--out',str(path)],check=True,capture_output=True)
+    data=path.read_bytes(); start=struct.unpack('<I',data[10:14])[0]; width,height=struct.unpack('<ii',data[18:26]); size=struct.unpack('<H',data[28:30])[0]//8
+    stride=(width*size+3)//4*4; lines=[data[start+y*stride:start+y*stride+width*size] for y in range(abs(height))]
+    framed[enabled]=(width,abs(height),size,lines if height<0 else lines[::-1])
+(iw,ih,size,plain),(fw,fh,_,border)=framed[False],framed[True]; left,top=(fw-iw)//2,(fh-ih)//2
+assert left>0 and [line[left*size:(left+iw)*size] for line in border[top:top+ih]]==plain, '外框改變了照片內容'
+results.append({'case':'外框不改變照片內容','passed':True})
 
 for key,value in [('version',99),('unknownAdjustment',1)]:
     recipe=copy.deepcopy(recipes['original'])

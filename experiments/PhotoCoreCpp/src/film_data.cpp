@@ -297,6 +297,11 @@ Database::Database(const std::string &folder) {
             }
             if (!(p.infrared->infrared > 0) || !(p.infrared->metering > 0) || !p.infrared->filters.count("none")) throw std::runtime_error("紅外感光資料不合法");
         }
+        if (j.contains("secondExposure")) {
+            p.second_exposure = j.at("secondExposure").get<std::array<double, 5>>();
+            for (const double value : *p.second_exposure)
+                if (!(value > 0)) throw std::runtime_error("中途曝光資料不合法");
+        }
         p.viewed_directly = j.value("viewedDirectly", false);
         p.transparency = j.value("transparency", false);
         if (p.transparency)

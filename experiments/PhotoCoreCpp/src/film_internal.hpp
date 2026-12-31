@@ -125,6 +125,8 @@ struct Profile {
         std::map<std::string, std::pair<double, V>> filters;
     };
     std::optional<Infrared> infrared;
+    // 中途曝光：光量、失去感度的曝光量與快慢、擴散光比例與距離（mm）；見 PhotoFilmSecondExposure.swift。
+    std::optional<std::array<double, 5>> second_exposure;
     // 成品就是拍攝的那張底片，預先曝光後不重新平衡中灰。見 PhotoFilmStock.isViewedDirectly。
     bool viewed_directly = false;
     // 能放進放大機的彩色幻燈片，見 PhotoFilmStock.isTransparency。

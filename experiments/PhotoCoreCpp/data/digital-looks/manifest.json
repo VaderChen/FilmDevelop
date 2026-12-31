@@ -1302,7 +1302,7 @@
     }
   ],
   "sources": {
-    "PhotoStyleApp/PhotoStyleProcessor.swift": "5b47d27fece56a662cc20bf9d6002a20cb7f6e8271e4118e36a58b3cfeb5f55b",
+    "PhotoStyleApp/PhotoStyleProcessor.swift": "a694ecd045793c57698d9eefe7c3400d2141408d071ced68e9f59c291d43684c",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoCameraProcessor.swift": "c729b3333a9030b680fd9aba0ad307742c7fc2d4a80a019361f13ad83a471302",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoMeasuredLook.swift": "21d6a4700da9f55481a5bb37d743f868c5e2851b0a8b52ca74563b0d9de6faaa",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoImageEffectsProcessor.swift": "990a5bd733badae8f0d02b43f08405508233ad7037e459171708ab858a7a10c1"

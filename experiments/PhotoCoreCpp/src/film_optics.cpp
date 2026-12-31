@@ -357,6 +357,27 @@ Image emulsion(Image source, const Effects &e, const Json &adjustment, double st
     if (fog.active) update_pixels(source, [&](Pixel &p, std::size_t) { p = pixel(rgb(p) + fog.light * p.a, p.a); });
     source = capture_grain(std::move(source), e, adjustment, strength, mono, preview, live, profile);
     if (fog.balances()) update_pixels(source, [&](Pixel &p, std::size_t) { p = pixel(rgb(p) * fog.gain + fog.offset * p.a, p.a); });
+    if (profile && profile->second_exposure && strength > 0) {
+        // 顯影中途的第二次曝光；公式見 PhotoFilmSecondExposure.swift。
+        const auto [light, threshold, power, scatter, reach] = *profile->second_exposure;
+        const V w(.2126729, .7151522, .0721750);
+        const double sigma = double(std::max(source.width, source.height)) * reach / visible_width(e), amount = light * std::min(1., strength);
+        std::vector<float> scratch;
+        const BlurredAlpha coverage(scratch, source, sigma);
+        // 只模糊亮度；所有列讀完才開始寫回，因此可以直接改寫來源。
+        gaussian_channel(scratch, source.width, source.height, sigma, [&](std::size_t y, float *out) {
+            const Pixel *row = source.pixels.data() + y * source.width;
+            for (std::size_t x = 0; x < source.width; ++x) out[x] = float(dot(rgb(row[x]), w));
+        }, [&](std::size_t y, const float *around) {
+            Pixel *row = source.pixels.data() + y * source.width;
+            for (std::size_t x = 0; x < source.width; ++x) {
+                if (!(row[x].a > 0)) { row[x] = {0, 0, 0, 0}; continue; }
+                const double own = dot(rgb(row[x]), w) / row[x].a, near = around[x] / std::max(double(coverage[y * source.width + x]), 1e-4),
+                             level = std::max(own + (near - own) * scatter, 0.);
+                row[x] = pixel(rgb(row[x]) + V(amount * std::exp(-std::pow(level / threshold, power)) * row[x].a), row[x].a);
+            }
+        });
+    }
     return source;
 }
 } // namespace photocore::film_cpu

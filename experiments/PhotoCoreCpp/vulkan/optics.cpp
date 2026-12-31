@@ -96,6 +96,13 @@ Surface Pipeline::emulsion(Surface source, const Effects &e, const Json &adjustm
     if (fog.active) source = unary(96, std::move(source), {1, 1, 1, float(fog.light.x), float(fog.light.y), float(fog.light.z)}, "storage-fog");
     source = capture_grain(std::move(source), e, adjustment, strength, mono, preview, live, profile);
     if (fog.balances()) source = unary(96, std::move(source), {float(fog.gain.x), float(fog.gain.y), float(fog.gain.z), float(fog.offset.x), float(fog.offset.y), float(fog.offset.z)}, "storage-fog-balance");
+    if (profile && profile->second_exposure && strength > 0) {
+        const auto [light, threshold, power, scatter, reach] = *profile->second_exposure;
+        const auto around = gaussian(source, double(std::max(source.width, source.height)) * reach / visible_width(e), "second-exposure-scatter");
+        auto out = context.create(source.width, source.height);
+        context.dispatch(110, source, around, source, out, out, {float(light * std::min(1., strength)), float(threshold), float(power), float(scatter)}, table, 0, "second-exposure");
+        source = std::move(out);
+    }
     return source;
 }
 Surface Pipeline::capture_grain(Surface source, const Effects &e, const Json &adjustment, double strength, bool mono, bool preview, bool live, const Profile *profile) {

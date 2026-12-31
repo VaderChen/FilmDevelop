@@ -177,7 +177,7 @@ struct PhotoFilmSpectralProfile: Sendable {
              .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmPalladium, .filmAgfacolor, .filmHighSpeedInfrared, .filmEktachrome64T,
              .filmEastman5247, .filmEastman5248, .filmEktachrome100VS, .filmPortra400BW, .filmTMaxP3200,
              .filmEktachromeP1600, .filmPolaroid667, .filmPolaroid55,
-             .filmRecording2475, .filmKonicaInfrared750, .filmNeopan1600, .filmKodalith:
+             .filmRecording2475, .filmKonicaInfrared750, .filmNeopan1600, .filmKodalith, .filmSolarization:
             break
         case .filmCommercial: monoWeights = .init(0, 0.03, 0.97)
         case .filmEktachrome7239: dyeWidth = 1.06
@@ -327,6 +327,10 @@ struct PhotoFilmSpectralProfile: Sendable {
             monoWeights = .init(0, 0.67, 0.33)
         case .filmCommercial:
             toe = -6.6; shoulder = 4.2; bend = 1.2; printSlope = 1.54
+        // 顯影中途曝光的底片習慣印在 3～4 號硬調相紙上：負片斜率 0.79 的標準掃描反差 1.39，再乘 1.4。
+        case .filmSolarization:
+            toe = -7; shoulder = 4.3; bend = 1.05; printSlope = 1.95
+            monoWeights = .init(0.23, 0.65, 0.12)
         case .filmTechnicalPan:
             toe = -7.3; shoulder = 4.8; bend = 1.15; printSlope = 1.20
             monoWeights = .init(0.38, 0.28, 0.34)
@@ -489,7 +493,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         case .filmCineStill800T: measuredCurve = .init(-4.42, 7.82, 1.25, 2.69)
         // 黑白片以 ISO 感度點（片基灰霧上 0.1）加 4 級為中灰。HP5、FP4 與 Ortho Plus（ID-11，G 0.62）為 ILFORD 資料，Tri-X 為 Kodak F-4017 的 D-76 8 分鐘。
         case .filmHP5: measuredCurve = .init(-4.03, 7.09, 1.51, 2.69)
-        case .filmFP4: measuredCurve = .init(-3.64, 3.86, 1.31, 2.00)
+        case .filmFP4, .filmSolarization: measuredCurve = .init(-3.64, 3.86, 1.31, 2.00)
         case .filmTriX400: measuredCurve = .init(-3.83, 6.13, 1.15, 2.64)
         case .filmAcros100: measuredCurve = .init(-4.57, 10.74, 1.16, 3.08)
         case .filmOrtho80: measuredCurve = .init(-3.88, 3.12, 1.34, 1.99)

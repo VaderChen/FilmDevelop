@@ -109,6 +109,10 @@ int main() {
         auto resized = resize_lanczos(flat, .63);
         for (auto p : resized.pixels)
             check(p.a > 0 && std::abs(p.r / p.a - .18f) < 1e-6, "Lanczos 預乘 alpha 的常數場還原錯誤");
+        // 匯出與預覽的縮圖先延展邊緣，長寬不能整除時也必須完全不透明。
+        for (const double scale : {.63, .37, .11})
+            for (auto p : resize_lanczos(flat, scale, true).pixels)
+                check(std::abs(p.a - 1) < 1e-6 && std::abs(p.r - .18f) < 1e-6, "縮圖邊緣混入透明");
         // 原生 CILanczosScaleTransform 的脈衝參考：大幅縮小採分段減半。
         // 容差涵蓋 GPU 取樣權重量化；一次直接縮放的最大誤差超過 .001。
         Image impulse(6048,128);

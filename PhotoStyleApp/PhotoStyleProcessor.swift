@@ -220,6 +220,10 @@ enum PhotoStyleProcessor {
                       "development", "developer-chemistry", "raw-display-mapping", "film-look", "skin-enhancement", "tone",
                       "tone-zones", "hdr", "crop-vignette", "depth-blur", "monochrome", "output-tone", "scanner", "print-toning"]
         var prepared: (pipeline: PhotoProcessingPipeline, input: PipelineInput)?
+        // 「自然色彩」依原圖自動修正曝光與白平衡，換算成既有的調整。AI 分析過的照片由 AI 決定，不再疊加。
+        var automatic: PhotoAutoCorrection?
+        let correctsAutomatically = style == .autoDetection && adjustment.filmEffects.refined && adjustment.sourceToneZones == nil
+            && effectiveStyleIntensity(from: adjustment.intensity) > 0
         // Core Image 的 autorelease 物件也會持有整張來源；此範圍結束後只剩流程持有，第一個階段完成即釋放。
         let unusable: PhotoImage? = autoreleasepool {
             let image = renderSource.take(for: style, isLast: isLastUse)
@@ -229,9 +233,15 @@ enum PhotoStyleProcessor {
                 requiresRAWDisplayMapping: image.requiresRAWDisplayMapping,
                 // 只有預覽會重複使用同一張來源；匯出不登記深度快取。
                 depth: adjustment.backgroundBlur / 100 > 0.005 ? DepthSource(image: source, bitmap: isPreview ? image.cgImage : nil) : nil)
+            let pixels = image.cgImageOrientation == 1 ? image.sharedPixels.flatMap { pixels in image.cgImage.flatMap { pixels.isFor($0) ? pixels : nil } } : nil
+            if correctsAutomatically {
+                let sampled = pixels?.cellMeans() ?? source
+                automatic = PhotoAutoCorrection.measure(image.requiresRAWDisplayMapping
+                    ? PhotoRAWDynamicRangeProcessor.prepareForDisplayAdjustments(sampled) : sampled, context: context)
+            }
             let pipeline = PhotoProcessingPipeline(source: source,
                 colorSpace: image.cgImage?.colorSpace ?? CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!,
-                pixels: image.cgImageOrientation == 1 ? image.sharedPixels.flatMap { pixels in image.cgImage.flatMap { pixels.isFor($0) ? pixels : nil } } : nil,
+                pixels: pixels,
                 progress: progress.map { report in
                     var reported = -1.0
                     return { name, fraction in
@@ -249,6 +259,7 @@ enum PhotoStyleProcessor {
         let strength = effectiveStyleIntensity(from: adjustment.intensity)
         // 裁切等於只放大底片的一部分；顆粒與光學的尺寸依剩下的底片計算。
         var adjustment = adjustment
+        if let automatic { adjustment.apply(automatic, strength: strength) }
         if adjustment.filmEffects.effectsRevision != nil, geometry.0.size != source.extent.size {
             adjustment.filmEffects.frameFraction = Double(max(geometry.0.width, geometry.0.height) / max(source.extent.width, source.extent.height))
         }
@@ -293,7 +304,8 @@ enum PhotoStyleProcessor {
                         // 鏡頭的暗角以原片中心為準；修訂後在裁切、變形與底片階調之前補回。
                         let lens = effects.revised ? PhotoVignetteProcessor.applyDevignette(to: repaired, amount: adjustment.devignette / 100 * correction, profile: .app) : repaired
                         let warped = try liquify?.applying(to: lens) ?? lens
-                        return warped.transformed(by: geometry.1).cropped(to: geometry.0)
+                        let placed = warped.transformed(by: geometry.1).cropped(to: geometry.0)
+                        return automatic?.protectingClipped(placed, strength: strength) ?? placed
                     }
                     try pipeline.process("input-calibration") {
                         PhotoColorCalibrationProcessor.apply(to: $0,
@@ -382,6 +394,9 @@ enum PhotoStyleProcessor {
                     }
                     try pipeline.process("storage-fog-balance", local: true) {
                         PhotoFilmExpiry.balance($0, effects: effects, strength: strength, stock: style.filmStock)
+                    }
+                    try pipeline.process("second-exposure") {
+                        PhotoFilmSecondExposure.apply(to: $0, effects: effects, strength: strength, stock: style.filmStock)
                     }
                     if compute.supportsResidentPlan {
                         try pipeline.process("development") { input in
@@ -1565,7 +1580,7 @@ enum PhotoStyleProcessor {
 
     private static func decoratedOutputSize(for imageSize: CGSize, adjustment: StyleAdjustment) -> CGSize {
         guard adjustment.frameEnabled else { return imageSize }
-        let config = frameRenderConfig(for: adjustment.frameStyle, imageSize: imageSize)
+        let config = frameRenderConfig(for: adjustment, imageSize: imageSize)
         return CGSize(
             width: (imageSize.width + config.insets.left + config.insets.right).rounded(),
             height: (imageSize.height + config.insets.top + config.insets.bottom).rounded()
@@ -1578,7 +1593,7 @@ enum PhotoStyleProcessor {
         }
 
         let sourceRect = CGRect(origin: .zero, size: image.size)
-        let frameConfig = adjustment.frameEnabled ? frameRenderConfig(for: adjustment.frameStyle, imageSize: image.size) : nil
+        let frameConfig = adjustment.frameEnabled ? frameRenderConfig(for: adjustment, imageSize: image.size) : nil
         let contentRect: CGRect
         let canvasSize: CGSize
 
@@ -1615,6 +1630,16 @@ enum PhotoStyleProcessor {
     private struct FrameRenderConfig {
         var insets: NSEdgeInsets
         var backgroundColor: NSColor
+    }
+
+    private static func frameRenderConfig(for adjustment: StyleAdjustment, imageSize: CGSize) -> FrameRenderConfig {
+        var config = frameRenderConfig(for: adjustment.frameStyle, imageSize: imageSize)
+        // 外框寬度帶小數時，照片會落在像素之間而整張重新取樣變糊；新計算一律取整數像素。
+        if adjustment.filmEffects.refined {
+            config.insets = NSEdgeInsets(top: config.insets.top.rounded(), left: config.insets.left.rounded(),
+                                         bottom: config.insets.bottom.rounded(), right: config.insets.right.rounded())
+        }
+        return config
     }
 
     private static func frameRenderConfig(for style: FrameStyle, imageSize: CGSize) -> FrameRenderConfig {

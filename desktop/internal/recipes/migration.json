@@ -1053,6 +1053,16 @@
       "green": 0,
       "red": 0,
       "speedEV": 0
+    },
+    "filmSolarization": {
+      "acutance": 26,
+      "blue": 0,
+      "compensation": 12,
+      "contrast": 1,
+      "grain": 6,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
     }
   }
 }
