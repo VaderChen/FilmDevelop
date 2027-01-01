@@ -530,6 +530,8 @@
       shootingExposure: 0,
       reciprocityData: 0,
       dyeFading: 0,
+      fadingHumidity: 100,
+      displayLight: 0,
       expiredYears: 0,
       flashExposure: 0,
       flashColor: 0,
@@ -1692,15 +1694,17 @@
     shooting.push(renderRange(L.text("拍攝曝光"), "shootingExposure", value("shootingExposure", 0), -2, 4, 0.5, L.text(" 級"), L.text("拍攝時多曝（正）或少曝（負）幾級，沖印時再把中灰調回原位，因此不是單純變亮或變暗。多曝時暗部打開、亮部較早變淡，彩色底片顆粒變細、黑白底片變粗；少曝時暗部灰濁、細節消失，彩色底片顆粒變粗。能承受多少依底片而定：Portra 400 多曝 4 級仍然正常，Phoenix 200 多曝 1 級亮部就失去層次；底片飽和後，成品會偏亮、淡薄。暗部的灰濁程度依 Portra 400 的實際掃描校正。幻燈片、即影即有與歷史製程沒有沖印補償這一步，不適用。"), !(selected && selected.supportsShootingExposure)));
     shooting.push(renderRange(L.text("拍攝光線"), "takingLight", value("takingLight", 0), -100, 100, 1, "", L.text("底片依日光或鎢絲燈配色；光線不符又沒加濾鏡時會偏色，而且暗部與亮部偏得不一樣。正值偏暖，如日光底片拍鎢絲燈；負值偏藍，如燈光底片拍日光；±100 相當於日光與鎢絲燈互換。依各底片的感光光譜計算，與白平衡不同。黑白與色層特殊的底片不適用。"), !(selected && selected.supportsTakingLight)));
     shooting.push(renderRange(L.text("預先曝光"), "flashExposure", value("flashExposure", 0), 0, 100, 1, "%", L.text("拍攝前後讓整張底片均勻多受一點弱光，電影攝影常用來柔化反差、帶出暗部細節：暗部抬高、反差降低、色彩變淡。數值是補光占中灰曝光的百分比，12 約低三級、25 約低兩級，與業界各自定義的「幾 % flash」不能直接換算。負片會調回中灰亮度，亮部因此略暗；幻燈片與即影即有則整體變亮。"), !filmStock));
-    shooting.push(renderRange(L.text("補光色溫"), "flashColor", value("flashColor", 0), -100, 100, 1, "", L.text("補光的顏色，主要留在暗部。正值偏暖，負值偏藍；±100 相當於 Kodak 85B 與 80A 濾鏡。需先提高預先曝光，黑白底片不適用。"), !filmStock || monochrome || value("flashExposure", 0) <= 0));
+    shooting.push(renderRange(L.text("補光色溫"), "flashColor", value("flashColor", 0), -100, 100, 1, "", L.text("補光的顏色，主要留在暗部。正值偏暖，負值偏藍；±100 相當於 Kodak 85B 與 80A 濾鏡。需先提高預先曝光，黑白底片不適用。"), !filmStock || monochrome));
     shooting.push(renderRange(L.text("漏光"), "lightLeak", value("lightLeak", 0), 0, 100, 1, "", L.text("相機背蓋的遮光海綿老化或沒關緊時，光線由縫隙照到底片。光從底片背面進來，最先照到感紅層，因此邊緣是紅、橘，往中心轉黃，最強處接近白；黑白、即影即有與彩色乾版等底片只變亮，不帶顏色。漏光與拍攝的光一起顯影，顆粒與反差由底片決定。每 14 約加一級，0 關閉。"), !filmStock));
-    shooting.push(renderRange(L.text("漏光位置"), "lightLeakPosition", value("lightLeakPosition", 90), 0, 360, 1, "°", L.text("縫隙在畫面邊緣的位置，由上方中央起順時針計算：0 為上、90 為右、180 為下、270 為左。裁切時漏光留在原本的底片邊緣。需先提高漏光。"), !filmStock || value("lightLeak", 0) <= 0));
-    shooting.push(renderRange(L.text("漏光範圍"), "lightLeakSpread", value("lightLeakSpread", 50), 0, 100, 1, "", L.text("光線往畫面內照進多遠：0 只在邊緣，100 可達畫面中央。需先提高漏光。"), !filmStock || value("lightLeak", 0) <= 0));
+    shooting.push(renderRange(L.text("漏光位置"), "lightLeakPosition", value("lightLeakPosition", 90), 0, 360, 1, "°", L.text("縫隙在畫面邊緣的位置，由上方中央起順時針計算：0 為上、90 為右、180 為下、270 為左。裁切時漏光留在原本的底片邊緣。需先提高漏光。"), !filmStock));
+    shooting.push(renderRange(L.text("漏光範圍"), "lightLeakSpread", value("lightLeakSpread", 50), 0, 100, 1, "", L.text("光線往畫面內照進多遠：0 只在邊緣，100 可達畫面中央。需先提高漏光。"), !filmStock));
     shooting.push(renderRange(L.text("互易律失效"), "reciprocityAmount", value("reciprocityAmount", 0), 0, 100, 1, "", L.text("依虛擬曝光時間調整感度與色層響應；0 關閉。"), !filmStock));
     shooting.push(renderRange(L.text("虛擬曝光秒數"), "exposureSeconds", value("exposureSeconds", 1), 0.0001, 3600, 0.0001, " s", L.text("需先提高互易律失效。曝光越久，底片感度下降越多；採用原廠補償資料時，開始下降的時間依底片而定，多數為 1 秒，Provia 100F、Astia 100F、Velvia 100 與 Acros 100 要到一、兩分鐘，在那之前不會有變化。不改動原圖 EXIF。"), !filmStock));
     shooting.push(renderRange(L.text("原廠補償資料"), "reciprocityData", value("reciprocityData", 0), 0, 100, 1, "", L.text("依各款底片公布的長時間曝光補償表，計算感度下降、偏色與反差。沒有公布的片種取同類底片的平均；特藝彩色、濕版、蛋白相紙、Autochrome、Dufaycolor、Paget 與 Kodachrome 1940s 沿用共用公式。0 為全部使用共用公式；需先提高互易律失效。"), !(selected && selected.supportsReciprocityData)));
     aging.push(renderRange(L.text("底片過期"), "expiredYears", value("expiredYears", 0), 0, 60, 1, L.text(" 年"), L.text("模擬沒拍過的底片放了多年才使用。天然輻射會讓底片在拍照前就先受一點光：暗部變灰、反差與感度下降、暗部顆粒變粗並帶偏色，亮部幾乎不變；感度越高越明顯，冷藏也擋不住。數值依 NASA 兩次太空任務量測十款底片的結果求得，天然背景取每年 0.1 rad；高溫與潮濕造成的變質沒有數據，未計入。掃描來源為「底片」時先扣掉一半灰霧（設計值，模擬沖印店的修正），「相片」則不扣。即影即有、特藝彩色與歷史製程不適用。"), !(selected && selected.supportsExpiry)));
-    aging.push(renderRange(L.text("染料褪色"), "dyeFading", value("dyeFading", 0), 0, 40, 1, L.text(" 年"), L.text("模擬彩色照片在暗處存放多年後的褪色。幻燈片依 1964 年 Ektachrome 的實測，青染料最先消失，畫面轉紅；掃描來源選「相片」時依 Kodak Ektacolor 37 相紙的實測，白底也逐漸泛黃；選「底片」時掃描的是負片，依 Vericolor III，變化很小。較新的底片與相紙穩定得多，請視為等效年數。黑白、加色、特藝彩色與即影即有不適用。"), !(selected && selected.supportsDyeFading)));
+    aging.push(renderRange(L.text("染料褪色"), "dyeFading", value("dyeFading", 0), 0, 60, 1, L.text(" 年"), L.text("模擬彩色照片在暗處存放多年後的褪色。幻燈片依 1964 年 Ektachrome 的實測，青染料最先消失，畫面轉紅；掃描來源選「相片」時依 Kodak Ektacolor 37 相紙的實測，青染料先褪、白底逐漸泛黃，程度隨保存濕度而定；選「底片」時掃描的是負片，依 Vericolor III，變化很小。較新的底片與相紙穩定得多，請視為等效年數。黑白、加色、特藝彩色與即影即有不適用。"), !(selected && selected.supportsDyeFading)));
+    aging.push(renderRange(L.text("保存濕度"), "fadingHumidity", value("fadingHumidity", 100), 0, 100, 1, "", L.text("相片褪色時的保存環境。0 為乾燥（24°C、濕度 40%）：只有青染料明顯消失，相片偏紅；100 為潮濕（26°C、濕度 60%）：三層染料都褪，紙基泛黃，相片偏黃褐。依 Kodak Ektacolor 37 相紙在兩種條件下的原廠量測。需先提高染料褪色，掃描來源選「相片」；幻燈片與底片掃描只有一種條件的數據，不適用。"), !(selected && selected.supportsDyeFading) || selected.isReversal || directFilmScan));
+    aging.push(renderRange(L.text("展示照度"), "displayLight", value("displayLight", 0), 0, 1500, 10, " lux", L.text("相片掛在牆上或放在櫥窗時每天照 12 小時的照度，照的年數就是染料褪色的年數。0 為收在相簿裡；一般室內約 120 lux，窗邊約 1300 lux。見光時洋紅染料最先消失，相片偏青綠，而且亮部比暗部褪得快，與暗處褪色偏紅相反。洋紅與青依 Kodak Ektacolor 74 與 37 相紙的實測，黃染料沒有數據，取與青相同。需先提高染料褪色，掃描來源選「相片」。"), !(selected && selected.supportsDyeFading) || selected.isReversal || directFilmScan));
     var bloomHelp = L.text('讓明亮邊緣泛出中性的柔和光暈。強度設為 0 時關閉，提高強度即可啟用。範圍為原圖長邊的百分比，提高範圍會擴大光暈；降低亮部門檻可涵蓋更多亮部，提高門檻則集中於最亮區域。');
     glow.push(renderRange(L.text("柔光強度"), "bloomAmount", value("bloomAmount", 0), 0, 100, 1, "", bloomHelp));
     glow.push(renderFilmDisclosure("bloom", [
@@ -1912,7 +1916,8 @@
       developerActivity: "developmentAmount",
       bloomRadius: "bloomAmount", bloomThreshold: "bloomAmount",
       halationRadius: "halationAmount", halationThreshold: "halationAmount",
-      halationBase: "halationAmount", halationRing: "halationAmount"
+      halationBase: "halationAmount", halationRing: "halationAmount",
+      flashColor: "flashExposure", lightLeakPosition: "lightLeak", lightLeakSpread: "lightLeak", fadingHumidity: "dyeFading", displayLight: "dyeFading"
     };
     // 即影即有的顏色直接受沖洗溫度影響，不需要另外開啟顯影效果。
     var look = state.styles.find(function (style) { return style.id === currentLookID(); });
@@ -2889,7 +2894,7 @@
         var defaults = state.adjustmentDefaults || {};
         var key = row.dataset.resetAdjustment;
         // 選用欄位不寫入配方，宿主的預設值因此沒有它們。
-        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, colorRevision: 0, effectsRevision: 0, filmSharpness: 0, filmGrain: 0, pushProcessing: 0, shootingExposure: 0, reciprocityData: 0, dyeFading: 0, expiredYears: 0, flashExposure: 0, flashColor: 0, takingLight: 0, lightLeak: 0, lightLeakPosition: 90, lightLeakSpread: 50, halationRing: 0, tonerAmount: 100, baseTintAmount: 100 }[key] : defaults[key];
+        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, colorRevision: 0, effectsRevision: 0, filmSharpness: 0, filmGrain: 0, pushProcessing: 0, shootingExposure: 0, reciprocityData: 0, dyeFading: 0, fadingHumidity: 100, displayLight: 0, expiredYears: 0, flashExposure: 0, flashColor: 0, takingLight: 0, lightLeak: 0, lightLeakPosition: 90, lightLeakSpread: 50, halationRing: 0, tonerAmount: 100, baseTintAmount: 100 }[key] : defaults[key];
         if (key === 'vignetteBalance') value = vignetteBalance(defaults);
         var plan = /^(highlight|midtone|shadow)Plan(.+)$/.exec(key);
         if (plan) {

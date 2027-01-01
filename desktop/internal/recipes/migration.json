@@ -1073,6 +1073,16 @@
       "green": 0,
       "red": 0,
       "speedEV": 0
+    },
+    "filmPrint1970": {
+      "acutance": 16,
+      "blue": 0,
+      "compensation": 30,
+      "contrast": 1,
+      "grain": 7,
+      "green": 0,
+      "red": 0,
+      "speedEV": 0
     }
   }
 }

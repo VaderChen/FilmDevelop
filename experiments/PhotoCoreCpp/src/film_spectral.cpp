@@ -303,6 +303,9 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
                 if (papers.tail.z > 0)
                     d += papers.tail.z * (paper[1] / (1 + exp(-(printEV * papers.tail.x + papers.tail.y))) - d);
                 lost = d * (V(1) - fading.remaining) - fading.shift;
+                // 見光褪色：染料依自己吸收的光分解，亮部損失的比例較大。
+                if (fading.displayed.y < 1)
+                    lost = d - log10(V(1) + (exp(d * 2.302585092994046) - V(1)) * fading.displayed) * fading.remaining - fading.shift;
                 d += paper[3] * dot(d, w);
             }
             d = d - lost;

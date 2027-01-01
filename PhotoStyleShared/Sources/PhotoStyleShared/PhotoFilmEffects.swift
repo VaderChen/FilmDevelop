@@ -216,6 +216,10 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
     public var reciprocityData: Double?
     /// 染料褪色的等效年數，見 PhotoFilmFading。nil 或 0 為新片。
     public var dyeFading: Double?
+    /// 相片褪色時的保存濕度，見 PhotoFilmFading。nil 為 100（潮濕）。
+    public var fadingHumidity: Double?
+    /// 相片展示時的照度（lux），見 PhotoFilmFading。nil 或 0 為收在暗處。
+    public var displayLight: Double?
     /// 底片過期的年數，見 PhotoFilmExpiry。nil 或 0 為新片。
     public var expiredYears: Double?
     /// 預先曝光占中灰曝光的百分比與補光的色溫，見 PhotoFilmPreflash。nil 或 0 為不補光。
@@ -255,6 +259,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         shootingExposure = other.shootingExposure
         reciprocityData = other.reciprocityData
         dyeFading = other.dyeFading
+        fadingHumidity = other.fadingHumidity
+        displayLight = other.displayLight
         expiredYears = other.expiredYears
         flashExposure = other.flashExposure
         flashColor = other.flashColor
@@ -301,6 +307,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         exposureSeconds: Double = 1,
         reciprocityData: Double? = nil,
         dyeFading: Double? = nil,
+        fadingHumidity: Double? = nil,
+        displayLight: Double? = nil,
         expiredYears: Double? = nil,
         flashExposure: Double? = nil,
         flashColor: Double? = nil,
@@ -381,6 +389,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         self.exposureSeconds = exposureSeconds
         self.reciprocityData = reciprocityData
         self.dyeFading = dyeFading
+        self.fadingHumidity = fadingHumidity
+        self.displayLight = displayLight
         self.expiredYears = expiredYears
         self.flashExposure = flashExposure
         self.flashColor = flashColor
@@ -468,6 +478,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             exposureSeconds: bound(exposureSeconds, 0.0001...3600, 1),
             reciprocityData: reciprocityData.map { bound($0, 0...100, 0) },
             dyeFading: dyeFading.map { bound($0, PhotoFilmFading.range, 0) },
+            fadingHumidity: fadingHumidity.map { bound($0, PhotoFilmFading.humidityRange, 100) },
+            displayLight: displayLight.map { bound($0, PhotoFilmFading.displayRange, 0) },
             expiredYears: expiredYears.map { bound($0, PhotoFilmExpiry.range, 0) },
             flashExposure: flashExposure.map { bound($0, 0...100, 0) },
             flashColor: flashColor.map { bound($0, -100...100, 0) },
@@ -551,6 +563,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         case exposureSeconds = "exposure_seconds"
         case reciprocityData = "reciprocity_data"
         case dyeFading = "dye_fading"
+        case fadingHumidity = "fading_humidity"
+        case displayLight = "display_light"
         case expiredYears = "expired_years"
         case flashExposure = "flash_exposure"
         case flashColor = "flash_color"
@@ -643,6 +657,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             exposureSeconds: try values.decodeIfPresent(Double.self, forKey: .exposureSeconds) ?? 1,
             reciprocityData: try values.decodeIfPresent(Double.self, forKey: .reciprocityData),
             dyeFading: try values.decodeIfPresent(Double.self, forKey: .dyeFading),
+            fadingHumidity: try values.decodeIfPresent(Double.self, forKey: .fadingHumidity),
+            displayLight: try values.decodeIfPresent(Double.self, forKey: .displayLight),
             expiredYears: try values.decodeIfPresent(Double.self, forKey: .expiredYears),
             flashExposure: try values.decodeIfPresent(Double.self, forKey: .flashExposure),
             flashColor: try values.decodeIfPresent(Double.self, forKey: .flashColor),

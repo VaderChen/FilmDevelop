@@ -24,7 +24,7 @@ public struct PhotoFilmGrain {
         case .filmVision500T, .filmCineStill800T, .filmBleachBypass: return .init(0.92, 1, 2.61)
         case .filmVerita200D: return .init(1.10, 1, 2.00)
         // Kodak H-1-7248 的分層 RMS 曲線；5247 沒有公布分層資料，取同一家族。
-        case .filmEastman5247, .filmEastman5248: return .init(0.79, 1, 1.97)
+        case .filmEastman5247, .filmPrint1970, .filmEastman5248: return .init(0.79, 1, 1.97)
         // Kodak 5294 電影反轉片，與 135 的 E100 為同一種乳劑。反轉片以紅、藍兩層較粗。
         case .filmEktachrome100, .filmCrossProcess: return .init(1.59, 1, 1.76)
         // 以下沒有公布分層資料，取同類且感度相近的底片。

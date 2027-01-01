@@ -260,3 +260,40 @@ func TestShootingExposure(t *testing.T) {
 		}
 	}
 }
+
+// 保存濕度：既有配方不加欄位；1970 年代相片預設為五十年、較乾燥的保存條件。
+func TestFadingHumidity(t *testing.T) {
+	library, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	recipe, err := library.Default("filmPortra400")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(recipe.Adjustment), "fading_humidity") || strings.Contains(string(recipe.Adjustment), "display_light") {
+		t.Fatal("沒有褪色的配方不應寫入保存條件")
+	}
+	for value, valid := range map[string]bool{"0": true, "35": true, "100": true, "-1": false, "101": false, `"50"`: false} {
+		edited, err := library.Edit(contract.EditorRequest{Recipe: recipe, Changes: json.RawMessage(`[{"key":"fadingHumidity","value":` + value + `}]`)})
+		if valid != (err == nil) || valid && !strings.Contains(string(edited.Adjustment), `"fading_humidity":`+value) {
+			t.Fatal("保存濕度的範圍不符", value, err)
+		}
+	}
+	// 展示照度：0 為收在暗處，上限約為窗邊的照度。
+	for value, valid := range map[string]bool{"0": true, "120": true, "1500": true, "-10": false, "1600": false} {
+		edited, err := library.Edit(contract.EditorRequest{Recipe: recipe, Changes: json.RawMessage(`[{"key":"displayLight","value":` + value + `}]`)})
+		if valid != (err == nil) || valid && !strings.Contains(string(edited.Adjustment), `"display_light":`+value) {
+			t.Fatal("展示照度的範圍不符", value, err)
+		}
+	}
+	print, err := library.Default("filmPrint1970")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range []string{`"dye_fading":50`, `"fading_humidity":25`, `"scanner_source":"paper"`, `"paper_profile":"professional"`} {
+		if !strings.Contains(strings.ReplaceAll(string(print.Adjustment), " ", ""), part) {
+			t.Error("1970 年代相片的預設缺少", part)
+		}
+	}
+}

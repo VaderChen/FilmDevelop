@@ -270,6 +270,22 @@ int main(int argc,char **argv){try{
    if(!profile.reversal&&!paper)for(int c=0;c<3;++c)require(std::abs(change(9)[c]-1)<.02,"褪色負片的中灰改變");
   }
  }
+ // 相片的保存濕度與展示照度：CPU 與 GPU 一致；濕度 100、照度 0 與沒有欄位相同；乾燥較不泛黃，見光偏青綠；幻燈片與掃描負片不受影響。
+ for(const char *stock:{"filmPrint1970","filmPortra400","filmProvia100F"})for(const char *scanner:{"off","neutral"}) {
+  const auto &profile=data.profiles.at(stock);const bool paper=!profile.reversal&&std::string(scanner)=="off";
+  Json effects=profile.defaults;effects["scanner_profile"]=scanner;effects["layer_calibration"]=0;effects["scanner_source"]=paper?"paper":"film";effects["dye_fading"]=10;effects.erase("fading_humidity");
+  const Image normal=film_cpu::spectral(grays,film_cpu::Effects{effects},1,profile,data);
+  for(const auto &[humidity,lux]:{std::pair{100.,0.},{0.,0.},{100.,1300.},{30.,120.}}) {
+   effects["fading_humidity"]=humidity;effects["display_light"]=lux;auto request=operation("spectral",Json::object());request["effects"]=effects;request["stock"]=stock;request["monochrome"]=profile.mono;
+   const auto cpu=film_cpu::spectral(grays,film_cpu::Effects{effects},1,profile,data),gpu=compute(grays,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   double difference=0;
+   for(size_t k=0;k<grays.pixels.size();++k)for(int c=0;c<3;++c){difference=std::max(difference,std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(normal.pixels[k])[c]));require(std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(gpu.pixels[k])[c])<2e-4,"保存條件 CPU／GPU 不一致");}
+   if(!paper||(humidity==100&&lux==0)){require(difference==0,"不適用的保存條件改變了照片");continue;}
+   const auto middle=film_cpu::rgb(cpu.pixels[9]),before=film_cpu::rgb(normal.pixels[9]),white=film_cpu::rgb(cpu.pixels[14]),yellowed=film_cpu::rgb(normal.pixels[14]);
+   if(lux==0)require(white.z/white.x>yellowed.z/yellowed.x,"乾燥保存的相紙沒有比較不泛黃");
+   if(lux>1000)require(middle.y/middle.x>1.1*before.y/before.x,"見光的相片沒有偏青綠");
+  }
+ }
  // 幻燈片印成 Ilfochrome 相片：CPU 與 GPU 一致；中灰不變、灰階仍為中性、黑位較淺；負片、黑白與即影即有選用時不變。
  Image colorPatches(6,6);
  for(size_t k=0;k<colorPatches.pixels.size();++k)colorPatches.pixels[k]=film_cpu::pixel(film_cpu::V(.02+.16*double(k%6),.02+.16*double(k/6),.02+.09*double((k*7)%11)),1);

@@ -369,8 +369,8 @@ func TestMergedFilmsPointToVisibleFilms(t *testing.T) {
 			t.Errorf("%s 的配方必須保留：%v", id, err)
 		}
 	}
-	if visible != 42 {
-		t.Errorf("選單上有 %d 款底片，應為 42 款", visible)
+	if visible != 43 {
+		t.Errorf("選單上有 %d 款底片，應為 43 款", visible)
 	}
 }
 

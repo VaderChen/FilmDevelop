@@ -47,7 +47,7 @@ struct PhotoFilmSharpness {
         case .filmEktachrome7239: return .init(0.159, 60.0, (0.506, 5.13, 20.00))
         case .filmEktachrome64T: return .init(0.146, 60.0, (0.559, 3.63, 13.10))
         // 5247 只有一條目視 MTF 曲線。
-        case .filmEastman5247: return .init(0.198, 60.0, (0.541, 2.74, 8.13))
+        case .filmEastman5247, .filmPrint1970: return .init(0.198, 60.0, (0.541, 2.74, 8.13))
         case .filmEastman5248: return .init(0.274, 16.0, (0.489, 3.25, 9.77), (0.628, 1.99, 7.42), (0.868, 1.76, 4.87))
         case .filmEktachrome100VS: return .init(0.135, 16.0, (0.522, 4.45, 14.32), (0.538, 3.04, 9.28), (0.516, 1.41, 5.92))
         case .filmEktachromeP1600: return .init(0.350, 16.4, (0.449, 4.86, 20.00))

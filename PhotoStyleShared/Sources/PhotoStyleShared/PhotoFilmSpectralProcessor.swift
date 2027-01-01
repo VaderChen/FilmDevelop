@@ -94,7 +94,8 @@ public enum PhotoFilmSpectralProcessor {
             // 鑲嵌以影像左上角為原點，與其他平台相同。
             CIVector(x:mosaic.x,y:mosaic.y,z:image.extent.minX,w:image.extent.maxY)
         ]
-        let fades = fading.remaining != .one || printsTransparency, faded: [Any] = fades ? [vector(fading.remaining), vector(fading.shift)] : []
+        let displays = fading.displayed != .one
+        let fades = fading.remaining != .one || printsTransparency, faded: [Any] = fades ? [vector(fading.remaining), vector(fading.shift)] + (displays ? [vector(fading.displayed)] : []) : []
         let sources: [Any] = [linear] + PhotoFilmSpectralReconstruction.planes
         func render(_ kernel: CIKernel, _ arguments: [Any]) -> CIImage? {
             kernel.apply(extent: image.extent, roiCallback: { input, rect in
@@ -103,12 +104,12 @@ public enum PhotoFilmSpectralProcessor {
         }
         let result: CIImage
         if interimage == .zero {
-            guard let kernel = printsTransparency ? transparencyPrintKernel : shoulder > 0 ? (fades ? highlightFadingKernel : highlightKernel) : (fades ? fadingKernel : kernel),
+            guard let kernel = printsTransparency ? transparencyPrintKernel : shoulder > 0 ? (fades ? highlightFadingKernel : highlightKernel) : (displays ? displayKernel : fades ? fadingKernel : kernel),
                   let output = render(kernel, sources + [guide] + settings + faded) else { return image }
             result = output
         } else {
             // 抑制劑由顯影後的密度釋放，再於乳劑內擴散；先求整張釋放量，模糊後才套用。
-            guard let kernels = interimageKernels, let main = printsTransparency ? transparencyPrintInterimageKernel : shoulder > 0 ? (fades ? highlightFadingInterimageKernel : highlightInterimageKernel) : (fades ? fadingInterimageKernel : kernels.main), let released = render(kernels.release, sources + [linear] + settings) else { return image }
+            guard let kernels = interimageKernels, let main = printsTransparency ? transparencyPrintInterimageKernel : shoulder > 0 ? (fades ? highlightFadingInterimageKernel : highlightInterimageKernel) : (displays ? displayInterimageKernel : fades ? fadingInterimageKernel : kernels.main), let released = render(kernels.release, sources + [linear] + settings) else { return image }
             let arrived = radius > 0
                 ? released.clampedToExtent().applyingFilter("CIGaussianBlur",parameters:[kCIInputRadiusKey:radius]).cropped(to:image.extent) : released
             guard let output = render(main, sources + [guide] + settings + faded + [arrived, vector(interimage)]) else { return image }
@@ -141,6 +142,12 @@ public enum PhotoFilmSpectralProcessor {
             _ = compiled.error
             if interimage { _ = interimageKernels }
         }
+        // 褪色的照片改用褪色核心；沒有褪色的照片不編譯。
+        if let stock, let effects, (effects.dyeFading ?? 0) > 0, PhotoFilmFading.applies(to: stock), PhotoFilmScanner.shoulder(stock, effects: effects) == 0 {
+            if effects.scannerProfile == .off, !stock.isReversal, (effects.displayLight ?? 0) > 0 {
+                if interimage { _ = displayInterimageKernel } else { _ = displayKernel }
+            } else if interimage { _ = fadingInterimageKernel } else { _ = fadingKernel }
+        }
         _ = PhotoEmulsionExposureProcessor.kernelsAreAvailable
         PhotoFilmMetalStage.prepare()
     }
@@ -165,6 +172,9 @@ public enum PhotoFilmSpectralProcessor {
     }()
     static let fadingKernel = kernel(.standard, fading: true)
     static let fadingInterimageKernel = kernel(.interimage, fading: true)
+    /// 相片見光褪色另用一組核心，已儲存的褪色照片維持逐位元相同。相紙不經過掃描，不需要亮部收肩的版本。
+    static let displayKernel = kernel(.standard, fading: true, display: true)
+    static let displayInterimageKernel = kernel(.interimage, fading: true, display: true)
     /// 幻燈片印成相片的核心一律帶有褪色參數；沒有褪色時剩餘量為 1。
     static let transparencyPrintKernel = kernel(.standard, fading: true, printing: true)
     static let transparencyPrintInterimageKernel = kernel(.interimage, fading: true, printing: true)
@@ -175,13 +185,13 @@ public enum PhotoFilmSpectralProcessor {
     static let highlightInterimageKernel = kernel(.interimage, highlight: true)
     static let highlightFadingInterimageKernel = kernel(.interimage, fading: true, highlight: true)
 
-    private static func kernel(_ variant: Variant, fading: Bool = false, printing: Bool = false, highlight: Bool = false) -> CIKernel? {
-        try? CIKernel.kernels(withMetalString: source(variant, fading: fading, printing: printing, highlight: highlight)).first(where: { $0.name == "filmSpectral" })
+    private static func kernel(_ variant: Variant, fading: Bool = false, display: Bool = false, printing: Bool = false, highlight: Bool = false) -> CIKernel? {
+        try? CIKernel.kernels(withMetalString: source(variant, fading: fading, display: display, printing: printing, highlight: highlight)).first(where: { $0.name == "filmSpectral" })
     }
 
     private enum Variant { case standard, release, interimage }
 
-    private static func source(_ variant: Variant, fading: Bool = false, printing: Bool = false, highlight: Bool = false) -> String {
+    private static func source(_ variant: Variant, fading: Bool = false, display: Bool = false, printing: Bool = false, highlight: Bool = false) -> String {
         func f(_ value: Double) -> String {
             String(format: "%.10ef", locale: Locale(identifier: "en_US_POSIX"), value)
         }
@@ -294,7 +304,7 @@ public enum PhotoFilmSpectralProcessor {
             float4 scanSettings, float4 scanTone, float4 scanLook, float4 scanStyle,
             float3 scanBase, float3 scanMiddle, float3 scanRow0, float3 scanRow1, float3 scanRow2,
             float4 layerR, float4 layerG, float4 layerB, float4 paperControl,
-            float3 reciprocity, float coupler, float retainedSilver, float4 filmCurve, float4 filmGain, float3 printReference, float4 scanDensity, float3 printBlack, float3 paperTail, float4 paperLayers, float paperScale, float2 skinLift, float4 mosaic, \(fading ? "float3 remaining, float3 fadeShift, " : "")\(variant == .interimage ? "coreimage::sampler release, float3 interimage, " : "")destination dest) {
+            float3 reciprocity, float coupler, float retainedSilver, float4 filmCurve, float4 filmGain, float3 printReference, float4 scanDensity, float3 printBlack, float3 paperTail, float4 paperLayers, float paperScale, float2 skinLift, float4 mosaic, \(fading ? "float3 remaining, float3 fadeShift, " : "")\(display ? "float3 displayed, " : "")\(variant == .interimage ? "coreimage::sampler release, float3 interimage, " : "")destination dest) {
             float4 image = input.sample(input.transform(dest.coord()));
             float alpha = isfinite(image.a) ? clamp(image.a, 0.0, 1.0) : 0.0;
             if (alpha <= 0.0) { return float4(0.0); }
@@ -431,6 +441,8 @@ public enum PhotoFilmSpectralProcessor {
                     density += paperTail.z * (paper.y / (1.0f + exp(-(printEV * paperTail.x + paperTail.y))) - density);
                 // 銀不褪色，加上銀之後再扣除褪去的染料；泛黃則增加黃染料。
                 \(fading ? "float3 lost = density * (1.0f - remaining) - fadeShift;" : "")
+                // 見光褪色：染料依自己吸收的光分解，亮部損失的比例較大。
+                \(display ? "lost = density - log(1.0f + (exp(2.302585093f * density) - 1.0f) * displayed) / 2.302585093f * remaining - fadeShift;" : "")
                 density += paper.w * dot(density, float3(0.2126, 0.7152, 0.0722));
                 \(fading ? "density -= lost;" : "")
             }

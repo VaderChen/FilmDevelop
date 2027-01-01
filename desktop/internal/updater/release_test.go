@@ -84,3 +84,15 @@ func TestWindowsPrefersPortableAndKeepsLegacyReleaseSupport(t *testing.T) {
 		t.Fatal("ZIP 摘要無效時不得悄悄改下載 EXE")
 	}
 }
+
+// 版號是 1.年.月日：跨年後月日變小，仍須視為較新的版本。
+func TestVersionOrderAcrossYears(t *testing.T) {
+	order := []Version{{"1.26.0924", "0109"}, {"1.26.1231", "1707"}, {"1.27.0101", "0005"}, {"1.27.0101", "0955"}, {"1.27.0102", "0000"}}
+	for i, older := range order {
+		for j, newer := range order {
+			if newer.After(older) != (j > i) {
+				t.Errorf("%s 與 %s 的先後判斷錯誤", newer.Tag(), older.Tag())
+			}
+		}
+	}
+}

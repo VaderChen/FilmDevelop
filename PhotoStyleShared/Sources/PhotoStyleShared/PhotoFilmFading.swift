@@ -9,23 +9,44 @@ import simd
 ///   換成每年 0.021～0.027，前後一致；三層各取四次的平均。
 /// - 相紙：Anderson 與 Ellison（JAIC 31，1992）圖 13，Kodak Ektacolor 37 RC 在 26°C、60% RH 自然存放 12 年的逐年平均，
 ///   以最小平方法求得；同一張圖的白底藍濃度每年增加 0.007，即相紙泛黃。
-///   文中提到 24°C、40% RH 的樣本泛黃不明顯，此處為較潮濕的保存條件。
+///   這是較潮濕的保存條件（humidity 100）。同一篇在 24°C、40% RH 以 44 次加速試驗求得青染料 8.49 年損失 10%，
+///   其餘兩層與白底要幾十年才變化 0.10（此處取 40 年），為乾燥的保存條件（humidity 0）；兩者之間以速率內插。
+///   乾燥時只有青染料明顯消失，相片偏紅；潮濕時三層都褪、紙基泛黃，相片偏黃褐。
+/// - 相紙見光（displayLight，每天 12 小時的照度）：染料吸收多少光就分解多少，所以亮部損失的比例遠大於暗部
+///   （Wilhelm，JAIC 21，1981），與暗處的等比例褪色不同。每層 dD/dt = −κ(1 − 10^−D)，解為 10^D' − 1 = (10^D − 1)·10^(−κE)。
+///   洋紅最怕光（Weaver 與 Long，Topics in Photographic Preservation 13，2009），相片因此偏青綠：Ektacolor 74 RC 照 2600 klux·h，
+///   密度 1.0 少 3%（Anderson 與 Larson，1987），換成 κ = 1.287e-5。青：Ektacolor 37 RC 在窗邊一年約 5000 klux·h，陰影少 0.05
+///   （Wilhelm，1979），扣掉同一年的暗褪後約為洋紅的三分之一。黃沒有數據，取與青相同。以上三筆都轉引自 McElhone，同刊 5，1993；
+///   文中也指出各張相片的差異很大。暗褪與見光褪色同時進行，先算見光再算暗褪。
 /// - 負片：同一篇對 Vericolor III 的預測，最不穩定的黃染料 34 年損失 10%；另外兩層只知道更穩定，取相同上限。
 /// - Kodachrome：同一篇指出任一染料要一百年以上才損失 10%，取其上限。
 /// - Agfacolor 電影正片：沒有數據，沿用幻燈片。Meyer（Bild und Ton 3/1953）記載青染料在暗處最先消失、拷貝轉紅，次序相同；
 ///   當年的拷貝半年就看得出變化，實際可能更快。
 ///
-/// 較新的幻燈片與相紙穩定得多，年數應視為等效年數。幻燈片量到 24 年、相紙量到 12 年，更久為推算。
+/// 較新的幻燈片與相紙穩定得多，年數應視為等效年數。幻燈片量到 24 年、相紙量到 12 年，更久為推算；上限 60 年，可涵蓋 1970 年前後的相片。
 /// 幻燈片與負片的底色變化沒有數據，未計入。
 public enum PhotoFilmFading {
-    public static let range = 0.0...40
+    public static let range = 0.0...60
+    /// 相紙的保存濕度：0 為 24°C、40% RH，100 為 26°C、60% RH。nil 為 100。
+    public static let humidityRange = 0.0...100
+    /// 相片展示時每天 12 小時的平均照度（lux）：0 為收在暗處，一般室內約 120，窗邊約 1300。nil 為 0。
+    public static let displayRange = 0.0...1500
+    static let display = SIMD3(4.3e-6, 1.287e-5, 4.3e-6)
     static let slide = SIMD3(0.0240, 0.0011, 0.0033), paper = SIMD3(0.0159, 0.0069, 0.0066)
     static let negative = SIMD3(repeating: 0.0031), kodachrome = SIMD3(repeating: 0.00105)
     static let stain = 0.007
+    static let dryPaper = SIMD3(0.01241, 0.0026, 0.0026), dryStain = 0.0025
 
     /// remaining 為各層染料剩下的比例；shift 在掃描負片時為中灰的密度變化，在相紙上為泛黃增加的染料量。
     struct Change {
         var remaining = SIMD3<Double>.one, shift = SIMD3<Double>.zero
+        /// 見光褪色的 10^(−κE)；1 為沒有見光。
+        var displayed = SIMD3<Double>.one
+
+        /// 見光褪色後的染料量。
+        func exposed(_ density: SIMD3<Double>) -> SIMD3<Double> {
+            displayed == .one ? density : .init((0..<3).map { log10(1 + (pow(10, density[$0]) - 1) * displayed[$0]) })
+        }
     }
 
     /// 黑白、加色網屏與接觸印相沒有生色染料；特藝彩色與即影即有使用另一類染料，沒有數據。
@@ -44,7 +65,16 @@ public enum PhotoFilmFading {
         guard let years = e.dyeFading, years > 0, applies(to: profile.stock) else { return Change() }
         func left(_ rates: SIMD3<Double>) -> SIMD3<Double> { .init(exp(-rates.x * years), exp(-rates.y * years), exp(-rates.z * years)) }
         if profile.reversal { return Change(remaining: left(rates(profile))) }
-        if e.scannerProfile == .off { return Change(remaining: left(paper), shift: .init(0, 0, stain * years)) }
+        if e.scannerProfile == .off {
+            let humidity = min(1, max(0, (e.fadingHumidity ?? 100) / 100))
+            var change = humidity == 1 ? Change(remaining: left(paper), shift: .init(0, 0, stain * years))
+                : Change(remaining: left(dryPaper + (paper - dryPaper) * humidity), shift: .init(0, 0, (dryStain + (stain - dryStain) * humidity) * years))
+            if let lux = e.displayLight, lux > 0 {
+                let exposure = lux * 12 * 365.25 / 1000 * years
+                change.displayed = .init((0..<3).map { pow(10, -display[$0] * exposure) })
+            }
+            return change
+        }
         let remaining = left(rates(profile)), middle = SIMD3<Double>(repeating: profile.middleDensity)
         let fresh = PhotoFilmScanner.signal(middle, profile: profile, light: light)
         let faded = PhotoFilmScanner.signal(middle * remaining, profile: profile, light: light)
