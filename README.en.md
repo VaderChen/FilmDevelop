@@ -8,7 +8,7 @@ Give your photos a film look you love. Pick a film, adjust exposure, color and g
 
 ## Get the app
 
-[Download for Mac and Windows](https://github.com/VaderChen/FilmDevelop/releases/latest). Version **1.26.1231 build 1707**; Windows is labeled **Beta**.
+[Download for Mac and Windows](https://github.com/VaderChen/FilmDevelop/releases/latest). Version **1.27.0101 build 0955**; Windows is labeled **Beta**.
 
 Mac requires Apple Silicon and macOS 14+. Open the DMG and drag FilmDevelop into Applications. This release’s DMG and included app are Developer ID signed, Apple notarized and stapled. Windows requires Windows 10/11 x64 and WebView2. Fully extract the x64 portable ZIP and run FilmDevelop.exe. The VC++ x64 Runtime is included; the app is not Authenticode signed.
 
@@ -19,17 +19,18 @@ The old Swift Mac app can upgrade through Check for Updates. The FilmYourPhoto b
 <!-- release-summary:start -->
 ## What changed
 
-Compared with: **1.26.1230 build 1827**。
+Compared with: **1.26.1231 build 1707**。
 
-- **Fixed**：Fix RAW photos turning about one stop too dark with every look: midtones now match the original. Photos you have already edited keep their appearance; newly opened or reset photos use the corrected brightness.
-- **Added**：Add 22 film looks. Ten are on the menu: Kodak HIE infrared, Polaroid 600, Polaroid 667, Agfa Ultra 50, Kodalith Ortho, Kodak Commercial Film, LomoChrome Turquoise, LomoChrome Metropolis, HARMAN Switch Azure 125 and Palladium Print. The other 12 are close to existing films and are kept under Show all films. Most follow manufacturer data sheets; LomoChrome and Switch Azure use published sample photos, and Palladium Print uses a research paper and museum originals.
-- **Improved**：The film menu is trimmed to 38 looks that are easy to tell apart; 44 similar ones are folded into a representative film. Every recipe is kept, photos that already use them are unaffected, and Show all films brings them back.
-- **Improved**：Color negative looks are closer to prints on photographic paper: clouds and skies no longer turn gray, color is recalibrated for VISION3, Portra, Gold 200 and others, and SX-70 and three black-and-white films are no longer flat. Only newly chosen films change; saved photos do not.
-- **Improved**：Every adjustment slider was checked, and those that did little or were calculated incorrectly are fixed, including white balance, noise reduction, development time and temperature, print contrast and halation. Sliders that do not apply to the current film are disabled. Saved photos keep the previous calculation.
-- **Added**：Add Taking light, which simulates the color cast of daylight film under tungsten light or tungsten film in daylight. Add Ilfochrome, Kodak 2393 and Fujifilm 3513DI print materials. All are off by default.
-- **Fixed**：Fix copy and paste carrying repair strokes to another photo, pasted adjustments sometimes using an old record from a different film, and batch export missing the remembered frame and date. Reset to Defaults can now be undone.
-- **Fixed**：Fix exported photos sometimes missing the lens name, ISO or camera model, and the EXIF panel showing shutter speeds such as 0.6 seconds incorrectly. Brightening shadows in JPEG, PNG and HEIC photos no longer produces purple and green bands.
-- **Improved**：The film’s Chemicals, Develop and Scan tabs now have section headings. Please note: adjustments made in this version cannot be read by older versions of the app.
+- **Improved**：Exposure, brightness, contrast, HDR, vibrance and skin smoothing are recalculated: brightening no longer blows out or shifts colors, HDR lifts only the shadows, and smoothing keeps facial features and skin texture. Only newly chosen looks change; saved photos do not.
+- **Improved**：Skin tones on film looks are corrected: they were too yellow and lacked color, and now follow measured skin reflectance, checked on portraits of Asian people. Classic Chrome and Classic Neg. are matched to in-camera JPEGs and look closer to Fujifilm’s own rendering. Clouds and white walls on Gold 200 are no longer too yellow.
+- **Added**：Add 4 looks: Kodachrome 1940s (rebuilt from statistics of 170 original transparencies at the Library of Congress), Paget Plate, Solarization and Fujifilm Bleach Bypass. Redscale is recalibrated against real photos, with bright yellow highlights.
+- **Added**：Add Shooting exposure, which simulates negative film that was over- or underexposed and then corrected in printing. Overexposure opens the shadows, underexposure makes them muddy, grain changes too, and how much a film can take depends on the film. Also add Light leak with adjustable strength, position and spread. Both are off by default.
+- **Improved**：The repair brush keeps more detail, so large areas and long thin strokes no longer turn blurry. Long strokes across a whole photo take longer than before, about 7 to 13 seconds. Also fix gray discs appearing over repaired areas when viewing the original of a RAW photo; photos repaired earlier need to be repaired again for this to go away.
+- **Improved**：Straightening, Liquify and adding a frame no longer soften the photo. Natural Color now automatically corrects photos that are too dark or have a color cast, and leaves normal photos almost untouched.
+- **Improved**：JPEG export at quality 90 to 99 keeps full color resolution, so red text and fine colored edges are cleaner. File size may go up or down depending on quality and photo.
+- **Fixed**：The white balance eyedropper now corrects against the result after the film look, so the picked point comes out closer to neutral gray. Applying copied adjustments keeps the target photo’s crop; choose Apply adjustments and crop to carry it over. The histogram is no longer flattened by spikes of pure black or white.
+- **Fixed**：Fix models failing to install when the model folder is on an exFAT or FAT32 external drive. Errors such as low disk space now explain the cause and what to do, in English, Japanese and Korean as well. Background blur no longer leaves a dark halo around hair.
+- **Improved**：Please note: adjustments made in this version cannot be read by older versions of the app.
 
 [Full changelog](CHANGELOG.en.md)
 <!-- release-summary:end -->
@@ -46,7 +47,7 @@ Compared with: **1.26.1230 build 1827**。
 | Feature | What you can do |
 | --- | --- |
 | Film collection and custom looks | Pick favorites, reorder them and adjust strength; rename, duplicate, import and export custom films. |
-| Development and texture | Adjust time, temperature, agitation, contrast, grain, glow and halation; explore color layers, emulsion, film sharpness, push/pull processing, taking light, pre-flash, reciprocity, expired film, dye fading, retained silver, and black-and-white print toning and base tints. |
+| Development and texture | Adjust time, temperature, agitation, contrast, grain, glow and halation; explore color layers, emulsion, film sharpness, push/pull processing, shooting exposure, taking light, light leak, pre-flash, reciprocity, expired film, dye fading, retained silver, and black-and-white print toning and base tints. |
 | Scanning and printing | Choose scanner simulations, film or paper scanning, glossy, matte or warm fiber paper, manufacturer paper and print-film simulations, and adjust print lighting and warmth. |
 | RAW, exposure and color | Keep Original exposure and white balance, with lens correction for supported RAW files; use the white-balance eyedropper, zone exposure, contrast, vibrance, saturation and HDR. |
 | Portraits and detail | Skin smoothing, whitening and warmth, background and lens blur, noise reduction and vignette compensation. |

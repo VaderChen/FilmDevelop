@@ -1,75 +1,79 @@
 [繁體中文](#繁體中文) · [English](#english) · [日本語](#日本語) · [한국어](#한국어)
 
-[macOS Apple Silicon DMG](https://github.com/VaderChen/FilmDevelop/releases/download/v1.26.1231-build-1707/FilmDevelop-1.26.1231-build1707-macos-arm64.dmg) · [Windows x64 Beta](https://github.com/VaderChen/FilmDevelop/releases/download/v1.26.1231-build-1707/FilmDevelop-1.26.1231-build1707-windows-x64-portable.zip) · [Swift Mac upgrade](https://github.com/VaderChen/FilmDevelop/releases/download/v1.26.1231-build-1707/FilmYourPhoto-1.26.1231-build-1707-arm64.dmg) · [SHA-256](https://github.com/VaderChen/FilmDevelop/releases/download/v1.26.1231-build-1707/SHA256SUMS.txt)
+[macOS Apple Silicon DMG](https://github.com/VaderChen/FilmDevelop/releases/download/v1.27.0101-build-0955/FilmDevelop-1.27.0101-build0955-macos-arm64.dmg) · [Windows x64 Beta](https://github.com/VaderChen/FilmDevelop/releases/download/v1.27.0101-build-0955/FilmDevelop-1.27.0101-build0955-windows-x64-portable.zip) · [Swift Mac upgrade](https://github.com/VaderChen/FilmDevelop/releases/download/v1.27.0101-build-0955/FilmYourPhoto-1.27.0101-build-0955-arm64.dmg) · [SHA-256](https://github.com/VaderChen/FilmDevelop/releases/download/v1.27.0101-build-0955/SHA256SUMS.txt)
 
 ## 繁體中文
 
-相較版本：**1.26.1230 build 1827**。
+相較版本：**1.26.1231 build 1707**。
 
-- **修正**：修正 RAW 照片套用任何風格後都偏暗約一級：現在中間調的亮度與原片一致。已編輯過的照片維持原樣，新開啟或重設後的照片使用新的亮度。
-- **新增**：新增 22 款底片風格。選單上可直接選用 10 款：Kodak HIE 紅外線、Polaroid 600、Polaroid 667、Agfa Ultra 50、Kodalith Ortho、Kodak Commercial Film、LomoChrome Turquoise、LomoChrome Metropolis、HARMAN Switch Azure 125 與鈀金相紙；另外 12 款與既有底片相近，收在「顯示所有底片」。多數依原廠資料表；LomoChrome 與 Switch Azure 參考公開的實拍照片，鈀金相紙參考論文與博物館原作。
-- **改善**：底片選單精簡為 38 款，只留一眼就分得出來的風格；較接近的 44 款併入代表款。配方全部保留，已使用這些底片的照片不受影響，可從「顯示所有底片」叫出。
-- **改善**：彩色負片的反差與顏色更接近印在相紙上的成品：白雲與天空不再發灰，VISION3、Portra、Gold 200 等重新校準彩度，SX-70 與三款黑白片不再平淡。只影響新選用的底片，已儲存的照片不變。
-- **改善**：逐一檢查調整滑桿，修正拉到底也看不出變化或計算有誤的項目，例如白平衡、降噪、顯影時間與溫度、印相反差、紅暈；目前底片不適用的滑桿會停用。已儲存的照片沿用原本的計算。
-- **新增**：新增「拍攝光線」，模擬日光片拍鎢絲燈或燈光片拍日光的偏色；相片材料新增 Ilfochrome、Kodak 2393 與 Fujifilm 3513DI。預設皆不啟用。
-- **修正**：修正複製貼上會把修復筆刷帶到另一張照片、貼上調整可能取到其他底片的舊紀錄、批次匯出漏掉記住的邊框與日期；「恢復預設值」現在可以復原。
-- **修正**：修正匯出照片可能缺少鏡頭名稱、ISO 或相機型號，以及 EXIF 面板把 0.6 秒等快門顯示錯誤；JPEG、PNG 與 HEIC 拉亮暗部後不再出現紫綠色帶。
-- **改善**：底片的藥水、沖洗與掃描分頁加上分類小標題。請注意：以本版調整過的照片，其調整紀錄無法用舊版程式讀取。
+- **改善**：重新計算曝光、亮度、對比、HDR、鮮豔度與磨皮：提亮不再爆白變色，HDR 只拉起暗部，磨皮保留五官與皮膚紋理。只影響新選用的風格，已儲存的照片不變。
+- **改善**：修正各款底片的膚色：先前偏黃、彩度不足，現在依皮膚的實測反射率校正，並以亞洲人像檢查。Classic Chrome 與 Classic Neg. 改依相機直出照片校正，更接近 Fujifilm 原本的樣子；Gold 200 的白雲與白牆不再過黃。
+- **新增**：新增 4 款風格：Kodachrome 1940s（依國會圖書館 170 張原片的統計重建）、Paget Plate 乾版、Solarization 中途曝光與 Fujifilm・Bleach Bypass。Redscale 依實拍照片重新校正，亮部轉為明亮的黃色。
+- **新增**：新增「拍攝曝光」：模擬負片多曝或少曝幾級、沖印時再補回的效果。多曝時暗部打開，少曝時暗部灰濁，顆粒也跟著變化，能承受多少依底片而定。另新增「漏光」，可調強度、位置與範圍。預設皆不啟用。
+- **改善**：修復筆刷保留更多細節，大面積與細長筆畫不再糊成一片；橫跨整張照片的長筆畫會比以前慢，約 7～13 秒。同時修正 RAW 檢視原片時，修復處出現灰色圓塊的問題；先前已修復的照片需重新修復一次才會消失。
+- **改善**：任意角度轉正、液化與加外框後不再變糊；「自然色彩」改為依照片自動修正過暗與色偏，正常的照片幾乎不動。
+- **改善**：匯出 JPEG 時，品質 90～99 會保留完整色彩，紅色文字與細線邊緣更乾淨；檔案大小視品質與照片增減。
+- **修正**：白平衡滴管改依套用底片後的結果校正，取樣點更接近中性灰；貼上調整參數時保留目標照片的裁切，要一起帶過去可選「套用調整參數與裁切」；直方圖不再被純黑或純白的尖峰壓扁。
+- **修正**：修正模型資料夾放在 exFAT 或 FAT32 外接磁碟時無法安裝模型；磁碟空間不足等錯誤改為說明原因與處理方式，並補齊英、日、韓文。背景虛化不再於髮絲外圍留下暗暈。
+- **改善**：請注意：以本版調整過的照片，其調整紀錄無法用舊版程式讀取。
 
-[原始碼差異](https://github.com/VaderChen/FilmDevelop/compare/v1.26.1230-build-1827...v1.26.1231-build-1707) · [驗證紀錄](https://github.com/VaderChen/FilmDevelop/blob/v1.26.1231-build-1707/desktop/RESTORATION.md)
+[原始碼差異](https://github.com/VaderChen/FilmDevelop/compare/v1.26.1231-build-1707...v1.27.0101-build-0955) · [驗證紀錄](https://github.com/VaderChen/FilmDevelop/blob/v1.27.0101-build-0955/desktop/RESTORATION.md)
 
-[完整更新紀錄](https://github.com/VaderChen/FilmDevelop/blob/v1.26.1231-build-1707/CHANGELOG.md) · [README](https://github.com/VaderChen/FilmDevelop/blob/v1.26.1231-build-1707/README.md) · [驗證紀錄 (JSON)](https://github.com/VaderChen/FilmDevelop/releases/download/v1.26.1231-build-1707/release-validation.json)
+[完整更新紀錄](https://github.com/VaderChen/FilmDevelop/blob/v1.27.0101-build-0955/CHANGELOG.md) · [README](https://github.com/VaderChen/FilmDevelop/blob/v1.27.0101-build-0955/README.md) · [驗證紀錄 (JSON)](https://github.com/VaderChen/FilmDevelop/releases/download/v1.27.0101-build-0955/release-validation.json)
 
 ## English
 
-Compared with: **1.26.1230 build 1827**。
+Compared with: **1.26.1231 build 1707**。
 
-- **Fixed**：Fix RAW photos turning about one stop too dark with every look: midtones now match the original. Photos you have already edited keep their appearance; newly opened or reset photos use the corrected brightness.
-- **Added**：Add 22 film looks. Ten are on the menu: Kodak HIE infrared, Polaroid 600, Polaroid 667, Agfa Ultra 50, Kodalith Ortho, Kodak Commercial Film, LomoChrome Turquoise, LomoChrome Metropolis, HARMAN Switch Azure 125 and Palladium Print. The other 12 are close to existing films and are kept under Show all films. Most follow manufacturer data sheets; LomoChrome and Switch Azure use published sample photos, and Palladium Print uses a research paper and museum originals.
-- **Improved**：The film menu is trimmed to 38 looks that are easy to tell apart; 44 similar ones are folded into a representative film. Every recipe is kept, photos that already use them are unaffected, and Show all films brings them back.
-- **Improved**：Color negative looks are closer to prints on photographic paper: clouds and skies no longer turn gray, color is recalibrated for VISION3, Portra, Gold 200 and others, and SX-70 and three black-and-white films are no longer flat. Only newly chosen films change; saved photos do not.
-- **Improved**：Every adjustment slider was checked, and those that did little or were calculated incorrectly are fixed, including white balance, noise reduction, development time and temperature, print contrast and halation. Sliders that do not apply to the current film are disabled. Saved photos keep the previous calculation.
-- **Added**：Add Taking light, which simulates the color cast of daylight film under tungsten light or tungsten film in daylight. Add Ilfochrome, Kodak 2393 and Fujifilm 3513DI print materials. All are off by default.
-- **Fixed**：Fix copy and paste carrying repair strokes to another photo, pasted adjustments sometimes using an old record from a different film, and batch export missing the remembered frame and date. Reset to Defaults can now be undone.
-- **Fixed**：Fix exported photos sometimes missing the lens name, ISO or camera model, and the EXIF panel showing shutter speeds such as 0.6 seconds incorrectly. Brightening shadows in JPEG, PNG and HEIC photos no longer produces purple and green bands.
-- **Improved**：The film’s Chemicals, Develop and Scan tabs now have section headings. Please note: adjustments made in this version cannot be read by older versions of the app.
+- **Improved**：Exposure, brightness, contrast, HDR, vibrance and skin smoothing are recalculated: brightening no longer blows out or shifts colors, HDR lifts only the shadows, and smoothing keeps facial features and skin texture. Only newly chosen looks change; saved photos do not.
+- **Improved**：Skin tones on film looks are corrected: they were too yellow and lacked color, and now follow measured skin reflectance, checked on portraits of Asian people. Classic Chrome and Classic Neg. are matched to in-camera JPEGs and look closer to Fujifilm’s own rendering. Clouds and white walls on Gold 200 are no longer too yellow.
+- **Added**：Add 4 looks: Kodachrome 1940s (rebuilt from statistics of 170 original transparencies at the Library of Congress), Paget Plate, Solarization and Fujifilm Bleach Bypass. Redscale is recalibrated against real photos, with bright yellow highlights.
+- **Added**：Add Shooting exposure, which simulates negative film that was over- or underexposed and then corrected in printing. Overexposure opens the shadows, underexposure makes them muddy, grain changes too, and how much a film can take depends on the film. Also add Light leak with adjustable strength, position and spread. Both are off by default.
+- **Improved**：The repair brush keeps more detail, so large areas and long thin strokes no longer turn blurry. Long strokes across a whole photo take longer than before, about 7 to 13 seconds. Also fix gray discs appearing over repaired areas when viewing the original of a RAW photo; photos repaired earlier need to be repaired again for this to go away.
+- **Improved**：Straightening, Liquify and adding a frame no longer soften the photo. Natural Color now automatically corrects photos that are too dark or have a color cast, and leaves normal photos almost untouched.
+- **Improved**：JPEG export at quality 90 to 99 keeps full color resolution, so red text and fine colored edges are cleaner. File size may go up or down depending on quality and photo.
+- **Fixed**：The white balance eyedropper now corrects against the result after the film look, so the picked point comes out closer to neutral gray. Applying copied adjustments keeps the target photo’s crop; choose Apply adjustments and crop to carry it over. The histogram is no longer flattened by spikes of pure black or white.
+- **Fixed**：Fix models failing to install when the model folder is on an exFAT or FAT32 external drive. Errors such as low disk space now explain the cause and what to do, in English, Japanese and Korean as well. Background blur no longer leaves a dark halo around hair.
+- **Improved**：Please note: adjustments made in this version cannot be read by older versions of the app.
 
-[Source comparison](https://github.com/VaderChen/FilmDevelop/compare/v1.26.1230-build-1827...v1.26.1231-build-1707) · [Validation record](https://github.com/VaderChen/FilmDevelop/blob/v1.26.1231-build-1707/desktop/RESTORATION.md)
+[Source comparison](https://github.com/VaderChen/FilmDevelop/compare/v1.26.1231-build-1707...v1.27.0101-build-0955) · [Validation record](https://github.com/VaderChen/FilmDevelop/blob/v1.27.0101-build-0955/desktop/RESTORATION.md)
 
-[Full changelog](https://github.com/VaderChen/FilmDevelop/blob/v1.26.1231-build-1707/CHANGELOG.en.md) · [README](https://github.com/VaderChen/FilmDevelop/blob/v1.26.1231-build-1707/README.en.md) · [Validation record (JSON)](https://github.com/VaderChen/FilmDevelop/releases/download/v1.26.1231-build-1707/release-validation.json)
+[Full changelog](https://github.com/VaderChen/FilmDevelop/blob/v1.27.0101-build-0955/CHANGELOG.en.md) · [README](https://github.com/VaderChen/FilmDevelop/blob/v1.27.0101-build-0955/README.en.md) · [Validation record (JSON)](https://github.com/VaderChen/FilmDevelop/releases/download/v1.27.0101-build-0955/release-validation.json)
 
 ## 日本語
 
-比較元：**1.26.1230 build 1827**。
+比較元：**1.26.1231 build 1707**。
 
-- **修正**：RAW 写真にスタイルを適用すると約 1 段暗くなる問題を修正しました。中間調の明るさが元の写真と一致します。編集済みの写真はそのままで、新しく開いた写真とリセットした写真に適用されます。
-- **追加**：フィルムスタイルを 22 種類追加しました。メニューには 10 種類を表示します：Kodak HIE 赤外線、Polaroid 600、Polaroid 667、Agfa Ultra 50、Kodalith Ortho、Kodak Commercial Film、LomoChrome Turquoise、LomoChrome Metropolis、HARMAN Switch Azure 125、パラジウムプリント。既存のフィルムに近い残り 12 種類は「すべてのフィルムを表示」にあります。多くはメーカーのデータシートに基づき、LomoChrome と Switch Azure は公開されている作例、パラジウムプリントは論文と美術館の所蔵作品を参考にしています。
-- **改善**：フィルムメニューを、ひと目で違いがわかる 38 種類に絞りました。似ている 44 種類は代表のフィルムにまとめています。レシピはすべて残っており、使用中の写真に影響はありません。「すべてのフィルムを表示」で呼び出せます。
-- **改善**：カラーネガのコントラストと色が、印画紙に焼いた仕上がりに近づきました。雲や空が灰色にくすまなくなり、VISION3、Portra、Gold 200 などの彩度を調整し直しました。SX-70 と白黒 3 種類の平板さも改善しています。新しく選んだフィルムだけに適用され、保存済みの写真は変わりません。
-- **改善**：すべての調整スライダーを点検し、動かしても変化が見えないものや計算に誤りがあったものを修正しました（ホワイトバランス、ノイズ低減、現像時間と温度、プリントのコントラスト、ハレーションなど）。現在のフィルムに合わないスライダーは無効になります。保存済みの写真は以前の計算のままです。
-- **追加**：デイライトフィルムを電球の下で、またはタングステンフィルムを日光の下で撮ったときの色かぶりを再現する「撮影光」を追加しました。プリント材料には Ilfochrome、Kodak 2393、Fujifilm 3513DI を追加しました。いずれも初期状態ではオフです。
-- **修正**：コピーと貼り付けで修復ブラシが別の写真に移る問題、調整の貼り付けで別のフィルムの古い記録が使われることがある問題、一括書き出しで記憶したフレームと日付が反映されない問題を修正しました。「既定値に戻す」も元に戻せるようになりました。
-- **修正**：書き出した写真にレンズ名、ISO、カメラの機種名が入らないことがある問題と、EXIF パネルで 0.6 秒などのシャッター速度が正しく表示されない問題を修正しました。JPEG、PNG、HEIC の暗部を明るくしても、紫や緑の縞が出なくなりました。
-- **改善**：フィルムの「現像薬品」「現像」「スキャン」の各タブに分類の見出しを追加しました。ご注意：このバージョンで調整した写真の記録は、古いバージョンでは読み込めません。
+- **改善**：露出、明るさ、コントラスト、HDR、自然な彩度、肌補正の計算を見直しました。明るくしても白飛びや色の変化が起きにくく、HDR は暗部だけを持ち上げ、肌補正は目鼻立ちと肌の質感を残します。新しく選んだスタイルだけに適用され、保存済みの写真は変わりません。
+- **改善**：フィルムの肌色を修正しました。これまでは黄色みが強く彩度が不足していましたが、実測した肌の反射率に合わせ、アジア人のポートレートで確認しています。Classic Chrome と Classic Neg. はカメラ内 JPEG に合わせて調整し、富士フイルム本来の仕上がりに近づけました。Gold 200 の雲や白い壁が黄色くなりすぎる問題も直しています。
+- **追加**：スタイルを 4 種類追加しました：Kodachrome 1940s（米国議会図書館の原板 170 点の統計から再現）、Paget Plate（乾板）、Solarization（ソラリゼーション）、Fujifilm・ブリーチバイパス。Redscale は実写に合わせて調整し直し、ハイライトが明るい黄色になります。
+- **追加**：「撮影時の露出」を追加しました。ネガフィルムを露出オーバーまたはアンダーで撮影し、プリントで補正した仕上がりを再現します。オーバーではシャドウが開き、アンダーではシャドウが濁り、粒状も変わります。許容範囲はフィルムによって異なります。強さ、位置、範囲を調整できる「光線漏れ」も追加しました。いずれも初期設定ではオフです。
+- **改善**：修復ブラシが細部をより多く残すようになり、広い範囲や細長いストロークがぼやけなくなりました。写真全体を横切る長いストロークは以前より時間がかかり、約 7～13 秒です。RAW の元画像を表示したとき、修復した部分に灰色の円が現れる問題も修正しました。以前に修復した写真は、もう一度修復すると直ります。
+- **改善**：傾き補正、ゆがみ、フレームの追加で写真がぼやけなくなりました。「自然な色彩」は、暗すぎる写真や色かぶりを写真に合わせて自動で補正し、正常な写真はほとんど変えません。
+- **改善**：JPEG を品質 90～99 で書き出すと色の解像度をすべて保持し、赤い文字や細い色の境界がきれいになります。ファイルサイズは品質と写真によって増減します。
+- **修正**：ホワイトバランスのスポイトは、フィルム適用後の結果をもとに補正するようになり、選んだ点がより中性のグレーに近づきます。調整パラメータの適用では、適用先のトリミングを保持します。トリミングも移すときは「調整パラメータとトリミングを適用」を選んでください。ヒストグラムが純黒や純白の突出で平らになる問題も修正しました。
+- **修正**：モデルの保存先が exFAT または FAT32 の外付けドライブにあるとインストールできない問題を修正しました。空き容量不足などのエラーは原因と対処方法を示すようになり、英語、日本語、韓国語にも対応しました。背景ぼかしで髪の周りに暗い縁が残る問題も直しています。
+- **改善**：ご注意：このバージョンで調整した写真の記録は、古いバージョンでは読み込めません。
 
-[ソースの差分](https://github.com/VaderChen/FilmDevelop/compare/v1.26.1230-build-1827...v1.26.1231-build-1707) · [検証記録](https://github.com/VaderChen/FilmDevelop/blob/v1.26.1231-build-1707/desktop/RESTORATION.md)
+[ソースの差分](https://github.com/VaderChen/FilmDevelop/compare/v1.26.1231-build-1707...v1.27.0101-build-0955) · [検証記録](https://github.com/VaderChen/FilmDevelop/blob/v1.27.0101-build-0955/desktop/RESTORATION.md)
 
-[変更履歴](https://github.com/VaderChen/FilmDevelop/blob/v1.26.1231-build-1707/CHANGELOG.ja.md) · [README](https://github.com/VaderChen/FilmDevelop/blob/v1.26.1231-build-1707/README.ja.md) · [検証記録 (JSON)](https://github.com/VaderChen/FilmDevelop/releases/download/v1.26.1231-build-1707/release-validation.json)
+[変更履歴](https://github.com/VaderChen/FilmDevelop/blob/v1.27.0101-build-0955/CHANGELOG.ja.md) · [README](https://github.com/VaderChen/FilmDevelop/blob/v1.27.0101-build-0955/README.ja.md) · [検証記録 (JSON)](https://github.com/VaderChen/FilmDevelop/releases/download/v1.27.0101-build-0955/release-validation.json)
 
 ## 한국어
 
-비교 버전: **1.26.1230 build 1827**。
+비교 버전: **1.26.1231 build 1707**。
 
-- **수정**：RAW 사진에 스타일을 적용하면 약 1스톱 어두워지던 문제를 수정했습니다. 이제 중간 톤의 밝기가 원본과 일치합니다. 이미 편집한 사진은 그대로이며, 새로 열거나 초기화한 사진부터 적용됩니다.
-- **추가**：필름 스타일 22종을 추가했습니다. 메뉴에는 10종이 표시됩니다: Kodak HIE 적외선, Polaroid 600, Polaroid 667, Agfa Ultra 50, Kodalith Ortho, Kodak Commercial Film, LomoChrome Turquoise, LomoChrome Metropolis, HARMAN Switch Azure 125, 팔라듐 인화. 기존 필름과 비슷한 나머지 12종은 ‘모든 필름 표시’에 있습니다. 대부분 제조사 자료를 따르며, LomoChrome과 Switch Azure는 공개된 예시 사진을, 팔라듐 인화는 논문과 박물관 원작을 참고했습니다.
-- **개선**：필름 메뉴를 한눈에 구분되는 38종으로 간추렸습니다. 비슷한 44종은 대표 필름으로 묶었습니다. 레시피는 모두 남아 있고 이미 사용한 사진에는 영향이 없으며, ‘모든 필름 표시’로 다시 볼 수 있습니다.
-- **개선**：컬러 네거티브의 대비와 색이 인화지에 뽑은 결과에 더 가까워졌습니다. 구름과 하늘이 회색으로 탁해지지 않고, VISION3, Portra, Gold 200 등의 채도를 다시 보정했으며, SX-70과 흑백 필름 3종의 밋밋함도 개선했습니다. 새로 선택한 필름에만 적용되며 저장된 사진은 바뀌지 않습니다.
-- **개선**：모든 조정 슬라이더를 점검해 움직여도 변화가 없거나 계산이 잘못된 항목을 수정했습니다(화이트 밸런스, 노이즈 감소, 현상 시간과 온도, 인화 대비, 할레이션 등). 현재 필름에 맞지 않는 슬라이더는 비활성화됩니다. 저장된 사진은 이전 계산을 유지합니다.
-- **추가**：주광용 필름을 텅스텐 조명에서, 또는 텅스텐용 필름을 햇빛에서 촬영했을 때의 색 치우침을 재현하는 ‘촬영 광원’을 추가했습니다. 인화 재료에는 Ilfochrome, Kodak 2393, Fujifilm 3513DI를 추가했습니다. 기본값은 모두 꺼짐입니다.
-- **수정**：복사와 붙여넣기에서 복구 브러시가 다른 사진으로 옮겨지는 문제, 조정을 붙여넣을 때 다른 필름의 이전 기록이 쓰일 수 있는 문제, 일괄 내보내기에서 기억된 프레임과 날짜가 빠지는 문제를 수정했습니다. ‘기본값 복원’도 이제 실행 취소할 수 있습니다.
-- **수정**：내보낸 사진에 렌즈 이름, ISO 또는 카메라 모델이 빠질 수 있는 문제와 EXIF 패널에서 0.6초 같은 셔터 속도가 잘못 표시되던 문제를 수정했습니다. JPEG, PNG, HEIC의 어두운 부분을 밝게 해도 보라색·녹색 띠가 생기지 않습니다.
-- **개선**：필름의 ‘현상 약품’, ‘현상’, ‘스캔’ 탭에 분류 제목을 추가했습니다. 참고: 이 버전에서 조정한 사진의 기록은 이전 버전에서 읽을 수 없습니다.
+- **개선**：노출, 밝기, 대비, HDR, 생동감, 피부 보정 계산을 새로 했습니다. 밝게 해도 하얗게 날아가거나 색이 변하지 않고, HDR은 어두운 부분만 끌어올리며, 피부 보정은 이목구비와 피부 질감을 유지합니다. 새로 선택한 스타일에만 적용되며 저장된 사진은 바뀌지 않습니다.
+- **개선**：필름의 피부색을 바로잡았습니다. 이전에는 노란 기가 강하고 채도가 부족했지만, 이제 실측한 피부 반사율에 맞추고 아시아인 인물 사진으로 확인했습니다. Classic Chrome과 Classic Neg.는 카메라 JPEG에 맞춰 보정해 후지필름 본래의 모습에 더 가깝습니다. Gold 200의 구름과 흰 벽이 지나치게 노랗던 문제도 고쳤습니다.
+- **추가**：스타일 4종을 추가했습니다: Kodachrome 1940s(미국 의회도서관 원판 170점의 통계로 재현), Paget Plate 건판, Solarization(솔라리제이션), Fujifilm · 블리치 바이패스. Redscale은 실제 사진에 맞춰 다시 보정해 하이라이트가 밝은 노란색이 됩니다.
+- **추가**：‘촬영 노출’을 추가했습니다. 네거티브 필름을 과다 또는 부족 노출로 촬영한 뒤 인화에서 보정한 결과를 재현합니다. 과다 노출에서는 암부가 열리고, 노출 부족에서는 암부가 탁해지며 입자도 달라집니다. 허용 범위는 필름마다 다릅니다. 강도, 위치, 범위를 조절하는 ‘빛샘’도 추가했습니다. 기본값은 모두 꺼짐입니다.
+- **개선**：복구 브러시가 디테일을 더 많이 유지해 넓은 영역과 가늘고 긴 획이 흐려지지 않습니다. 사진 전체를 가로지르는 긴 획은 이전보다 오래 걸려 약 7~13초입니다. RAW 원본을 볼 때 복구한 부분에 회색 원이 나타나던 문제도 수정했습니다. 이전에 복구한 사진은 다시 복구해야 사라집니다.
+- **개선**：수평 맞추기, 유동화, 프레임 추가 후에도 사진이 흐려지지 않습니다. ‘자연스러운 색상’은 너무 어둡거나 색이 치우친 사진을 자동으로 보정하고, 정상적인 사진은 거의 바꾸지 않습니다.
+- **개선**：JPEG를 품질 90~99로 내보낼 때 색 해상도를 모두 유지해 빨간 글자와 가는 색 경계가 더 깨끗합니다. 파일 크기는 품질과 사진에 따라 늘거나 줄 수 있습니다.
+- **수정**：화이트 밸런스 스포이트가 필름을 적용한 결과를 기준으로 보정해, 선택한 지점이 중립 회색에 더 가까워집니다. 조정 매개변수를 적용할 때 대상 사진의 자르기를 유지하며, 함께 옮기려면 ‘조정 매개변수와 자르기 적용’을 선택하세요. 순수한 검정이나 흰색의 뾰족한 값 때문에 히스토그램이 납작해지던 문제도 고쳤습니다.
+- **수정**：모델 폴더가 exFAT 또는 FAT32 외장 드라이브에 있을 때 모델을 설치할 수 없던 문제를 수정했습니다. 디스크 공간 부족 같은 오류는 원인과 해결 방법을 알려 주며, 영어·일본어·한국어로도 표시됩니다. 배경 흐림이 머리카락 주변에 어두운 테두리를 남기던 문제도 고쳤습니다.
+- **개선**：참고: 이 버전에서 조정한 사진의 기록은 이전 버전에서 읽을 수 없습니다.
 
-[소스 변경 비교](https://github.com/VaderChen/FilmDevelop/compare/v1.26.1230-build-1827...v1.26.1231-build-1707) · [검증 기록](https://github.com/VaderChen/FilmDevelop/blob/v1.26.1231-build-1707/desktop/RESTORATION.md)
+[소스 변경 비교](https://github.com/VaderChen/FilmDevelop/compare/v1.26.1231-build-1707...v1.27.0101-build-0955) · [검증 기록](https://github.com/VaderChen/FilmDevelop/blob/v1.27.0101-build-0955/desktop/RESTORATION.md)
 
-[전체 변경 기록](https://github.com/VaderChen/FilmDevelop/blob/v1.26.1231-build-1707/CHANGELOG.ko.md) · [README](https://github.com/VaderChen/FilmDevelop/blob/v1.26.1231-build-1707/README.ko.md) · [검증 기록 (JSON)](https://github.com/VaderChen/FilmDevelop/releases/download/v1.26.1231-build-1707/release-validation.json)
+[전체 변경 기록](https://github.com/VaderChen/FilmDevelop/blob/v1.27.0101-build-0955/CHANGELOG.ko.md) · [README](https://github.com/VaderChen/FilmDevelop/blob/v1.27.0101-build-0955/README.ko.md) · [검증 기록 (JSON)](https://github.com/VaderChen/FilmDevelop/releases/download/v1.27.0101-build-0955/release-validation.json)
