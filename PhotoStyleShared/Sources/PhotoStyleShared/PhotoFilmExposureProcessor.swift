@@ -19,6 +19,6 @@ public enum PhotoFilmExposureProcessor {
         let developed = PhotoFilmDevelopmentProcessor.apply(to: developmentInput, effects: effects, strength: strength)
         return PhotoDeveloperChemistryProcessor.apply(to: developed, settings: effects.developer(stock: nil),
                                                       strength: strength, monochrome: monochrome,
-                                                      revised: effects.revised, frame: effects.frame)
+                                                      revised: effects.revised, frame: effects.frame, gridStart: effects.gridStart)
     }
 }

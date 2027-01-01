@@ -127,11 +127,12 @@ public enum PhotoFilmMetalStage {
                     pass.tile(resources.develop, to: destination.memory)
                 }
             }
-            let response = PhotoDeveloperResponse(s, longEdge: longEdge, monochrome: monochrome, revised: effects.revised, frame: effects.frame)
+            let response = PhotoDeveloperResponse(s, longEdge: longEdge, monochrome: monochrome, revised: effects.revised, frame: effects.frame, gridStart: effects.gridStart)
             parameters.curve = .init(response.curve)
             parameters.layers = .init(Float(s.red / 100), Float(s.green / 100), Float(s.blue / 100))
             parameters.detail = .init(response.detail)
             parameters.coordinateScale = Float(response.coordinateScale)
+            parameters.coordinateOrigin = .init(response.origin)
             let sigma = s.acutance > 0 ? response.radius : 0
             return resources.run(source, destination, &parameters, sigma: .init(repeating: sigma), texelBytes: 8, prepare: prepare) { pass in
                 if sigma > 0 {
@@ -149,6 +150,7 @@ public enum PhotoFilmMetalStage {
         var curve = SIMD3<Float>(), layers = SIMD3<Float>(), detail = SIMD3<Float>()
         var fieldSize = SIMD2<Int32>(repeating: 1), fieldScale: Float = 0
         var coordinateScale: Float = 1, amount: Float, threshold: Float = 0
+        var coordinateOrigin = SIMD2<Float>()
         init(_ source: PhotoMetalPixels, amount: Double) {
             self.init(image: .init(Int32(source.width), Int32(source.height)), rowTexels: source.rowTexels, amount: amount)
         }
@@ -386,6 +388,7 @@ public enum PhotoFilmMetalStage {
         float3 curve, layers, detail;
         int2 fieldSize;
         float fieldScale, coordinateScale, amount, threshold;
+        float2 coordinateOrigin;
     };
     #define ARGUMENTS constant Parameters &k [[buffer(2)]], constant float4 *weights [[buffer(3)]], \\
         device const float4 *source [[buffer(4)]], device const float4 *correction [[buffer(5)]], uint2 position [[thread_position_in_grid]]
@@ -522,7 +525,7 @@ public enum PhotoFilmMetalStage {
         // 顆粒座標沿用 Core Image 的方向：原點在左下角，取像素中心。
         float2 coordinate=float2(float(at.x)+0.5f,float(k.image.y-at.y)-0.5f);
         result[at.y*k.destinationTexels+at.x]=developerChemistryResponse(developed(source,correction,k,at),
-            float4(float3(mean.x),mean.y),k.curve,k.layers,k.detail,float3(0.0f,0.0f,k.coordinateScale),k.amount,coordinate);
+            float4(float3(mean.x),mean.y),k.curve,k.layers,k.detail,float3(k.coordinateOrigin,k.coordinateScale),k.amount,coordinate);
     }
     """
 }

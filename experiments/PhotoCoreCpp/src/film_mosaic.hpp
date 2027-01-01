@@ -6,6 +6,8 @@ namespace photocore::film_cpu {
 struct Mosaic {
     // 每像素的格數（不超過 1）與起伏的份量；份量 0 表示不計算。
     float scale = 1, amount = 0;
+    // 這張照片從鑲嵌的哪一格開始。
+    std::int32_t column0 = 0, row0 = 0;
     Mosaic(const Effects &e, const Profile &p, std::size_t width, std::size_t height) {
         const double diameter = p.mosaic_grain * e.get("grain_size", 1, .5, 4), strength = e.get("film_grain") / 100,
                      longEdge = double(std::max(width, height));
@@ -13,6 +15,7 @@ struct Mosaic {
         const double cells = visible_width(e) / (4 * diameter);
         scale = float(std::min(1., cells / longEdge));
         amount = float(strength * std::min(1., longEdge / cells));
+        column0 = std::int32_t(e.frame() & 1023U), row0 = std::int32_t(e.frame() >> 10 & 1023U);
     }
     static uint32_t hash(uint32_t x) {
         x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU;
@@ -35,7 +38,7 @@ struct Mosaic {
         if (!(amount > 0)) return open;
         const float px = (float(column) + .5f) * scale - .5f, py = (float(row) + .5f) * scale - .5f, bx = std::floor(px),
                     by = std::floor(py), fx = px - bx, fy = py - by;
-        const int32_t x = int32_t(bx), y = int32_t(by);
+        const int32_t x = int32_t(bx) + column0, y = int32_t(by) + row0;
         const auto a = cell(x, y), b = cell(x + 1, y), c = cell(x, y + 1), d = cell(x + 1, y + 1);
         const float restore = amount / std::sqrt(((1 - fx) * (1 - fx) + fx * fx) * ((1 - fy) * (1 - fy) + fy * fy));
         // 接近白色時起伏隨餘裕縮小，兩倍標準差仍在白色以內；原因見 PhotoFilmMosaic.swift。

@@ -267,6 +267,11 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 			t.Errorf("%s 的效果計算為 %v，應為 3", id, effects["effects_revision"])
 		}
 		delete(effects, "effects_revision")
+		// 新選用的風格，每張照片的顆粒與灰塵各自不同；這是內部欄位，不出現在介面。
+		if effects["frame_variation"] != float64(1) {
+			t.Errorf("%s 沒有啟用逐張不同的顆粒", id)
+		}
+		delete(effects, "frame_variation")
 		delete(projected, "effectsRevision")
 		// SX-70 的畫面寬度改為原廠的 79 mm；參考資料仍是當時的 36 mm。
 		if id == "filmPolaroidSX70" {

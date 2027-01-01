@@ -68,6 +68,23 @@ int main(int argc,char **argv){try{
    for(int c=0;c<3;++c)require(std::abs(film_cpu::rgb(cpu.pixels[i])[c]-film_cpu::rgb(gpu.pixels[i])[c])<.0001,"欠曝膚色 CPU／GPU 不一致");
   }
  }
+ // 每張照片的顆粒、灰塵與濾色粒排列：依編號改變，沒有編號或配方未選用時與先前完全相同；CPU 與 GPU 一致。
+ for(const char *stock:{"filmPortra400","filmAutochrome"}) {
+  Image flat(360,240);for(auto &p:flat.pixels)p={.18f,.18f,.18f,1};
+  const auto render=[&](double variation,std::optional<std::int64_t> seed) {
+   filmdevelop::contract::RenderJob job;job.recipe.style=stock;job.recipe.adjustment=neutral;job.preview=true;job.previewMaxPixel=2048;job.input.frameSeed=seed;
+   Json effects=data.profiles.at(stock).defaults;effects["effects_revision"]=3;effects["film_dust"]=80;effects["frame_variation"]=variation;
+   job.recipe.adjustment["filmEffects"]=effects;job.recipe.adjustment["intensity"]=100;job.recipe.adjustment["grain"]=60;
+   const auto cpu=filmdevelop::render_style(flat,flat,job,neutral,mono,data),gpu=filmdevelop::render_style(flat,flat,job,neutral,mono,data,compute);
+   double sum=0;for(size_t i=0;i<flat.pixels.size();++i)for(int c=0;c<3;++c)sum+=std::abs(film_cpu::rgb(cpu.pixels[i])[c]-film_cpu::rgb(gpu.pixels[i])[c]);
+   require(sum/double(flat.pixels.size()*3)<2e-4,"照片編號的 CPU／GPU 排列不同");
+   return cpu;
+  };
+  const auto identical=[](const Image &x,const Image &y){return std::memcmp(x.pixels.data(),y.pixels.data(),x.pixels.size()*sizeof(Pixel))==0;};
+  const auto shared=render(0,{}),first=render(1,0xdeadbeefLL);
+  require(identical(shared,render(1,{}))&&identical(shared,render(0,77)),"沒有編號或未選用時排列改變");
+  require(identical(first,render(1,0xdeadbeefLL))&&!identical(first,shared)&&!identical(first,render(1,77)),"排列沒有跟著照片編號");
+ }
  // 直接執行單一算法，防止完整 SDR 輸出掩蓋黑位、HDR 與 alpha 問題。
  auto operation=[](const char *stage,const Json &adjustment,double strength=1.) {
   return Json{{"schema",1},{"stage",stage},{"effects",Json::object()},{"adjustment",adjustment},{"strength",strength},{"style","original"},{"monochrome",false},{"hdr",true}};

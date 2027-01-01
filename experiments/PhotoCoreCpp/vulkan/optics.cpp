@@ -116,7 +116,7 @@ Surface Pipeline::capture_grain(Surface source, const Effects &e, const Json &ad
     EmulsionSettings s(source.width, source.height, e, adjustment, strength, mono, preview, live, profile);
     if (!s.active) return source;
     auto captured = context.create(s.width, s.height);
-    std::vector<float> params{float(s.size),float(s.clumping),float(s.chroma),float(s.spread),float(s.pitch),float(s.scale),float(s.layering),float(s.separation)};
+    std::vector<float> params{float(s.size),float(s.clumping),float(s.chroma),float(s.spread),float(s.pitch),float(s.scale),float(s.layering),float(s.separation),float(e.frame() & 0xffffU),float(e.frame() >> 16)};
     context.dispatch(30, source, source, source, captured, captured, params, table, 0, "emulsion-capture");
     Surface bounced;
     if (s.halo > 0) {

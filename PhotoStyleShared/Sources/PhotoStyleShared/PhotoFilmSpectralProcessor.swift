@@ -59,7 +59,7 @@ public enum PhotoFilmSpectralProcessor {
         let warmth = deferScannerRendering ? SIMD2<Double>.zero : e.scannerProfile.warmth
         let style = deferScannerRendering ? SIMD4<Double>(1, 1, 0, 0) : e.scannerProfile.rendering
         let interimage = PhotoFilmInterimage.strength(profile, effects: e)
-        let mosaic = PhotoFilmMosaic.settings(stock, effects: e, size: image.extent.size)
+        let mosaic = PhotoFilmMosaic.settings(stock, effects: e, size: image.extent.size), plate = e.gridStart
         // 修訂後的反差在相紙（paper 的斜率）或掃描曲線內完成，輸出不再套用次方；直接觀看的幻燈片除外。
         let silver = e.revised ? e.extraSilver : 0, scanning = e.scannerProfile != .off
         let grade = e.printGrade(monochrome: profile.monochrome), develops = e.revised && (scanning || !stock.isReversal || printsTransparency)
@@ -92,7 +92,7 @@ public enum PhotoFilmSpectralProcessor {
             CIVector(x:layers.x,y:layers.y,z:layers.z,w:layers.w), profile.printLayers == nil ? 0 : PhotoFilmMaterialProcessor.printScale(profile),
             CIVector(x:skinLift.x,y:skinLift.y),
             // 鑲嵌以影像左上角為原點，與其他平台相同。
-            CIVector(x:mosaic.x,y:mosaic.y,z:image.extent.minX,w:image.extent.maxY)
+            CIVector(x:mosaic.x,y:mosaic.y,z:mosaic.y > 0 ? image.extent.minX - plate.x / mosaic.x : image.extent.minX,w:mosaic.y > 0 ? image.extent.maxY + plate.y / mosaic.x : image.extent.maxY)
         ]
         let displays = fading.displayed != .one
         let fades = fading.remaining != .one || printsTransparency, faded: [Any] = fades ? [vector(fading.remaining), vector(fading.shift)] + (displays ? [vector(fading.displayed)] : []) : []

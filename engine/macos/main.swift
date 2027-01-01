@@ -467,6 +467,10 @@ struct WorkerFailure: Error {
             guard let date = stampDate(text) else { throw WorkerFailure(code: "invalidRequest", message: "印字日期不符") }
             adjustment.stampDate = date
         }
+        if let seed = job.input.frameSeed {
+            guard let seed = UInt32(exactly: seed) else { throw WorkerFailure(code: "invalidRequest", message: "照片編號不符") }
+            if (adjustment.filmEffects.frameVariation ?? 0) > 0 { adjustment.filmEffects.frameSeed = seed }
+        }
         if job.editorImage == "only" { adjustment = adjustment.forSourceEditingPreview }
         guard let raw = PhotoRAWBackend(rawValue: job.input.rawDecoder),
               let compute = PhotoComputeBackend(rawValue: job.computeBackend),

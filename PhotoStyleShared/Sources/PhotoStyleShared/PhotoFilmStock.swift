@@ -267,6 +267,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         if supportsLayerCalibration { effects.layerCalibration = 100 }
         if supportsColorRevision { effects.colorRevision = 100 }
         effects.effectsRevision = PhotoFilmEffects.currentRevision
+        effects.frameVariation = 1
         // 互易律失效預設關閉；提高後直接採用這款底片的補償表。
         effects.reciprocityData = 100
         // 這是新增選用時的藝術預設；舊配方解碼不補套片種預設。

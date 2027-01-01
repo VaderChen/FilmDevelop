@@ -16,7 +16,7 @@
 // 原廠相紙的第二種乳劑（斜率、偏移、比例）[333:336]、紅感層提升[336]、葉綠減量[337]、濾色粒鑲嵌的格數與份量[338:340]、
 // 染料褪色後剩下的比例[340:343]、褪色的中灰修正或相紙泛黃[343:346]、幻燈片印成相片[346]與其相紙的自我遮色[347:350]、
 // 電影拷貝片紅、藍感光層的曝光換算：級數倍率（0 為不換算）與兩層的係數[350:355]、
-// 修訂後在掃描曲線內套用的反差與補回額外銀的曝光（級）[355:357]、掃描亮部的收肩（0 為原本的曲線）[366]、膚色在紅、藍感光層的修正[367:369]、相片見光褪色後剩下的比例[369:372]。
+// 修訂後在掃描曲線內套用的反差與補回額外銀的曝光（級）[355:357]、掃描亮部的收肩（0 為原本的曲線）[366]、膚色在紅、藍感光層的修正[367:369]、相片見光褪色後剩下的比例[369:372]、這張照片從鑲嵌的哪一格開始[372:374]。
 layout(local_size_x = 64) in;
 layout(std430, binding = 0) readonly buffer InA { vec4 a[]; };
 layout(std430, binding = 1) readonly buffer InB { vec4 b[]; };
@@ -319,7 +319,7 @@ vec3 mosaicCell(ivec2 cell) {
 vec3 mosaicLight(vec3 open, uint i) {
     if (!(p[339] > 0)) return open;
     vec2 q = (vec2(i % work.width, i / work.width) + .5) * p[338] - .5, base = floor(q), f = q - base;
-    ivec2 cell = ivec2(base);
+    ivec2 cell = ivec2(base) + ivec2(p[372], p[373]);
     vec3 value = mix(mix(mosaicCell(cell), mosaicCell(cell + ivec2(1, 0)), f.x),
                      mix(mosaicCell(cell + ivec2(0, 1)), mosaicCell(cell + ivec2(1, 1)), f.x), f.y);
     vec2 share = (1 - f) * (1 - f) + f * f;

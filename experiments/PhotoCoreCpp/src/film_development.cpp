@@ -229,8 +229,8 @@ Image chemistry(Image source, const Effects &e, double strength, bool monochrome
             d += acutance * delta / (1 + std::abs(delta) / .08);
         }
         if (grain > 0) {
-            const float xx = float(px + .5) * float(coordinateScale),
-                        yy = float(sourceHeight - py - .5) * float(coordinateScale);
+            const float xx = float(px + .5 + response.start_x) * float(coordinateScale),
+                        yy = float(sourceHeight - py - .5 + response.start_y) * float(coordinateScale);
             const float cx = std::floor(xx), cy = std::floor(yy);
             float fx = xx - cx, fy = yy - cy;
             fx = fx * fx * (3 - 2 * fx);

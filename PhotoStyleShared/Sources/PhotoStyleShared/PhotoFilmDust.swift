@@ -51,7 +51,7 @@ public enum PhotoFilmDust {
             index = .init(repeating: -1, count: columns * ((height + tile - 1) / tile))
             let upright = frame.height > frame.width, longer = Double(max(frame.width, frame.height)), shorter = Double(min(frame.width, frame.height))
             let along = e.filmWidthMM * 1000, scale = longer / along, across = shorter / scale, film = (min(12, along * across / 864e6) * 50).rounded() / 50
-            let seed = UInt32((e.dustPattern ?? 1).rounded())
+            let seed = UInt32((e.dustPattern ?? 1).rounded()) ^ (e.frameSeed ?? 0)
             // 痕跡成群出現：6 × 4 區的疏密不同。
             var share = [0.0]
             for i in 0..<24 { let u = PhotoFilmDust.random(seed, 9, UInt32(i), 0); share.append(share[i] + 0.25 + 2.25 * u * u) }

@@ -317,6 +317,10 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
     const auto *stock = profile == database.profiles.end() ? nullptr : &profile->second;
     auto finish = [&](bool useGPU) {
       auto adjustment = job.recipe.adjustment;
+      if (job.input.frameSeed && film_cpu::Effects{adjustment.at("filmEffects")}.get("frame_variation", 0, 0, 1) > 0) {
+        if (*job.input.frameSeed < 0 || *job.input.frameSeed > 0xffffffffLL) throw std::invalid_argument("照片編號不符");
+        adjustment["filmEffects"]["frame_seed"] = std::uint32_t(*job.input.frameSeed);
+      }
       const double intensity = film_cpu::number(adjustment, "intensity", 50, 0, 100);
       // 「自然色彩」依原圖自動修正曝光與白平衡，換算成既有的調整。AI 分析過的照片由 AI 決定，不再疊加。
       if (job.recipe.style == "autoDetection" && intensity > 0 && film_cpu::refined(film_cpu::Effects{adjustment.at("filmEffects")}) &&

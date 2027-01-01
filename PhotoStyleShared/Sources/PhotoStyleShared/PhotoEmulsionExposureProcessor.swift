@@ -26,6 +26,7 @@ public enum PhotoEmulsionExposureProcessor {
               let field = kernel("emulsionCapture"), let transmission, let composite = kernel("emulsionComposite") as? CIColorKernel, returned != nil,
               let linear = image.matchedFromWorkingSpace(to: space) else { return image }
         let extent = image.extent
+        let seed = seed ^ (e.frameSeed ?? 0)
         guard let plan = Plan(size: extent.size, effects: e, monochrome: monochrome, seed: seed, sampling: sampling, separation: layers?.separation ?? 0) else { return image }
         let physicalSize = plan.settings.size, layering = plan.settings.layering, layerScale = pow(3, layering / 2)
         let samplePitch = plan.settings.pitch, scale = plan.scale, fieldLongEdge = plan.fieldLongEdge

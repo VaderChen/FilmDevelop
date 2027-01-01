@@ -163,7 +163,7 @@ Surface Pipeline::chemistry(Surface source, const Effects &e, double strength, b
     auto params =
         floats({r.curve.x, r.curve.y, r.curve.z, strength, r.grain, r.acutance,
                 r.coordinate_scale, double(mono), r.layers.x, r.layers.y, r.layers.z,
-                local ? 0 : e.get("_origin_x",0,-1e9,1e9), local ? 0 : e.get("_origin_y",0,-1e9,1e9)});
+                local ? r.start_x : e.get("_origin_x",0,-1e9,1e9), local ? r.start_y : e.get("_origin_y",0,-1e9,1e9)});
     Surface mean = source;
     if (r.acutance > 0)
         mean = gaussian(unary(11, source, params, "chemistry-density"),
@@ -276,7 +276,7 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     Surface guide = source;
     if (coupler > 0 && radius > 0)
         guide = gaussian(unary(15, source, {1, 1, 1}, "coupler-copy"), radius, "coupler-gaussian");
-    std::vector<float> q(372);
+    std::vector<float> q(374);
     q[0] = float(p.mono);
     q[1] = p.additive ? 2.f : float(p.reversal);
     q[2] = float(scanning);
@@ -342,6 +342,8 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
     const film_cpu::Mosaic mosaic(e, p, source.width, source.height);
     q[338] = mosaic.scale;
     q[339] = mosaic.amount;
+    q[372] = float(mosaic.column0);
+    q[373] = float(mosaic.row0);
     const film_cpu::Fading fading(e, p, db, densities.middle);
     put(q, 340, fading.remaining);
     put(q, 343, fading.shift);

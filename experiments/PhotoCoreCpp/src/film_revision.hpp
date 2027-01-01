@@ -70,6 +70,7 @@ inline double development_strength(const Effects &e) {
 struct DeveloperResponse {
     V curve, layers;
     double grain = 0, acutance = 0, coordinate_scale = 1, radius = 1; // coordinate_scale 為負值代表修訂後的顆粒
+    double start_x = 0, start_y = 0; // 這張照片從顆粒格點的哪裡開始（像素）
     bool neutral = true;
     DeveloperResponse(const Effects &e, bool monochrome, const Profile *profile, double longEdge) {
         const Json s = e.json.value("developer_chemistry", Json::object());
@@ -106,6 +107,7 @@ struct DeveloperResponse {
         curve.z = -2 * k * (1 + 1.5 * k * k);
         grain = .009 * g * (1 + 11 * g) / std::max(1., coordinate_scale);
         acutance = .24 * a * (1 + 8 * a);
+        start_x = (e.frame() & 1023U) / coordinate_scale, start_y = (e.frame() >> 10 & 1023U) / coordinate_scale;
         coordinate_scale = -coordinate_scale;
     }
 };

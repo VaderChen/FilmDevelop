@@ -189,6 +189,7 @@ static Image capture_grain(Image source, const Effects &e, const Json &adjustmen
     const bool reflects = s.halo > 0;
     Image captured(s.width, s.height), bounced(reflects ? s.width : 1, reflects ? s.height : 1);
     const float pitch = float(s.pitch), scale = float(s.scale);
+    const auto frame = e.frame();
     const bool layered = s.layering > 0;
     std::array<float, 3> spacings;
     for (std::size_t layer = 0; layer < 3; ++layer) spacings[layer] = 3.6f * float(s.size) * float(s.diameter(layer));
@@ -248,7 +249,7 @@ static Image capture_grain(Image source, const Effects &e, const Json &adjustmen
             lowests[layer] = lowest;
             layers[layer].reserve(std::size_t(highest - lowest) + 1);
             for (int gy = lowest; gy <= highest; ++gy)
-                layers[layer].push_back(grain_row(gy, 0x243f6a88U + layer * 0x9e3779b9U, spacing, firstCell, lastCell));
+                layers[layer].push_back(grain_row(gy, frame ^ (0x243f6a88U + layer * 0x9e3779b9U), spacing, firstCell, lastCell));
         }
         struct Exposed { Pixel original; V incident, total; double opacity; };
         struct Ray { V remaining; double throughput; };

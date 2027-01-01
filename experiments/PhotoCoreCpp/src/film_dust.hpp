@@ -50,7 +50,7 @@ struct FilmDust {
         const bool upright = fh > fw;
         const double longer = std::max(fw, fh), shorter = std::min(fw, fh), millimeters = e.get("film_width_mm", 36, 8, 120), scale = longer / (millimeters * 1000), across = shorter / scale, along = millimeters * 1000;
         const double film = std::round(std::min(12., along * across / 864e6) * 50) / 50;
-        const auto seed = std::uint32_t(std::lround(e.get("dust_pattern", 1, 1, 100)));
+        const auto seed = std::uint32_t(std::lround(e.get("dust_pattern", 1, 1, 100))) ^ e.frame();
         // 痕跡成群出現：6 × 4 區的疏密不同。
         std::array<double, 25> share{};
         for (std::uint32_t i = 0; i < 24; ++i) { const double u = random(seed, 9, i, 0); share[i + 1] = share[i] + .25 + 2.25 * u * u; }

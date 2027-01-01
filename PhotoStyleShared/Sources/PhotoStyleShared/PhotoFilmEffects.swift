@@ -225,6 +225,10 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
     public var scanBalance: Double?
     /// 沖印店掃描的銳化與顆粒抑制，見 PhotoFilmScanSharpness。nil 或 0 為關閉。
     public var scanSharpness: Double?
+    /// 1 表示每張照片的顆粒與灰塵各自不同；nil 或 0 沿用所有照片共用的排列。
+    public var frameVariation: Double?
+    /// 這張照片的編號，由宿主依檔案內容提供，只在計算時使用，不存入配方。nil 為共用的排列。
+    public var frameSeed: UInt32?
     /// 底片表面的灰塵與毛屑、片基的刮痕，以及痕跡的排列編號（1～100），見 PhotoFilmDust。nil 或 0 為沒有痕跡。
     public var filmDust: Double?
     public var filmScratches: Double?
@@ -273,6 +277,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         scanDodging = other.scanDodging
         scanBalance = other.scanBalance
         scanSharpness = other.scanSharpness
+        frameVariation = other.frameVariation
+        frameSeed = other.frameSeed
         filmDust = other.filmDust
         filmScratches = other.filmScratches
         dustPattern = other.dustPattern
@@ -327,6 +333,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         scanDodging: Double? = nil,
         scanBalance: Double? = nil,
         scanSharpness: Double? = nil,
+        frameVariation: Double? = nil,
+        frameSeed: UInt32? = nil,
         filmDust: Double? = nil,
         filmScratches: Double? = nil,
         dustPattern: Double? = nil,
@@ -415,6 +423,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         self.scanDodging = scanDodging
         self.scanBalance = scanBalance
         self.scanSharpness = scanSharpness
+        self.frameVariation = frameVariation
+        self.frameSeed = frameSeed
         self.filmDust = filmDust
         self.filmScratches = filmScratches
         self.dustPattern = dustPattern
@@ -510,6 +520,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             scanDodging: scanDodging.map { bound($0, 0...100, 0) },
             scanBalance: scanBalance.map { bound($0, 0...100, 0) },
             scanSharpness: scanSharpness.map { bound($0, 0...100, 0) },
+            frameVariation: frameVariation.map { bound($0, 0...1, 0) },
+            frameSeed: frameSeed,
             filmDust: filmDust.map { bound($0, 0...100, 0) },
             filmScratches: filmScratches.map { bound($0, 0...100, 0) },
             dustPattern: dustPattern.map { bound($0, 1...100, 1) },
@@ -601,6 +613,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         case scanDodging = "scan_dodging"
         case scanBalance = "scan_balance"
         case scanSharpness = "scan_sharpness"
+        case frameVariation = "frame_variation"
+        case frameSeed = "frame_seed"
         case filmDust = "film_dust"
         case filmScratches = "film_scratches"
         case dustPattern = "dust_pattern"
@@ -701,6 +715,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             scanDodging: try values.decodeIfPresent(Double.self, forKey: .scanDodging),
             scanBalance: try values.decodeIfPresent(Double.self, forKey: .scanBalance),
             scanSharpness: try values.decodeIfPresent(Double.self, forKey: .scanSharpness),
+            frameVariation: try values.decodeIfPresent(Double.self, forKey: .frameVariation),
+            frameSeed: try values.decodeIfPresent(UInt32.self, forKey: .frameSeed),
             filmDust: try values.decodeIfPresent(Double.self, forKey: .filmDust),
             filmScratches: try values.decodeIfPresent(Double.self, forKey: .filmScratches),
             dustPattern: try values.decodeIfPresent(Double.self, forKey: .dustPattern),

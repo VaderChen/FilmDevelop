@@ -1,4 +1,4 @@
-// 與 PhotoEmulsionExposureProcessor 的 Metal 晶體模型一致，種子固定為 0。
+// 與 PhotoEmulsionExposureProcessor 的 Metal 晶體模型一致；p[8]、p[9] 為照片編號的低、高 16 位元。
 vec4 field4(uint which, ivec2 q, int fw, int fh) {
     q=clamp(q,ivec2(0),ivec2(fw,fh)-1);
     return which==0?b[q.y*fw+q.x]:c[q.y*fw+q.x];
@@ -58,7 +58,7 @@ vec4 capture(vec2 coord) {
         vec2 q=point+vec2((sub&1)!=0?.25:-.25,(sub&2)!=0?.25:-.25)*p[4];
         vec3 remaining=incident; float throughput=1;
         for(uint layer=0;layer<3;++layer) {
-            float spacing=spacings[layer]; uint seed=0x243f6a88u+layer*0x9e3779b9u; ivec2 cell=ivec2(floor(q/spacing));
+            float spacing=spacings[layer]; uint seed=(uint(p[8])|(uint(p[9])<<16))^(0x243f6a88u+layer*0x9e3779b9u); ivec2 cell=ivec2(floor(q/spacing));
             float hits=0,reach=widest*spacing+p[4]*.01; vec3 footprint=vec3(0);
             ivec2 lo=max(cell-1,ivec2(floor((q-reach)/spacing))),hi=min(cell+1,ivec2(floor((q+reach)/spacing)));
             for(int cy=lo.y;cy<=hi.y;++cy) for(int cx=lo.x;cx<=hi.x;++cx) {

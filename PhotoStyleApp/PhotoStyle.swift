@@ -798,6 +798,7 @@ extension StyleAdjustment {
         adjustment.shadowGrain = 0
         adjustment.filmEffects = .neutral
         adjustment.filmEffects.effectsRevision = PhotoFilmEffects.currentRevision
+        adjustment.filmEffects.frameVariation = 1
         adjustment.filmEffects.monochromeFilterStrength = 0
         // 相機風格與實測的 Fujifilm 風格已含完整影調，不再另加局部對比。
         if style == .original || style.cameraProfile != nil || PhotoMeasuredLook.look(id: style.rawValue) != nil { adjustment.hdrAmount = 0 }

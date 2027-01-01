@@ -24,6 +24,7 @@ type ImageInput struct {
 	LensCorrection bool    `json:"lensCorrection"`
 	RawRendering   *int    `json:"rawRendering,omitempty"`
 	StampDate      *string `json:"stampDate,omitempty"`
+	FrameSeed      *int    `json:"frameSeed,omitempty"`
 }
 type ImageOutput struct {
 	Path            string  `json:"path"`

@@ -19,7 +19,8 @@
       "rawDecoder": "string",
       "lensCorrection": "bool",
       "rawRendering": "int?",
-      "stampDate": "string?"
+      "stampDate": "string?",
+      "frameSeed": "int?"
     },
     "ImageOutput": {
       "path": "string",

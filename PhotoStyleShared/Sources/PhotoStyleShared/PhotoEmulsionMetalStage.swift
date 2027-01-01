@@ -23,7 +23,7 @@ extension PhotoFilmMetalStage {
         let layers = PhotoFilmGrain.active(effects: e, monochrome: monochrome, stock: stock)
         return { source, destination in
             let size = CGSize(width: source.width, height: source.height)
-            guard let plan = PhotoEmulsionExposureProcessor.Plan(size: size, effects: e, monochrome: monochrome, seed: 0, sampling: sampling,
+            guard let plan = PhotoEmulsionExposureProcessor.Plan(size: size, effects: e, monochrome: monochrome, seed: e.frameSeed ?? 0, sampling: sampling,
                                                                        separation: layers?.separation ?? 0) else { return false }
             let extent = CGRect(origin: .zero, size: plan.fieldSize), bounds = extent.integral
             let halo = unit(strength) * PhotoFilmEffects.effectAmount(e.halationAmount), ring = unit((e.halationRing ?? 0) / 100)

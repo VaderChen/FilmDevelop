@@ -117,7 +117,8 @@ public enum PhotoDeveloperChemistryProcessor {
 
     public static func apply(to image: CIImage, settings: PhotoDeveloperSettings,
                              strength: Double = 1, monochrome: Bool = false,
-                             revised: Bool = false, frame: Double = 1) -> CIImage {
+                             revised: Bool = false, frame: Double = 1,
+                             gridStart: SIMD2<Double> = .zero) -> CIImage {
         var s = settings.clamped()
         if monochrome { s.red = 0; s.green = 0; s.blue = 0 }
         let amount = strength.isFinite ? min(1, max(0, strength)) : 0
@@ -125,7 +126,7 @@ public enum PhotoDeveloperChemistryProcessor {
         guard amount > 0, s != .neutral, !extent.isEmpty, !extent.isInfinite,
               extent.minX.isFinite, extent.minY.isFinite,
               let responseKernel, let linear = image.matchedFromWorkingSpace(to: space) else { return image }
-        let response = PhotoDeveloperResponse(s, longEdge: max(extent.width, extent.height), monochrome: monochrome, revised: revised, frame: frame)
+        let response = PhotoDeveloperResponse(s, longEdge: max(extent.width, extent.height), monochrome: monochrome, revised: revised, frame: frame, gridStart: gridStart)
         let curve = CIVector(x: response.curve.x, y: response.curve.y, z: response.curve.z)
         let mean: CIImage
         if s.acutance > 0 {
@@ -136,7 +137,7 @@ public enum PhotoDeveloperChemistryProcessor {
         guard let output = responseKernel.apply(extent: extent, arguments: [linear, mean, curve,
             CIVector(x: s.red / 100, y: s.green / 100, z: s.blue / 100),
             CIVector(x: response.detail.x, y: response.detail.y, z: response.detail.z),
-            CIVector(x: extent.minX, y: extent.minY, z: response.coordinateScale), amount]) else { return image }
+            CIVector(x: extent.minX + response.origin.x, y: extent.minY + response.origin.y, z: response.coordinateScale), amount]) else { return image }
         return (output.matchedToWorkingSpace(from: space) ?? image).cropped(to: extent)
     }
 }

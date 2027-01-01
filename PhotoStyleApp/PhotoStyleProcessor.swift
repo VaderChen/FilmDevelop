@@ -471,7 +471,7 @@ enum PhotoStyleProcessor {
                                 return try compute.apply(.chemistry, to: input, effects: effects, strength: strength,
                                     monochrome: style.isMonochrome, stock: style.filmStock) {
                                     PhotoDeveloperChemistryProcessor.apply(to: input, settings: effects.developer(stock: style.filmStock),
-                                        strength: strength, monochrome: style.isMonochrome, revised: effects.revised, frame: effects.frame)
+                                        strength: strength, monochrome: style.isMonochrome, revised: effects.revised, frame: effects.frame, gridStart: effects.gridStart)
                                 }
                             }
                         }

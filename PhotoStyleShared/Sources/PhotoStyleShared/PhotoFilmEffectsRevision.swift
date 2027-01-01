@@ -125,21 +125,32 @@ extension PhotoFilmEffects {
     }
 }
 
+extension PhotoFilmEffects {
+    /// 這張照片從固定格點的哪一格開始，用於顯影顆粒與彩色乾版的濾色粒；沒有照片編號時為 0。
+    public var gridStart: SIMD2<Double> {
+        let seed = frameSeed ?? 0
+        return .init(Double(seed & 1023), Double(seed >> 10 & 1023))
+    }
+}
+
 /// 顯影劑特性換成核心的參數；運算圖與 PhotoFilmMetalStage 共用。
 struct PhotoDeveloperResponse {
     let curve, detail: SIMD3<Double>
     /// 顆粒座標；負值代表修訂後的顆粒，見 PhotoDeveloperChemistryProcessor。
     let coordinateScale: Double
+    /// 顆粒座標的起點（像素）；每張照片從不同的格點開始，沒有照片編號時為 0。
+    let origin: SIMD2<Double>
     /// 邊緣效應的鄰域半徑（像素）。
     let radius: Double
 
-    init(_ s: PhotoDeveloperSettings, longEdge: Double, monochrome: Bool, revised: Bool = false, frame: Double = 1) {
+    init(_ s: PhotoDeveloperSettings, longEdge: Double, monochrome: Bool, revised: Bool = false, frame: Double = 1, gridStart: SIMD2<Double> = .zero) {
         let scale = 3000 / longEdge * frame, neutral = monochrome ? 1.0 : 0
         radius = max(0.5, 2 * longEdge / 3000 / frame)
         guard revised else {
             curve = .init(s.contrast, s.speedEV, s.compensation / 50)
             detail = .init(s.grain / 100 * 0.018, s.acutance / 100 * 0.24, neutral)
             coordinateScale = scale
+            origin = .zero
             return
         }
         let grain = s.grain / 100, acutance = s.acutance / 100, compensation = s.compensation / 100
@@ -148,5 +159,6 @@ struct PhotoDeveloperResponse {
         // 顆粒的格距為 1/3000 長邊；輸出像素大於格距時，起伏依平均的格數降低。
         detail = .init(0.009 * grain * (1 + 11 * grain) / max(1, scale), 0.24 * acutance * (1 + 8 * acutance), neutral)
         coordinateScale = -scale
+        origin = -gridStart / scale
     }
 }

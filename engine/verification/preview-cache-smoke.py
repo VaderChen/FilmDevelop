@@ -39,7 +39,7 @@ try:
     for name in ['cold','tone-brightness','tone-color','tone-hdr','tone-vignette','prefix-white-balance','prefix-default','prefix-grain','low-strength','low-strength-tone','monochrome','monochrome-tone','exposure','live','settled-again','live-again','crop','crop-rotation',
                  'crop-exposure','crop-exposure-warm','crop-policy','crop-backend','crop-full',
                  'crop-repair','crop-repair-warm','crop-repair-changed',
-                 'expired','expired-print','lab-scan','lab-scan-stronger','lab-scan-tone','scan-sharpness','scan-sharpness-weaker','film-dust','film-dust-pattern','film-scratches',
+                 'expired','expired-print','lab-scan','lab-scan-stronger','lab-scan-tone','scan-sharpness','scan-sharpness-weaker','film-dust','film-dust-pattern','film-scratches','frame-seed','frame-seed-other',
                  'mask','mask-warm','crop-saved-mask','crop-saved-mask-warm','crop-saved-mask-changed',
                  'same-path-changed','lens-setting']:
         current=copy.deepcopy(job)
@@ -100,6 +100,7 @@ try:
         if name=='same-path-changed':
             data=bytearray(source.read_bytes()); data[-12]^=127; source.write_bytes(data)
         if name=='lens-setting': current['input']['lensCorrection']=False
+        if name.startswith('frame-seed'): current['input']['frameSeed']=3735928559 if name=='frame-seed' else 77
         request={'version':1,'id':name,'method':'preview','payload':current}
         session.stdin.write(json.dumps(request)+'\n');session.stdin.flush()
         while True:

@@ -1714,7 +1714,7 @@
     aging.push(renderRange(L.text("展示照度"), "displayLight", value("displayLight", 0), 0, 1500, 10, " lux", L.text("相片掛在牆上或放在櫥窗時每天照 12 小時的照度，照的年數就是染料褪色的年數。0 為收在相簿裡；一般室內約 120 lux，窗邊約 1300 lux。見光時洋紅染料最先消失，相片偏青綠，而且亮部比暗部褪得快，與暗處褪色偏紅相反。洋紅與青依 Kodak Ektacolor 74 與 37 相紙的實測，黃染料沒有數據，取與青相同。需先提高染料褪色，掃描來源選「相片」；電影拷貝片不適用。"), !(selected && selected.supportsDyeFading) || selected.isReversal || directFilmScan));
     dust.push(renderRange(L.text("灰塵與毛屑"), "filmDust", value("filmDust", 0), 0, 100, 1, "", L.text("底片表面的灰塵與細毛在掃描或放大時擋住光：負片的成品是白點與白絲，正片是黑點。數量與大小依 35 mm 底片的實測統計，100 為嚴重髒污，20 接近沒擦乾淨的底片，0 關閉。痕跡固定在底片上，裁切時不會移動；片幅越大，痕跡相對越小。"), !filmStock));
     dust.push(renderRange(L.text("刮痕"), "filmScratches", value("filmScratches", 0), 0, 100, 1, "", L.text("片基上的細刮痕，多半沿著走片方向：負片的成品是白線，正片是黑線。數值越高條數越多，0 關閉。"), !filmStock));
-    dust.push(renderRange(L.text("痕跡排列"), "dustPattern", value("dustPattern", 1), 1, 100, 1, "", L.text("換一組灰塵與刮痕的位置。同一組設定每次都相同，整批照片可各選不同數值。需先提高灰塵與毛屑或刮痕。"), !filmStock || (!value("filmDust", 0) && !value("filmScratches", 0))));
+    dust.push(renderRange(L.text("痕跡排列"), "dustPattern", value("dustPattern", 1), 1, 100, 1, "", L.text("換一組灰塵與刮痕的位置。每張照片的痕跡各自不同；同一張照片用同一個數值，每次都相同。需先提高灰塵與毛屑或刮痕。"), !filmStock || (!value("filmDust", 0) && !value("filmScratches", 0))));
     var bloomHelp = L.text('讓明亮邊緣泛出中性的柔和光暈。強度設為 0 時關閉，提高強度即可啟用。範圍為原圖長邊的百分比，提高範圍會擴大光暈；降低亮部門檻可涵蓋更多亮部，提高門檻則集中於最亮區域。');
     glow.push(renderRange(L.text("柔光強度"), "bloomAmount", value("bloomAmount", 0), 0, 100, 1, "", bloomHelp));
     glow.push(renderFilmDisclosure("bloom", [

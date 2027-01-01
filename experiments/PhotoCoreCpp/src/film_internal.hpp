@@ -21,6 +21,8 @@ struct Effects {
     double get(const char *key, double fallback = 0, double low = 0, double high = 100) const {
         return number(json, key, fallback, low, high);
     }
+    /// 這張照片的編號，見 PhotoFilmEffects.frameSeed；0 為所有照片共用的排列。
+    std::uint32_t frame() const { const auto seed = json.find("frame_seed"); return seed == json.end() || !seed->is_number() ? 0 : seed->get<std::uint32_t>(); }
     std::string text(const char *key, const std::string &fallback) const {
         return json.value(key, fallback);
     }
