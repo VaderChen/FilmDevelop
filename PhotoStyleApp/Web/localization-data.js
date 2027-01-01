@@ -418,7 +418,7 @@ window.PhotoLocalizationData = {
   "前一版": ["Previous", "1つ前の版", "바로 전 버전"],
   "更早版": ["Earlier", "さらに前の版", "더 이전 버전"],
   "舊版": ["Legacy", "旧版", "이전 버전"],
-  "新版讓滑桿從頭到尾都有作用：分區顆粒疊加在整體顆粒上，高光補償平均增加，電影拷貝片改用自己的褪色速率。前一版重做曝光、亮度、對比、HDR、鮮豔度與飽和度：提高曝光時天空與皮膚不再整片變白，亮度與對比不再吃掉暗部，亮部能壓回層次而不發灰，HDR 不再泛白，鮮豔度會保護膚色；磨皮只柔化膚質、保留五官，預覽與輸出一致；底片的膚色依實測皮膚光譜校正，不再偏黃。更早版讓顯影、藥水、顆粒、白平衡、降噪、暗角與磨皮等調整真正有作用，也不再跟著風格強度打折。早先儲存的照片停在原本的版本，外觀不變；切換後可能需要重新微調。": ["Current makes sliders act along their whole range: zone grain adds to the overall grain, highlight compensation rises evenly, and motion-picture print film fades at its own rates. Previous reworked exposure, brightness, contrast, HDR, vibrance and saturation: raising exposure no longer turns skies and skin solid white, brightness and contrast no longer swallow the shadows, highlights can be pulled back without turning gray, HDR no longer looks hazy, and vibrance protects skin tones; skin smoothing softens texture while keeping facial features, with matching preview and export; and film skin tones follow measured skin spectra instead of leaning yellow. Earlier made development, developer, grain, white balance, noise reduction, vignette and skin smoothing really work and no longer reduced them by Style Strength. Photos saved earlier stay on their original version with an unchanged look; after switching you may need to fine-tune again.", "新版ではスライダーが端から端まで効きます。領域別の粒子は全体の粒子に加算され、ハイライト補償は均等に強まり、映画用ポジフィルムは専用の速度で退色します。1つ前の版では露出、明るさ、コントラスト、HDR、自然な彩度、彩度を作り直しました。露出を上げても空や肌が真っ白に飛ばず、明るさとコントラストで暗部がつぶれず、ハイライトは灰色にならずに階調を戻せ、HDR は白っぽくならず、自然な彩度は肌色を保護します。肌補正は肌の質感だけをやわらげて目鼻立ちを残し、プレビューと書き出しで同じ結果になります。フィルムの肌色は実測した肌の分光反射率に合わせて補正し、黄色く寄らなくなりました。さらに前の版では、現像、現像液、粒子、ホワイトバランス、ノイズ除去、周辺光量、肌補正などがはっきり効くようになり、スタイル強度による減衰もなくなりました。以前に保存した写真は元の版のまま見た目が変わりません。切り替えた後は微調整が必要になる場合があります。", "새 버전에서는 슬라이더가 처음부터 끝까지 작용합니다. 영역별 입자는 전체 입자에 더해지고, 하이라이트 보정은 고르게 강해지며, 영화 상영용 필름은 고유한 속도로 퇴색합니다. 바로 전 버전은 노출, 밝기, 대비, HDR, 생동감, 채도를 새로 만들었습니다. 노출을 올려도 하늘과 피부가 하얗게 날아가지 않고, 밝기와 대비가 어두운 영역을 뭉개지 않으며, 밝은 영역은 회색으로 변하지 않고 계조를 되살릴 수 있고, HDR은 뿌옇게 되지 않으며, 생동감은 피부색을 보호합니다. 피부 보정은 이목구비를 유지하면서 피부 결만 부드럽게 하고 미리보기와 내보내기 결과가 같으며, 필름의 피부색은 실측한 피부 분광 반사율에 맞춰 보정해 더 이상 노랗게 치우치지 않습니다. 더 이전 버전은 현상, 현상액, 입자, 화이트 밸런스, 노이즈 제거, 비네트, 피부 보정이 실제로 작용하게 했고 스타일 강도에 따라 약해지지 않게 했습니다. 이전에 저장한 사진은 원래 버전을 유지하며 모습이 바뀌지 않습니다. 버전을 바꾼 뒤에는 다시 미세 조정해야 할 수 있습니다."],
+  "新版讓滑桿從頭到尾都有作用：分區顆粒疊加在整體顆粒上，高光補償平均增加，電影拷貝片改用自己的褪色速率，正片負沖改為實拍對照量得的高反差與偏色。前一版重做曝光、亮度、對比、HDR、鮮豔度與飽和度：提高曝光時天空與皮膚不再整片變白，亮度與對比不再吃掉暗部，亮部能壓回層次而不發灰，HDR 不再泛白，鮮豔度會保護膚色；磨皮只柔化膚質、保留五官，預覽與輸出一致；底片的膚色依實測皮膚光譜校正，不再偏黃。更早版讓顯影、藥水、顆粒、白平衡、降噪、暗角與磨皮等調整真正有作用，也不再跟著風格強度打折。早先儲存的照片停在原本的版本，外觀不變；切換後可能需要重新微調。": ["Current makes sliders act along their whole range: zone grain adds to the overall grain, highlight compensation rises evenly, motion-picture print film fades at its own rates, and Cross Process uses the high contrast and color cast measured from side-by-side photos. Previous reworked exposure, brightness, contrast, HDR, vibrance and saturation: raising exposure no longer turns skies and skin solid white, brightness and contrast no longer swallow the shadows, highlights can be pulled back without turning gray, HDR no longer looks hazy, and vibrance protects skin tones; skin smoothing softens texture while keeping facial features, with matching preview and export; and film skin tones follow measured skin spectra instead of leaning yellow. Earlier made development, developer, grain, white balance, noise reduction, vignette and skin smoothing really work and no longer reduced them by Style Strength. Photos saved earlier stay on their original version with an unchanged look; after switching you may need to fine-tune again.", "新版ではスライダーが端から端まで効きます。領域別の粒子は全体の粒子に加算され、ハイライト補償は均等に強まり、映画用ポジフィルムは専用の速度で退色し、クロスプロセスは比較撮影から測った高コントラストと色偏りになります。1つ前の版では露出、明るさ、コントラスト、HDR、自然な彩度、彩度を作り直しました。露出を上げても空や肌が真っ白に飛ばず、明るさとコントラストで暗部がつぶれず、ハイライトは灰色にならずに階調を戻せ、HDR は白っぽくならず、自然な彩度は肌色を保護します。肌補正は肌の質感だけをやわらげて目鼻立ちを残し、プレビューと書き出しで同じ結果になります。フィルムの肌色は実測した肌の分光反射率に合わせて補正し、黄色く寄らなくなりました。さらに前の版では、現像、現像液、粒子、ホワイトバランス、ノイズ除去、周辺光量、肌補正などがはっきり効くようになり、スタイル強度による減衰もなくなりました。以前に保存した写真は元の版のまま見た目が変わりません。切り替えた後は微調整が必要になる場合があります。", "새 버전에서는 슬라이더가 처음부터 끝까지 작용합니다. 영역별 입자는 전체 입자에 더해지고, 하이라이트 보정은 고르게 강해지며, 영화 상영용 필름은 고유한 속도로 퇴색하며, 크로스 프로세스는 비교 촬영에서 측정한 높은 대비와 색 치우침을 사용합니다. 바로 전 버전은 노출, 밝기, 대비, HDR, 생동감, 채도를 새로 만들었습니다. 노출을 올려도 하늘과 피부가 하얗게 날아가지 않고, 밝기와 대비가 어두운 영역을 뭉개지 않으며, 밝은 영역은 회색으로 변하지 않고 계조를 되살릴 수 있고, HDR은 뿌옇게 되지 않으며, 생동감은 피부색을 보호합니다. 피부 보정은 이목구비를 유지하면서 피부 결만 부드럽게 하고 미리보기와 내보내기 결과가 같으며, 필름의 피부색은 실측한 피부 분광 반사율에 맞춰 보정해 더 이상 노랗게 치우치지 않습니다. 더 이전 버전은 현상, 현상액, 입자, 화이트 밸런스, 노이즈 제거, 비네트, 피부 보정이 실제로 작용하게 했고 스타일 강도에 따라 약해지지 않게 했습니다. 이전에 저장한 사진은 원래 버전을 유지하며 모습이 바뀌지 않습니다. 버전을 바꾼 뒤에는 다시 미세 조정해야 할 수 있습니다."],
   "此處偏色較重，色溫與色偏已調到上限，仍無法完全變成中性灰。": ["This area has a strong color cast. Temperature and tint are at their limits and it still cannot become fully neutral gray.", "この部分は色かぶりが強く、色温度と色かぶり補正を上限まで調整しても完全なニュートラルグレーにはなりません。", "이 부분은 색 치우침이 심해 색온도와 색조를 한계까지 조정해도 완전한 중성 회색이 되지 않습니다."],
   "三個感光層各自獨立的顆粒比例；0 為單色顆粒，100 為各層完全獨立，彩色斑點最明顯。需啟用顆粒。": ["How independent the grain in the three color layers is: 0 gives neutral grain, 100 fully independent layers with the most visible color specks. Requires grain.", "3つの感光層の粒子がどれだけ独立しているか。0 は無彩色の粒子、100 は各層が完全に独立し、色の斑点が最も目立ちます。粒子を有効にする必要があります。", "세 감광층 입자가 서로 독립된 정도입니다. 0은 무채색 입자, 100은 각 층이 완전히 독립되어 색 반점이 가장 뚜렷합니다. 입자를 켜야 합니다."],
   "色彩修訂": ["Color revision", "色の改訂", "색상 수정"],
@@ -1139,6 +1139,7 @@ window.PhotoLocalizationData = {
     "レトロフィルム",
     "빈티지 필름"
   ],
+  "35 mm 底片": ["35 mm film", "35mm フィルム", "35mm 필름"],
   "留白內框": [
     "Inset border",
     "余白付き内枠",
@@ -2364,11 +2365,7 @@ window.PhotoLocalizationData = {
     "プリント側に残留銀の濃度を加え、深い黒と強いコントラストを作ります。",
     "인화 단계의 잔류 은 농도로 깊은 검정과 강한 대비를 만듭니다."
   ],
-  "各感色層使用不同曝光斜率與偏移，形成隨明暗變化的色偏。": [
-    "Different layer exposure slopes and offsets create brightness-dependent color shifts.",
-    "層ごとの露出勾配とオフセットで、明るさに応じた色偏りを作ります。",
-    "색층별 노출 기울기와 오프셋으로 밝기에 따른 색 편이를 만듭니다."
-  ],
+  "正片改用負片藥水沖洗：反差與彩度高於正常沖洗，三個感色層曝光不同，暗部與中間調偏綠、亮部偏黃。": ["Slide film developed in color negative chemistry: higher contrast and chroma than normal processing, with the three layers exposed differently so shadows and midtones lean green and highlights lean yellow.", "ポジフィルムをネガ用の薬品で現像します。通常の現像より高コントラスト・高彩度になり、3つの感色層の露光の違いで暗部と中間調は緑、ハイライトは黄色に寄ります。", "슬라이드 필름을 네거티브용 약품으로 현상합니다. 일반 현상보다 대비와 채도가 높고, 세 감색층의 노광이 달라 어두운 영역과 중간 톤은 녹색, 밝은 영역은 노란색으로 기웁니다."],
   "先計算全色感光，再經銀鹽負片與印相雙曲線。": [
     "Panchromatic exposure followed by silver-negative and print curves.",
     "全色感光の後に、銀ネガとプリントの曲線を適用します。",
@@ -3529,11 +3526,11 @@ window.PhotoLocalizationData = {
     "日付形式",
     "날짜 형식"
   ],
-  "以復古相機的橘紅色數位印字與柔和光暈，印上目前日期。": [
-    "Stamp today's date in retro-camera orange-red digits with a soft glow.",
-    "レトロカメラ風の赤橙色の数字と柔らかな光で今日の日付を印字します。",
-    "레트로 카메라의 적황색 숫자와 부드러운 빛으로 오늘 날짜를 찍습니다."
-  ],
+  "日期來源": ["Date source", "日付の種類", "날짜 기준"],
+  "拍攝日期": ["Date taken", "撮影日", "촬영 날짜"],
+  "今天": ["Today", "今日", "오늘"],
+  "拍攝日期取自照片的拍攝資料；照片沒有紀錄時改印今天。": ["Date taken comes from the photo's capture data. If none is recorded, today's date is used.", "撮影日は写真の撮影情報から読み取ります。記録がない写真には今日の日付を写し込みます。", "촬영 날짜는 사진의 촬영 정보에서 가져옵니다. 기록이 없으면 오늘 날짜를 찍습니다."],
+  "以日期背相機的橘紅色數位印字與柔和光暈，把日期印在照片右下角。": ["Stamps the date in the lower right corner in the orange-red digits and soft glow of a camera date back.", "デート機能付きカメラの赤橙色の数字と柔らかな光で、写真の右下に日付を写し込みます。", "날짜 기능 카메라의 적황색 숫자와 부드러운 빛으로 사진 오른쪽 아래에 날짜를 찍습니다."],
   "所有影像分析都在裝置端執行，模型與照片不離開你的裝置。": [
     "All image analysis runs on-device. Models and photos stay on your device.",
     "すべての画像分析はデバイス内で実行されます。モデルと写真は外部に送信されません。",

@@ -1,6 +1,7 @@
 package recipes
 
 import (
+	"bytes"
 	"compress/gzip"
 	"encoding/json"
 	"os"
@@ -60,6 +61,14 @@ func TestSwiftCompatibility(t *testing.T) {
 		}
 	}
 	current["styles"] = entries
+	// 移植後新增的外框與日期格式。
+	for key, added := range map[string]string{"frameStyles": "film35", "dateStyles": "dateBack"} {
+		options := current[key].([]any)
+		if last := options[len(options)-1].(object)["id"]; last != added {
+			t.Fatal("選項清單的最後一項不符", key, last)
+		}
+		current[key] = options[:len(options)-1]
+	}
 	restoreOriginalDefaults(t, entries)
 	baseline, _ := json.Marshal(current)
 	assertJSON(t, baseline, fixture.Catalog)
@@ -80,6 +89,11 @@ func TestSwiftCompatibility(t *testing.T) {
 					t.Fatal(err)
 				}
 				result, err = library.Edit(request)
+				// 移植後新開啟的日期印字改用拍攝日期；其餘欄位仍須與參考答案相同。
+				if edited, ok := result.(contract.Recipe); ok && err == nil && bytes.Contains(request.Changes, []byte(`"dateEnabled"`)) {
+					edited.Adjustment = bytes.Replace(edited.Adjustment, []byte(`"dateSource":"captured",`), nil, 1)
+					result = edited
+				}
 			case "projectRecipes":
 				var request map[string]contract.Recipe
 				if err := json.Unmarshal(test.Input, &request); err != nil {
@@ -133,6 +147,13 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 			t.Errorf("%s 的正片標記為 %v", id, reversal)
 		}
 		delete(style, "isReversal")
+		// 第三版依實拍對照校正了反差與偏色，說明隨之改寫；數值仍須與參考答案相同。
+		if id == "filmCrossProcess" {
+			if text, _ := style["filmAlgorithm"].(string); !strings.Contains(text, "負片藥水") {
+				t.Errorf("正片負沖的說明未更新：%s", text)
+			}
+			style["filmAlgorithm"] = "各感色層使用不同曝光斜率與偏移，形成隨明暗變化的色偏。"
+		}
 		unsupported := map[string]bool{"filmKodachrome1940": true, "filmPolaroid667": true, "filmPolaroid55": true, "filmPolaroidSX70": true, "filmPolaroidSpectra": true, "filmInstax": true, "filmPolaroid669": true, "filmPolaroid600": true, "filmCyanotype": true, "filmAlbumen": true, "filmPalladium": true, "filmCollodion": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmRedscale": true, "filmAutochrome": true, "filmDufaycolor": true, "filmPaget": true, "filmAgfacolor": true}
 		if push := style["supportsPushProcessing"] == true; push != (family != "" && family != "camera" && !unsupported[id]) {
 			t.Errorf("%s 的增感標記為 %v", id, push)

@@ -335,6 +335,6 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       }
       return process(job.recipe.style == "original" ? source : input, adjustment, stock, job.recipe.style, useGPU);
     };
-    return decorate(finish(bool(gpu)),job.recipe.adjustment,&database);
+    return decorate(finish(bool(gpu)),job.recipe.adjustment,&database,job.input.stampDate);
 }
 }

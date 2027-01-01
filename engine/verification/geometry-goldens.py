@@ -41,7 +41,7 @@ png('edges', 737, 493, (v for y in range(493) for x in range(737) for v in
     ((x*255)//736, (y*255)//492, 220 if (x//13+y//17)%2 else 25)))
 shutil.copy2(out/'edges.png', out/'input.png')
 for source in ['photo', 'edges']:
-    for frame in ['whitePaperThin','whitePaperWide','whitePaperPolaroid','blackLine','filmStrip','cleanInset']:
+    for frame in ['whitePaperThin','whitePaperWide','whitePaperPolaroid','blackLine','filmStrip','cleanInset','film35']:
         case = copy.deepcopy(base['original'])
         case.update(case=source+'-frame-'+frame, input=source+'.pfm', inputPNG=source+'.png')
         case['adjustment'].update(frameEnabled=True, frameStyle=frame)

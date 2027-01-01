@@ -1575,7 +1575,7 @@
     controls.push(
       renderSelect(L.text("效果計算"), "effectsRevision", String(clamp(Math.floor(adjustment.effectsRevision || 0), 0, 3)), [
         { id: "3", title: L.text("新版") }, { id: "2", title: L.text("前一版") }, { id: "1", title: L.text("更早版") }, { id: "0", title: L.text("舊版") }
-      ], false, L.text("新版讓滑桿從頭到尾都有作用：分區顆粒疊加在整體顆粒上，高光補償平均增加，電影拷貝片改用自己的褪色速率。前一版重做曝光、亮度、對比、HDR、鮮豔度與飽和度：提高曝光時天空與皮膚不再整片變白，亮度與對比不再吃掉暗部，亮部能壓回層次而不發灰，HDR 不再泛白，鮮豔度會保護膚色；磨皮只柔化膚質、保留五官，預覽與輸出一致；底片的膚色依實測皮膚光譜校正，不再偏黃。更早版讓顯影、藥水、顆粒、白平衡、降噪、暗角與磨皮等調整真正有作用，也不再跟著風格強度打折。早先儲存的照片停在原本的版本，外觀不變；切換後可能需要重新微調。"))
+      ], false, L.text("新版讓滑桿從頭到尾都有作用：分區顆粒疊加在整體顆粒上，高光補償平均增加，電影拷貝片改用自己的褪色速率，正片負沖改為實拍對照量得的高反差與偏色。前一版重做曝光、亮度、對比、HDR、鮮豔度與飽和度：提高曝光時天空與皮膚不再整片變白，亮度與對比不再吃掉暗部，亮部能壓回層次而不發灰，HDR 不再泛白，鮮豔度會保護膚色；磨皮只柔化膚質、保留五官，預覽與輸出一致；底片的膚色依實測皮膚光譜校正，不再偏黃。更早版讓顯影、藥水、顆粒、白平衡、降噪、暗角與磨皮等調整真正有作用，也不再跟著風格強度打折。早先儲存的照片停在原本的版本，外觀不變；切換後可能需要重新微調。"))
     );
     return renderAdjustmentCard("global", "", controls.join(""));
   }
@@ -1828,7 +1828,9 @@
       renderToggle(L.text("外框"), "frameEnabled", adjustment.frameEnabled),
       renderSelect(L.text("外框樣式"), "frameStyle", adjustment.frameStyle, state.frameStyles, !adjustment.frameEnabled),
       renderToggle(L.text("日期"), "dateEnabled", adjustment.dateEnabled),
-      renderSelect(L.text("日期格式"), "dateStyle", adjustment.dateStyle, state.dateStyles, !adjustment.dateEnabled, L.text("以復古相機的橘紅色數位印字與柔和光暈，印上目前日期。"))
+      renderSelect(L.text("日期格式"), "dateStyle", adjustment.dateStyle, state.dateStyles, !adjustment.dateEnabled, L.text("以日期背相機的橘紅色數位印字與柔和光暈，把日期印在照片右下角。")),
+      renderSelect(L.text("日期來源"), "dateSource", adjustment.dateSource || (adjustment.dateEnabled ? "today" : "captured"), [{ id: "captured", title: L.text("拍攝日期") }, { id: "today", title: L.text("今天") }],
+        !adjustment.dateEnabled, L.text("拍攝日期取自照片的拍攝資料；照片沒有紀錄時改印今天。"))
     ].join(""));
   }
 
@@ -2965,6 +2967,8 @@
         var next = !adjustment[key];
         adjustment[key] = next;
         updateLocalAdjustment(key, next);
+        // 與宿主相同：新開啟的日期印字採用拍攝日期。
+        if (key === "dateEnabled" && next && !adjustment.dateSource) updateLocalAdjustment("dateSource", "captured");
         post("updateAdjustment", { style: state.selectedStyle, key: key, value: next });
         render();
       });

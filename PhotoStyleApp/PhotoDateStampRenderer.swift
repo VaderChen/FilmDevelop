@@ -9,7 +9,10 @@ enum PhotoDateStampRenderer {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.dateFormat = style.dateFormat
-        let lettering = path(for: formatter.string(from: date))
+        var text = formatter.string(from: date)
+        // 日期背的月、日不足兩位時，十位數不亮燈而留空。
+        if style == .dateBack { text = text.replacingOccurrences(of: " 0", with: " \u{2007}") }
+        let lettering = path(for: text)
         let shortSide = min(rect.width, rect.height)
         let padding = shortSide * 0.038
         let height = min(shortSide * 0.024, (rect.width - padding * 2) / max(lettering.boundingBoxOfPath.width, 1))
@@ -69,6 +72,13 @@ enum PhotoDateStampRenderer {
             } else if character == "/" {
                 segment(from: CGPoint(x: 0.04, y: 0.94), to: CGPoint(x: 0.38, y: 0.05), width: 0.065, into: glyph)
                 advance = 0.53
+            } else if character == "'" {
+                segment(from: CGPoint(x: 0.16, y: 0.02), to: CGPoint(x: 0.1, y: 0.24), width: 0.075, into: glyph)
+                advance = 0.3
+            } else if character == " " {
+                advance = 0.5
+            } else if character == "\u{2007}" {
+                advance = 0.75
             } else {
                 // Preserve the existing Japanese date format, using glyph outlines in the same ink.
                 let font = CTFontCreateWithName("HiraginoSans-W3" as CFString, 1, nil)

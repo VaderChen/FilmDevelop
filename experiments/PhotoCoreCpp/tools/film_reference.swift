@@ -36,7 +36,14 @@ import simd
             if let nodes=PhotoFilmReciprocity.nodes(p.stock) { item["reciprocity"]=nodes.map { [$0.seconds,$0.loss.x,$0.loss.y,$0.loss.z,$0.contrast] } }
             if let fog=PhotoFilmExpiry.sensitivity(p.stock) { item["storageFog"]=v(fog) }
             if let m=PhotoFilmSecondExposure.model(p.stock) { item["secondExposure"]=[m.light,m.threshold,m.power,m.scatter,m.reach] }
-            if let tone=PhotoFilmColorRevision.tone(p.stock) { var t:[String:Any]=["paper":[tone.paper.x,tone.paper.y],"cast":tone.cast,"chroma":tone.chroma]; if let gain=tone.gain { t["gain"]=v(gain) }; if tone.layers == .exchanged { t["layers"]=PhotoFilmLayerMapping.exchangedLayers.map(v) }; item["tone"]=t }
+            for (key,value) in [("tone",PhotoFilmColorRevision.tone(p.stock)),("graduatedTone",PhotoFilmColorRevision.graduatedTone(p.stock))] {
+                guard let tone=value else { continue }
+                var t:[String:Any]=["paper":[tone.paper.x,tone.paper.y],"cast":tone.cast,"chroma":tone.chroma]
+                if let gain=tone.gain { t["gain"]=v(gain) }
+                if let ev=tone.layerEV { t["ev"]=v(ev) }
+                if tone.layers == .exchanged { t["layers"]=PhotoFilmLayerMapping.exchangedLayers.map(v) }
+                item[key]=t
+            }
             if let revision=PhotoFilmColorRevision.values(p) {
                 item["colorRevision"]=["chroma":revision.chroma,"ev":v(revision.layerEV)] as [String:Any]
                 if let paper=revision.paper { item["paperRevision"]=[paper.x,paper.y] }

@@ -1643,7 +1643,7 @@ enum PhotoStyleProcessor {
             image.draw(in: contentRect)
 
             if adjustment.dateEnabled {
-                PhotoDateStampRenderer.draw(adjustment.dateStyle, in: contentRect, context: context)
+                PhotoDateStampRenderer.draw(adjustment.dateStyle, in: contentRect, context: context, date: adjustment.stampDate ?? Date())
             }
         }
     }
@@ -1706,6 +1706,15 @@ enum PhotoStyleProcessor {
                 insets: NSEdgeInsets(top: margin, left: margin, bottom: margin, right: margin),
                 backgroundColor: NSColor(white: 0.955, alpha: 1)
             )
+        case .film35:
+            // 畫面短邊 24 mm、片寬 35 mm；相鄰兩格相距 2 mm，這裡各留一半。
+            let unit = max(shortSide / 24, 1), edge = unit * 5.5, gap = unit
+            let sideways = imageSize.height > imageSize.width
+            return FrameRenderConfig(
+                insets: sideways ? NSEdgeInsets(top: gap, left: edge, bottom: gap, right: edge)
+                    : NSEdgeInsets(top: edge, left: gap, bottom: edge, right: gap),
+                backgroundColor: NSColor(white: 0.030, alpha: 1)
+            )
         }
     }
 
@@ -1748,6 +1757,26 @@ enum PhotoStyleProcessor {
             NSColor(white: 0.72, alpha: 0.55).setStroke()
             context.setLineWidth(fine)
             context.stroke(content.insetBy(dx: -medium * 1.4, dy: -medium * 1.4))
+        case .film35:
+            // KS 齒孔：沿片長 1.981 mm、跨片寬 2.794 mm、間距 4.75 mm，外緣距片邊 2.01 mm。
+            let unit = max(shortSide / 24, 1), pitch = unit * 4.75
+            let sideways = content.height > content.width
+            let length = sideways ? canvas.height : canvas.width, across = sideways ? canvas.width : canvas.height
+            NSColor(white: 0.93, alpha: 1).setFill()
+            // 每格 8 孔，孔列與畫面中心對齊；裁成其他比例時只畫完整的孔。
+            for index in 0..<max(Int(length / pitch / 2 + 1), 1) {
+                let offset = pitch * (CGFloat(index) + 0.5)
+                guard offset + unit * 0.9905 <= length / 2 else { break }
+                for center in [length / 2 - offset, length / 2 + offset] {
+                    for edge in [unit * 2.01, across - unit * (2.01 + 2.794)] {
+                        let hole = sideways
+                            ? CGRect(x: edge, y: center - unit * 0.9905, width: unit * 2.794, height: unit * 1.981)
+                            : CGRect(x: center - unit * 0.9905, y: edge, width: unit * 1.981, height: unit * 2.794)
+                        context.addPath(CGPath(roundedRect: hole, cornerWidth: unit * 0.5, cornerHeight: unit * 0.5, transform: nil))
+                    }
+                }
+            }
+            context.fillPath()
         }
     }
 

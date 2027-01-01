@@ -45,7 +45,7 @@ final class PhotoProcessingPipeline {
             var fields = try JSONSerialization.jsonObject(with: encoder.encode(adjustment)) as! [String: Any]
             // 僅排除確定在 tone 階段之後讀取的欄位；新增欄位預設使快取失效。
             for field in ["brightness", "contrast", "vibrance", "saturation", "hdrAmount", "hdrToneCurve",
-                          "vignette", "devignette", "backgroundBlur", "frameEnabled", "frameStyle", "dateEnabled", "dateStyle"] {
+                          "vignette", "devignette", "backgroundBlur", "frameEnabled", "frameStyle", "dateEnabled", "dateStyle", "dateSource"] {
                 // 修訂後的消除暗角在最前面的階段完成，改變時不能沿用快取。
                 if field == "devignette", adjustment.filmEffects.revised { continue }
                 fields.removeValue(forKey: field)

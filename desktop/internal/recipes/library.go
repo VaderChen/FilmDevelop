@@ -248,6 +248,8 @@ func optionalShape(path string) (any, bool) {
 		}
 	}
 	switch path {
+	case "adjustment.dateSource":
+		return "", true
 	case "adjustment.sourceToneZones":
 		return object{"shadows": emptyTone(), "midtones": emptyTone(), "highlights": emptyTone()}, true
 	case "adjustment.hdrToneCurve":
@@ -379,7 +381,7 @@ func (l *Library) Project(recipe contract.Recipe) (object, error) {
 		if !exists && strings.HasPrefix(key, "printExposure") {
 			value, _ = get(document, l.paths["printExposure"])
 		}
-		if _, optional := optionalFilmEffects[path[len(path)-1]]; optional && !exists {
+		if _, optional := optionalFilmEffects[path[len(path)-1]]; (optional || key == "dateSource") && !exists {
 			continue // 未使用時由介面採用預設值。
 		}
 		result[key] = value
@@ -499,6 +501,9 @@ func (l *Library) Edit(request contract.EditorRequest) (contract.Recipe, error) 
 				if strings.HasPrefix(key, "crop") {
 					document["imageScoped"] = true
 				}
+				if key == "dateEnabled" {
+					defaultDateSource(document)
+				}
 				// 幻燈片只有一種相紙可印；同一批已指定材料時保留指定值。
 				if key == "scannerSource" && value == "paper" && l.styles[result.Style]["supportsTransparencyPrint"] == true &&
 					!slices.ContainsFunc(changes, func(other object) bool { return other["key"] == "paperProfile" }) {
@@ -524,6 +529,13 @@ func (l *Library) Edit(request contract.EditorRequest) (contract.Recipe, error) 
 		}
 	}
 	return result, err
+}
+
+// 新開啟的日期印字採用拍攝日期；先前已開啟而沒有此欄位的照片仍印處理當天。
+func defaultDateSource(document object) {
+	if _, chosen := document["dateSource"]; !chosen && document["dateEnabled"] == true {
+		document["dateSource"] = "captured"
+	}
 }
 
 func toneField(key string) (string, string, bool) {

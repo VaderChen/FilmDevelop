@@ -222,6 +222,7 @@ enum FrameStyle: String, CaseIterable, Codable, Identifiable {
     case blackLine
     case filmStrip
     case cleanInset
+    case film35
 
     var id: String { rawValue }
 
@@ -239,6 +240,8 @@ enum FrameStyle: String, CaseIterable, Codable, Identifiable {
             "復古底片"
         case .cleanInset:
             "留白內框"
+        case .film35:
+            "35 mm 底片"
         }
     }
 
@@ -259,6 +262,7 @@ enum DateStampStyle: String, CaseIterable, Codable, Identifiable {
     case slash
     case compact
     case japanese
+    case dateBack
 
     var id: String { rawValue }
 
@@ -272,6 +276,8 @@ enum DateStampStyle: String, CaseIterable, Codable, Identifiable {
             "YYYYMMDD"
         case .japanese:
             "YYYY年M月D日"
+        case .dateBack:
+            "’YY MM DD"
         }
     }
 
@@ -285,8 +291,16 @@ enum DateStampStyle: String, CaseIterable, Codable, Identifiable {
             "yyyyMMdd"
         case .japanese:
             "yyyy年M月d日"
+        case .dateBack:
+            "''yy MM dd"
         }
     }
+}
+
+/// 日期印字的來源；沒有這個欄位的舊照片印處理當天的日期。
+enum DateStampSource: String, CaseIterable, Codable {
+    case captured
+    case today
 }
 
 enum CropAspectRatio: String, CaseIterable, Codable, Identifiable {
@@ -389,6 +403,9 @@ struct StyleAdjustment: Codable, Equatable {
     var frameStyle: FrameStyle
     var dateEnabled: Bool
     var dateStyle: DateStampStyle
+    var dateSource: DateStampSource? = nil
+    /// 由引擎工作帶入的印字日期，不屬於配方。
+    var stampDate: Date? = nil
 
     var requiresSubjectMask: Bool {
         backgroundBlur > 0.001 || abs(skinWarmth) > 0.001 || skinWhitening > 0.001 || skinSmoothing > 0.001
@@ -470,6 +487,7 @@ struct StyleAdjustment: Codable, Equatable {
         case frameStyle
         case dateEnabled
         case dateStyle
+        case dateSource
     }
 
     init(
@@ -516,6 +534,8 @@ struct StyleAdjustment: Codable, Equatable {
         frameStyle: FrameStyle,
         dateEnabled: Bool,
         dateStyle: DateStampStyle,
+        dateSource: DateStampSource? = nil,
+        stampDate: Date? = nil,
         filmEffects: PhotoFilmEffects = .neutral,
         colorCalibration: PhotoColorCalibration? = nil
     ) {
@@ -563,6 +583,8 @@ struct StyleAdjustment: Codable, Equatable {
         self.frameStyle = frameStyle
         self.dateEnabled = dateEnabled
         self.dateStyle = dateStyle
+        self.dateSource = dateSource
+        self.stampDate = stampDate
         self.filmEffects = filmEffects
     }
 
@@ -632,6 +654,7 @@ struct StyleAdjustment: Codable, Equatable {
         frameStyle = try container.decode(FrameStyle.self, forKey: .frameStyle)
         dateEnabled = try container.decode(Bool.self, forKey: .dateEnabled)
         dateStyle = try container.decode(DateStampStyle.self, forKey: .dateStyle)
+        dateSource = try container.decodeIfPresent(DateStampSource.self, forKey: .dateSource)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -688,6 +711,7 @@ struct StyleAdjustment: Codable, Equatable {
         try container.encode(frameStyle, forKey: .frameStyle)
         try container.encode(dateEnabled, forKey: .dateEnabled)
         try container.encode(dateStyle, forKey: .dateStyle)
+        try container.encodeIfPresent(dateSource, forKey: .dateSource)
     }
 
     static let `default` = StyleAdjustment(
@@ -872,6 +896,8 @@ extension StyleAdjustment {
             frameStyle: frameStyle,
             dateEnabled: dateEnabled,
             dateStyle: dateStyle,
+            dateSource: dateSource,
+            stampDate: stampDate,
             filmEffects: filmEffects.clamped(), colorCalibration: colorCalibration
         )
     }

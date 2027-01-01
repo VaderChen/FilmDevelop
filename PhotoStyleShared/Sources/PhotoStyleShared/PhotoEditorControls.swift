@@ -32,8 +32,8 @@ public struct PhotoEditorControls: Codable, Equatable, Sendable {
     ]
     public static let enumValues: [String: [String]] = [
         "crop_aspect_ratio": ["original", "source", "free", "threeTwo", "oneOne", "fourThree", "sixteenNine"],
-        "frame_style": ["whitePaperThin", "whitePaperWide", "whitePaperPolaroid", "blackLine", "filmStrip", "cleanInset"],
-        "date_style": ["numeric", "slash", "compact", "japanese"]
+        "frame_style": ["whitePaperThin", "whitePaperWide", "whitePaperPolaroid", "blackLine", "filmStrip", "cleanInset", "film35"],
+        "date_style": ["numeric", "slash", "compact", "japanese", "dateBack"]
     ]
     public static let booleanKeys = ["frame_enabled", "date_enabled"]
 

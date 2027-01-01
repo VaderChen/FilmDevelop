@@ -57,14 +57,16 @@ struct ImageInput {
  std::string rawDecoder;
  bool lensCorrection{};
  std::optional<int64_t> rawRendering;
+ std::optional<std::string> stampDate;
 };
 inline void from_json(const nlohmann::json& j, ImageInput& v) {
  if (!j.is_object()) throw std::invalid_argument("契約需要物件");
- for (const auto& field : j.items()) if (field.key() != "path" && field.key() != "rawDecoder" && field.key() != "lensCorrection" && field.key() != "rawRendering") throw std::invalid_argument("未知契約欄位：" + field.key());
+ for (const auto& field : j.items()) if (field.key() != "path" && field.key() != "rawDecoder" && field.key() != "lensCorrection" && field.key() != "rawRendering" && field.key() != "stampDate") throw std::invalid_argument("未知契約欄位：" + field.key());
  j.at("path").get_to(v.path);
  j.at("rawDecoder").get_to(v.rawDecoder);
  j.at("lensCorrection").get_to(v.lensCorrection);
  if (j.contains("rawRendering") && !j.at("rawRendering").is_null()) v.rawRendering = j.at("rawRendering").get<int64_t>(); else v.rawRendering.reset();
+ if (j.contains("stampDate") && !j.at("stampDate").is_null()) v.stampDate = j.at("stampDate").get<std::string>(); else v.stampDate.reset();
 }
 inline void to_json(nlohmann::json& j, const ImageInput& v) {
  j = nlohmann::json::object();
@@ -72,6 +74,7 @@ inline void to_json(nlohmann::json& j, const ImageInput& v) {
  j["rawDecoder"] = v.rawDecoder;
  j["lensCorrection"] = v.lensCorrection;
  if (v.rawRendering) j["rawRendering"] = *v.rawRendering; else j["rawRendering"] = nullptr;
+ if (v.stampDate) j["stampDate"] = *v.stampDate; else j["stampDate"] = nullptr;
 }
 struct ImageOutput {
  std::string path;

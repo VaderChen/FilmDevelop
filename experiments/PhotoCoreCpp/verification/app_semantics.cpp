@@ -306,6 +306,21 @@ int main(int argc,char **argv){try{
   for(size_t k=0;k<grays.pixels.size();++k)for(int c=0;c<3;++c){light=std::max(light,std::abs(at(lit,k)[c]-at(dry,k)[c]));revision=std::max(revision,std::abs(at(old,k)[c]-at(dry,k)[c]));}
   require(light==0,"展示照度改變了電影拷貝");require(revision>.01,"第二版的電影拷貝改用了新速率");
  }
+ // 第三版的正片負沖：灰階反差高於正常沖洗的正片與第二版，中間調偏綠，兩端接近中性；CPU 與 GPU 相同。
+ {
+  const auto render=[&](const char *stock,int revision) {
+   const auto &profile=data.profiles.at(stock);Json effects=profile.defaults;effects["effects_revision"]=revision;
+   auto request=operation("spectral",Json::object());request["effects"]=effects;request["stock"]=stock;request["monochrome"]=profile.mono;
+   const auto cpu=film_cpu::spectral(grays,film_cpu::Effects{effects},1,profile,data),gpu=compute(grays,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   for(size_t k=0;k<grays.pixels.size();++k)for(int c=0;c<3;++c)require(std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(gpu.pixels[k])[c])<2e-4,"正片負沖 CPU／GPU 不一致");
+   return cpu;
+  };
+  const auto crossed=render("filmCrossProcess",3),released=render("filmCrossProcess",2),slide=render("filmEktachrome100",3);
+  const auto spread=[](const Image &image){double low=1e9,high=-1e9;for(size_t k=0;k<image.pixels.size();++k){const auto v=film_cpu::rgb(image.pixels[k]);const double y=std::cbrt(std::max(0.,.2126*v.x+.7152*v.y+.0722*v.z));low=std::min(low,y);high=std::max(high,y);}return high-low;};
+  require(spread(crossed)>spread(released)*1.1&&spread(crossed)>=spread(slide)*.99,"正片負沖的反差沒有高於正常沖洗");
+  double green=0;for(size_t k=0;k<crossed.pixels.size();++k){const auto v=film_cpu::rgb(crossed.pixels[k]);green=std::max(green,v.y-v.x);}
+  require(green>.02,"正片負沖的中間調沒有偏綠");
+ }
  // 第三版的分區顆粒從第一格起就有作用；高光補償在片種預設值以下不變，其上平均增加到相同的滿值。
  for(int k=0;k<100;++k)require(film_cpu::zone_grain((k+1)/100.,.4,true)>film_cpu::zone_grain(k/100.,.4,true)+.005,"分區顆粒有沒作用的區段");
  require(film_cpu::zone_grain(.3,.4,false)==.4&&film_cpu::zone_grain(1,.4,true)==1&&film_cpu::zone_grain(0,.4,true)==.4,"分區顆粒的端點改變");
@@ -646,12 +661,30 @@ int main(int argc,char **argv){try{
   for(int y=-int(radius*.6);y<=int(radius*.6);++y)for(int x=-int(radius*.6);x<=int(radius*.6);++x)if(x*x+y*y<radius*radius*.36){double v=cpu.pixels[size_t(200+y)*wide+size_t(long(wide)/2+x)].r;low=std::min(low,v);high=std::max(high,v);}
   require(low>.03 && high<low*1.05,"散景燈點不均勻");
  }
- for(const auto &frame:{"whitePaperThin","whitePaperWide","whitePaperPolaroid","blackLine","filmStrip","cleanInset"}){
+ for(const auto &frame:{"whitePaperThin","whitePaperWide","whitePaperPolaroid","blackLine","filmStrip","cleanInset","film35"}){
   auto a=neutral;a["frameEnabled"]=true;a["frameStyle"]=frame;auto framed=filmdevelop::decorate(source,a);filmdevelop::FrameGeometry expected(width,height,a);require(framed.width==expected.width && framed.height==expected.height,"外框尺寸不符");require(framed.width>width && framed.height>height,"外框未增加畫布");
   // 新計算的外框寬度取整數像素，照片內容必須與加框前逐像素相同；半透明處會露出底紙，不比較。
   a["filmEffects"]["effects_revision"]=2;framed=filmdevelop::decorate(source,a);filmdevelop::FrameGeometry whole(width,height,a);
   for(size_t y=0;y<height;++y)for(size_t x=0;x<width;++x){const auto &p=framed.pixels[(size_t(whole.top)+y)*framed.width+size_t(whole.left)+x],&q=source.pixels[y*width+x];if(q.a==1)require(std::abs(p.r-q.r)<1e-6 && std::abs(p.g-q.g)<1e-6 && std::abs(p.b-q.b)<1e-6,"外框改變了照片內容");}}
- for(const auto &date:{"numeric","slash","compact","japanese"}){auto a=neutral;a["dateEnabled"]=true;a["dateStyle"]=date;auto stamped=filmdevelop::decorate(source,a);require(stamped.width==width && stamped.height==height,"日期改變畫布尺寸");double change=0;for(size_t i=0;i<source.pixels.size();++i)change+=std::abs(stamped.pixels[i].r-source.pixels[i].r);require(change>.01,"日期沒有顯示");}
- std::cout<<Json{{"passed",true},{"cases",report},{"naturalSkinCases",skinCases},{"naturalSkinMaxError",skinMaximum},{"denoiseEnergyRatio",after/before},{"fadeCases",21},{"underexposedSkinCases",4},{"coverageDenoiseCases",3},{"hdrToeCases",24},{"toneZoneAlphaCases",8},{"frameCases",6},{"dateCases",4}}.dump()<<std::endl;
+ for(const auto &date:{"numeric","slash","compact","japanese","dateBack"}){auto a=neutral;a["dateEnabled"]=true;a["dateStyle"]=date;auto stamped=filmdevelop::decorate(source,a);require(stamped.width==width && stamped.height==height,"日期改變畫布尺寸");double change=0;for(size_t i=0;i<source.pixels.size();++i)change+=std::abs(stamped.pixels[i].r-source.pixels[i].r);require(change>.01,"日期沒有顯示");}
+ {
+  // 印字日期由宿主傳入：同一天的結果固定，不同日期不同，不合法的日期拒絕。
+  auto a=neutral;a["dateEnabled"]=true;a["dateStyle"]="dateBack";
+  auto stamp=[&](const std::string &day){return filmdevelop::decorate(source,a,nullptr,day);};
+  auto differs=[](const Image &x,const Image &y){double sum=0;for(size_t i=0;i<x.pixels.size();++i)sum+=std::abs(x.pixels[i].r-y.pixels[i].r);return sum>.01;};
+  require(!differs(stamp("1998-12-31"),stamp("1998-12-31")) && differs(stamp("1998-12-31"),stamp("1998-12-30")) && differs(stamp("1987-07-04"),stamp("1987-07-24")),"印字日期沒有採用傳入的日期");
+  for(const auto &bad:{"1998-02-30","1998-13-01","98-12-31","","1998-12-31T"}){bool rejected=false;try{stamp(bad);}catch(const std::invalid_argument &){rejected=true;}require(rejected,"未拒絕不合法的日期");}
+  // 35 mm 底片：齒孔在長邊兩側、每格 8 孔，片寬與畫面短邊為 35：24。
+  for(bool tall:{false,true}) {
+   const size_t w=tall?480:720,h=tall?720:480;Image photo(w,h);std::fill(photo.pixels.begin(),photo.pixels.end(),Pixel{.2f,.2f,.2f,1});
+   auto b=neutral;b["frameEnabled"]=true;b["frameStyle"]="film35";b["filmEffects"]["effects_revision"]=3;const auto framed=filmdevelop::decorate(photo,b);
+   require((tall?framed.width:framed.height)==700 && (tall?framed.height:framed.width)==760,"35 mm 底片尺寸不符");
+   const size_t length=tall?framed.height:framed.width;
+   for(size_t across:{size_t(20*(2.01+1.397)),size_t(700-20*(2.01+1.397))}){int holes=0;bool inside=false;
+    for(size_t at=0;at<length;++at){const bool lit=(tall?framed.pixels[at*framed.width+across]:framed.pixels[across*framed.width+at]).r>.4;holes+=lit && !inside;inside=lit;}
+    require(holes==8,"35 mm 底片齒孔數量不符");}
+  }
+ }
+ std::cout<<Json{{"passed",true},{"cases",report},{"naturalSkinCases",skinCases},{"naturalSkinMaxError",skinMaximum},{"denoiseEnergyRatio",after/before},{"fadeCases",21},{"underexposedSkinCases",4},{"coverageDenoiseCases",3},{"hdrToeCases",24},{"toneZoneAlphaCases",8},{"frameCases",7},{"dateCases",5}}.dump()<<std::endl;
  return 0;
 }catch(const std::exception &e){std::cerr<<e.what()<<std::endl;return 1;}}

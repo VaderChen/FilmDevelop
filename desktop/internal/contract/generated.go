@@ -19,10 +19,11 @@ type Recipe struct {
 	Liquify       *json.RawMessage `json:"liquify,omitempty"`
 }
 type ImageInput struct {
-	Path           string `json:"path"`
-	RawDecoder     string `json:"rawDecoder"`
-	LensCorrection bool   `json:"lensCorrection"`
-	RawRendering   *int   `json:"rawRendering,omitempty"`
+	Path           string  `json:"path"`
+	RawDecoder     string  `json:"rawDecoder"`
+	LensCorrection bool    `json:"lensCorrection"`
+	RawRendering   *int    `json:"rawRendering,omitempty"`
+	StampDate      *string `json:"stampDate,omitempty"`
 }
 type ImageOutput struct {
 	Path            string  `json:"path"`

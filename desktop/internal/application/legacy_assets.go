@@ -24,7 +24,7 @@ func repairDigest(raw json.RawMessage) string {
 	return sourceHash(value)
 }
 
-var decorationKeys = []string{"frameEnabled", "frameStyle", "dateEnabled", "dateStyle"}
+var decorationKeys = []string{"frameEnabled", "frameStyle", "dateEnabled", "dateStyle", "dateSource"}
 
 func (a *App) migrateDecorations(value any) error {
 	data, _ := json.Marshal(value)
@@ -85,7 +85,9 @@ func (a *App) rememberDecorations() error {
 	fields := recipeFields(a.recipes[a.selected])
 	decoration := object{}
 	for _, key := range decorationKeys {
-		decoration[key] = fields[key]
+		if value, ok := fields[key]; ok {
+			decoration[key] = value
+		}
 	}
 	next[a.selected] = decoration
 	a.mu.Unlock()

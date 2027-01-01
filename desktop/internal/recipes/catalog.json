@@ -23,6 +23,10 @@
     {
       "title": "留白內框",
       "id": "cleanInset"
+    },
+    {
+      "title": "35 mm 底片",
+      "id": "film35"
     }
   ],
   "printRecipes": [
@@ -3631,7 +3635,7 @@
       },
       "filmFamilyTitle": "特殊底片／製程",
       "isFilmStock": true,
-      "filmAlgorithm": "各感色層使用不同曝光斜率與偏移，形成隨明暗變化的色偏。",
+      "filmAlgorithm": "正片改用負片藥水沖洗：反差與彩度高於正常沖洗，三個感色層曝光不同，暗部與中間調偏綠、亮部偏黃。",
       "id": "filmCrossProcess",
       "title": "Cross Process",
       "isMonochrome": false,
@@ -12799,6 +12803,10 @@
     {
       "title": "YYYY年M月D日",
       "id": "japanese"
+    },
+    {
+      "title": "’YY MM DD",
+      "id": "dateBack"
     }
   ]
 }

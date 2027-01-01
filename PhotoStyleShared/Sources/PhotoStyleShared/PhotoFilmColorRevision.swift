@@ -61,6 +61,8 @@ enum PhotoFilmColorRevision {
         let paper: SIMD2<Double>
         /// 三層曝光偏移的倍率：斜率提高會把同樣的偏移放大成更重的偏色。
         var cast = 1.0
+        /// 取代三層曝光偏移；nil 表示只套用 `cast`。
+        var layerEV: SIMD3<Double>? = nil
         /// 三層的反差，取代 PhotoFilmSpectralProfile.layerGain；nil 表示不變。
         var gain: SIMD3<Double>? = nil
         /// 掃描彩度的倍率：斜率提高會連帶提高彩度，用來維持已對照相片調好的彩度。
@@ -94,6 +96,26 @@ enum PhotoFilmColorRevision {
         }
     }
 
+    /// 只有第三版使用的影調；沒有時第三版沿用 `tone`。
+    ///
+    /// Cross Process（正片以負片藥水沖洗）早期憑印象設定，整張比同一款正片正常沖洗還平：12 張照片的 L* 標準差只有 Ektachrome E100 的 0.74 倍，
+    /// 亮部停在 217／197／209，暗部發灰。同一場景分別以兩種方式沖洗的實拍對照（Kodak E100 三組、Agfa Precisa CT 七組）正好相反，
+    /// 反差高 1.26～1.74 倍，亮部直上全白。掃描自動拉開黑白點約占 1.09 倍，扣除後取 1.20 倍，並計入三層的負片斜率：
+    /// 正片在 C-41 中的斜率約為彩色負片的 1.5 倍，所以曝光寬容度也跟著變小。
+    /// 偏色隨底片而異，這裡取 Kodak：E100 正沖本身為中性的兩組，負沖後暗部到中間調的 a* 平均 −11、b* +5；E100VS 的 9 張則偏金黃，亮部 b* +13。
+    /// 灰階在 L* 15、37、62、86 的 a*／b* 因此定為 −8/+3、−10/+7、−8/+9、−2/+8，兩端回到中性。
+    static func graduatedTone(_ stock: PhotoFilmStock) -> Tone? {
+        switch stock {
+        case .filmCrossProcess: .init(paper: .init(1.94, 2.6), layerEV: .init(-0.07, 0.20, -0.13), gain: .init(1.64, 1.50, 1.52), chroma: 0.99)
+        default: nil
+        }
+    }
+
+    static func tone(_ stock: PhotoFilmStock, _ effects: PhotoFilmEffects) -> Tone? {
+        guard effects.revised else { return nil }
+        return (effects.graduated ? graduatedTone(stock) : nil) ?? tone(stock)
+    }
+
     static func applies(to stock: PhotoFilmStock) -> Bool { values(.init(stock: stock)) != nil }
 }
 
@@ -101,13 +123,14 @@ extension PhotoFilmSpectralProfile {
     /// 配方選用的修訂：色彩修訂依用量內插，影調隨「效果計算」的版本。
     func revised(_ effects: PhotoFilmEffects) -> Self {
         var result = revised(effects.colorRevision ?? 0)
-        guard effects.revised, let tone = PhotoFilmColorRevision.tone(stock) else { return result }
+        guard let tone = PhotoFilmColorRevision.tone(stock, effects) else { return result }
         result.printSlope = tone.paper.x; result.printMaxDensity = tone.paper.y
-        result.layerEV *= tone.cast
         result.scannerChroma *= tone.chroma
         result.layerMapping = tone.layers ?? layerMapping
-        if let gain = tone.gain, let released = Self.all.first(where: { $0.stock == stock }) {
-            result.layerGain *= gain / released.layerGain // 保留長曝與溫度的倍率
+        result.layerEV *= tone.cast
+        if let released = Self.all.first(where: { $0.stock == stock }) { // 保留長曝與溫度的倍率與偏移
+            if let gain = tone.gain { result.layerGain *= gain / released.layerGain }
+            if let exposure = tone.layerEV { result.layerEV += exposure - released.layerEV * tone.cast }
         }
         return result
     }

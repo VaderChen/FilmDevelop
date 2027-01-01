@@ -301,7 +301,7 @@ class Worker {
       throw Failure("unsupportedParameter", "匯出色彩空間不符");
     // 以共用 Go 配方的中性資料判斷未移植的有效效果，不能偷偷忽略後輸出原片。
     const auto &a = job.recipe.adjustment;
-    const std::set<std::string> supported{"intensity", "imageScoped", "sourceToneZones", "skinWhitening", "skinSmoothing", "skinWarmth", "denoise", "backgroundBlur", "frameEnabled", "frameStyle", "dateEnabled", "dateStyle",
+    const std::set<std::string> supported{"intensity", "imageScoped", "sourceToneZones", "skinWhitening", "skinSmoothing", "skinWarmth", "denoise", "backgroundBlur", "frameEnabled", "frameStyle", "dateEnabled", "dateStyle", "dateSource",
                                           "filmEffects", "schemaVersion", "grain", "shadowGrain", "midtoneGrain", "highlightGrain", "contrast", "brightness", "hdrAmount", "hdrToneCurve",
                                           "exposure", "highlightExposure", "midtoneExposure", "shadowExposure", "vibrance", "saturation", "devignette", "vignette", "colorCalibration", "whiteBalanceWarmth", "whiteBalanceTint",
                                           "shadowIntensity", "midtoneIntensity", "highlightIntensity", "shadowWarmth", "midtoneWarmth", "highlightWarmth",

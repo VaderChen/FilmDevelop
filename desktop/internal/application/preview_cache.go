@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"time"
 
 	"github.com/VaderChen/FilmDevelop/internal/contract"
 	"github.com/VaderChen/FilmDevelop/internal/storage"
@@ -63,10 +64,16 @@ func previewResultKey(ctx context.Context, job contract.RenderJob) (string, erro
 	job.Output.Path = ""
 	// 宿主已持有的圖片只影響傳輸，不影響成品。
 	job.KnownImages = nil
+	// 日期印字可能印處理當天，隔日不能沿用前一天的成品。
+	day := ""
+	if recipeFields(job.Recipe)["dateEnabled"] == true {
+		day = time.Now().Format("2006-01-02")
+	}
 	data, err := json.Marshal(struct {
 		Job         contract.RenderJob
 		Fingerprint string
-	}{job, fingerprint})
+		Day         string `json:",omitempty"`
+	}{job, fingerprint, day})
 	if err != nil {
 		return "", err
 	}

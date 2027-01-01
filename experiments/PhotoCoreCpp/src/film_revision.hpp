@@ -10,6 +10,11 @@ inline bool refined(const Effects &e) { return e.get("effects_revision", 0, 0, 2
 inline bool refined(const Json &adjustment) { return refined(Effects{adjustment.value("filmEffects", Json::object())}); }
 // 第三版讓分區顆粒與高光補償的滑桿從頭到尾都有作用；片種預設值的成品不變。
 inline bool graduated(const Effects &e) { return e.get("effects_revision", 0, 0, 3) >= 3; }
+// 「效果計算」各版使用的影調；與 PhotoFilmColorRevision.tone(_:_:) 同步。
+inline const Profile::Tone *revised_tone(const Effects &e, const Profile &p) {
+    if (p.graduated_tone && graduated(e)) return &*p.graduated_tone;
+    return p.tone && revised(e) ? &*p.tone : nullptr;
+}
 // 分區顆粒：原本取較大者，第三版在整體之上補足剩餘的份量。
 inline double zone_grain(double zone, double share, bool graduated) { return graduated ? share + (1 - share) * zone : std::max(share, zone); }
 // 濾鏡裝在鏡頭前，修訂後不隨風格強度變淡。

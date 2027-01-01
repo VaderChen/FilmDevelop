@@ -439,6 +439,16 @@ struct WorkerFailure: Error {
         }
         return hash
     }
+    /// 宿主只傳年月日；取當地正午，避免日光節約時間換日。
+    static func stampDate(_ text: String) -> Date? {
+        let parts = text.split(separator: "-", omittingEmptySubsequences: false).compactMap { Int($0) }
+        guard text.count == 10, parts.count == 3 else { return nil }
+        let calendar = Calendar(identifier: .gregorian)
+        let fields = DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12)
+        guard let date = calendar.date(from: fields), calendar.dateComponents([.year, .month, .day], from: date)
+            == DateComponents(year: parts[0], month: parts[1], day: parts[2]) else { return nil }
+        return date
+    }
     static func render(_ job: RenderJob, id: String, useCache: Bool = false) throws -> JSONValue {
         let started = ProcessInfo.processInfo.systemUptime
         let (style, storedAdjustment) = try decodeRecipe(job.recipe)
@@ -452,6 +462,10 @@ struct WorkerFailure: Error {
         // 後兩者供宿主在成品顯示後補上。
         guard job.editorImage == nil || (job.preview && ["omit", "only", "source"].contains(job.editorImage)) else {
             throw WorkerFailure(code: "invalidRequest", message: "編輯圖設定不符")
+        }
+        if let text = job.input.stampDate {
+            guard let date = stampDate(text) else { throw WorkerFailure(code: "invalidRequest", message: "印字日期不符") }
+            adjustment.stampDate = date
         }
         if job.editorImage == "only" { adjustment = adjustment.forSourceEditingPreview }
         guard let raw = PhotoRAWBackend(rawValue: job.input.rawDecoder),

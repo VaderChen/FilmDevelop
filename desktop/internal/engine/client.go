@@ -33,6 +33,7 @@ type Client struct {
 	previewSource  *previewSource
 	previewKey     atomic.Value // previewSource 的內容識別，供排隊前查詢；實際使用仍須持有 gate
 	rawConversions *rawConversionCache
+	captured       captureDates
 }
 
 func New(executable string) *Client {
@@ -249,6 +250,7 @@ func (c *Client) renderOutput(ctx context.Context, job contract.RenderJob, progr
 			return nil, err
 		}
 	}
+	job.Input.StampDate = c.stampDate(ctx, input, job.Recipe)
 	job.Input.Path = snapshot
 	job.Output.Path = filepath.Join(work, "result."+job.Output.Format)
 	writeExif := !job.Preview && job.Output.WriteExif != nil && *job.Output.WriteExif

@@ -452,7 +452,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmSFX200: return "加重紅色感光的黑白雙曲線，讓紅色物體呈現較亮階調。"
         case .filmInfrared400: return "提亮綠葉、壓暗藍天，強調明暗分離。"
         case .filmBleachBypass: return "印片端加入保留銀密度，產生深黑與更強反差。"
-        case .filmCrossProcess: return "各感色層使用不同曝光斜率與偏移，形成隨明暗變化的色偏。"
+        case .filmCrossProcess: return "正片改用負片藥水沖洗：反差與彩度高於正常沖洗，三個感色層曝光不同，暗部與中間調偏綠、亮部偏黃。"
         default:
             if isMonochrome { return "先計算全色感光，再經銀鹽負片與印相雙曲線。" }
             if family == "reversal" { return "反轉片下降密度曲線、染料重疊與指數透射。" }

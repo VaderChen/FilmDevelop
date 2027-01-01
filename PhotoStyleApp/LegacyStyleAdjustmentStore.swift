@@ -137,6 +137,7 @@ final class LegacyStyleAdjustmentStore: ObservableObject {
             next.frameStyle = previous.frameStyle
             next.dateEnabled = previous.dateEnabled
             next.dateStyle = previous.dateStyle
+            next.dateSource = previous.dateSource
             return (style, next)
         })
         save()
@@ -156,6 +157,7 @@ final class LegacyStyleAdjustmentStore: ObservableObject {
         next.frameStyle = previous.frameStyle
         next.dateEnabled = previous.dateEnabled
         next.dateStyle = previous.dateStyle
+        next.dateSource = previous.dateSource
         next.colorCalibration = style == .original ? nil : previous.colorCalibration
         if let crop {
             next.cropAspectRatio = crop.cropAspectRatio

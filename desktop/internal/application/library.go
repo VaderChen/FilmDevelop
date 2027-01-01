@@ -271,7 +271,7 @@ func (a *App) recipeForLook(id string) (contract.Recipe, bool) {
 	r = clone(r)
 	if _, ready := a.activeModel(); !ready || a.modelBusy || id == "original" {
 		next, previous := recipeFields(a.defaults[id]), recipeFields(r)
-		for _, key := range []string{"frameEnabled", "frameStyle", "dateEnabled", "dateStyle", "colorCalibration"} {
+		for _, key := range []string{"frameEnabled", "frameStyle", "dateEnabled", "dateStyle", "dateSource", "colorCalibration"} {
 			if value, exists := previous[key]; exists && (key != "colorCalibration" || id != "original") {
 				next[key] = value
 			}

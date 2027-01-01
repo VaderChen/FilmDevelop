@@ -75,12 +75,15 @@ inline double scan_shoulder(const Effects &e, const Profile &p) {
 inline double scan_chroma(const Effects &e, const Profile &p) {
     const double mix = color_revision(e, p);
     const double chroma = mix > 0 ? p.chroma + (p.revision->first - p.chroma) * mix : p.chroma;
-    return p.tone && revised(e) ? chroma * p.tone->chroma : chroma;
+    const auto *tone = revised_tone(e, p);
+    return tone ? chroma * tone->chroma : chroma;
 }
 inline V layer_ev(const Effects &e, const Profile &p) {
     const double mix = color_revision(e, p);
     const V ev = mix > 0 ? p.ev + (p.revision->second - p.ev) * mix : p.ev;
-    return p.tone && revised(e) ? ev * p.tone->cast : ev;
+    const auto *tone = revised_tone(e, p);
+    if (tone && tone->ev) return ev * tone->cast + (*tone->ev - p.ev * tone->cast);
+    return tone ? ev * tone->cast : ev;
 }
 // 拍攝光線與底片設定不符時，三層曝光的變化（級）；與 PhotoFilmTakingLight.swift 同步。
 inline V taking_light(const Effects &e, const Profile &p) {
@@ -167,8 +170,8 @@ inline FilmCurve film_curve(const Effects &e, const Profile &p) {
     result.gain = result.gain * reciprocity(e, p).contrast;
     if (!p.temperature.empty())
         result.gain = result.gain * heat(e, p).gain;
-    if (p.tone && p.tone->gain && revised(e)) // 保留長曝與溫度的倍率
-        result.gain = result.gain * V(p.tone->gain->x / p.gain.x, p.tone->gain->y / p.gain.y, p.tone->gain->z / p.gain.z);
+    if (const auto *tone = revised_tone(e, p); tone && tone->gain) // 保留長曝與溫度的倍率
+        result.gain = result.gain * V(tone->gain->x / p.gain.x, tone->gain->y / p.gain.y, tone->gain->z / p.gain.z);
     return result;
 }
 // 多曝或少曝時顆粒相對於正常曝光的倍率：染料隨曝光遞減，銀粒隨密度的平方根增加。
@@ -309,9 +312,9 @@ inline PaperCurve paper_curve(const Effects &e, const Profile &p, const Database
         paper[0] += (p.paper_revision->first - paper[0]) * mix;
         paper[1] += (p.paper_revision->second - paper[1]) * mix;
     }
-    if (p.tone && revised(e)) {
-        paper[0] = p.tone->slope;
-        paper[1] = p.tone->maximum;
+    if (const auto *tone = revised_tone(e, p)) {
+        paper[0] = tone->slope;
+        paper[1] = tone->maximum;
     }
     const double offset = e.get("paper_density_offset", 0, -1, 1);
     if (printing.active) {

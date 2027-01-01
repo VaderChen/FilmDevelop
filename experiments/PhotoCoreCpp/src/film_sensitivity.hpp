@@ -49,7 +49,8 @@ inline std::vector<double> character_recipe(const Effects &e, const Profile &p) 
 }
 // 「效果計算」新版改用的感光層分配；沒有時沿用 mapping。
 inline const std::array<V, 3> *revised_layers(const Effects &e, const Profile &p) {
-    return p.tone && p.tone->layers && revised(e) ? &*p.tone->layers : nullptr;
+    const auto *tone = revised_tone(e, p);
+    return tone && tone->layers ? &*tone->layers : nullptr;
 }
 // 顯影前把三層感光量重新分配；color 為線性場景色。
 inline V map_layers(int mapping, const V &h, const V &color) {

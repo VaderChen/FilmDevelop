@@ -679,6 +679,10 @@ extension PhotoStyleWebCoordinator {
                     if let value = value as? String {
                         adjustment.dateStyle = DateStampStyle(rawValue: value) ?? adjustment.dateStyle
                     }
+                case "dateSource":
+                    if let value = value as? String {
+                        adjustment.dateSource = DateStampSource(rawValue: value) ?? adjustment.dateSource
+                    }
                 default:
                     break
                     }

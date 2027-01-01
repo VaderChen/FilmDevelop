@@ -61,6 +61,9 @@
     "dateEnabled" : [
       "dateEnabled"
     ],
+    "dateSource" : [
+      "dateSource"
+    ],
     "dateStyle" : [
       "dateStyle"
     ],
@@ -566,12 +569,22 @@
     "dateEnabled" : {
       "type" : "boolean"
     },
+    "dateSource" : {
+      "description" : "日期印字的來源：captured 拍攝日期，照片沒有紀錄時改用今天；today 處理當天。",
+      "enum" : [
+        "captured",
+        "today"
+      ],
+      "type" : "string"
+    },
     "dateStyle" : {
+      "description" : "日期格式；dateBack 為日期背相機的 '98 12 31，一位數的月、日前面留空。",
       "enum" : [
         "numeric",
         "slash",
         "compact",
-        "japanese"
+        "japanese",
+        "dateBack"
       ],
       "type" : "string"
     },
@@ -709,13 +722,15 @@
       "type" : "boolean"
     },
     "frameStyle" : {
+      "description" : "外框樣式；film35 依 35 mm 底片的實際尺寸繪製，齒孔沿畫面長邊排列。",
       "enum" : [
         "whitePaperThin",
         "whitePaperWide",
         "whitePaperPolaroid",
         "blackLine",
         "filmStrip",
-        "cleanInset"
+        "cleanInset",
+        "film35"
       ],
       "type" : "string"
     },

@@ -114,8 +114,12 @@ struct Profile {
         std::optional<V> gain;
         // 取代 mapping 的感光層分配，每列合計為 1；只有 LomoChrome Purple。
         std::optional<std::array<V, 3>> layers;
+        // 取代三層曝光偏移；沒有時只套用 cast。
+        std::optional<V> ev;
     };
     std::optional<Tone> tone;
+    // 只有第三版使用的影調；沒有時第三版沿用 tone。
+    std::optional<Tone> graduated_tone;
     // 紅外線底片在乳劑捕光之前換算的曝光；見 PhotoFilmInfraredExposure.swift。
     struct Infrared {
         double infrared = 0, metering = 1;

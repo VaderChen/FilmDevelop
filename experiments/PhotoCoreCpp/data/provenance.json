@@ -17,7 +17,7 @@
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoDetailSampler.swift": "3e861a12865d8223f5ceac14d84839d2341b89c75ee36e67489936811f30c00e",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoDeveloperChemistryProcessor.swift": "eaade4afbdd718e999c53281fff8bb91a5764662661358e5a465b7a6c20e62b0",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoDeveloperSettings.swift": "dc9d342d6e360f05b8a11dfe9cc2682efe7b4f3d04b9210c3bf0a92f13a2d20c",
-    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoEditorControls.swift": "03a17d3c0fa05251135bdd84ffd655f7ce34cc224ec441db2c12a14312c74745",
+    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoEditorControls.swift": "f01513f8faab098702073b22ad8d545955295c007c1725d2fedcc6f6988ce025",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoEmulsionExposureProcessor.swift": "6e605ee3589d808c3340fbb49fa1ae53aea3ffa64ed9590dd345182eb1f80d09",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoEmulsionField.swift": "acd0ae9d6bb06cd389c54d3f9896c935c6bc54310f9a01f4728bfbee81e0b880",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoEmulsionMetalStage.swift": "2ff100012fff8133d84912403e49b739f6f086689b06f0f5b6194ce6025cadf1",
@@ -28,7 +28,7 @@
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoExposureScale.swift": "1c826a63fdc9ec9c6cfe97dab933bc57c1b132181314007dd666a30cb1df8d30",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFastGuidedFilter.swift": "1cf2bceaa199e2588d1f601a3ab58ce374ec9f2600adc37d0139e252e01248e0",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmCharacterProcessor.swift": "9e77727d09baede6f99e8b30abdc2bd784ab084941f451366c1892d932bd71de",
-    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmColorRevision.swift": "ee44ba72322bb2bf783915705c357036296072772cd89d23a17a16173f06dbd7",
+    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmColorRevision.swift": "0b2c4a13e4ad9c77cd13913450b0d4353947da0e6f087c7109af42430ffb8923",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmDeveloperDefaults.swift": "fe0b3f4e1d3492ee07c32e2367db38a34324f76d397f50f68443e705a9c085d5",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmDevelopmentField.swift": "00441d1cc4994cbfde45582125721dc51aae8ab8e76421c3532aae4c13a76f44",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmDevelopmentProcessor.swift": "32c51a13b9bee756d24d5adbc3edd8163db14c36e2ccc13a6ab6a7cc6cd51dbf",
@@ -63,7 +63,7 @@
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmSpectralProfile.swift": "f93db5ce8887fb74046846df364f30120b9849947cfe40d5a652eefea907ceb1",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmSpectralReconstruction.swift": "a535ec2074ad3f3e160130b09b85b5dd728e0700e8dee93702a1add76728cd71",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmSpectralTable.swift": "f1ba66a2bf2ceee73cef699064b84457923e2d4c3d538fb75dd8da1625b7e651",
-    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmStock.swift": "afa734d1df9e674d73d09d0647f29f3cc2c283818e1a374f9d7cc817222edd89",
+    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmStock.swift": "b20e5c8624b7873e11cb133f54ed76d54a54eea8f918e89cb3beb1c004d6e43e",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmStockProcessor.swift": "36218df70d6f733d2b443406c7bc9789ba06d380e044d23f13ddfac4a7fdc49b",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmTakingLight.swift": "1aa81c2ce630e6205e5e7d4e24ffdf68ec2733e2f2fda17e0e4e1391ce2f2f88",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmTemperature.swift": "f33f5510061e548396272d933184fac2481a4a2e376109b790fb0183d59b06fc",
@@ -103,11 +103,11 @@
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoTransferTable.swift": "42691f3842da17b1a56adaddecc25111f040613da6a6ec77b4e32ac677d72a4b",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoVignetteProcessor.swift": "d400d1ae702f29db5d6521624e17035fd3fe278a894565a4ba9d821f509a902a",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoWhiteBalance.swift": "4950775ff851ba8a49f58fef2d46c49623865b1ba4f607709cba6823fd974f43",
-    "experiments/PhotoCoreCpp/tools/film_reference.swift": "66e4ac077f6e5afc289e0a92daa6fb6c7303f044483d6c4180d5674f9d870918"
+    "experiments/PhotoCoreCpp/tools/film_reference.swift": "bda9bc38c51ab93ef53e25822111c13c4d3e201d91ded057d9af56a9f59d4ec0"
   },
   "swift_version": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)\nTarget: arm64-apple-macosx27.2.0",
   "assets_sha256": {
     "spectral-table.f32": "450cf86eebf4d514d659a125dca35e869df1e9df3ea0e31b56f48255471fb780",
-    "film-profiles.json": "f0541c871ef25c77921b421d8f7e022f3a46045426a53d8fb80fe6ccadeeebb0"
+    "film-profiles.json": "ae79017ba6eaecd50e7702b04fb7c01e53fd5c2ee04b7af9464c27b2500d852c"
   }
 }

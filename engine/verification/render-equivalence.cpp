@@ -205,7 +205,7 @@ int main(int argc,char **argv) {try {
             run("emulsion/"+std::to_string(int(sizeMM))+"/"+std::to_string(grainSize)+"/"+std::to_string(int(distribution))+(preview?"/preview":"/full"),edges,"filmPortra400",
                 {{"grain",80},{"filmEffects",{{"film_width_mm",sizeMM},{"grain_size",grainSize},{"grain_distribution",distribution},{"grain_clumping",100-distribution},{"grain_chroma",distribution},{"halation_amount",80},{"halation_threshold",20}}}},e);
         }
-        for(const char *style:{"whitePaperThin","whitePaperWide","whitePaperPolaroid","blackLine","filmStrip","cleanInset"})for(const char *date:{"numeric","slash","compact","japanese"})
+        for(const char *style:{"whitePaperThin","whitePaperWide","whitePaperPolaroid","blackLine","filmStrip","cleanInset","film35"})for(const char *date:{"numeric","slash","compact","japanese","dateBack"})
             run(std::string("frame/")+style+"/"+date,opaque,"original",{{"frameEnabled",true},{"frameStyle",style},{"dateEnabled",true},{"dateStyle",date}},{});
         run("frame/date-only",opaque,"original",{{"dateEnabled",true}},{});
         for(const char *aspect:{"original","threeTwo","oneOne","fourThree","sixteenNine","free"})for(double rotation:{0.,-12.5,45.}) {
@@ -226,7 +226,7 @@ int main(int argc,char **argv) {try {
             run("large/patches-crop"+suffix,wide,"filmPortra400",{{"cropAspectRatio","fourThree"},{"cropRotation",-21.5},{"cropScale",77}},{false,true,true,3,{},{}});
             run("large/liquify"+suffix,wide,"original",{},{false,true,true,2,liquify_mesh(567,368,true),{}});
             run("large/blur"+suffix,wide,"original",{{"backgroundBlur",80}},{false,true,true,0,{},{}});
-            for(const char *style:{"whitePaperPolaroid","filmStrip","cleanInset"})run(std::string("large/frame/")+style+suffix,wide,"original",{{"frameEnabled",true},{"frameStyle",style},{"dateEnabled",true},{"dateStyle","japanese"}},{});
+            for(const char *style:{"whitePaperPolaroid","filmStrip","cleanInset","film35"})run(std::string("large/frame/")+style+suffix,wide,"original",{{"frameEnabled",true},{"frameStyle",style},{"dateEnabled",true},{"dateStyle","japanese"}},{});
             for(const char *id:{"original","filmPortra400","filmVelvia50","filmHP5","fujiClassicChrome","gr3-negative"})run(std::string("large/light/")+id+suffix,wide,id,light,{false,true,true,2,{},{}});
         }
         filmdevelop::contract::RenderPolicy policy{};policy.highlightProtection=true;policy.modernExposure=true;policy.hdr=true;

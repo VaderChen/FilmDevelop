@@ -153,8 +153,12 @@ func (l *Library) MapPlan(text string, base contract.Recipe) (contract.Recipe, e
 	vignette := document["vignette"].(float64) - document["devignette"].(float64)
 	document["vignette"] = math.Max(0, vignette)
 	document["devignette"] = math.Max(0, -vignette)
+	stamped := document["dateEnabled"] == true
 	for k, v := range p["editor_controls"].(object) {
 		document[camel(k)] = v
+	}
+	if !stamped {
+		defaultDateSource(document)
 	}
 	result := base
 	result.Adjustment, _ = json.Marshal(document)

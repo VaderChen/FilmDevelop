@@ -40,7 +40,7 @@ edits = {
  'devignette': {'devignette': 80},
  'combined-color-hdr': {'contrast': 30, 'brightness': 60, 'vibrance': 40, 'saturation': 30, 'exposure': 20, 'hdrAmount': 45},
 }
-for frame in ['whitePaperThin','whitePaperWide','whitePaperPolaroid','blackLine','filmStrip','cleanInset']:
+for frame in ['whitePaperThin','whitePaperWide','whitePaperPolaroid','blackLine','filmStrip','cleanInset','film35']:
  edits['frame-'+frame]={'frameEnabled':True,'frameStyle':frame}
 for field, value in [('base_tone', 72), ('tint', -85), ('contrast', 65), ('highlights', 75), ('shadows', -60), ('fade', 70), ('softness', 55)]:
  edits['plan-'+field]={'sourceToneZones':{'shadows':{field:value},'midtones':{field:-value if field in ['tint','contrast','shadows'] else value//2},'highlights':{field:value//3}}}

@@ -2,6 +2,7 @@
 #include "film_internal.hpp"
 #include <ctime>
 #include <iomanip>
+#include <optional>
 #include <sstream>
 namespace filmdevelop {
 struct FrameGeometry {
@@ -16,6 +17,10 @@ struct FrameGeometry {
         else if(style=="blackLine"){left=right=top=bottom=std::max(shortSide*.030,12.);gray=.035;}
         else if(style=="filmStrip"){left=right=std::max(shortSide*.090,34.);top=bottom=std::max(shortSide*.025,10.);gray=.030;}
         else if(style=="cleanInset"){left=right=top=bottom=std::max(shortSide*.055,22.);gray=.955;}
+        else if(style=="film35"){
+            // 畫面短邊 24 mm、片寬 35 mm；相鄰兩格相距 2 mm，這裡各留一半。
+            double unit=std::max(shortSide/24,1.);left=right=h>w?unit*5.5:unit;top=bottom=h>w?unit:unit*5.5;gray=.030;
+        }
         else throw std::invalid_argument("外框樣式不符");
         // 外框寬度帶小數時，照片會落在像素之間而整張重新取樣變糊；新計算一律取整數像素。
         if(a.contains("filmEffects") && photocore::film_cpu::refined(photocore::film_cpu::Effects{a.at("filmEffects")}))
@@ -55,6 +60,15 @@ inline void stroke(Image &image,double left,double top,double width,double heigh
         if(area>0)over(image.pixels[y*image.width+x],color,opacity*std::min(std::floor(area*256),255.)/255);
     }
 }
+// 圓角以到邊界的距離換算覆蓋面積，與 Quartz 的反鋸齒一致到一個像素以內。
+inline void fill_rounded(Image &image,double left,double top,double width,double height,double radius,V color) {
+    long x0=long(std::max(0.,std::floor(left-1))),y0=long(std::max(0.,std::floor(top-1))),x1=long(std::min(double(image.width),std::ceil(left+width+1))),y1=long(std::min(double(image.height),std::ceil(top+height+1)));
+    for(long y=y0;y<y1;++y)for(long x=x0;x<x1;++x) {
+        double dx=std::abs(x+.5-left-width/2)-width/2+radius,dy=std::abs(y+.5-top-height/2)-height/2+radius;
+        double distance=std::hypot(std::max(dx,0.),std::max(dy,0.))+std::min(std::max(dx,dy),0.)-radius;
+        if(distance<.5)over(image.pixels[y*image.width+x],color,.5-distance);
+    }
+}
 struct Point {double x,y;};
 using Polygon=std::vector<Point>;
 inline void segment(std::vector<Polygon> &paths,Point start,Point end,double width,double origin=0) {
@@ -62,9 +76,21 @@ inline void segment(std::vector<Polygon> &paths,Point start,Point end,double wid
     double dx=(end.x-start.x)/length*width*.5,dy=(end.y-start.y)/length*width*.5;
     paths.push_back({{start.x+origin,start.y},{start.x+dx-dy+origin,start.y+dy+dx},{end.x-dx-dy+origin,end.y-dy+dx},{end.x+origin,end.y},{end.x-dx+dy+origin,end.y-dy-dx},{start.x+dx+dy+origin,start.y+dy-dx}});
 }
-inline void date(Image &image,const FrameGeometry &frame,size_t sourceWidth,size_t sourceHeight,const std::string &style) {
-    std::time_t now=std::time(nullptr);std::tm date=*std::localtime(&now);std::ostringstream text;
-    if(style=="numeric")text<<std::put_time(&date,"%Y.%m.%d");else if(style=="slash")text<<std::put_time(&date,"%y/%m/%d");else if(style=="compact")text<<std::put_time(&date,"%Y%m%d");else if(style=="japanese")text<<date.tm_year+1900<<'Y'<<date.tm_mon+1<<'M'<<date.tm_mday<<'D';else throw std::invalid_argument("日期樣式不符");
+// 宿主傳入年月日；沒有傳入時印處理當天。
+inline std::tm stamp_date(const std::optional<std::string> &value) {
+    if(!value){std::time_t now=std::time(nullptr);return *std::localtime(&now);}
+    std::tm date{};std::istringstream text(*value);text>>std::get_time(&date,"%Y-%m-%d");
+    const int month=date.tm_mon,day=date.tm_mday;const bool parsed=!text.fail() && value->size()==10;
+    date.tm_hour=12;date.tm_isdst=-1;
+    if(!parsed || std::mktime(&date)==std::time_t(-1) || date.tm_mon!=month || date.tm_mday!=day)throw std::invalid_argument("印字日期不符");
+    return date;
+}
+inline void date(Image &image,const FrameGeometry &frame,size_t sourceWidth,size_t sourceHeight,const std::string &style,const std::tm &date) {
+    std::ostringstream text;
+    if(style=="numeric")text<<std::put_time(&date,"%Y.%m.%d");else if(style=="slash")text<<std::put_time(&date,"%y/%m/%d");else if(style=="compact")text<<std::put_time(&date,"%Y%m%d");else if(style=="japanese")text<<date.tm_year+1900<<'Y'<<date.tm_mon+1<<'M'<<date.tm_mday<<'D';
+    // 日期背的月、日不足兩位時，十位數不亮燈而留空；以底線代表不亮的位置。
+    else if(style=="dateBack")text<<'\''<<std::put_time(&date,"%y")<<' '<<std::setw(2)<<std::setfill('_')<<date.tm_mon+1<<' '<<std::setw(2)<<date.tm_mday;
+    else throw std::invalid_argument("日期樣式不符");
     const int digits[]{0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f};
     const Point starts[]{{.08,.045},{.555,.105},{.555,.555},{.08,.955},{.045,.555},{.045,.105},{.08,.5}};
     const Point ends[]{{.52,.045},{.555,.445},{.555,.895},{.52,.955},{.045,.895},{.045,.445},{.52,.5}};
@@ -73,6 +99,9 @@ inline void date(Image &image,const FrameGeometry &frame,size_t sourceWidth,size
         if(c>='0' && c<='9'){for(int k=0;k<7;++k)if(digits[c-'0']&(1<<k))segment(paths,starts[k],ends[k],.075,origin);origin+=.75;}
         else if(c=='.'){paths.push_back({{origin+.015,.89},{origin+.110,.89},{origin+.110,.985},{origin+.015,.985}});origin+=.27;}
         else if(c=='/'){segment(paths,{.04,.94},{.38,.05},.065,origin);origin+=.53;}
+        else if(c=='\''){segment(paths,{.16,.02},{.1,.24},.075,origin);origin+=.3;}
+        else if(c==' ')origin+=.5;
+        else if(c=='_')origin+=.75;
         else {
             // 年、月、日以自製幾何筆畫呈現，不依賴 Windows 未必安裝的字型。
             auto line=[&](Point a,Point b){segment(paths,a,b,.055,origin);};
@@ -104,7 +133,7 @@ inline void date(Image &image,const FrameGeometry &frame,size_t sourceWidth,size
     for(int y=0;y<rows;++y)for(int x=0;x<width;++x){int xx=left+x,yy=top+y;if(xx<frame.left || yy<frame.top || xx>=frame.left+sourceWidth || yy>=frame.top+sourceHeight || xx<0 || yy<0 || xx>=int(image.width) || yy>=int(image.height))continue;size_t i=y*width+x;auto &p=image.pixels[yy*image.width+xx];over(p,haloInk,halo.pixels[i].r*.55);over(p,ink,core.pixels[i].r*.94);over(p,glowInk,glow.pixels[i].r*.45);over(p,outlineInk,stroke.pixels[i].r*.38);}
 }
 }
-inline photocore::Image decorate(photocore::Image source,const nlohmann::json &adjustment,const photocore::film_cpu::Database *data=nullptr) {
+inline photocore::Image decorate(photocore::Image source,const nlohmann::json &adjustment,const photocore::film_cpu::Database *data=nullptr,const std::optional<std::string> &stampDate={}) {
     using namespace photocore;using namespace film_cpu;using namespace decorations;
     if(!adjustment.value("frameEnabled",false) && !adjustment.value("dateEnabled",false))return source;
     FrameGeometry frame(source.width,source.height,adjustment);Image canvas(frame.width,frame.height);
@@ -115,6 +144,16 @@ inline photocore::Image decorate(photocore::Image source,const nlohmann::json &a
         if(style=="filmStrip"){
             double strip=std::max(frame.left,frame.width-frame.left-source.width),gap=strip*.62;
             for(double y=gap*.7;y<frame.height-gap*.4;y+=gap){fill(canvas,strip*.33,y,strip*.34,strip*.24,V(1),.65);fill(canvas,frame.width-strip*.67,y,strip*.34,strip*.24,V(1),.65);}
+        } else if(style=="film35"){
+            // KS 齒孔：沿片長 1.981 mm、跨片寬 2.794 mm、間距 4.75 mm，外緣距片邊 2.01 mm。
+            const double unit=std::max(shortSide/24,1.),pitch=unit*4.75;const bool sideways=source.height>source.width;
+            const double length=double(sideways?canvas.height:canvas.width),across=double(sideways?canvas.width:canvas.height);
+            // 每格 8 孔，孔列與畫面中心對齊；裁成其他比例時只畫完整的孔。
+            for(double offset=pitch*.5;offset+unit*.9905<=length/2;offset+=pitch)
+                for(double center:{length/2-offset,length/2+offset})for(double edge:{unit*2.01,across-unit*(2.01+2.794)}) {
+                    if(sideways)fill_rounded(canvas,edge,center-unit*.9905,unit*2.794,unit*1.981,unit*.5,V(linear(.93)));
+                    else fill_rounded(canvas,center-unit*.9905,edge,unit*1.981,unit*2.794,unit*.5,V(linear(.93)));
+                }
         } else {
             double width=style=="blackLine"?medium:fine,offset=style=="cleanInset"?medium*1.4+fine*.5:width;
             double l=frame.left-offset,t=frame.top-offset,w=source.width+2*offset,h=source.height+2*offset;
@@ -153,7 +192,7 @@ inline photocore::Image decorate(photocore::Image source,const nlohmann::json &a
             color=mix(mix(rgb(a),rgb(b),fx),mix(rgb(c),rgb(d),fx),fy);alpha=(a.a*(1-fx)+b.a*fx)*(1-fy)+(c.a*(1-fx)+d.a*fx)*fy;
         }
         auto &p=canvas.pixels[y*canvas.width+x];p=pixel(rgb(p)*(1-alpha*coverage)+color*coverage,float(p.a*(1-alpha*coverage)+alpha*coverage));}});
-    if(adjustment.value("dateEnabled",false))date(canvas,frame,source.width,source.height,adjustment.value("dateStyle",std::string("numeric")));
+    if(adjustment.value("dateEnabled",false))date(canvas,frame,source.width,source.height,adjustment.value("dateStyle",std::string("numeric")),stamp_date(stampDate));
     return canvas;
 }
 }

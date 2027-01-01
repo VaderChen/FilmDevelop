@@ -18,7 +18,8 @@
       "path": "string",
       "rawDecoder": "string",
       "lensCorrection": "bool",
-      "rawRendering": "int?"
+      "rawRendering": "int?",
+      "stampDate": "string?"
     },
     "ImageOutput": {
       "path": "string",

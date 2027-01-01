@@ -77,6 +77,7 @@ enum PhotoStyleMCPTools {
         "cropAspectRatio": CropAspectRatio.allCases.map(\.rawValue),
         "frameStyle": FrameStyle.allCases.map(\.rawValue),
         "dateStyle": DateStampStyle.allCases.map(\.rawValue),
+        "dateSource": DateStampSource.allCases.map(\.rawValue),
         "grainMode": PhotoFilmEffects.GrainMode.allCases.map(\.rawValue),
         "printIlluminant": PhotoFilmEffects.Illuminant.allCases.map(\.rawValue),
         "viewIlluminant": PhotoFilmEffects.Illuminant.allCases.map(\.rawValue),
@@ -92,6 +93,9 @@ enum PhotoStyleMCPTools {
         for (key, options) in stringValues { values[key] = ["type": "string", "enum": options] }
         let illuminants = PhotoFilmEffects.Illuminant.allCases.map { "\($0.rawValue) \($0.title)" }.joined(separator: "、")
         let descriptions = [
+            "dateSource": "日期印字的來源：captured 拍攝日期，照片沒有紀錄時改用今天；today 處理當天。",
+            "frameStyle": "外框樣式；film35 依 35 mm 底片的實際尺寸繪製，齒孔沿畫面長邊排列。",
+            "dateStyle": "日期格式；dateBack 為日期背相機的 '98 12 31，一位數的月、日前面留空。",
             "scannerSource": "film 直接掃描底片（相容預設）；paper 先印相再掃描紙本正像。相片掃描略過負片色層分離，保留紙白與紙基效果；彩色幻燈片切換為 paper 時改用 ilfochrome 相紙，其餘反轉片維持直接掃描。",
             "paperProfile": "相片材料：reference 底片預設、glossy 亮面、matte 霧面、warmFiber 暖調纖維為藝術設定；professional 模擬 Kodak Endura 彩色相紙（黑白片為 ILFORD Multigrade 纖維紙 2 號，以彩色藥水沖洗的黑白片仍為 Endura），cinema、cinemaPremier、cinemaEterna 模擬 Kodak 2383、Kodak 2393 Premier（亮部略偏黃綠）與 Fujifilm ETERNA-CP 3513DI（彩度較低、暗部偏青、亮部偏黃綠）電影拷貝片，皆依原廠曲線、感光層與染料，黑白點與反差隨材料改變；ilfochrome 模擬 Ilfochrome（Cibachrome），由彩色幻燈片直接放大，只用於彩色幻燈片，其餘材料只用於負片。",
             "printRecipe": "印相配方：reference 底片預設、glossy 亮面、matte 霧面柔階、warmFiber 暖調纖維。限非反轉片底片；保留目前紙材，只套用紙白、紙黑密度偏移與散射並將掃描來源設為相片，保留底掃開關及風格，保留曝光、反差及底片設定。同批個別參數會在配方後套用。",
@@ -117,7 +121,7 @@ enum PhotoStyleMCPTools {
             "couplerAmount": "模擬色層間的密度依賴顯影抑制；0 關閉，並非一般彩度。",
             "couplerRadius": "抑制劑影響鄰近區域的近似範圍，以畫面長邊百分比表示；需啟用色層抑制或層間效應。",
             "interimageAmount": "已顯影的色層抑制相鄰色層，提高色彩分離與邊緣反差；均勻灰階維持不變，0 關閉。",
-            "effectsRevision": "各項調整採用的計算版本。3 為新版：在 2 的基礎上，分區顆粒疊加在整體顆粒上、高光補償從片種預設值到 100 平均增加、電影拷貝片採用自己的褪色速率。2 為前一版：在 1 的基礎上重做曝光、亮度、對比、HDR、鮮豔度與飽和度，亮部與暗部保住層次、膚色不偏移；磨皮只柔化膚質並保留五官；底片的膚色依實測皮膚光譜校正。1 為更早版：顯影、藥水、印相反差、銀鹽密度、顆粒聚集、掃描雜散光、白平衡、降噪、暗角與柔膚的作用更明顯，曝光等修正不隨風格強度減弱，暗部不再斷層，裁切後顆粒與光暈依剩下的底片放大。0 為原本的計算；早先儲存的照片維持不變。",
+            "effectsRevision": "各項調整採用的計算版本。3 為新版：在 2 的基礎上，分區顆粒疊加在整體顆粒上、高光補償從片種預設值到 100 平均增加、電影拷貝片採用自己的褪色速率、正片負沖採用較高的反差與彩度。2 為前一版：在 1 的基礎上重做曝光、亮度、對比、HDR、鮮豔度與飽和度，亮部與暗部保住層次、膚色不偏移；磨皮只柔化膚質並保留五官；底片的膚色依實測皮膚光譜校正。1 為更早版：顯影、藥水、印相反差、銀鹽密度、顆粒聚集、掃描雜散光、白平衡、降噪、暗角與柔膚的作用更明顯，曝光等修正不隨風格強度減弱，暗部不再斷層，裁切後顆粒與光暈依剩下的底片放大。0 為原本的計算；早先儲存的照片維持不變。",
             "colorRevision": "新選用時採用重新調整過的灰階偏色與掃描彩度：掃描的彩度與同款底片印成相片的結果較一致，中性灰也不再明顯偏黃。0 為修訂前的樣貌，早先儲存的照片維持不變。適用 Portra 160／400／800、Gold 200、SX-70、Reala 100 與 VISION3 四款；FP4 PLUS、Delta 3200 與 ORTHO PLUS 則修訂掃描反差，與同一張負片印在相紙上的反差一致。",
             "layerCalibration": "依 24 色卡的實測反射率修正各感光層的曝光，讓紅色不偏橘、膚色更準；有原廠特性曲線的底片，亮部與暗部的層次也依曲線呈現。中灰不變，0 為校正前的樣貌。",
             "filmWidthMM": "以毫米指定曝光片幅長邊；同樣輸出尺寸下，片幅越大，顆粒及光學散射尺度越小。",
