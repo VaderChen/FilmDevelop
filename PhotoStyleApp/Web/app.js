@@ -1618,6 +1618,27 @@
     return '<div class="film-section' + (className ? ' ' + className : '') + '" role="group" aria-label="' + escapeHtml(title) + '"><h3>' + escapeHtml(title) + '</h3>' + controls.join('') + '</div>';
   }
 
+  // 第二張照片屬於照片內容，不在配方裡；原片與數位風格同樣可用。
+  function renderSecondExposure(adjustment) {
+    var second = state.secondExposure, busy = !state.hasImage || photoIsBusy(state) ? " disabled" : "";
+    var value = function (key, fallback) { return adjustment[key] == null ? fallback : adjustment[key]; };
+    var title = L.text("重複曝光"), status = !second ? L.text("尚未選擇") : second.missing ? L.text("找不到檔案") + " · " + second.name : second.name;
+    var controls = [
+      '<div class="film-calibration-header"><h3>' + renderHelp(L.text("同一格底片曝光兩次：兩張照片的光量在感光之前相加，再一起沖洗。一張的亮部會蓋過另一張，暗部則透出另一張的影像，剪影疊上花草或天空的效果最明顯。第二張只用在目前這張照片，切換底片時會保留。"), title) + '</h3>' +
+        '<span class="film-calibration-status" title="' + escapeHtml(status) + '">' + escapeHtml(status) + '</span></div>',
+      '<div class="film-calibration-actions"><button class="button" type="button" data-action="chooseSecondExposure"' + busy + '>' + (second ? L.text("更換照片…") : L.text("選擇第二張照片…")) + '</button>' +
+        (second ? '<button class="button" type="button" data-action="removeSecondExposure"' + busy + '>' + L.text("移除") + '</button>' : '') + '</div>'
+    ];
+    if (second) controls.push(
+      renderRange(L.text("第二張比例"), "secondShare", value("secondShare", 50), 5, 95, 1, "%", L.text("第二張占總曝光量的比例，兩張合計維持正常曝光。50 為各半；提高後第二張更明顯，原本的照片變淡。")),
+      renderRange(L.text("第二張大小"), "secondScale", value("secondScale", 100), 100, 200, 1, "%", L.text("100 為剛好填滿畫面；放大後可用下方的位置選擇要疊上的部分。")),
+      renderRange(L.text("第二張水平位置"), "secondX", value("secondX", 0), -100, 100, 1, "", L.text("正值向右移。第二張在這個方向剛好填滿畫面、沒有多出的部分時無法移動，請先放大。")),
+      renderRange(L.text("第二張垂直位置"), "secondY", value("secondY", 0), -100, 100, 1, "", L.text("正值向上移。第二張在這個方向剛好填滿畫面、沒有多出的部分時無法移動，請先放大。")),
+      renderToggle(L.text("第二張左右翻轉"), "secondMirror", !!value("secondMirror", false))
+    );
+    return '<div class="film-section" role="group" aria-label="' + title + '">' + controls.join('') + '</div>';
+  }
+
   function renderChemistryAdjustmentCard(adjustment) {
     var selected = state.styles.find(function (style) { return style.id === currentLookID(); });
     var monochrome = !!(selected && selected.isMonochrome);
@@ -1757,6 +1778,7 @@
       renderFilmSection(L.text("清晰度"), sharpness),
       renderFilmSection(L.text("感光層與色彩"), layers),
       renderFilmSection(L.text("拍攝條件"), shooting),
+      renderSecondExposure(adjustment),
       renderFilmSection(L.text("過期與褪色"), aging),
       renderFilmSection(L.text("灰塵與刮痕"), dust),
       renderFilmSection(L.text("柔光與紅暈"), glow),
@@ -1924,6 +1946,15 @@
     return L.text(adjustmentHelpText[key] || (region && adjustmentHelpText[region[2]]) || "");
   }
 
+  // 第二張照片填滿畫面後，在該方向多出的部分占畫面的比例；沒有多出就無從移動。
+  function secondExposureSlack(horizontal, adjustment) {
+    var second = state.secondExposure || {}, frame = state.cropSourceImageSize || {};
+    var size = [Number(second.width), Number(second.height)], area = [Number(frame.width), Number(frame.height)];
+    if (!(size[0] > 0 && size[1] > 0 && area[0] > 0 && area[1] > 0)) return 1;
+    var fill = Math.max(area[0] / size[0], area[1] / size[1]) * Number(adjustment.secondScale || 100) / 100, axis = horizontal ? 0 : 1;
+    return size[axis] * fill / area[axis] - 1;
+  }
+
   // Match processor dependencies without resetting the user's stored child values.
   function rangeDependencyDisabled(key, adjustment) {
     var parents = {
@@ -1941,6 +1972,10 @@
     if (key === "developerTemperature" && look && look.respondsToTemperature) return false;
     // 電影拷貝片不展示，第三版計算沒有見光褪色。
     if (key === "displayLight" && adjustment.effectsRevision >= 3 && /^cinema/.test(adjustment.paperProfile || "")) return true;
+    if (/^second(Share|Scale|X|Y)$/.test(key)) {
+      if (!state.secondExposure) return true;
+      return (key === "secondX" || key === "secondY") && secondExposureSlack(key === "secondX", adjustment) < .005;
+    }
     if (parents[key]) return !(adjustment[parents[key]] > 0);
     if (key === "couplerRadius") return !(adjustment.couplerAmount > 0 || adjustment.interimageAmount > 0);
     if (["grainSize", "grainClumping", "grainChroma", "grainDistribution", "grainLayering", "filmGrain", "filmWidthMM"].indexOf(key) < 0) return false;
@@ -2707,7 +2742,7 @@
           render();
           return;
         }
-        if (["saveCustomFilm", "undoEdit", "redoEdit", "applyStyle", "saveImage", "browseFiles", "browsePhotoDirectory", "importColorCalibration", "clearColorCalibration"].indexOf(button.dataset.action) >= 0) {
+        if (["saveCustomFilm", "undoEdit", "redoEdit", "applyStyle", "saveImage", "browseFiles", "browsePhotoDirectory", "importColorCalibration", "clearColorCalibration", "chooseSecondExposure", "removeSecondExposure"].indexOf(button.dataset.action) >= 0) {
           flushPhotoEdits(button.dataset.action);
           discardPendingPhotoEdits();
           render();

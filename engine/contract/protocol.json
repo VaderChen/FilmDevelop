@@ -14,13 +14,22 @@
       "detectSubject": "bool",
       "liquify": "json?"
     },
+    "SecondExposure": {
+      "path": "string",
+      "share": "double",
+      "scale": "double",
+      "x": "double",
+      "y": "double",
+      "mirror": "bool"
+    },
     "ImageInput": {
       "path": "string",
       "rawDecoder": "string",
       "lensCorrection": "bool",
       "rawRendering": "int?",
       "stampDate": "string?",
-      "frameSeed": "int?"
+      "frameSeed": "int?",
+      "secondExposure": "SecondExposure?"
     },
     "ImageOutput": {
       "path": "string",

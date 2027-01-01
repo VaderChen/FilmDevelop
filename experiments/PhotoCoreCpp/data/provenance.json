@@ -90,6 +90,7 @@
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoRepairDetail.swift": "7d64e2f438f1efdabaf8ad69726105e9a2568951478b8a79eb43e2b03c9c3934",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoRepairPatch.swift": "0234d635bb40d110ffd75b813e1c5f80b46093c5be1adb47a13fc83e049f8c0e",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoRepairTone.swift": "98cda870fb28bf73d5750ef0f2fb1352dca8d6511be5885b684b47d07d556a46",
+    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoSecondExposure.swift": "060937edc69a86dbe4d0051c144a41845450b03a52ed2478f44a4633af07d74e",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoSharedResources.swift": "a9ffbdd18795c9674bd3e2f876f78a39631797b3e4648cabe0cf2bf1fd5d92e6",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoSkinEnhancementProcessor.swift": "da7c3c163daf75741d2436a58758e2ad38c22cfbc55ce0e6e9d10162571f99a3",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoSkinMaskGenerator.swift": "0c9e89d1e4827eeacf79ccf72c5b5c7deb1f9e74b944052f43bb5955b0dbfe9c",

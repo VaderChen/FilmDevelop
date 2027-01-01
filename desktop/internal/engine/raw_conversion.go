@@ -282,7 +282,47 @@ func rawInput(value any) (contract.ImageInput, func(contract.ImageInput) any, bo
 	}
 }
 
+// 重複曝光的第二張也可能是需要補充解碼的 RAW；兩張各自轉換，互不影響對方的解析設定。
 func (c *Client) callWithRAWConversion(ctx context.Context, method string, value any, progress func(float64)) (json.RawMessage, error) {
+	input, replace, _ := rawInput(value)
+	if input.SecondExposure == nil {
+		return c.callWithMainConversion(ctx, method, value, progress)
+	}
+	source := contract.ImageInput{Path: input.SecondExposure.Path, RawDecoder: input.RawDecoder}
+	call := func(entry rawConversion) (json.RawMessage, error) {
+		second := *input.SecondExposure
+		second.Path = entry.path
+		converted := input
+		converted.SecondExposure = &second
+		return c.callWithMainConversion(ctx, method, replace(converted), progress)
+	}
+	if c.rawConversions != nil {
+		entry, found, err := c.rawConversions.lookup(ctx, source)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			return call(entry)
+		}
+	}
+	result, err := c.callWithMainConversion(ctx, method, value, progress)
+	var native *NativeError
+	if !errors.As(err, &native) || native.Code != "secondConversionRequired" {
+		return result, err
+	}
+	entry, err := c.convertRAW(ctx, source)
+	if err != nil {
+		return nil, err
+	}
+	if result, err = call(entry); err != nil {
+		_ = os.RemoveAll(entry.directory)
+		return nil, err
+	}
+	c.rawConversions.remember(entry)
+	return result, nil
+}
+
+func (c *Client) callWithMainConversion(ctx context.Context, method string, value any, progress func(float64)) (json.RawMessage, error) {
 	input, replace, eligible := rawInput(value)
 	if !eligible {
 		return c.callNativeLocked(ctx, method, value, progress)

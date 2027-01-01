@@ -12,10 +12,18 @@ import Vision
 final class PhotoRenderSource {
     private var image: PhotoImage?
     private let releasesAfterUse: Bool
+    private var second: PhotoSecondExposure?
 
-    init(_ image: PhotoImage, releasesAfterUse: Bool = false) {
+    init(_ image: PhotoImage, releasesAfterUse: Bool = false, second: PhotoSecondExposure? = nil) {
         self.image = image
         self.releasesAfterUse = releasesAfterUse
+        self.second = second
+    }
+
+    /// 重複曝光的第二張照片，與主照片同時交出。
+    fileprivate func takeSecond(isLast: Bool) -> PhotoSecondExposure? {
+        defer { if releasesAfterUse && isLast { second = nil } }
+        return second
     }
 
     /// 原片使用解碼器預設顯影；底片仍取線性 RAW。後續調整與匯出共用此入口。
@@ -53,6 +61,15 @@ enum PhotoStyleProcessor {
         if image.cameraOriginal != nil {
             result.cameraOriginal = repairedSource(image.originalRendering, patches: adapted(patches, to: image, context: context)).cgImage
         }
+        return result
+    }
+
+    /// 分析用的合成影像；算圖流程另在第一個階段合成。
+    static func exposed(_ image: PhotoImage, with second: PhotoSecondExposure) -> PhotoImage {
+        guard let ci = CIImage(image: image) else { return image }
+        var result = PhotoImageRenderPrecision.renderedImage(from: second.exposing(ci.oriented(forExifOrientation: image.cgImageOrientation), sceneReferred: image.requiresRAWDisplayMapping),
+            context: context, preserving: image) ?? image
+        if image.cameraOriginal != nil { result.cameraOriginal = exposed(image.originalRendering, with: second).cgImage }
         return result
     }
 
@@ -242,6 +259,7 @@ enum PhotoStyleProcessor {
             && effectiveStyleIntensity(from: adjustment.intensity) > 0
         // Core Image 的 autorelease 物件也會持有整張來源；此範圍結束後只剩流程持有，第一個階段完成即釋放。
         let repairPatches = renderSource.adapted(repairPatches, for: style, context: context)
+        var second = renderSource.takeSecond(isLast: isLastUse)
         let unusable: PhotoImage? = autoreleasepool {
             let image = renderSource.take(for: style, isLast: isLastUse)
             guard let ciImage = CIImage(image: image) else { return image }
@@ -252,7 +270,7 @@ enum PhotoStyleProcessor {
                 depth: adjustment.backgroundBlur / 100 > 0.005 ? DepthSource(image: source, bitmap: isPreview ? image.cgImage : nil) : nil)
             let pixels = image.cgImageOrientation == 1 ? image.sharedPixels.flatMap { pixels in image.cgImage.flatMap { pixels.isFor($0) ? pixels : nil } } : nil
             if correctsAutomatically {
-                let sampled = pixels?.cellMeans() ?? source
+                let sampled = second.map { $0.exposing(source, sceneReferred: image.requiresRAWDisplayMapping) } ?? pixels?.cellMeans() ?? source
                 automatic = PhotoAutoCorrection.measure(image.requiresRAWDisplayMapping
                     ? PhotoRAWDynamicRangeProcessor.prepareForDisplayAdjustments(sampled) : sampled, context: context)
             }
@@ -318,13 +336,16 @@ enum PhotoStyleProcessor {
                     try pipeline.process("physical-input", tileEdge: PhotoProcessingPipeline.geometryTileEdge) {
                         // Patches stay in their saved original-image coordinates. Composite
                         // first, then crop/rotate the whole image once; never remap patches.
-                        let repaired = PhotoRepairPatch.applying(repairPatches, to: $0, exactTransfer: effects.revised)
+                        let single = PhotoRepairPatch.applying(repairPatches, to: $0, exactTransfer: effects.revised)
+                        // 第二次曝光落在整格底片上，之後才有鏡頭補償、變形與裁切；修復只屬於原本的照片。
+                        let repaired = second?.exposing(single, sceneReferred: source.requiresRAWDisplayMapping) ?? single
                         // 鏡頭的暗角以原片中心為準；修訂後在裁切、變形與底片階調之前補回。
                         let lens = effects.revised ? PhotoVignetteProcessor.applyDevignette(to: repaired, amount: adjustment.devignette / 100 * correction, profile: .app) : repaired
                         let warped = try liquify?.applying(to: lens, detailed: effects.refined) ?? lens
                         let placed = (effects.refined ? PhotoDetailSampler.transformed(warped, by: geometry.1) : warped.transformed(by: geometry.1)).cropped(to: geometry.0)
                         return automatic?.protectingClipped(placed, strength: strength) ?? placed
                     }
+                    second = nil
                     try pipeline.process("input-calibration") {
                         PhotoColorCalibrationProcessor.apply(to: $0,
                             calibration: adjustment.colorCalibration?.stage == .input ? adjustment.colorCalibration : nil)
@@ -1802,7 +1823,7 @@ enum PhotoStyleProcessor {
 
 }
 
-private extension PhotoImage {
+extension PhotoImage {
     var cgImageOrientation: Int32 {
         switch imageOrientation {
         case .up:

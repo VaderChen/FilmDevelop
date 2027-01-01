@@ -81,6 +81,6 @@ var commitActions = map[string]bool{
 	"setComputeBackend": true,
 	"openNativeFile":    true,
 	"saveCustomFilm":    true, "deleteCustomFilm": true, "showCustomFilmMenu": true, "showRecentPhotoDirectories": true,
-	"undoEdit": true, "redoEdit": true, "importColorCalibration": true, "clearColorCalibration": true, "applyStyle": true,
+	"undoEdit": true, "redoEdit": true, "chooseSecondExposure": true, "removeSecondExposure": true, "importColorCalibration": true, "clearColorCalibration": true, "applyStyle": true,
 	"saveImage": true, "browseFiles": true, "browsePhotoDirectory": true, "selectDirectoryPhoto": true, "showPreviewMenu": true, "setStyle": true,
 }

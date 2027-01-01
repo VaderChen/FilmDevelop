@@ -52,6 +52,33 @@ inline void to_json(nlohmann::json& j, const Recipe& v) {
  j["detectSubject"] = v.detectSubject;
  if (v.liquify) j["liquify"] = *v.liquify; else j["liquify"] = nullptr;
 }
+struct SecondExposure {
+ std::string path;
+ double share{};
+ double scale{};
+ double x{};
+ double y{};
+ bool mirror{};
+};
+inline void from_json(const nlohmann::json& j, SecondExposure& v) {
+ if (!j.is_object()) throw std::invalid_argument("契約需要物件");
+ for (const auto& field : j.items()) if (field.key() != "path" && field.key() != "share" && field.key() != "scale" && field.key() != "x" && field.key() != "y" && field.key() != "mirror") throw std::invalid_argument("未知契約欄位：" + field.key());
+ j.at("path").get_to(v.path);
+ j.at("share").get_to(v.share);
+ j.at("scale").get_to(v.scale);
+ j.at("x").get_to(v.x);
+ j.at("y").get_to(v.y);
+ j.at("mirror").get_to(v.mirror);
+}
+inline void to_json(nlohmann::json& j, const SecondExposure& v) {
+ j = nlohmann::json::object();
+ j["path"] = v.path;
+ j["share"] = v.share;
+ j["scale"] = v.scale;
+ j["x"] = v.x;
+ j["y"] = v.y;
+ j["mirror"] = v.mirror;
+}
 struct ImageInput {
  std::string path;
  std::string rawDecoder;
@@ -59,16 +86,18 @@ struct ImageInput {
  std::optional<int64_t> rawRendering;
  std::optional<std::string> stampDate;
  std::optional<int64_t> frameSeed;
+ std::optional<SecondExposure> secondExposure;
 };
 inline void from_json(const nlohmann::json& j, ImageInput& v) {
  if (!j.is_object()) throw std::invalid_argument("契約需要物件");
- for (const auto& field : j.items()) if (field.key() != "path" && field.key() != "rawDecoder" && field.key() != "lensCorrection" && field.key() != "rawRendering" && field.key() != "stampDate" && field.key() != "frameSeed") throw std::invalid_argument("未知契約欄位：" + field.key());
+ for (const auto& field : j.items()) if (field.key() != "path" && field.key() != "rawDecoder" && field.key() != "lensCorrection" && field.key() != "rawRendering" && field.key() != "stampDate" && field.key() != "frameSeed" && field.key() != "secondExposure") throw std::invalid_argument("未知契約欄位：" + field.key());
  j.at("path").get_to(v.path);
  j.at("rawDecoder").get_to(v.rawDecoder);
  j.at("lensCorrection").get_to(v.lensCorrection);
  if (j.contains("rawRendering") && !j.at("rawRendering").is_null()) v.rawRendering = j.at("rawRendering").get<int64_t>(); else v.rawRendering.reset();
  if (j.contains("stampDate") && !j.at("stampDate").is_null()) v.stampDate = j.at("stampDate").get<std::string>(); else v.stampDate.reset();
  if (j.contains("frameSeed") && !j.at("frameSeed").is_null()) v.frameSeed = j.at("frameSeed").get<int64_t>(); else v.frameSeed.reset();
+ if (j.contains("secondExposure") && !j.at("secondExposure").is_null()) v.secondExposure = j.at("secondExposure").get<SecondExposure>(); else v.secondExposure.reset();
 }
 inline void to_json(nlohmann::json& j, const ImageInput& v) {
  j = nlohmann::json::object();
@@ -78,6 +107,7 @@ inline void to_json(nlohmann::json& j, const ImageInput& v) {
  if (v.rawRendering) j["rawRendering"] = *v.rawRendering; else j["rawRendering"] = nullptr;
  if (v.stampDate) j["stampDate"] = *v.stampDate; else j["stampDate"] = nullptr;
  if (v.frameSeed) j["frameSeed"] = *v.frameSeed; else j["frameSeed"] = nullptr;
+ if (v.secondExposure) j["secondExposure"] = *v.secondExposure; else j["secondExposure"] = nullptr;
 }
 struct ImageOutput {
  std::string path;

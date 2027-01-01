@@ -26,17 +26,20 @@ type editSnapshot struct {
 	CustomID     string
 	CustomBase   *contract.Recipe
 	RAWRendering int
+	// 只以新值取代，歷史可共用同一份。
+	SecondExposure *contract.SecondExposure
 }
 
 // 每次復原還原整個編輯交易，包含底片選取、共用幾何與修復資料。
 func (a *App) snapshot() editSnapshot {
-	return editSnapshot{SubjectMask: clone(a.subjectMask), Manual: clone(a.manual), Selected: a.selected, Recipes: copyRecipes(a.recipes), CustomID: a.selectedCustom, CustomBase: clone(a.customBase), RAWRendering: a.rawRendering}
+	return editSnapshot{SubjectMask: clone(a.subjectMask), Manual: clone(a.manual), Selected: a.selected, Recipes: copyRecipes(a.recipes), CustomID: a.selectedCustom, CustomBase: clone(a.customBase), RAWRendering: a.rawRendering, SecondExposure: a.secondExposure}
 }
 func (a *App) restore(s editSnapshot) error {
 	a.subjectMask = clone(s.SubjectMask)
 	a.manual = clone(s.Manual)
 	a.selected = s.Selected
 	a.rawRendering = s.RAWRendering
+	a.secondExposure = s.SecondExposure
 	a.recipes = copyRecipes(s.Recipes)
 	a.selectedCustom = s.CustomID
 	a.customBase = clone(s.CustomBase)

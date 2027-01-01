@@ -772,6 +772,37 @@ int main(int argc,char **argv){try{
     require(holes==8,"35 mm 底片齒孔數量不符");}
   }
  }
+ // 重複曝光：兩次的光量在感光前相加。同一張疊兩次等於單次曝光；兩張交換、比例互換的結果相同。
+ {
+  constexpr size_t w=120,h=80;Image first(w,h),other(w,h),black(w,h),white(w,h);
+  for(size_t y=0;y<h;++y)for(size_t x=0;x<w;++x) {
+   first.pixels[y*w+x]={float(x)/w*.95f,float(y)/h*.95f,.3f,1};other.pixels[y*w+x]={y<h/2?.9f:.02f,x<w/3?.8f:.05f,.1f,1};
+   black.pixels[y*w+x]={0,0,0,1};white.pixels[y*w+x]={1,1,1,1};
+  }
+  auto second=[](const Image &image,double share){filmdevelop::SecondExposure value;value.image=&image;value.share=share;return value;};
+  auto distance=[](const Image &p,const Image &q){double most=0;for(size_t i=0;i<p.pixels.size();++i){const auto a=film_cpu::rgb(p.pixels[i]),b=film_cpu::rgb(q.pixels[i]);for(int c=0;c<3;++c)most=std::max(most,std::abs(a[c]-b[c]));}return most;};
+  require(distance(filmdevelop::expose_twice(first,second(first,.4),false),first)<1e-5,"同一張疊兩次應等於單次曝光");
+  require(distance(filmdevelop::expose_twice(first,second(other,.3),false),filmdevelop::expose_twice(other,second(first,.7),false))<1e-5,"兩次曝光的順序不應影響結果");
+  require(distance(filmdevelop::expose_twice(first,second(other,0),false),first)==0,"比例為 0 時應維持原片");
+  // 沒有光的第二次曝光不會加亮；場景線性的主照片因此剛好剩下一半。
+  for(const auto &p:filmdevelop::expose_twice(white,second(black,.5),true).pixels)require(std::abs(p.r-.5f)<1e-6,"場景線性的比例不符");
+  for(const auto &p:filmdevelop::expose_twice(black,second(white,.5),true).pixels)require(p.r>1.9f && p.r<2.1f,"圖檔純白換算為場景亮度時超出 RAW 的範圍");
+  // 放大兩倍後，位置 +1 露出第二張的左側與下側；翻轉後改為右側。
+  auto moved=second(other,1);moved.scale=2;moved.x=1;moved.y=1;
+  auto placed=filmdevelop::expose_twice(black,moved,false);
+  require(placed.pixels[5*w+5].r<.1f && placed.pixels[5*w+5].g>.7f,"第二張的位置方向不符");
+  moved.mirror=true;placed=filmdevelop::expose_twice(black,moved,false);require(placed.pixels[5*w+5].g<.1f,"第二張的翻轉方向不符");
+  // 縮小後的邊緣不得混入黑邊。
+  Image large(w*3+1,h*3+2);std::fill(large.pixels.begin(),large.pixels.end(),Pixel{.5f,.5f,.5f,1});
+  for(const auto &p:filmdevelop::expose_twice(black,second(large,1),false).pixels)require(std::abs(p.r-.5f)<1e-4f && p.a==1,"第二張的邊緣不完整");
+  for(const auto &style:{"original","filmPortra400","filmTriX400"}) {
+   filmdevelop::contract::RenderJob job;job.recipe.style=style;job.recipe.adjustment=catalog.at(style);job.recipe.adjustment["cropAspectRatio"]="oneOne";job.recipe.adjustment["cropRotation"]=7;job.recipe.adjustment["devignette"]=40;job.preview=true;job.previewMaxPixel=2048;
+   const auto exposure=second(other,.5);
+   const auto cpu=filmdevelop::render_style(first,first,job,neutral,mono,data,{},{},nullptr,nullptr,nullptr,false,&exposure),gpu=filmdevelop::render_style(first,first,job,neutral,mono,data,compute,{},nullptr,nullptr,nullptr,false,&exposure);
+   const auto single=filmdevelop::render_style(first,first,job,neutral,mono,data);
+   require(distance(cpu,gpu)<.003,"重複曝光的 CPU 與 GPU 不一致");require(distance(cpu,single)>.1,"第二張沒有作用");
+  }
+ }
  std::cout<<Json{{"passed",true},{"cases",report},{"naturalSkinCases",skinCases},{"naturalSkinMaxError",skinMaximum},{"denoiseEnergyRatio",after/before},{"fadeCases",21},{"underexposedSkinCases",4},{"coverageDenoiseCases",3},{"hdrToeCases",24},{"toneZoneAlphaCases",8},{"frameCases",7},{"dateCases",5}}.dump()<<std::endl;
  return 0;
 }catch(const std::exception &e){std::cerr<<e.what()<<std::endl;return 1;}}

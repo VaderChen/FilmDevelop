@@ -18,13 +18,22 @@ type Recipe struct {
 	DetectSubject bool             `json:"detectSubject"`
 	Liquify       *json.RawMessage `json:"liquify,omitempty"`
 }
+type SecondExposure struct {
+	Path   string  `json:"path"`
+	Share  float64 `json:"share"`
+	Scale  float64 `json:"scale"`
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	Mirror bool    `json:"mirror"`
+}
 type ImageInput struct {
-	Path           string  `json:"path"`
-	RawDecoder     string  `json:"rawDecoder"`
-	LensCorrection bool    `json:"lensCorrection"`
-	RawRendering   *int    `json:"rawRendering,omitempty"`
-	StampDate      *string `json:"stampDate,omitempty"`
-	FrameSeed      *int    `json:"frameSeed,omitempty"`
+	Path           string          `json:"path"`
+	RawDecoder     string          `json:"rawDecoder"`
+	LensCorrection bool            `json:"lensCorrection"`
+	RawRendering   *int            `json:"rawRendering,omitempty"`
+	StampDate      *string         `json:"stampDate,omitempty"`
+	FrameSeed      *int            `json:"frameSeed,omitempty"`
+	SecondExposure *SecondExposure `json:"secondExposure,omitempty"`
 }
 type ImageOutput struct {
 	Path            string  `json:"path"`

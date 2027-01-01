@@ -30,10 +30,12 @@ type Document struct {
 	CustomID            string             `json:"customFilmID,omitempty"`
 	CustomBase          *contract.Recipe   `json:"customBase,omitempty"`
 	// RAWRendering 記錄 RAW 的顯影版本；沒有這個欄位的既有編輯維持當時的外觀。
-	RAWRendering int                        `json:"rawRendering,omitempty"`
-	Version      int                        `json:"version"`
-	Selected     string                     `json:"selected"`
-	Recipes      map[string]contract.Recipe `json:"recipes"`
+	RAWRendering int `json:"rawRendering,omitempty"`
+	// SecondExposure 是重複曝光的第二張照片；屬於照片內容，不隨底片或配方移動。
+	SecondExposure *contract.SecondExposure   `json:"secondExposure,omitempty"`
+	Version        int                        `json:"version"`
+	Selected       string                     `json:"selected"`
+	Recipes        map[string]contract.Recipe `json:"recipes"`
 }
 type ManualAdjustments struct {
 	PrintControls      []string `json:"printControls"`

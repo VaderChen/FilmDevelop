@@ -234,6 +234,11 @@ func (c *Client) renderOutput(ctx context.Context, job contract.RenderJob, progr
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
+	if second := job.Input.SecondExposure; second != nil {
+		if info, err := os.Stat(second.Path); err != nil || !info.Mode().IsRegular() {
+			return nil, errors.New("找不到重複曝光的第二張照片，請重新選擇或移除。")
+		}
+	}
 	work, err := os.MkdirTemp(filepath.Dir(target), ".filmdevelop-work-")
 	if err != nil {
 		return nil, DescribeWriteError(err, filepath.Dir(target))

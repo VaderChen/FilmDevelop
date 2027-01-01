@@ -126,7 +126,7 @@ func (a *App) legacyPhotoDocument(fingerprint, path string) (*storage.Document, 
 // 舊 Go 開圖失敗會保存「原片、無參數、歷史不完整」的空白紀錄。
 // 僅這種紀錄可回退讀取 Swift；有調整內容或明確重設（完整歷史）一律保留。
 func legacyPhotoPlaceholder(doc *storage.Document) bool {
-	return doc.Selected == "original" && len(doc.Recipes) == 0 && doc.CustomID == "" && doc.CustomBase == nil &&
+	return doc.Selected == "original" && len(doc.Recipes) == 0 && doc.SecondExposure == nil && doc.CustomID == "" && doc.CustomBase == nil &&
 		len(doc.SharedRepairPatches) == 0 && doc.SharedLiquify == nil && (doc.Manual == nil || (!doc.Manual.HasCompleteHistory && len(doc.Manual.PrintControls) == 0))
 }
 
@@ -157,7 +157,7 @@ func (a *App) legacyEditedPhotos() (map[string]bool, error) {
 
 // 與 Swift shouldRestoreEdits 相同：沒有標記索引時，不能將僅瀏覽產生的預設紀錄當成編輯。
 func (a *App) legacyDocumentHasEdits(doc *storage.Document) bool {
-	if doc.CustomID != "" || (doc.Manual != nil && len(doc.Manual.PrintControls) > 0) {
+	if doc.CustomID != "" || doc.SecondExposure != nil || (doc.Manual != nil && len(doc.Manual.PrintControls) > 0) {
 		return true
 	}
 	recipe := doc.Recipes[doc.Selected]

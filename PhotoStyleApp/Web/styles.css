@@ -1729,10 +1729,10 @@ progress {
 .film-section + .film-section { padding-top: 18px; border-top: 1px solid var(--line); }
 .film-section:last-child { padding-bottom: 0; }
 .film-calibration-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
-.film-calibration-header .help-label { flex: 0 0 auto; }
-.film-calibration-header .help-label > h3 { margin: 0; }
+.film-calibration-header h3 { flex: 0 0 auto; margin: 0; }
+.film-section .film-calibration-header h3 .help-title { margin: 0; color: inherit; font-size: inherit; font-weight: inherit; }
 .film-calibration-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
-.film-calibration-actions { margin-top: 8px; }
+.film-calibration-actions { display: flex; gap: 8px; margin: 8px 0 10px; }
 .film-calibration-actions .button { min-height: 30px; padding: 4px 12px; border-radius: 8px; font-size: 12px; }
 
 .film-section h3 { margin: 0 0 10px; font-size: 14px; font-weight: 740; }

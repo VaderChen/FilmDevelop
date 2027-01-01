@@ -44,6 +44,9 @@ func (a *App) mcpDefinitions() []object {
 	add("open_image", "開啟本機照片並同步介面。", false, object{"path": stringField}, "path")
 	add("set_style", "選取底片或自訂底片。", false, object{"style": stringField}, "style")
 	add("update_adjustments", "依共用編輯契約驗證整批參數，再套用並同步預覽。", false, object{"changes": object{"type": "object", "properties": a.services.EditorProperties(), "additionalProperties": false, "minProperties": 1}}, "changes")
+	number := func(low, high float64) object { return object{"type": "number", "minimum": low, "maximum": high} }
+	add("set_double_exposure", "重複曝光：把第二張照片的光量疊在目前照片上。省略 path 只調整數值；remove 移除第二張。share 為第二張占總曝光量的百分比，scale 以填滿畫面為 100，x、y 正值向右、向上。", false,
+		object{"path": stringField, "remove": object{"type": "boolean"}, "share": number(5, 95), "scale": number(100, 200), "x": number(-100, 100), "y": number(-100, 100), "mirror": object{"type": "boolean"}})
 	add("import_color_calibration", "匯入量測色彩校準 JSON。", false, object{"path": stringField}, "path")
 	add("clear_color_calibration", "移除目前照片的色彩校準。", false, nil)
 	add("run_ai", "啟動本機 AI 分析；prompt 與 language 僅對本次生效。", false, object{"prompt": object{"type": "string", "minLength": 1, "maxLength": 8000}, "language": enum("traditionalChinese", "english", "japanese", "korean")})
@@ -210,6 +213,9 @@ func (a *App) performMCP(ctx context.Context, name string, args object) (object,
 			a.preview()
 		}
 		wait = true
+	case "set_double_exposure":
+		err = a.mcpSecondExposure(args, path)
+		wait = true
 	case "import_color_calibration", "clear_color_calibration":
 		var data []byte
 		if name == "import_color_calibration" {
@@ -275,7 +281,7 @@ func (a *App) mcpState() object {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	_, ready := a.activeModel()
-	return clone(object{"hasImage": a.source != "", "fileName": filepath.Base(a.source), "selectedStyle": a.selected, "adjustment": a.ui[a.selected], "imageSize": object{"width": a.sourceWidth, "height": a.sourceHeight}, "outputSize": object{"width": a.renderInfo["outputWidth"], "height": a.renderInfo["outputHeight"]}, "isRenderingPreview": a.previewBusy(), "isComputing": a.computing, "isRepairingImage": a.repairing, "isSavingImage": a.saving, "computationStep": a.computationStep, "aiReady": ready, "uiReady": true, "lastMessage": a.lastMessage, "lastExportedPath": a.lastExportedPath})
+	return clone(object{"hasImage": a.source != "", "fileName": filepath.Base(a.source), "selectedStyle": a.selected, "adjustment": a.ui[a.selected], "doubleExposure": a.secondExposure, "imageSize": object{"width": a.sourceWidth, "height": a.sourceHeight}, "outputSize": object{"width": a.renderInfo["outputWidth"], "height": a.renderInfo["outputHeight"]}, "isRenderingPreview": a.previewBusy(), "isComputing": a.computing, "isRepairingImage": a.repairing, "isSavingImage": a.saving, "computationStep": a.computationStep, "aiReady": ready, "uiReady": true, "lastMessage": a.lastMessage, "lastExportedPath": a.lastExportedPath})
 }
 func (a *App) waitPreview(ctx context.Context) error {
 	ticker := time.NewTicker(50 * time.Millisecond)

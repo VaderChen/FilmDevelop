@@ -34,6 +34,8 @@ struct WorkerFailure: Error {
         // 同時保留編輯縮圖與清晰處理圖；切換手勢不用反覆縮放同一張 RAW。
         // 每張照片至多兩份，來源或 RAW 設定改變時整個快取一起替換。
         var processing: [(size: Int, image: PhotoImage)] = []
+        // 重複曝光的第二張照片，已縮小到預覽用得到的大小。
+        var second: (key: String, size: CGSize, image: CIImage)?
         var mask: CIImage?
         var maskKey: String?
         var comparisons: [(key: String, image: String)] = []
@@ -51,6 +53,7 @@ struct WorkerFailure: Error {
         let computeBackend: String
         let policy: RenderPolicy?
         let maxPixel: Int
+        var second: SecondExposure? = nil
     }
     static var previewCache = PreviewCache()
     final class Completion: @unchecked Sendable {
@@ -157,7 +160,12 @@ struct WorkerFailure: Error {
             let value = try strictPayload(request.payload, as: AnalysisRequest.self)
             let image = try sourceImage(value.input)
             let patches = try value.recipe.repairPatches.decoded([PhotoRepairPatch].self)
-            let prepared = PhotoStyleProcessor.repairedSource(image, patches: patches).resizedForWebPreview(maxPixel: 800)
+            var repaired = PhotoStyleProcessor.repairedSource(image, patches: patches)
+            // 重複曝光時，AI 看到的是兩張相加後的影像。
+            if let second = try secondExposure(value.input, processing: true, frame: image.size, cache: nil, exactTransfer: false)?.exposure {
+                repaired = PhotoStyleProcessor.exposed(repaired, with: second)
+            }
+            let prepared = repaired.resizedForWebPreview(maxPixel: 800)
             guard let data = prepared.jpegData(compressionQuality: 0.88) else { throw WorkerFailure(code: "analysisFailed", message: "無法準備分析照片") }
             return try payload(["imageData": data.base64EncodedString(), "analysis": PhotoStyleAdjustmentMapper.imageAnalysisSummary(for: prepared) ?? ""])
         case "infer":
@@ -347,6 +355,61 @@ struct WorkerFailure: Error {
         }
         // 縮小的處理圖已只含要求的顯影；改走軟體解碼時兩份都在，必須一起保留。
         return processingSizes.isEmpty ? image.keeping(rendition) : image
+    }
+
+    /// 重複曝光的第二張照片。一律取顯示影像：兩張可能一張是 RAW、一張是圖檔，也可能來自不同相機。
+    /// 預覽先縮到用得到的大小並保留在快取；匯出使用完整解析度，算完即釋放。
+    static func secondExposure(_ source: ImageInput, processing: Bool, frame: CGSize, cache: PreviewCache?, exactTransfer: Bool) throws -> (exposure: PhotoSecondExposure, size: CGSize)? {
+        guard let value = source.secondExposure else { return nil }
+        guard [value.share, value.scale, value.x, value.y].allSatisfy(\.isFinite), (0...100).contains(value.share),
+              (100...200).contains(value.scale), (-100...100).contains(value.x), (-100...100).contains(value.y) else {
+            throw WorkerFailure(code: "invalidRequest", message: "重複曝光的設定不符")
+        }
+        func exposure(_ image: CIImage) -> PhotoSecondExposure {
+            PhotoSecondExposure(image: image, share: value.share / 100, scale: value.scale / 100, x: value.x / 100, y: value.y / 100, mirror: value.mirror)
+        }
+        let url = URL(fileURLWithPath: value.path).standardizedFileURL.resolvingSymlinksInPath()
+        let failure = WorkerFailure(code: "secondExposureFailed", message: "無法讀取重複曝光的第二張照片，請改選其他照片或移除。")
+        var info = stat()
+        guard stat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, PhotoSecondExposure.isAvailable else { throw failure }
+        // 拖曳與靜止預覽共用同一份；放大超過 100% 才需要兩倍的像素。
+        let target: CGSize? = !processing ? nil : {
+            let long = max(frame.width, frame.height), ratio = max(1, 2048 / long) * (value.scale > 100 ? 2 : 1)
+            return CGSize(width: (frame.width * ratio).rounded(), height: (frame.height * ratio).rounded())
+        }()
+        let exact = exactTransfer && !PhotoImageDecoder.hasRAWExtension(url)
+        let key = [url.path, "\(info.st_dev):\(info.st_ino):\(info.st_size):\(info.st_mtimespec.tv_sec).\(info.st_mtimespec.tv_nsec)",
+                   target.map { "\($0.width)x\($0.height)" } ?? "full", source.rawDecoder, String(source.lensCorrection),
+                   String(source.rawRendering ?? 0), String(exact)].joined(separator: "|")
+        if let held = cache?.second, held.key == key { return (exposure(held.image), held.size) }
+        cache?.second = nil
+        return try autoreleasepool {
+            var input = source
+            input.path = url.path; input.secondExposure = nil
+            let decoded: PhotoImage
+            do {
+                decoded = try decodeSource(input, data: Data(contentsOf: url, options: .mappedIfSafe), url: url, purpose: processing ? .preview : .complete,
+                                           rendition: .cameraDisplay, exactTransfer: exact).originalRendering
+            } catch let error as WorkerFailure where error.code == "rawConversionRequired" {
+                // 與主照片分開回報，宿主才知道要轉換的是第二張。
+                throw WorkerFailure(code: "secondConversionRequired", message: error.message)
+            } catch { throw failure }
+            guard let picture = CIImage(image: decoded) else { throw failure }
+            var image = picture.oriented(forExifOrientation: decoded.cgImageOrientation)
+            let size = image.extent.size
+            if let target {
+                let fitted = PhotoSecondExposure.fittedSize(of: size, in: target, scale: 1)
+                if fitted.width < size.width && fitted.height < size.height {
+                    // 先畫成實際像素，原尺寸的解碼影像才能釋放。
+                    let origin = image.transformed(by: .init(translationX: -image.extent.minX, y: -image.extent.minY))
+                    guard let pixels = PhotoImageRenderPrecision.renderedImage(from: PhotoDetailSampler.reduced(origin, to: fitted), context: PhotoImageRenderPrecision.makeContext(),
+                              highPrecision: false, colorSpace: decoded.cgImage?.colorSpace, deferred: false), let reduced = CIImage(image: pixels) else { throw failure }
+                    image = reduced
+                }
+            }
+            if processing { cache?.second = (key, size, image) }
+            return (exposure(image), size)
+        }
     }
 
     // Go 管理目錄與快取；此入口只解碼小型顯示影像，RAW 優先讀取相機內嵌預覽。
@@ -640,7 +703,7 @@ struct WorkerFailure: Error {
             let scope = try stageEncoder.encode(EditorCacheKey(style: job.recipe.style,
                 adjustment: StyleAdjustment.default(for: .original), repairs: job.recipe.repairPatches, liquify: value,
                 maskKey: job.recipe.detectSubject ? cache.maskKey : nil, detectSubject: job.recipe.detectSubject,
-                computeBackend: job.computeBackend, policy: job.policy, maxPixel: job.previewMaxPixel))
+                computeBackend: job.computeBackend, policy: job.policy, maxPixel: job.previewMaxPixel, second: job.input.secondExposure))
             return SHA256.hash(data: scope).map { String(format: "%02x", $0) }.joined()
         }
         let stageScopeKey = try scopeKey(job.recipe.liquify)
@@ -648,7 +711,10 @@ struct WorkerFailure: Error {
         let previousStageHits = cache.stages.hits
         let completion = Completion()
         // 匯出只渲染一次：此後只由 renderSource 持有來源，第一個階段完成便釋放整張解碼影像。
-        let renderSource = PhotoRenderSource(image, releasesAfterUse: !job.preview)
+        var second = try secondExposure(job.input, processing: usesProcessing, frame: image.size, cache: useCache ? cache : nil, exactTransfer: adjustment.filmEffects.revised)
+        let secondSize = second?.size
+        let renderSource = PhotoRenderSource(image, releasesAfterUse: !job.preview, second: second?.exposure)
+        if !job.preview { second = nil }
         if !job.preview { image = nil; cache.source = nil }
         let rendered = try PhotoStyleProcessor.render(style: style, adjustment: adjustment, from: renderSource,
             subjectMask: subjectMask, shouldDetectSubjectMask: !job.preview && job.recipe.detectSubject, repairPatches: patches, liquify: liquify, isPreview: job.preview, isLive: live,
@@ -686,7 +752,7 @@ struct WorkerFailure: Error {
                 let settings = EditorCacheKey(style: job.recipe.style, adjustment: editing,
                     repairs: job.recipe.repairPatches, liquify: value, maskKey: job.recipe.detectSubject ? cache.maskKey : nil,
                     detectSubject: job.recipe.detectSubject, computeBackend: job.computeBackend,
-                    policy: job.policy, maxPixel: job.previewMaxPixel)
+                    policy: job.policy, maxPixel: job.previewMaxPixel, second: job.input.secondExposure)
                 let key = SHA256.hash(data: try encoder.encode(settings)).map { String(format: "%02x", $0) }.joined()
                 let reuse = canReuseRendered && editing == adjustment
                 let outputIsEditor = reuse && format == .jpeg && job.output.quality == 0.88
@@ -698,7 +764,7 @@ struct WorkerFailure: Error {
                 }
                 if !reuse && job.editorImage == "omit" { return nil }
                 let editor = reuse ? rendered : try PhotoStyleProcessor.render(style: style,
-                    adjustment: editing, to: image, subjectMask: subjectMask, shouldDetectSubjectMask: false,
+                    adjustment: editing, from: PhotoRenderSource(image, second: second?.exposure), subjectMask: subjectMask, shouldDetectSubjectMask: false,
                     repairPatches: patches, liquify: mesh, isPreview: true, isLive: live, compute: PhotoBackendRouter.compute(compute),
                     cache: stageCache, cacheScope: try scopeKey(value))
                 let data: Data
@@ -746,6 +812,7 @@ struct WorkerFailure: Error {
         }
         let cropSize = adjustment.cropRect(in: CGRect(origin: .zero, size: sourceSize)).size
         let outputSize = PhotoStyleProcessor.renderedOutputSize(for: sourceSize, adjustment: adjustment)
+        if let secondSize { previewFields["secondWidth"] = Int(secondSize.width); previewFields["secondHeight"] = Int(secondSize.height) }
         previewFields["cropWidth"] = Int(cropSize.width); previewFields["cropHeight"] = Int(cropSize.height)
         previewFields["outputWidth"] = Int(outputSize.width); previewFields["outputHeight"] = Int(outputSize.height)
         return try payload(previewFields.merging(["width": Int(resized.size.width), "height": Int(resized.size.height),

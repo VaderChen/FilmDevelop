@@ -61,6 +61,12 @@ func previewResultKey(ctx context.Context, job contract.RenderJob) (string, erro
 	if err != nil {
 		return "", err
 	}
+	second := ""
+	if job.Input.SecondExposure != nil {
+		if second, err = storage.PreviewFingerprint(ctx, job.Input.SecondExposure.Path); err != nil {
+			return "", err
+		}
+	}
 	job.Output.Path = ""
 	// 宿主已持有的圖片只影響傳輸，不影響成品。
 	job.KnownImages = nil
@@ -73,7 +79,8 @@ func previewResultKey(ctx context.Context, job contract.RenderJob) (string, erro
 		Job         contract.RenderJob
 		Fingerprint string
 		Day         string `json:",omitempty"`
-	}{job, fingerprint, day})
+		Second      string `json:",omitempty"`
+	}{job, fingerprint, day, second})
 	if err != nil {
 		return "", err
 	}

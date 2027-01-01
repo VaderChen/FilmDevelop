@@ -141,6 +141,7 @@ type App struct {
 	exportSettings               ExportSettings
 	computeBackend, rawDecoder   string
 	rawRendering                 int
+	secondExposure               *contract.SecondExposure
 	directory                    photos.Directory
 	directoryRevision            uint64
 	directoryScanning            bool
@@ -478,9 +479,9 @@ func (a *App) sendState(full bool) {
 	}
 	payload := object{
 		"appVersion":    BuildVersion(),
-		"selectedStyle": a.selected, "selectedCustomFilmID": a.selectedCustom, "styles": a.stylePayloads(), "adjustments": a.ui,
+		"selectedStyle": a.selected, "selectedCustomFilmID": a.selectedCustom, "styles": a.stylePayloads(), "adjustments": a.secondExposureAdjustments(a.ui), "secondExposure": a.secondExposurePayload(),
 		"exportSettings": a.exportSettings, "computeBackend": a.computeBackend, "rawDecoderBackend": a.rawDecoder,
-		"adjustmentDefaults": a.currentDefaults(), "sourceFileName": sourceName,
+		"adjustmentDefaults": withSecondExposure(a.currentDefaults(), newSecondExposure("")), "sourceFileName": sourceName,
 		"photoDirectory": a.directoryPayload(),
 		"hasImage":       a.source != "", "photoGeneration": a.generation, "previewRevision": a.revision,
 		"sourceImage": a.sourcePreview, "cropSourceImage": a.cropPreview, "repairSourceImage": a.liquifySource(), "liquifySourceImage": a.liquifySource(), "outputImage": a.outputPreview,
@@ -733,6 +734,13 @@ func (a *App) handle(message object) error {
 			a.startPreviewMode(false, true, 0)
 		}
 		return nil
+	case "chooseSecondExposure":
+		return a.chooseSecondExposure()
+	case "removeSecondExposure":
+		a.mu.Lock()
+		source := a.source
+		a.mu.Unlock()
+		return a.setSecondExposurePath(source, "")
 	case "undoEdit", "redoEdit":
 		a.mu.Lock()
 		from, to := &a.undo, &a.redo
@@ -772,6 +780,7 @@ func (a *App) handle(message object) error {
 		before := a.snapshot()
 		a.manual = storage.ManualAdjustments{PrintControls: []string{}, HasCompleteHistory: true}
 		a.rawRendering = currentRAWRendering
+		a.secondExposure = nil
 		a.recipes = clone(a.defaults)
 		a.selected = "original"
 		a.selectedCustom = ""
@@ -937,6 +946,7 @@ func (a *App) openImage(path string) error {
 	a.subjectMask = nil
 	a.sourceIdentity = clone(saved.Source)
 	a.rawRendering = rawRenderingFor(path, saved)
+	a.secondExposure = clone(saved.SecondExposure)
 	a.selected = "original"
 	a.manual = storage.ManualAdjustments{PrintControls: []string{}, HasCompleteHistory: true}
 	a.selectedCustom = ""
@@ -974,7 +984,7 @@ func (a *App) openImage(path string) error {
 func (a *App) persist() error {
 	a.mu.Lock()
 	key := a.imageKey
-	document := storage.Document{Source: clone(a.sourceIdentity), SubjectMask: clone(a.subjectMask), RAWRendering: recordedRAWRendering(a.source, a.rawRendering), Version: 1, CustomID: a.selectedCustom, CustomBase: clone(a.customBase), Selected: a.selected, Recipes: make(map[string]contract.Recipe)}
+	document := storage.Document{Source: clone(a.sourceIdentity), SubjectMask: clone(a.subjectMask), RAWRendering: recordedRAWRendering(a.source, a.rawRendering), SecondExposure: clone(a.secondExposure), Version: 1, CustomID: a.selectedCustom, CustomBase: clone(a.customBase), Selected: a.selected, Recipes: make(map[string]contract.Recipe)}
 	manual := clone(a.manual)
 	document.Manual = &manual
 	for id, recipe := range a.recipes {
@@ -1024,6 +1034,13 @@ func (a *App) update(message object) error {
 		a.mu.Unlock()
 		return nil
 	}
+	changes, secondChanges := splitSecondExposure(changes)
+	for _, change := range secondChanges {
+		if style := stringValue(change, "style"); style != "" && style != a.selected {
+			a.mu.Unlock()
+			return errors.New("底片已切換，舊調整已取消")
+		}
+	}
 	for _, raw := range changes {
 		if change, ok := raw.(object); ok {
 			if style, ok := change["style"].(string); ok && style != "" && style != a.selected {
@@ -1044,9 +1061,11 @@ func (a *App) update(message object) error {
 	if err != nil {
 		return err
 	}
-	updated, err := a.services.EditRecipe(contract.EditorRequest{Recipe: recipe, Changes: rawChanges})
-	if err != nil {
-		return err
+	updated := recipe
+	if len(changes) > 0 {
+		if updated, err = a.services.EditRecipe(contract.EditorRequest{Recipe: recipe, Changes: rawChanges}); err != nil {
+			return err
+		}
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -1065,7 +1084,11 @@ func (a *App) update(message object) error {
 			}
 		}
 	}
-	if reflect.DeepEqual(recipe, updated) && reflect.DeepEqual(a.manual, manual) {
+	second, err := a.editedSecondExposure(secondChanges)
+	if err != nil {
+		return err
+	}
+	if reflect.DeepEqual(recipe, updated) && reflect.DeepEqual(a.manual, manual) && reflect.DeepEqual(a.secondExposure, second) {
 		return nil
 	}
 	if group != "" && group != a.interaction {
@@ -1086,6 +1109,7 @@ func (a *App) update(message object) error {
 	}
 	a.recipes[a.selected] = updated
 	a.ui[a.selected] = projection[a.selected]
+	a.secondExposure = second
 	a.editVersion++
 	return nil
 }
@@ -1105,7 +1129,7 @@ func (a *App) job(path string, recipe contract.Recipe, preview bool) contract.Re
 	recipe.DetectSubject = !a.skipSubject && (requiresSubject(recipe) || a.forceSubject || a.subjectMask != nil)
 
 	rendering := a.rawRendering
-	job := contract.RenderJob{Input: contract.ImageInput{Path: a.source, RawDecoder: a.rawDecoder, LensCorrection: a.preferences.LensCorrection, RawRendering: &rendering},
+	job := contract.RenderJob{Input: contract.ImageInput{Path: a.source, RawDecoder: a.rawDecoder, LensCorrection: a.preferences.LensCorrection, RawRendering: &rendering, SecondExposure: secondExposureInput(a.secondExposure, a.source)},
 		Output: contract.ImageOutput{Path: path, Format: "png", BitDepth: 16, ColorSpace: "sRGB", Quality: .95, TiffCompression: 1, MaxPixel: 2048},
 		Policy: a.renderPolicy(), Recipe: recipe, ComputeBackend: a.computeBackend, Preview: preview, PreviewMaxPixel: 2048}
 	if a.validSubjectMask(a.subjectMask, a.sourceIdentity, recipe) {

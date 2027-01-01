@@ -211,6 +211,9 @@ class Worker {
     std::size_t bytes() const { return (linear.pixels.size() + (original ? original->pixels.size() : 0)) * sizeof(photocore::Pixel); }
   };
   std::vector<ProcessingImage> processing;
+  // 重複曝光的第二張照片；預覽已縮小到用得到的大小。
+  struct HeldSecond { std::string key; std::size_t width, height; Image image; };
+  std::optional<HeldSecond> heldSecond;
   std::string patchKey;
   size_t patchWidth=0,patchHeight=0;
   bool patchesScaled=false;
@@ -367,6 +370,47 @@ class Worker {
     }
     return patches;
   }
+  /// 一律取顯示影像：兩張可能一張是 RAW、一張是圖檔，也可能來自不同相機。匯出使用完整解析度。
+  std::optional<filmdevelop::SecondExposure> secondExposure(const filmdevelop::contract::ImageInput &input,std::size_t width,std::size_t height,bool processingSize,std::size_t &fullWidth,std::size_t &fullHeight) {
+    if(!input.secondExposure) {heldSecond.reset();return std::nullopt;}
+    const auto &value=*input.secondExposure;
+    auto within=[](double number,double low,double high){return std::isfinite(number) && number>=low && number<=high;};
+    if(!within(value.share,0,100) || !within(value.scale,100,200) || !within(value.x,-100,100) || !within(value.y,-100,100))
+      throw Failure("invalidRequest","重複曝光的設定不符");
+    try {
+      // 拖曳與靜止預覽共用同一份；放大超過 100% 才需要兩倍的像素。
+      std::size_t targetWidth=0,targetHeight=0;
+      if(processingSize) {
+        const double ratio=std::max(1.,2048./std::max(width,height))*(value.scale>100?2:1);
+        targetWidth=std::size_t(std::llround(width*ratio));targetHeight=std::size_t(std::llround(height*ratio));
+      }
+      const auto key=sourceKey(value.path)+":"+input.rawDecoder+":"+std::to_string(input.rawRendering.value_or(0))+":"+std::to_string(targetWidth)+"x"+std::to_string(targetHeight);
+      if(!heldSecond || heldSecond->key!=key) {
+        heldSecond.reset();
+        auto decoded=codec.decode(value.path,0,false,input.rawDecoder,input.rawRendering.value_or(0));
+        Image image=decoded.original?std::move(*decoded.original):std::move(decoded.image);
+        const auto originalWidth=image.width,originalHeight=image.height;
+        if(processingSize) {
+          const auto [columns,rows]=filmdevelop::second_exposure_size(image.width,image.height,targetWidth,targetHeight,1);
+          if(columns<image.width && rows<image.height)image=filmdevelop::reduce_detail(image,columns,rows);
+        }
+        heldSecond.emplace(HeldSecond{key,originalWidth,originalHeight,std::move(image)});
+      }
+      fullWidth=heldSecond->width;fullHeight=heldSecond->height;
+      filmdevelop::SecondExposure result;
+      result.share=value.share/100;result.scale=value.scale/100;result.x=value.x/100;result.y=value.y/100;result.mirror=value.mirror;
+      result.image=&heldSecond->image;
+      return result;
+    } catch(const Failure &error) {
+      heldSecond.reset();
+      // 與主照片分開回報，宿主才知道要轉換的是第二張。
+      if(error.code=="rawConversionRequired")throw Failure("secondConversionRequired",error.what());
+      throw Failure("secondExposureFailed","無法讀取重複曝光的第二張照片，請改選其他照片或移除。");
+    } catch(const std::exception &) {
+      heldSecond.reset();
+      throw Failure("secondExposureFailed","無法讀取重複曝光的第二張照片，請改選其他照片或移除。");
+    }
+  }
   Json render(const filmdevelop::contract::RenderJob &job,
               const std::string &id, bool session) {
     validate(job);
@@ -448,12 +492,15 @@ class Worker {
       file.write(reinterpret_cast<const char*>(subject->pixels.data()),std::streamsize(subject->pixels.size()*16));
       file.close();if(!file)throw Failure("invalidMask","無法保存主體遮罩");
     }
+    std::size_t secondWidth=0,secondHeight=0;
+    const auto exposure=secondExposure(job.input,linear->width,linear->height,size>0,secondWidth,secondHeight);
+    const auto *second=exposure?&*exposure:nullptr;
     const auto decoded = Clock::now();
     emit(id, "progress", .2);
     auto finish = [&](bool useGPU) {
       filmdevelop::ComputeImage compute;
       if (useGPU) compute = [&](const Image &input, const Json &plan, const std::vector<Image> &auxiliary) { return accelerator().apply(input, plan, auxiliary); };
-      return filmdevelop::render_style(*linear, *source, job, neutral, monochromes, data(), compute, patches,subject,depth,&liquify,linear!=source);
+      return filmdevelop::render_style(*linear, *source, job, neutral, monochromes, data(), compute, patches,subject,depth,&liquify,linear!=source,second);
     };
     Image image = [&] {
       try { return finish(accelerated); }
@@ -470,6 +517,7 @@ class Worker {
       // 匯出行程只處理一件工作；算圖完成後不再讀取來源像素，編碼前先釋放。
       std::vector<Pixel>().swap(cached->image.pixels);
       cached->original.reset();
+      heldSecond.reset();
     }
     std::optional<Image> outputStorage;
     const Image &output = job.output.maxPixel && std::max(image.width, image.height) > std::size_t(job.output.maxPixel)
@@ -497,6 +545,7 @@ class Worker {
                 {"subjectDetected",subject!=nullptr},
                 {"depthAvailable",depth!=nullptr},
                 {"softwareRAWFallback", false}};
+    if (second) {result["secondWidth"]=secondWidth;result["secondHeight"]=secondHeight;}
     if (job.preview) {
       auto editing = job; editing.recipe.adjustment = filmdevelop::source_editing_adjustment(job.recipe.adjustment);
       std::optional<Image> editor;
@@ -506,11 +555,11 @@ class Worker {
       if(!sameAsOutput && !omitEditor) {
         filmdevelop::ComputeImage compute;
         if(accelerated)compute=[&](const Image &input,const Json &plan,const std::vector<Image> &auxiliary){return accelerator().apply(input,plan,auxiliary);};
-        try { editor=filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),compute,patches,subject,depth,&liquify,linear!=source); }
+        try { editor=filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),compute,patches,subject,depth,&liquify,linear!=source,second); }
         catch(const Failure &error) {
           if(!accelerated || job.computeBackend!="system")throw;
           gpuFailure=error.what();gpu.reset();gpuProbed=true;accelerated=false;
-          editor=filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),{},patches,subject,depth,&liquify,linear!=source);
+          editor=filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),{},patches,subject,depth,&liquify,linear!=source,second);
         }
       }
       auto encodePreview = [&](const Image &value) {
@@ -529,11 +578,11 @@ class Worker {
         filmdevelop::ComputeImage compute;
         if(accelerated)compute=[&](const Image &input,const Json &plan,const std::vector<Image> &auxiliary){return accelerator().apply(input,plan,auxiliary);};
         Image canonical=[&] {
-          try { return filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),compute,patches,subject,depth,nullptr,linear!=source); }
+          try { return filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),compute,patches,subject,depth,nullptr,linear!=source,second); }
           catch(const Failure &error) {
             if(!accelerated || job.computeBackend!="system")throw;
             gpuFailure=error.what();gpu.reset();gpuProbed=true;accelerated=false;
-            return filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),{},patches,subject,depth,nullptr,linear!=source);
+            return filmdevelop::render_style(*linear,*source,editing,neutral,monochromes,data(),{},patches,subject,depth,nullptr,linear!=source,second);
           }
         }();
         result["liquifyImage"]="data:image/jpeg;base64,"+base64(encodePreview(canonical));
@@ -605,7 +654,11 @@ public:
       auto value=request.payload.get<filmdevelop::contract::AnalysisRequest>();
       auto decoded=codec.decode(value.input.path,0,false,value.input.rawDecoder,value.input.rawRendering.value_or(0));
       const auto &repairs=patchesFor(value.recipe.repairPatches,decoded.image.width,decoded.image.height);
+      const bool sceneReferred=decoded.original.has_value();
       auto prepared=filmdevelop::apply_repair_patches(std::move(decoded.image),repairs);
+      // 重複曝光時，AI 看到的是兩張相加後的影像。
+      std::size_t secondWidth=0,secondHeight=0;
+      if(const auto second=secondExposure(value.input,prepared.width,prepared.height,true,secondWidth,secondHeight))prepared=filmdevelop::expose_twice(std::move(prepared),*second,sceneReferred);
       return analyze_photo(prepared,codec,visionEngine().faces(resized(prepared,800)));
     }
     if(request.method=="infer")return infer_photo(request.payload.get<filmdevelop::contract::InferenceRequest>(),folder,[&](double value){emit(request.id,"progress",value);});

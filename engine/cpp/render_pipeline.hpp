@@ -8,6 +8,7 @@
 #include "scan_sharpness.hpp"
 #include "film_toner.hpp"
 #include "geometry.hpp"
+#include "double_exposure.hpp"
 #include "repair_patches.hpp"
 #include "repair_tone.hpp"
 #include "liquify.hpp"
@@ -24,7 +25,7 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
     const contract::RenderJob &job, const nlohmann::json &neutral,
     const nlohmann::json &monochromes, photocore::film_cpu::Database &database, const ComputeImage &gpu = {},
     const std::vector<RepairPatch> &patches = {}, const photocore::Image *subjectMask = nullptr, const photocore::Image *depthMap = nullptr,
-    const LiquifyMesh *preparedLiquify = nullptr, bool sceneReferred = false) {
+    const LiquifyMesh *preparedLiquify = nullptr, bool sceneReferred = false, const SecondExposure *second = nullptr) {
     using namespace photocore;
     using Json = nlohmann::json;
     std::optional<LiquifyMesh> ownedLiquify;
@@ -73,6 +74,14 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       const double devignette = film_cpu::number(adjustment, "devignette", 0, 0, 100);
       // 需要幾何或修復時直接由唯讀來源產生新影像，不先複製整張原片。
       Image input = [&] {
+        // 第二次曝光落在整格底片上，之後才有鏡頭補償、變形與裁切；修復只屬於原本的照片。
+        if(second) {
+          auto exposed=expose_twice(apply_repair_patches(original,repairs),*second,!displayReferred);
+          if(current && devignette/100*correction>.005)exposed=film_cpu::lens_shading(std::move(exposed),{{"devignette",devignette}},correction,database);
+          if(!liquify.identity)exposed=apply_liquify(std::move(exposed),liquify,refined);
+          if(geometry.is_identity(exposed))return exposed;
+          return geometry.apply(exposed,refined);
+        }
         // 鏡頭的暗角以原片中心為準；修訂後在裁切、變形與底片階調之前補回。
         if(current && devignette/100*correction>.005) {
           auto repaired=film_cpu::lens_shading(apply_repair_patches(original,repairs),{{"devignette",devignette}},correction,database);
@@ -325,7 +334,7 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       // 「自然色彩」依原圖自動修正曝光與白平衡，換算成既有的調整。AI 分析過的照片由 AI 決定，不再疊加。
       if (job.recipe.style == "autoDetection" && intensity > 0 && film_cpu::refined(film_cpu::Effects{adjustment.at("filmEffects")}) &&
           adjustment.value("sourceToneZones", Json()).is_null()) {
-        automatic = film_cpu::AutoCorrection::measure(source);
+        automatic = film_cpu::AutoCorrection::measure(second ? expose_twice(source, *second, false) : source);
         automatic->apply(adjustment, intensity / 100);
       }
       const double baseline = stock ? stock->strength_anchor : 50;

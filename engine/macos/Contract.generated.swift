@@ -13,6 +13,14 @@ struct Recipe: Codable {
  var detectSubject: Bool
  var liquify: JSONValue?
 }
+struct SecondExposure: Codable {
+ var path: String
+ var share: Double
+ var scale: Double
+ var x: Double
+ var y: Double
+ var mirror: Bool
+}
 struct ImageInput: Codable {
  var path: String
  var rawDecoder: String
@@ -20,6 +28,7 @@ struct ImageInput: Codable {
  var rawRendering: Int?
  var stampDate: String?
  var frameSeed: Int?
+ var secondExposure: SecondExposure?
 }
 struct ImageOutput: Codable {
  var path: String

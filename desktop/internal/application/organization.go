@@ -126,7 +126,7 @@ func (a *App) markEdited() error {
 	if a.source == "" {
 		return nil
 	}
-	edited := a.selected != "original" || a.selectedCustom != "" || len(a.manual.PrintControls) > 0
+	edited := a.selected != "original" || a.selectedCustom != "" || a.secondExposure != nil || len(a.manual.PrintControls) > 0
 	for id, r := range a.recipes {
 		if string(r.Adjustment) != string(a.defaults[id].Adjustment) || string(r.RepairPatches) != "[]" || r.Liquify != nil {
 			edited = true
@@ -510,6 +510,7 @@ func (a *App) batchPhotos(paths []string, operation, directory string) error {
 						doc.CustomBase.RepairPatches = json.RawMessage(`[]`)
 						doc.CustomBase.Liquify = nil
 					}
+					doc.SecondExposure = nil
 					a.mu.Lock()
 					a.copiedRecipe = clone(doc)
 					a.mu.Unlock()
@@ -556,6 +557,10 @@ func (a *App) batchPhotos(paths []string, operation, directory string) error {
 							}
 						}
 					}
+					next.SecondExposure = nil
+					if operation == "apply" {
+						next.SecondExposure = clone(doc.SecondExposure)
+					}
 					next.Source = clone(doc.Source)
 					next.SubjectMask = clone(doc.SubjectMask)
 					if operation == "reset" {
@@ -578,6 +583,7 @@ func (a *App) batchPhotos(paths []string, operation, directory string) error {
 							a.forceSubject, a.skipSubject = false, false
 							a.sourceIdentity = clone(next.Source)
 							a.rawRendering = rawRenderingFor(path, next)
+							a.secondExposure = clone(next.SecondExposure)
 							a.selected = next.Selected
 							a.selectedCustom = next.CustomID
 							a.customBase = clone(next.CustomBase)
@@ -618,6 +624,7 @@ func (a *App) batchPhotos(paths []string, operation, directory string) error {
 						job := template
 						rendering := rawRenderingFor(path, doc)
 						job.Input.Path, job.Input.RawRendering = path, &rendering
+						job.Input.SecondExposure = secondExposureInput(doc.SecondExposure, path)
 						job.Recipe = recipe
 						job.SubjectMask = nil
 						if a.validSubjectMask(doc.SubjectMask, doc.Source, recipe) {
