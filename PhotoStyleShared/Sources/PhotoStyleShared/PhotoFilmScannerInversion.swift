@@ -8,7 +8,7 @@ extension PhotoFilmScanner {
     /// Research and limitations: docs/research/SCANNER_INVERSION_2026-09-25.md.
     static func unmix(_ optical: SIMD3<Double>, profile p: PhotoFilmSpectralProfile,
                       light: [Double], calibration cal: Calibration) -> SIMD3<Double> {
-        let middle = p.density(0)
+        let middle = p.middleDensity
         var estimate = simd_clamp(SIMD3<Double>(repeating: middle) + cal.inverse * (optical - cal.middle),
                                   .zero, .init(repeating: p.maxDensity))
         var best = estimate

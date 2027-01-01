@@ -64,59 +64,155 @@ actor PhotoRepairService {
                 painted = painted.union(CGRect(x: point.x-radius, y: point.y-radius, width: radius*2, height: radius*2))
             }
         }
-        let margin = max(64, max(painted.width, painted.height) * 0.5)
-        let roi = painted.insetBy(dx: -margin, dy: -margin).intersection(extent).integral.intersection(extent)
-        guard !roi.isEmpty, roi.width > 0, roi.height > 0,
+        painted = painted.intersection(extent)
+        guard !painted.isEmpty,
               let imageConstraint = model.modelDescription.inputDescriptionsByName["image"]?.imageConstraint,
               let maskConstraint = model.modelDescription.inputDescriptionsByName["mask"]?.imageConstraint else { throw PhotoRepairError.invalidModel }
-        let width = imageConstraint.pixelsWide, height = imageConstraint.pixelsHigh
+        let width = imageConstraint.pixelsWide, height = imageConstraint.pixelsHigh, side = min(width, height)
         guard width == maskConstraint.pixelsWide, height == maskConstraint.pixelsHigh else { throw PhotoRepairError.invalidModel }
-        let scale = min(CGFloat(width)/roi.width, CGFloat(height)/roi.height)
-        let fit = CGRect(x: (CGFloat(width)-roi.width*scale)/2, y: (CGFloat(height)-roi.height*scale)/2,
-                         width: roi.width*scale, height: roi.height*scale)
-        let transform = CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: fit.minX-roi.minX*scale, ty: fit.minY-roi.minY*scale)
-        let target = CGRect(x: 0, y: 0, width: width, height: height)
-        let resized = image.cropped(to: roi).transformed(by: transform).clampedToExtent().cropped(to: target)
-        // 用可還原的曝光縮放保留 RAW 高光；模型以 sRGB 影像運作。
-        let maximum = resized.applyingFilter("CIAreaMaximum", parameters: [kCIInputExtentKey: CIVector(cgRect: target)])
-        var peak = [Float](repeating: 0, count: 4)
-        context.render(maximum, toBitmap: &peak, rowBytes: 16, bounds: CGRect(x: 0,y: 0,width: 1,height: 1), format: .RGBAf, colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB))
-        let gain = max(1, Double(peak.prefix(3).filter(\.isFinite).max() ?? 1))
-        let normalized = resized.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: -log2(gain)])
-        guard let cgImage = context.createCGImage(normalized, from: target, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!),
-              let maskContext = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
-                                         space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { throw PhotoRepairError.invalidMask }
-        maskContext.setFillColor(gray: 0, alpha: 1); maskContext.fill(target)
-        maskContext.setStrokeColor(gray: 1, alpha: 1); maskContext.setFillColor(gray: 1, alpha: 1)
-        maskContext.setLineCap(.round); maskContext.setLineJoin(.round)
-        for stroke in strokes {
-            let radius = max(1, stroke.radius * extent.width * scale)
-            let points = stroke.points.map { CGPoint(x: extent.minX + $0.x*extent.width, y: extent.maxY - $0.y*extent.height).applying(transform) }
-            maskContext.setLineWidth(radius*2)
-            if points.count == 1 {
-                maskContext.fillEllipse(in: CGRect(x: points[0].x-radius,y: points[0].y-radius,width: radius*2,height: radius*2))
-            } else {
-                maskContext.beginPath(); maskContext.move(to: points[0]); points.dropFirst().forEach { maskContext.addLine(to: $0) }; maskContext.strokePath()
+        let shape = MaskShape(strokes: strokes, extent: extent)
+        // 先以小圖量出塗抹處的寬度與位置，決定要分成幾段。
+        let probeScale = min(1, 384/max(painted.width, painted.height))
+        let probeWidth = max(1, Int((painted.width*probeScale).rounded(.up))), probeHeight = max(1, Int((painted.height*probeScale).rounded(.up)))
+        guard let probe = shape.pixels(CGRect(x: painted.minX, y: painted.maxY-CGFloat(probeHeight)/probeScale, width: CGFloat(probeWidth)/probeScale, height: CGFloat(probeHeight)/probeScale),
+                                       width: probeWidth, height: probeHeight, grow: 0) else { throw PhotoRepairError.invalidMask }
+        let thickness = PhotoRepairDetail.thickness(probe, width: probeWidth, height: probeHeight)/Double(probeScale)
+        // 工作影像保留原尺寸；範圍極大時才縮小，避免佔用過多記憶體與紀錄空間。
+        var working: CGFloat = 1, windows: [PhotoRepairDetail.Window] = [], frame = PhotoRepairDetail.Box(x: 0, y: 0, width: 0, height: 0)
+        var box = frame
+        for _ in 0..<4 {
+            let imageWidth = max(1, Int((extent.width*working).rounded())), imageHeight = max(1, Int((extent.height*working).rounded()))
+            let left = max(0, Int(((painted.minX-extent.minX)*working).rounded(.down))), top = max(0, Int(((extent.maxY-painted.maxY)*working).rounded(.down)))
+            box = .init(x: left, y: top, width: max(1, min(imageWidth, Int(((painted.maxX-extent.minX)*working).rounded(.up)))-left),
+                        height: max(1, min(imageHeight, Int(((extent.maxY-painted.minY)*working).rounded(.up)))-top))
+            windows = PhotoRepairDetail.windows(probe: .init(hole: probe, width: probeWidth, height: probeHeight, painted: box, ratio: Double(probeScale/working)),
+                                                thickness: thickness*Double(working), imageWidth: imageWidth, imageHeight: imageHeight, model: side)
+            let x0 = windows.map(\.frame.x).min()!, y0 = windows.map(\.frame.y).min()!, x1 = windows.map(\.frame.maxX).max()!, y1 = windows.map(\.frame.maxY).max()!
+            frame = .init(x: x0, y: y0, width: x1-x0, height: y1-y0)
+            let excess = CGFloat(frame.width)*CGFloat(frame.height)/Self.maximumArea
+            if excess <= 1 { break }
+            working *= (1/excess).squareRoot()*0.99
+        }
+        for i in windows.indices {
+            windows[i].frame.x -= frame.x; windows[i].frame.y -= frame.y; windows[i].core.x -= frame.x; windows[i].core.y -= frame.y
+        }
+        box.x -= frame.x; box.y -= frame.y
+        /// 工作影像上的範圍（由上往下）換算為照片座標。
+        func area(_ value: PhotoRepairDetail.Box) -> CGRect {
+            CGRect(x: extent.minX+CGFloat(frame.x+value.x)/working, y: extent.maxY-CGFloat(frame.y+value.maxY)/working,
+                   width: CGFloat(value.width)/working, height: CGFloat(value.height)/working)
+        }
+        let whole = PhotoRepairDetail.Box(x: 0, y: 0, width: frame.width, height: frame.height)
+        var detail = raster(image, area: area(whole), scale: working, width: frame.width, height: frame.height)
+        guard var hole = shape.pixels(area(whole), width: frame.width, height: frame.height, grow: 0) else { throw PhotoRepairError.invalidMask }
+        let context = context
+        try await PhotoRepairDetail.fill(&detail, hole: &hole, windows: windows, model: side) { small, mask in
+            try await Self.predict(model, context, small, mask, width: width, height: height, image: imageConstraint, mask: maskConstraint)
+        }
+        try Task.checkCancellation()
+        // 只保存塗抹處與羽化所需的範圍，讓紀錄的空間都用在看得到的地方。塗抹範圍外的貼片就是原片，
+        // 遮罩向外多留一些，交界便不會殘留塗抹掉的東西。
+        let softness = max(1, windows.map { CGFloat(max($0.frame.width, $0.frame.height))/CGFloat(side) }.max()!), reach = Int((softness*4).rounded(.up))
+        let left = max(0, box.x-reach), top = max(0, box.y-reach)
+        let region = PhotoRepairDetail.Box(x: left, y: top, width: min(frame.width, box.maxX+reach)-left, height: min(frame.height, box.maxY+reach)-top)
+        let place = area(region)
+        guard let sharp = shape.image(place, width: region.width, height: region.height, grow: softness*1.5),
+              let visible = shape.pixels(place, width: region.width, height: region.height, grow: softness*4) else { throw PhotoRepairError.invalidMask }
+        let softMask = CIImage(cgImage: sharp, options: [.colorSpace: NSNull()]).clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 0.8*softness]).cropped(to: CGRect(x: 0, y: 0, width: region.width, height: region.height))
+        guard let patch = PhotoRepairDetail.patch(detail, region, visible: visible, quality: 0.95),
+              let maskData = context.pngRepresentation(of: softMask, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.linearSRGB)!) else { throw PhotoRepairError.invalidModel }
+        return PhotoRepairPatch(x: (place.minX-extent.minX)/extent.width, y: (place.minY-extent.minY)/extent.height,
+                                width: place.width/extent.width, height: place.height/extent.height,
+                                imageData: patch.data, maskData: maskData, linearGain: patch.gain)
+    }
+
+    /// 工作影像的像素上限（約 256 MB）。
+    private static let maximumArea: CGFloat = 16_000_000
+
+    /// 以模型修補一張小圖。小圖置中，四周以邊緣延伸補滿畫布。
+    private static func predict(_ model: MLModel, _ context: CIContext, _ small: PhotoRepairDetail.Raster, _ hole: [Bool], width: Int, height: Int,
+                                image: MLImageConstraint, mask: MLImageConstraint) async throws -> PhotoRepairDetail.Raster {
+        let left = (width-small.width)/2, top = (height-small.height)/2
+        var canvas = [UInt8](repeating: 255, count: width*height*4), holes = [UInt8](repeating: 0, count: width*height)
+        for y in 0..<height { for x in 0..<width {
+            let row = y-top, column = x-left, v = small.pixels[min(small.height-1, max(0, row))*small.width+min(small.width-1, max(0, column))]
+            for c in 0..<3 { canvas[(y*width+x)*4+c] = UInt8((min(1, max(0, v[c]))*255).rounded()) }
+            if row >= 0, column >= 0, row < small.height, column < small.width, hole[row*small.width+column] { holes[y*width+x] = 255 }
+        } }
+        func bitmap(_ bytes: [UInt8], _ components: Int, _ space: CGColorSpace, _ info: CGBitmapInfo) -> CGImage? {
+            CGDataProvider(data: Data(bytes) as CFData).flatMap {
+                CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: components*8, bytesPerRow: width*components, space: space,
+                        bitmapInfo: info, provider: $0, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
             }
         }
-        guard let maskCG = maskContext.makeImage() else { throw PhotoRepairError.invalidMask }
+        guard let picture = bitmap(canvas, 4, CGColorSpace(name: CGColorSpace.sRGB)!, CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue)),
+              let maskPicture = bitmap(holes, 1, CGColorSpaceCreateDeviceGray(), []) else { throw PhotoRepairError.invalidMask }
         let options: [MLFeatureValue.ImageOption: Any] = [.cropAndScale: VNImageCropAndScaleOption.scaleFill.rawValue]
         let input = try MLDictionaryFeatureProvider(dictionary: [
-            "image": try MLFeatureValue(cgImage: cgImage, constraint: imageConstraint, options: options),
-            "mask": try MLFeatureValue(cgImage: maskCG, constraint: maskConstraint, options: options)
+            "image": try MLFeatureValue(cgImage: picture, constraint: image, options: options),
+            "mask": try MLFeatureValue(cgImage: maskPicture, constraint: mask, options: options)
         ])
         try Task.checkCancellation()
         let output = try await model.prediction(from: input)
         guard let buffer = output.featureNames.compactMap({ output.featureValue(for: $0)?.imageBufferValue }).first else { throw PhotoRepairError.invalidModel }
-        let repaired = CIImage(cvPixelBuffer: buffer).cropped(to: fit)
-        let softMask = CIImage(cgImage: maskCG, options: [.colorSpace: NSNull()])
-            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 0.8]).cropped(to: fit)
-        guard let imageData = context.pngRepresentation(of: repaired, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!),
-              let maskData = context.pngRepresentation(of: softMask, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.linearSRGB)!) else { throw PhotoRepairError.invalidModel }
-        try Task.checkCancellation()
-        return PhotoRepairPatch(x: (roi.minX-extent.minX)/extent.width, y: (roi.minY-extent.minY)/extent.height,
-                                width: roi.width/extent.width, height: roi.height/extent.height,
-                                imageData: imageData, maskData: maskData, linearGain: gain)
+        var pixels = [SIMD4<Float>](repeating: .zero, count: small.width*small.height)
+        context.render(CIImage(cvPixelBuffer: buffer), toBitmap: &pixels, rowBytes: small.width*16,
+                       bounds: CGRect(x: left, y: height-top-small.height, width: small.width, height: small.height), format: .RGBAf, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        return .init(width: small.width, height: small.height, pixels: pixels)
+    }
+
+    /// 以線性光取出範圍內的像素；縮小時先平均。
+    private func raster(_ image: CIImage, area: CGRect, scale: CGFloat, width: Int, height: Int) -> PhotoRepairDetail.Raster {
+        var placed = image.clampedToExtent().transformed(by: CGAffineTransform(translationX: -area.minX, y: -area.minY))
+        if scale < 1 { placed = placed.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: scale, kCIInputAspectRatioKey: 1]) }
+        var pixels = [SIMD4<Float>](repeating: .zero, count: width*height)
+        // 分段取出，暫存空間不隨範圍增加。
+        pixels.withUnsafeMutableBufferPointer { pixels in
+            for top in stride(from: 0, to: height, by: 512) {
+                let rows = min(512, height-top)
+                autoreleasepool {
+                    context.render(placed, toBitmap: pixels.baseAddress!+top*width, rowBytes: width*16, bounds: CGRect(x: 0, y: height-top-rows, width: width, height: rows),
+                                   format: .RGBAf, colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB))
+                    context.clearCaches()
+                }
+            }
+        }
+        return .init(width: width, height: height, pixels: pixels)
+    }
+
+    /// 塗抹範圍的形狀；同一組筆畫會畫在不同尺寸上。grow 為向外多留的像素。
+    private struct MaskShape {
+        let strokes: [PhotoRepairStroke], extent: CGRect
+        func image(_ area: CGRect, width: Int, height: Int, grow: CGFloat) -> CGImage? {
+            draw(area, width: width, height: height, grow: grow, into: nil)?.makeImage()
+        }
+        /// 由上往下；沾到一點就算塗抹。
+        func pixels(_ area: CGRect, width: Int, height: Int, grow: CGFloat) -> [Bool]? {
+            var bytes = [UInt8](repeating: 0, count: width*height)
+            let drawn = bytes.withUnsafeMutableBytes { draw(area, width: width, height: height, grow: grow, into: $0.baseAddress) != nil }
+            return drawn ? bytes.map { $0 > 0 } : nil
+        }
+        private func draw(_ area: CGRect, width: Int, height: Int, grow: CGFloat, into bytes: UnsafeMutableRawPointer?) -> CGContext? {
+            let sx = CGFloat(width)/area.width, sy = CGFloat(height)/area.height
+            let transform = CGAffineTransform(a: sx, b: 0, c: 0, d: sy, tx: -area.minX*sx, ty: -area.minY*sy)
+            guard let context = CGContext(data: bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
+            context.setFillColor(gray: 0, alpha: 1); context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            context.setStrokeColor(gray: 1, alpha: 1); context.setFillColor(gray: 1, alpha: 1)
+            context.setLineCap(.round); context.setLineJoin(.round)
+            for stroke in strokes {
+                let radius = max(1, stroke.radius * extent.width * sx) + grow
+                let points = stroke.points.map { CGPoint(x: extent.minX + $0.x*extent.width, y: extent.maxY - $0.y*extent.height).applying(transform) }
+                context.setLineWidth(radius*2)
+                if points.count == 1 {
+                    context.fillEllipse(in: CGRect(x: points[0].x-radius, y: points[0].y-radius, width: radius*2, height: radius*2))
+                } else {
+                    context.beginPath(); context.move(to: points[0]); points.dropFirst().forEach { context.addLine(to: $0) }; context.strokePath()
+                }
+            }
+            return context
+        }
     }
 
     func prepare(downloadProgress: @escaping @Sendable (PhotoRepairModelProgress?) -> Void,

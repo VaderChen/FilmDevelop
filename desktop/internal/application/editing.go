@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"image"
+	"image/png"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -76,13 +79,20 @@ func withFields(r contract.Recipe, fields object) contract.Recipe {
 	r.Adjustment, _ = json.Marshal(fields)
 	return r
 }
-func preserveGeometry(next, current contract.Recipe) contract.Recipe {
+
+// 裁切、轉正與位置屬於照片，不屬於沖洗參數。
+func preserveCrop(next, current contract.Recipe) contract.Recipe {
 	n, c := recipeFields(next), recipeFields(current)
 	for _, k := range []string{"cropAspectRatio", "cropRotation", "cropScale", "cropWidth", "cropHeight", "cropHorizontalPosition", "cropVerticalPosition"} {
 		if v, ok := c[k]; ok {
 			n[k] = v
 		}
 	}
+	return withFields(next, n)
+}
+func preserveGeometry(next, current contract.Recipe) contract.Recipe {
+	next = preserveCrop(next, current)
+	n := recipeFields(next)
 	n["imageScoped"] = true
 	next.RepairPatches = clone(current.RepairPatches)
 	next.Liquify = current.Liquify
@@ -102,6 +112,7 @@ func (a *App) sampleWhiteBalance(message object) error {
 	recipe := clone(a.recipes[a.selected])
 	ui := clone(a.ui[a.selected])
 	generation, revision := a.generation, a.revision
+	job := a.job("", clone(recipe), true)
 	for _, s := range a.catalog["styles"].([]any) {
 		v := s.(object)
 		if v["id"] == a.selected && v["isMonochrome"] == true {
@@ -132,21 +143,35 @@ func (a *App) sampleWhiteBalance(message object) error {
 	warmth, _ := ui["whiteBalanceWarmth"].(float64)
 	tint, _ := ui["whiteBalanceTint"].(float64)
 	// 引擎須以照片目前採用的計算版本求解，套用後才會剛好是中性灰。
-	data, err := a.services.Native(a.ctx, "whiteBalance", contract.WhiteBalanceRequest{Red: rgb[0], Green: rgb[1], Blue: rgb[2], Warmth: warmth, Tint: tint, Strength: strength / 100, EffectsRevision: &effectsRevision}, nil)
+	solve := func(rgb [3]float64, at whiteBalance) (whiteBalance, error) {
+		var result whiteBalance
+		data, err := a.services.Native(a.ctx, "whiteBalance", contract.WhiteBalanceRequest{Red: rgb[0], Green: rgb[1], Blue: rgb[2], Warmth: at.Warmth, Tint: at.Tint, Strength: strength / 100, EffectsRevision: &effectsRevision}, nil)
+		if err == nil {
+			err = json.Unmarshal(data, &result)
+		}
+		return result, err
+	}
+	result, err := solve([3]float64(rgb), whiteBalance{Warmth: warmth, Tint: tint})
 	if err != nil {
 		return err
 	}
-	var result struct {
-		Warmth, Tint float64
-		Reached      *bool
+	current := func() bool {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		return a.generation == generation && a.revision == revision && reflect.DeepEqual(recipe, a.recipes[a.selected])
 	}
-	if err = json.Unmarshal(data, &result); err != nil {
-		return err
+	// 求解時假設白平衡之後沒有其他處理；底片會再放大剩餘的偏色，以實際成品複查。
+	x, hasX := message["x"].(float64)
+	y, hasY := message["y"].(float64)
+	if hasX && hasY && x >= 0 && x < 1 && y >= 0 && y < 1 {
+		result = refineWhiteBalance(result, solve, func(at whiteBalance) ([3]float64, error) {
+			if !current() {
+				return [3]float64{}, context.Canceled
+			}
+			return a.renderedColor(job, at, x, y)
+		})
 	}
-	a.mu.Lock()
-	current := a.generation == generation && a.revision == revision && reflect.DeepEqual(recipe, a.recipes[a.selected])
-	a.mu.Unlock()
-	if !current {
+	if !current() {
 		return nil
 	}
 	if err = a.update(object{"adjustments": []any{object{"key": "whiteBalanceWarmth", "value": result.Warmth}, object{"key": "whiteBalanceTint", "value": result.Tint}}, "photoGeneration": generation}); err != nil {
@@ -160,6 +185,79 @@ func (a *App) sampleWhiteBalance(message object) error {
 		a.toast(errors.New("此處偏色較重，色溫與色偏已調到上限，仍無法完全變成中性灰。"))
 	}
 	return nil
+}
+
+type whiteBalance struct {
+	Warmth, Tint float64
+	Reached      *bool
+}
+
+// 最多複查三次，採用取樣處最接近中性灰的一組；任何一次失敗都沿用已有的結果。
+func refineWhiteBalance(first whiteBalance, solve func([3]float64, whiteBalance) (whiteBalance, error), rendered func(whiteBalance) ([3]float64, error)) whiteBalance {
+	best, next, lowest := first, first, math.Inf(1)
+	for pass := 0; pass < 3; pass++ {
+		rgb, err := rendered(next)
+		if err != nil {
+			break
+		}
+		low, high := min(rgb[0], rgb[1], rgb[2]), max(rgb[0], rgb[1], rgb[2])
+		if high-low >= lowest {
+			break
+		}
+		lowest, best = high-low, next
+		// 三色相差不到一階，或已到調整上限而無法再改善。
+		if lowest < 1.0/255 {
+			break
+		}
+		if next, err = solve(rgb, next); err != nil || math.Abs(next.Warmth-best.Warmth)+math.Abs(next.Tint-best.Tint) < .5 {
+			break
+		}
+	}
+	if !math.IsInf(lowest, 1) {
+		reached := lowest < 5.0/255 || (math.Abs(best.Warmth) < 100 && math.Abs(best.Tint) < 100)
+		best.Reached = &reached
+	}
+	return best
+}
+
+// 以拖曳用的小尺寸預覽算出成品，讀取同一位置 5×5 像素的平均。
+func (a *App) renderedColor(job contract.RenderJob, at whiteBalance, x, y float64) (rgb [3]float64, err error) {
+	folder, err := os.MkdirTemp("", "filmdevelop-balance-")
+	if err != nil {
+		return rgb, err
+	}
+	defer os.RemoveAll(folder)
+	fields := recipeFields(job.Recipe)
+	fields["whiteBalanceWarmth"], fields["whiteBalanceTint"] = at.Warmth, at.Tint
+	job.Recipe = withFields(job.Recipe, fields)
+	policy := *job.Policy
+	policy.FullResolution = false
+	job.Policy = &policy
+	job.PreviewMaxPixel, job.EditorImage = 1024, &editorImageOmit
+	job.Output = contract.ImageOutput{Path: filepath.Join(folder, "output.png"), Format: "png", BitDepth: 8, ColorSpace: "sRGB", Quality: 1, TiffCompression: 1, MaxPixel: 1024}
+	if _, err = a.services.Render(a.ctx, job, nil); err != nil {
+		return rgb, err
+	}
+	file, err := os.Open(job.Output.Path)
+	if err != nil {
+		return rgb, err
+	}
+	defer file.Close()
+	picture, err := png.Decode(file)
+	if err != nil {
+		return rgb, err
+	}
+	bounds := picture.Bounds()
+	area := image.Rect(-2, -2, 3, 3).Add(bounds.Min).Add(image.Pt(int(x*float64(bounds.Dx())), int(y*float64(bounds.Dy())))).Intersect(bounds)
+	for py := area.Min.Y; py < area.Max.Y; py++ {
+		for px := area.Min.X; px < area.Max.X; px++ {
+			r, g, b, _ := picture.At(px, py).RGBA()
+			for i, v := range [3]uint32{r, g, b} {
+				rgb[i] += float64(v) / 65535 / float64(area.Dx()*area.Dy())
+			}
+		}
+	}
+	return rgb, nil
 }
 func (a *App) colorCalibration(clear bool) error {
 	var calibration any

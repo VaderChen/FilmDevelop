@@ -1,4 +1,5 @@
 #pragma once
+#include "film_curve.hpp"
 #include "film_halation.hpp"
 #include "film_revision.hpp"
 
@@ -26,6 +27,7 @@ struct EmulsionSettings {
         spread = e.get("grain_distribution") / 100;
         layering = e.get("grain_layering") / 100;
         double grain = number(a, "grain", 0, 0, 100) / 100 * strength;
+        if (profile) grain = std::min(1., grain * exposed_grain(e, *profile));
         // 黑白底片的顆粒隨銀密度增加，影調分配與染料相反；見 PhotoFilmGrain.swift。
         const double silver = mono && profile && profile->mono && !profile->reversal && !profile->chromogenic ? e.get("film_grain") / 100 : 0;
         amounts = V(std::max(grain * (1 - .55 * silver), number(a, "shadowGrain", 0, 0, 100) / 100 * strength),

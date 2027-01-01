@@ -37,6 +37,7 @@ enum PhotoStyleMCPTools {
         ranges["filmSharpness"] = 0...100
         ranges["filmGrain"] = 0...100
         ranges["pushProcessing"] = -1...3
+        ranges["shootingExposure"] = -2...4
         ranges["reciprocityData"] = 0...100
         ranges["dyeFading"] = PhotoFilmFading.range
         ranges["expiredYears"] = PhotoFilmExpiry.range
@@ -122,6 +123,7 @@ enum PhotoStyleMCPTools {
             "grainLayering": "讓暗部由粗晶體、亮部由細晶體構成，平均亮度不變；0 為各階調粒徑相同，需啟用顆粒。",
             "filmSharpness": "依原廠資料表的 MTF 曲線重現底片的細節衰減與顯影邊緣效應；沒有公布資料的片種取同級底片。0 關閉。",
             "pushProcessing": "以較高（正）或較低（負）的感光度拍攝，再延長或縮短顯影。增感使反差與顆粒增加、暗部細節減少，減感相反；中灰亮度不變。負片依 Kodak Portra 800、Tri-X 400 與 T-MAX 400 的原廠曲線，黑白幻燈片依 Agfa Scala；彩色反轉片沒有公布曲線，為估計值。即影即有、濕版、特藝彩色、加色網屏、反裝底片、藍曬、蛋白相紙、鈀金相紙與 Agfacolor 不適用。",
+            "shootingExposure": "拍攝時多曝（正）或少曝（負）幾級，沖印時再把中灰調回原位，因此不是單純變亮或變暗。多曝時暗部打開、亮部較早變淡，彩色底片顆粒變細、黑白底片變粗；少曝時暗部灰濁、細節消失，彩色底片顆粒變粗。能承受多少依底片而定：Portra 400 多曝 4 級仍然正常，Phoenix 200 多曝 1 級亮部就失去層次；底片飽和後，成品會偏亮、淡薄。暗部的灰濁程度依 Portra 400 的實際掃描校正。幻燈片、即影即有與歷史製程沒有沖印補償這一步，不適用。",
             "filmGrain": "彩色底片的三個感光層各有獨立的顆粒，依 Kodak 的分層顆粒曲線，沒有公布資料的片種取相近底片；黑白底片的顆粒隨銀密度增加，亮部比暗部明顯。0 為原本的顆粒，需啟用顆粒。",
             "emulsionMTF": "模擬片種與色層的光學細節衰減；0 保留原始解析力，數值不是實測 MTF。",
             "paperScatter": "印相後的紙基散射，相片掃描亦保留；直接底片掃描與未印相的正片不套用。",

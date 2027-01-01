@@ -45,7 +45,7 @@ public enum PhotoFilmFading {
         func left(_ rates: SIMD3<Double>) -> SIMD3<Double> { .init(exp(-rates.x * years), exp(-rates.y * years), exp(-rates.z * years)) }
         if profile.reversal { return Change(remaining: left(rates(profile))) }
         if e.scannerProfile == .off { return Change(remaining: left(paper), shift: .init(0, 0, stain * years)) }
-        let remaining = left(rates(profile)), middle = SIMD3<Double>(repeating: profile.density(0))
+        let remaining = left(rates(profile)), middle = SIMD3<Double>(repeating: profile.middleDensity)
         let fresh = PhotoFilmScanner.signal(middle, profile: profile, light: light)
         let faded = PhotoFilmScanner.signal(middle * remaining, profile: profile, light: light)
         return Change(remaining: remaining, shift: .init((0..<3).map { -log10(faded[$0] / fresh[$0]) }))

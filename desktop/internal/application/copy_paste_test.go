@@ -103,6 +103,57 @@ func TestPasteKeepsCurrentRepairOfTarget(t *testing.T) {
 	}
 }
 
+// 每張照片的轉正角度與裁切各不相同，貼上外觀時不能換成來源照片的；需要統一裁切時另有選項。
+func TestPasteKeepsCropOfTarget(t *testing.T) {
+	a := testApp(t)
+	folder := t.TempDir()
+	keys, paths := []string{}, []string{}
+	for i, rotation := range []float64{-4, 9, 0} {
+		path := filepath.Join(folder, string(rune('a'+i))+".png")
+		if err := os.WriteFile(path, []byte("fixture "+path), 0600); err != nil {
+			t.Fatal(err)
+		}
+		key, doc, err := a.photoDocument(a.ctx, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i < 2 {
+			style := []string{"filmPortra400", "filmHP5"}[i]
+			fields := recipeFields(a.defaults[style])
+			fields["cropRotation"], fields["contrast"] = rotation, []float64{30, 0}[i]
+			doc.Selected, doc.Recipes[style] = style, withFields(a.defaults[style], fields)
+			if err = a.store.Save(key, *doc); err != nil {
+				t.Fatal(err)
+			}
+		}
+		keys, paths = append(keys, key), append(paths, path)
+	}
+	check := func(operation string, expected []float64) {
+		t.Helper()
+		for _, step := range []struct {
+			paths     []string
+			operation string
+		}{{paths[:1], "copy"}, {paths[1:], operation}} {
+			if err := a.batchPhotos(step.paths, step.operation, ""); err != nil {
+				t.Fatal(err)
+			}
+			a.workers.Wait()
+		}
+		for i, rotation := range expected {
+			doc, err := a.store.Load(keys[i+1])
+			if err != nil {
+				t.Fatal(err)
+			}
+			fields := recipeFields(doc.Recipes[doc.Selected])
+			if doc.Selected != "filmPortra400" || fields["contrast"] != float64(30) || fields["cropRotation"] != rotation {
+				t.Fatalf("%s：%s 對比 %v 轉正 %v，應為 %v", operation, doc.Selected, fields["contrast"], fields["cropRotation"], rotation)
+			}
+		}
+	}
+	check("apply", []float64{9, 0})
+	check("applyWithCrop", []float64{-4, -4})
+}
+
 // 有 AI 模型時切換底片會沿用曝光。舊版計算的曝光隨風格強度打折，新版不打折，換算後亮度才會相同。
 func TestExposureKeepsEffectAcrossRevisions(t *testing.T) {
 	a := testApp(t)

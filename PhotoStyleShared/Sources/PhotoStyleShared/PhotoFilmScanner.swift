@@ -28,7 +28,7 @@ enum PhotoFilmScanner {
 
     static func calibration(_ p: PhotoFilmSpectralProfile, light: [Double]) -> Calibration {
         let base = signal(.zero, profile: p, light: light)
-        let d = p.density(0), middleDensity = SIMD3<Double>(repeating: d)
+        let d = p.middleDensity, middleDensity = SIMD3<Double>(repeating: d)
         func optical(_ density: SIMD3<Double>) -> SIMD3<Double> {
             let t = signal(density, profile:p, light:light) / base
             return .init((0..<3).map { -log10(max(t[$0], 1e-15)) })
@@ -53,7 +53,7 @@ enum PhotoFilmScanner {
         let silver = e.extraSilver
         guard e.revised, silver != 0 else { return 0 }
         if p.reversal { return -silver * log2(0.18) }
-        let middle = SIMD3<Double>(repeating: p.density(0)), weights = SIMD3<Double>(0.2126, 0.7152, 0.0722)
+        let middle = SIMD3<Double>(repeating: p.middleDensity), weights = SIMD3<Double>(0.2126, 0.7152, 0.0722)
         let t = signal(middle, profile: p, light: light, additionalSilver: silver) / cal.base
         let logD = SIMD3<Double>((0..<3).map { -log10(max(t[$0], 1e-12)) }) - cal.middle, mix = e.scanDensityCorrection / 100
         let separated = !p.monochrome && mix > 0 ? unmix(logD + cal.middle, profile: p, light: light, calibration: cal) : cal.inverse * logD

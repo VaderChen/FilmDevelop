@@ -111,6 +111,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     public var supportsFilmGrain: Bool { PhotoFilmGrain.layers(self) != nil || self == .filmAutochrome || (isMonochrome && !isMonochromeReversal && !isChromogenic) }
     /// 能否以增感或減感沖洗。即影即有、濕版、特藝彩色、反裝底片、接觸印相與 Agfacolor 沒有對應的沖洗方式；
     /// Kodalith 的影調範圍只有約兩級，少曝光一級就全黑，沒有增感的餘地；HARMAN 不建議 Switch Azure 增減感；早期 Kodachrome 只由柯達以固定流程沖洗；中途曝光的顯影時間是固定的。
+    public var supportsShootingExposure: Bool { PhotoFilmShootingExposure.applies(to: self) }
     public var supportsPushProcessing: Bool {
         switch self {
         case .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmPolaroid667, .filmPolaroid55, .filmPolaroid600, .filmCollodion, .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale,

@@ -35,7 +35,7 @@ public enum PhotoFilmSpectralProcessor {
         let compensatesPrintLight = (e.scannerProfile != .off || stock.isReversal) && !printsTransparency && printIlluminant != .reference
         let amount = strength.isFinite ? min(1, max(0, strength)) : 0
         let filterIndex = PhotoFilmEffects.MonochromeFilter.allCases.firstIndex(of: e.monochromeFilter) ?? 0
-        let profile = PhotoFilmSpectralProfile.all[index].calibrated(e.layerCalibration ?? 0).pushed(e.pushProcessing ?? 0).printed(on: e).timed(e).revised(e)
+        let profile = PhotoFilmSpectralProfile.all[index].calibrated(e.layerCalibration ?? 0).pushed(e.pushProcessing ?? 0).exposed(e).printed(on: e).timed(e).revised(e)
         let shift = profile.reversalShift
         let curves = PhotoFilmMaterialProcessor.layerCurves(profile, amount: e.layerResponse, revised: e.revised)
         let paper = PhotoFilmMaterialProcessor.paper(profile, effects: e)
@@ -86,7 +86,7 @@ public enum PhotoFilmSpectralProcessor {
             vector(reciprocity), e.couplerAmount/100, e.extraSilver,
             CIVector(x:profile.toe,y:profile.shoulder,z:profile.bend,w:profile.maxDensity),
             CIVector(x:profile.layerGain.x,y:profile.layerGain.y,z:profile.layerGain.z,w:shift),
-            vector(profile.printExposure(silver: silver)), CIVector(x:profile.density(0),y:calibration.black,z:profile.printGamma,w:Double(printMaterial * 13)),
+            vector(profile.printExposure(silver: silver)), CIVector(x:profile.middleDensity,y:calibration.black,z:profile.printGamma,w:Double(printMaterial * 13)),
             vector(profile.printBlack(light: PhotoFilmIllumination.spectrum(printIlluminant, wavelengths: PhotoFilmSpectralProfile.wavelengths), silver: silver)),
             vector(PhotoFilmMaterialProcessor.paperTail(profile, effects: e)),
             CIVector(x:layers.x,y:layers.y,z:layers.z,w:layers.w), profile.printLayers == nil ? 0 : PhotoFilmMaterialProcessor.printScale(profile),

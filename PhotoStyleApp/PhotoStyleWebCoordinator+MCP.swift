@@ -49,7 +49,7 @@ extension PhotoStyleWebCoordinator {
             return PhotoStyleMCPTools.result(["styles": PhotoStyle.catalogCases.map { style -> [String: Any] in
                 ["id": style.rawValue, "title": style.title, "subtitle": style.subtitle,
                  "isMonochrome": style.isMonochrome, "isFilmStock": style.isLibraryLook,
-                 "filmFamily": style.libraryFamily, "isReversal": style.filmStock?.isReversal ?? false, "supportsPushProcessing": style.filmStock?.supportsPushProcessing ?? false,
+                 "filmFamily": style.libraryFamily, "isReversal": style.filmStock?.isReversal ?? false, "supportsPushProcessing": style.filmStock?.supportsPushProcessing ?? false, "supportsShootingExposure": style.filmStock?.supportsShootingExposure ?? false,
                  "filmFamilyTitle": style.libraryFamilyTitle,
                  "filmAlgorithm": style.libraryAlgorithm]
             }])

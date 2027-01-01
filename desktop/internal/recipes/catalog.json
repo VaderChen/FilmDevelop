@@ -1408,7 +1408,8 @@
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
       "supportsTakingLight": true,
-      "supportsColorRevision": true
+      "supportsColorRevision": true,
+      "supportsShootingExposure": true
     },
     {
       "mergedInto": "",
@@ -1540,7 +1541,8 @@
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
       "supportsTakingLight": true,
-      "supportsColorRevision": true
+      "supportsColorRevision": true,
+      "supportsShootingExposure": true
     },
     {
       "mergedInto": "filmPortra400",
@@ -1672,7 +1674,8 @@
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
       "supportsTakingLight": true,
-      "supportsColorRevision": true
+      "supportsColorRevision": true,
+      "supportsShootingExposure": true
     },
     {
       "mergedInto": "",
@@ -1802,7 +1805,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsShootingExposure": true
     },
     {
       "mergedInto": "filmVision500T",
@@ -1935,7 +1939,8 @@
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
       "supportsTakingLight": true,
-      "supportsColorRevision": true
+      "supportsColorRevision": true,
+      "supportsShootingExposure": true
     },
     {
       "mergedInto": "filmVision500T",
@@ -2068,7 +2073,8 @@
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
       "supportsTakingLight": true,
-      "supportsColorRevision": true
+      "supportsColorRevision": true,
+      "supportsShootingExposure": true
     },
     {
       "mergedInto": "filmVision500T",
@@ -2201,7 +2207,8 @@
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
       "supportsTakingLight": true,
-      "supportsColorRevision": true
+      "supportsColorRevision": true,
+      "supportsShootingExposure": true
     },
     {
       "mergedInto": "",
@@ -2334,7 +2341,8 @@
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
       "supportsTakingLight": true,
-      "supportsColorRevision": true
+      "supportsColorRevision": true,
+      "supportsShootingExposure": true
     },
     {
       "mergedInto": "filmVelvia50",
@@ -2860,7 +2868,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsLayerCalibration": true,
-      "supportsExpiry": true
+      "supportsExpiry": true,
+      "supportsShootingExposure": true
     },
     {
       "mergedInto": "filmTriX400",
@@ -2990,7 +2999,8 @@
       "supportsFilmGrain": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsColorRevision": true
+      "supportsColorRevision": true,
+      "supportsShootingExposure": true
     },
     {
       "mergedInto": "filmTriX400",
@@ -3120,7 +3130,8 @@
       "supportsFilmGrain": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsColorRevision": true
+      "supportsColorRevision": true,
+      "supportsShootingExposure": true
     },
     {
       "mergedInto": "filmDelta3200",
@@ -3248,7 +3259,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsLayerCalibration": true,
-      "supportsExpiry": true
+      "supportsExpiry": true,
+      "supportsShootingExposure": true
     },
     {
       "mergedInto": "filmDelta3200",
@@ -3372,7 +3384,8 @@
       "supportsPushProcessing": true,
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
-      "supportsExpiry": true
+      "supportsExpiry": true,
+      "supportsShootingExposure": true
     },
     {
       "mergedInto": "",
@@ -3502,7 +3515,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsShootingExposure": true
     },
     {
       "mergedInto": "",
@@ -3632,7 +3646,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsShootingExposure": true
     },
     {
       "mergedInto": "",
@@ -3764,7 +3779,8 @@
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
       "supportsTakingLight": true,
-      "supportsColorRevision": true
+      "supportsColorRevision": true,
+      "supportsShootingExposure": true
     },
     {
       "mergedInto": "filmPortra400",
@@ -3894,7 +3910,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsShootingExposure": true
     },
     {
       "mergedInto": "",
@@ -4151,7 +4168,8 @@
       "supportsFilmGrain": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsColorRevision": true
+      "supportsColorRevision": true,
+      "supportsShootingExposure": true
     },
     {
       "mergedInto": "",
@@ -4871,7 +4889,8 @@
       "supportsFilmGrain": true,
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
-      "supportsExpiry": true
+      "supportsExpiry": true,
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -5135,7 +5154,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -5266,7 +5286,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -5394,7 +5415,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsLayerCalibration": true,
-      "supportsExpiry": true
+      "supportsExpiry": true,
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -5522,7 +5544,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsLayerCalibration": true,
-      "supportsExpiry": true
+      "supportsExpiry": true,
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -5654,7 +5677,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -6554,7 +6578,8 @@
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
       "supportsTakingLight": true,
-      "supportsColorRevision": true
+      "supportsColorRevision": true,
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -6682,7 +6707,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsLayerCalibration": true,
-      "supportsExpiry": true
+      "supportsExpiry": true,
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -6810,7 +6836,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsLayerCalibration": true,
-      "supportsExpiry": true
+      "supportsExpiry": true,
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -7073,7 +7100,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -7204,7 +7232,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -7332,7 +7361,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsLayerCalibration": true,
-      "supportsExpiry": true
+      "supportsExpiry": true,
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -7463,7 +7493,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -7727,7 +7758,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -7986,7 +8018,8 @@
       "supportsDyeFading": true,
       "supportsLayerCalibration": true,
       "supportsExpiry": true,
-      "supportsTakingLight": true
+      "supportsTakingLight": true,
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -8753,7 +8786,8 @@
       "supportsReciprocityData": true,
       "supportsFilmGrain": true,
       "supportsLayerCalibration": true,
-      "supportsExpiry": true
+      "supportsExpiry": true,
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -9254,7 +9288,8 @@
       "supportsPushProcessing": true,
       "supportsReciprocityData": true,
       "supportsScanner": true,
-      "title": "Kodak HIE"
+      "title": "Kodak HIE",
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -9517,7 +9552,8 @@
       "supportsReciprocityData": true,
       "supportsScanner": true,
       "supportsTakingLight": true,
-      "title": "Eastman 5247"
+      "title": "Eastman 5247",
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -9648,7 +9684,8 @@
       "supportsReciprocityData": true,
       "supportsScanner": true,
       "supportsTakingLight": true,
-      "title": "Eastman EXR 100T"
+      "title": "Eastman EXR 100T",
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -9909,7 +9946,8 @@
       "supportsReciprocityData": true,
       "supportsScanner": true,
       "title": "Portra 400BW",
-      "printsOnColorPaper": true
+      "printsOnColorPaper": true,
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -10037,7 +10075,8 @@
       "supportsPushProcessing": true,
       "supportsReciprocityData": true,
       "supportsScanner": true,
-      "title": "T-MAX P3200"
+      "title": "T-MAX P3200",
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -10550,7 +10589,8 @@
       "supportsPushProcessing": true,
       "supportsReciprocityData": true,
       "supportsScanner": true,
-      "title": "Kodak 2475"
+      "title": "Kodak 2475",
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -10678,7 +10718,8 @@
       "supportsPushProcessing": true,
       "supportsReciprocityData": true,
       "supportsScanner": true,
-      "title": "Konica Infrared 750"
+      "title": "Konica Infrared 750",
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -10938,7 +10979,8 @@
       "supportsReciprocityData": true,
       "supportsScanner": true,
       "supportsTakingLight": true,
-      "title": "Agfa Portrait XPS 160"
+      "title": "Agfa Portrait XPS 160",
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -11069,7 +11111,8 @@
       "supportsReciprocityData": true,
       "supportsScanner": true,
       "supportsTakingLight": true,
-      "title": "Agfa Ultra 50"
+      "title": "Agfa Ultra 50",
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -11197,7 +11240,8 @@
       "supportsPushProcessing": true,
       "supportsReciprocityData": true,
       "supportsScanner": true,
-      "title": "Neopan 1600"
+      "title": "Neopan 1600",
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -11452,7 +11496,8 @@
       "supportsPushProcessing": true,
       "supportsReciprocityData": true,
       "supportsScanner": true,
-      "title": "Kodak Commercial Film"
+      "title": "Kodak Commercial Film",
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -11582,7 +11627,8 @@
       "supportsReciprocityData": true,
       "supportsScanner": true,
       "supportsTakingLight": true,
-      "title": "LomoChrome Turquoise"
+      "title": "LomoChrome Turquoise",
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {
@@ -11712,7 +11758,8 @@
       "supportsReciprocityData": true,
       "supportsScanner": true,
       "supportsTakingLight": true,
-      "title": "LomoChrome Metropolis"
+      "title": "LomoChrome Metropolis",
+      "supportsShootingExposure": true
     },
     {
       "adjustment": {

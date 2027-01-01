@@ -26,17 +26,32 @@ final class PhotoRenderSource {
         }
         return style == .original ? image.originalRendering : image.keeping(.sceneLinear)
     }
+
+    /// 貼片保存線性像素；「原圖」改用相機顯影時一併換算顏色。須在取用來源之前呼叫。
+    fileprivate func adapted(_ patches: [PhotoRepairPatch], for style: PhotoStyle, context: CIContext) -> [PhotoRepairPatch] {
+        guard style == .original, let image else { return patches }
+        return PhotoStyleProcessor.adapted(patches, to: image, context: context)
+    }
 }
 
 enum PhotoStyleProcessor {
     private static let context = PhotoImageRenderPrecision.makeContext()
+
+    fileprivate static func adapted(_ patches: [PhotoRepairPatch], to image: PhotoImage, context: CIContext) -> [PhotoRepairPatch] {
+        guard patches.contains(where: \.isDetailed), image.requiresRAWDisplayMapping, let display = image.cameraOriginal, let bitmap = image.cgImage, display !== bitmap,
+              let linear = CIImage(image: image.keeping(.sceneLinear)), let camera = CIImage(image: image.originalRendering) else { return patches }
+        return autoreleasepool {
+            PhotoRepairPatch.adapted(patches, linear: linear.oriented(forExifOrientation: image.cgImageOrientation),
+                display: camera.oriented(forExifOrientation: image.cgImageOrientation), context: context)
+        }
+    }
 
     static func repairedSource(_ image: PhotoImage, patches: [PhotoRepairPatch]) -> PhotoImage {
         guard !patches.isEmpty, let ci = CIImage(image: image) else { return image }
         let output = PhotoRepairPatch.applying(patches, to: ci.oriented(forExifOrientation: image.cgImageOrientation))
         var result = PhotoImageRenderPrecision.renderedImage(from: output, context: context, preserving: image) ?? image
         if image.cameraOriginal != nil {
-            result.cameraOriginal = repairedSource(image.originalRendering, patches: patches).cgImage
+            result.cameraOriginal = repairedSource(image.originalRendering, patches: adapted(patches, to: image, context: context)).cgImage
         }
         return result
     }
@@ -78,8 +93,9 @@ enum PhotoStyleProcessor {
     }
 
     /// 單次渲染實際會讀取的 RAW 顯影；條件與 render 的分支一致。
-    static func requiredRendition(style: PhotoStyle, adjustment: StyleAdjustment) -> PhotoRAWRendition {
-        if style == .original { return .cameraDisplay }
+    static func requiredRendition(style: PhotoStyle, adjustment: StyleAdjustment, repaired: Bool) -> PhotoRAWRendition {
+        // 修補貼片保存線性像素，要換算成相機顯影須同時具備兩份。
+        if style == .original { return repaired ? .all : .cameraDisplay }
         return blendsWithOriginal(style: style, adjustment: adjustment) ? .all : .sceneLinear
     }
 
@@ -225,6 +241,7 @@ enum PhotoStyleProcessor {
         let correctsAutomatically = style == .autoDetection && adjustment.filmEffects.refined && adjustment.sourceToneZones == nil
             && effectiveStyleIntensity(from: adjustment.intensity) > 0
         // Core Image 的 autorelease 物件也會持有整張來源；此範圍結束後只剩流程持有，第一個階段完成即釋放。
+        let repairPatches = renderSource.adapted(repairPatches, for: style, context: context)
         let unusable: PhotoImage? = autoreleasepool {
             let image = renderSource.take(for: style, isLast: isLastUse)
             guard let ciImage = CIImage(image: image) else { return image }
@@ -266,8 +283,9 @@ enum PhotoStyleProcessor {
         let effects = adjustment.filmEffects.clamped()
         // 風格強度只控制風格；曝光、白平衡、降噪、暗角與膚色等修正在修訂後不再跟著打折。
         let correction = effects.revised ? 1 : strength
+        let exposedGrain = PhotoFilmShootingExposure.grain(style.filmStock, effects: effects)
         let amounts = PhotoToneZoneProcessor.resolvedGrainAmounts(
-            globalAmount: adjustment.grain / 100 * strength, highlightAmount: adjustment.highlightGrain / 100 * strength,
+            globalAmount: min(1, adjustment.grain / 100 * strength * exposedGrain), highlightAmount: adjustment.highlightGrain / 100 * strength,
             midtoneAmount: adjustment.midtoneGrain / 100 * strength, shadowAmount: adjustment.shadowGrain / 100 * strength,
             silver: PhotoFilmGrain.silver(effects: effects, stock: style.filmStock))
         let whitening = adjustment.skinWhitening / 100 * correction

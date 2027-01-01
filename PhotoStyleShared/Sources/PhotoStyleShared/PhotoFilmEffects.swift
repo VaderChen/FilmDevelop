@@ -204,6 +204,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
     public var filmGrain: Double?
     /// 增感（正）或減感（負）沖洗的級數，見 PhotoFilmPush；nil 與 0 為正常沖洗，未使用時不寫入配方。
     public var pushProcessing: Double?
+    /// 拍攝時多曝（正）或少曝（負）的級數，沖印時補回中灰，見 PhotoFilmShootingExposure。nil 或 0 為正常曝光。
+    public var shootingExposure: Double?
     public var emulsionMTF: Double
     public var paperScatter: Double
     public var paperWhite: Double
@@ -250,6 +252,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         filmSharpness = other.filmSharpness
         filmGrain = other.filmGrain
         pushProcessing = other.pushProcessing
+        shootingExposure = other.shootingExposure
         reciprocityData = other.reciprocityData
         dyeFading = other.dyeFading
         expiredYears = other.expiredYears
@@ -289,6 +292,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         filmSharpness: Double? = nil,
         filmGrain: Double? = nil,
         pushProcessing: Double? = nil,
+        shootingExposure: Double? = nil,
         emulsionMTF: Double = 0,
         paperScatter: Double = 0,
         paperWhite: Double = 100,
@@ -368,6 +372,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         self.filmSharpness = filmSharpness
         self.filmGrain = filmGrain
         self.pushProcessing = pushProcessing
+        self.shootingExposure = shootingExposure
         self.emulsionMTF = emulsionMTF
         self.paperScatter = paperScatter
         self.paperWhite = paperWhite
@@ -454,6 +459,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             filmSharpness: filmSharpness.map { bound($0, 0...100, 0) },
             filmGrain: filmGrain.map { bound($0, 0...100, 0) },
             pushProcessing: pushProcessing.map { bound($0, PhotoFilmPush.range, 0) },
+            shootingExposure: shootingExposure.map { bound($0, PhotoFilmShootingExposure.range, 0) },
             emulsionMTF: bound(emulsionMTF, 0...100, 0),
             paperScatter: bound(paperScatter, 0...100, 0),
             paperWhite: bound(paperWhite, 80...100, 100),
@@ -536,6 +542,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         case filmSharpness = "film_sharpness"
         case filmGrain = "film_grain"
         case pushProcessing = "push_processing"
+        case shootingExposure = "shooting_exposure"
         case emulsionMTF = "emulsion_mtf"
         case paperScatter = "paper_scatter"
         case paperWhite = "paper_white"
@@ -627,6 +634,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             filmSharpness: try values.decodeIfPresent(Double.self, forKey: .filmSharpness),
             filmGrain: try values.decodeIfPresent(Double.self, forKey: .filmGrain),
             pushProcessing: try values.decodeIfPresent(Double.self, forKey: .pushProcessing),
+            shootingExposure: try values.decodeIfPresent(Double.self, forKey: .shootingExposure),
             emulsionMTF: try values.decodeIfPresent(Double.self, forKey: .emulsionMTF) ?? 0,
             paperScatter: try values.decodeIfPresent(Double.self, forKey: .paperScatter) ?? 0,
             paperWhite: try values.decodeIfPresent(Double.self, forKey: .paperWhite) ?? 100,

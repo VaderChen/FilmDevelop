@@ -215,7 +215,7 @@ func (a *App) previewMenu(message object) error {
 	if len(paths) == 1 {
 		items = append(items, contextMenuItem{ID: "copy", Label: "複製調整參數"})
 	}
-	items = append(items, contextMenuItem{ID: "apply", Label: "套用調整參數", Disabled: !copied}, contextMenuItem{ID: "reset", Label: "恢復預設值"}, menuSeparator())
+	items = append(items, contextMenuItem{ID: "apply", Label: "套用調整參數", Disabled: !copied}, contextMenuItem{ID: "applyWithCrop", Label: "套用調整參數與裁切", Disabled: !copied}, contextMenuItem{ID: "reset", Label: "恢復預設值"}, menuSeparator())
 	if len(paths) == 1 {
 		items = append(items, contextMenuItem{ID: "duplicate", Label: "複製照片"}, contextMenuItem{ID: "reveal", Label: "顯示於檔案管理員"})
 	}
@@ -242,7 +242,7 @@ func (a *App) previewMenu(message object) error {
 				return e
 			}
 			return a.batchPhotos(paths, "export", dir)
-		case "copy", "apply", "reset", "duplicate":
+		case "copy", "apply", "applyWithCrop", "reset", "duplicate":
 			return a.batchPhotos(paths, command, "")
 		default:
 			a.reply("handlePreviewMenu", object{"command": command})
@@ -458,6 +458,10 @@ func (a *App) batchPhotos(paths []string, operation, directory string) error {
 		return errors.New("已有作業進行中")
 	}
 	copied := clone(a.copiedRecipe)
+	withCrop := operation == "applyWithCrop"
+	if withCrop {
+		operation = "apply"
+	}
 	if operation == "apply" && copied == nil {
 		a.mu.Unlock()
 		return errors.New("尚未複製調整參數")
@@ -513,6 +517,18 @@ func (a *App) batchPhotos(paths []string, operation, directory string) error {
 					next := &storage.Document{Version: 1, Selected: "original", Recipes: map[string]contract.Recipe{}, Manual: &storage.ManualAdjustments{PrintControls: []string{}, HasCompleteHistory: true}}
 					if operation == "apply" {
 						next = clone(copied)
+						if !withCrop {
+							// 裁切與轉正屬於目標照片。其他底片的紀錄不必改：切換底片時本來就沿用目前的裁切。
+							current, edited := doc.Recipes[doc.Selected]
+							if !edited {
+								current = a.defaults[doc.Selected]
+							}
+							look, ok := next.Recipes[next.Selected]
+							if !ok {
+								look = a.defaults[next.Selected]
+							}
+							next.Recipes[next.Selected] = preserveCrop(look, current)
+						}
 						// 其他底片可能留著較早的紀錄，以目標照片目前使用的底片為準。
 						patches, liquify := doc.Recipes[doc.Selected].RepairPatches, doc.Recipes[doc.Selected].Liquify
 						if string(patches) == "[]" {

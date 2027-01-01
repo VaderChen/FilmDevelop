@@ -499,7 +499,7 @@ struct WorkerFailure: Error {
         let required: PhotoRAWRendition
         if !job.preview || (usesProcessing && useCache && job.knownImages != nil && !job.recipe.detectSubject
                             && ["omit", "only"].contains(job.editorImage)) {
-            required = PhotoStyleProcessor.requiredRendition(style: style, adjustment: adjustment)
+            required = PhotoStyleProcessor.requiredRendition(style: style, adjustment: adjustment, repaired: patches.contains(where: \.isDetailed))
         } else { required = .all }
         func decode(_ rendition: PhotoRAWRendition, sizes: [CGFloat]) throws -> PhotoImage {
             sourceCacheHit = false

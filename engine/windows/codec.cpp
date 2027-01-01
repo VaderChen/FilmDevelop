@@ -630,6 +630,15 @@ std::vector<unsigned char> Codec::encode(const photocore::Image &image,
     value.vt = VT_R4;
     value.fltVal = static_cast<float>(quality);
     checked(options->Write(1, &property, &value), "無法設定 JPEG 品質");
+    // 系統預設會縮減色度，使底片的彩色顆粒與飽和邊緣變糊；高品質匯出保留完整色度，與 macOS 相同。
+    if (quality >= .9) {
+      PROPBAG2 sampling{};
+      VARIANT full{};
+      sampling.pstrName = const_cast<wchar_t *>(L"JpegYCrCbSubsampling");
+      full.vt = VT_UI1;
+      full.bVal = WICJpegYCrCbSubsampling444;
+      checked(options->Write(1, &sampling, &full), "無法設定 JPEG 色度取樣");
+    }
   }
   if (format == "tiff") {
     property.pstrName = const_cast<wchar_t *>(L"TiffCompressionMethod");

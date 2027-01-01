@@ -15,6 +15,8 @@ struct FilmCurve {
     double subtraction = 0;
     // 增感／減感時掃描器與相紙仍依據的正常斜率；0 表示正常沖洗。
     double normal_slope = 0;
+    // 過曝到飽和的負片沖印時再提亮的密度。
+    double print_lift = 0;
 };
 inline double middle_slope(const Curve &c) { return std::max(1e-4, (density(.001, c) - density(-.001, c)) / .002); }
 // 互易律失效的三層損失（級）與反差倍率；與 PhotoFilmReciprocity.swift 同步。
@@ -96,13 +98,18 @@ inline V layer_loss(const Effects &e, const Profile &p, const V &gain) {
     const Heat h = heat(e, p);
     return (r.loss + h.loss) * r.contrast * h.gain - light;
 }
+// 拍攝時多曝或少曝的級數，沖印時補回中灰；只適用於負片。與 PhotoFilmShootingExposure.swift 同步。
+inline double shooting_exposure(const Effects &e, const Profile &p) {
+    return p.push.empty() || p.reversal ? 0 : e.get("shooting_exposure", 0, -2, 4);
+}
 // 感光層校正同時由藝術曲線內插到原廠曲線；0 或沒有原廠資料時與校正前完全相同。
 inline FilmCurve developed_curve(const Effects &e, const Profile &p) {
     const double amount = std::min(1., e.get("layer_calibration") / 100);
     FilmCurve result{p.curve, p.gain, p.shift};
     const double stops = p.push.empty() ? 0 : e.get("push_processing", 0, -1, 3);
+    const double exposure = shooting_exposure(e, p);
     const bool calibrating = amount > 0 && p.measured[3] > 0;
-    if (!calibrating && stops == 0)
+    if (!calibrating && stops == 0 && exposure == 0)
         return result;
     if (calibrating) {
         for (std::size_t k = 0; k < 4; ++k)
@@ -127,6 +134,22 @@ inline FilmCurve developed_curve(const Effects &e, const Profile &p) {
         result.curve[2] *= change[2];
         result.curve[3] *= change[3] * (result.curve[1] - result.curve[0]) / span;
     }
+    if (exposure != 0) {
+        // 場景多曝的級數等於曲線往左移動同樣的級數；掃描器與相紙仍依正常曝光的斜率。
+        if (!(result.normal_slope > 0)) result.normal_slope = middle_slope(result.curve);
+        const double normal = density(0, result.curve), white_normal = density(std::log2(.9 / .18), result.curve);
+        result.curve[0] -= exposure;
+        result.curve[1] -= exposure;
+        // 少曝時掃描器的黑點只跟上一部分，片基留下灰濁的暗部；比例的依據見 Swift。
+        if (exposure < 0)
+            result.subtraction *= 1 - .4 * (1 - std::exp2((density(0, result.curve) - normal) / result.normal_slope));
+        // 底片飽和後只補中灰會讓白色發灰；白色變暗超過約 0.2 級的部分改為提亮整張。
+        else {
+            const double white = std::log2(.9 / .18);
+            const double loss = std::max(0., (white_normal - normal) - (density(white, result.curve) - density(0, result.curve))) / result.normal_slope;
+            result.print_lift = (loss - .2 * (1 - std::exp(-loss / .2))) * result.normal_slope;
+        }
+    }
     if (p.reversal) {
         // 中灰的穿透率固定為 18%。
         const double target = result.curve[3] + std::log10(.18);
@@ -147,6 +170,16 @@ inline FilmCurve film_curve(const Effects &e, const Profile &p) {
     if (p.tone && p.tone->gain && revised(e)) // 保留長曝與溫度的倍率
         result.gain = result.gain * V(p.tone->gain->x / p.gain.x, p.tone->gain->y / p.gain.y, p.tone->gain->z / p.gain.z);
     return result;
+}
+// 多曝或少曝時顆粒相對於正常曝光的倍率：染料隨曝光遞減，銀粒隨密度的平方根增加。
+inline double exposed_grain(const Effects &e, const Profile &p) {
+    const double stops = shooting_exposure(e, p);
+    if (stops == 0) return 1;
+    if (p.mono && !p.chromogenic) {
+        const Curve curve = developed_curve(e, p).curve;
+        return std::sqrt(std::max(.02, density(0, curve)) / std::max(.02, density(-stops, curve)));
+    }
+    return std::clamp(.75 - .1 * stops, .45, 1.) / .75;
 }
 // 三層的特性曲線；layer 為分層響應的強度。與 PhotoFilmMaterialProcessor.layerCurves 同步。
 inline std::array<Curve, 3> layer_curves(const FilmCurve &film, const Profile &p, double signature, double layer, bool revised) {
@@ -217,7 +250,7 @@ inline FilmDensities film_densities(const FilmCurve &film, const Profile &p, con
     }
     const auto &light = db.lights.at(illuminant);
     CalibrationData &cal = result.scan;
-    const double middle = result.middle = density(0, film.curve);
+    const double middle = result.middle = density(0, film.curve) - film.print_lift;
     const auto optical = [&](const V &d) {
         V signal;
         for (std::size_t k = 0; k < 13; ++k)

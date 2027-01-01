@@ -231,3 +231,32 @@ func TestPushProcessing(t *testing.T) {
 		}
 	}
 }
+
+// 拍攝曝光：既有配方不加欄位，可設定的範圍為 -2 至 4 級，恢復預設後回到正常曝光。
+func TestShootingExposure(t *testing.T) {
+	library, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	recipe, err := library.Default("filmPortra400")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(recipe.Adjustment), "shooting_exposure") {
+		t.Fatal("正常曝光不應寫入配方")
+	}
+	change := func(value string) (contract.Recipe, error) {
+		return library.Edit(contract.EditorRequest{Recipe: recipe, Changes: json.RawMessage(`[{"key":"shootingExposure","value":` + value + `}]`)})
+	}
+	for _, value := range []string{"-2", "1.5", "4"} {
+		edited, err := change(value)
+		if err != nil || !strings.Contains(string(edited.Adjustment), `"shooting_exposure":`+value) {
+			t.Fatal("拍攝曝光未寫入配方", value, err)
+		}
+	}
+	for _, value := range []string{"-3", "5", `"2"`} {
+		if _, err := change(value); err == nil {
+			t.Fatal("超出範圍的拍攝曝光被接受", value)
+		}
+	}
+}

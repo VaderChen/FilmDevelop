@@ -138,6 +138,11 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 			t.Errorf("%s 的增感標記為 %v", id, push)
 		}
 		delete(style, "supportsPushProcessing")
+		// 拍攝曝光只適用於沖印時可以補償的負片。
+		if exposure := style["supportsShootingExposure"] == true; exposure != (family != "" && family != "camera" && family != "reversal" && id != "filmScala200" && !unsupported[id]) {
+			t.Errorf("%s 的拍攝曝光標記為 %v", id, exposure)
+		}
+		delete(style, "supportsShootingExposure")
 		noSharpness := map[string]bool{"filmKodachrome1940": true, "filmInfrared400": true, "filmPolaroidSX70": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmCollodion": true, "filmAutochrome": true, "filmDufaycolor": true, "filmPaget": true, "filmCyanotype": true, "filmAlbumen": true, "filmPalladium": true, "filmAgfacolor": true}
 		noReciprocity := map[string]bool{"filmKodachrome1940": true, "filmTechnicolor": true, "filmTechnicolorTwoColor": true, "filmCollodion": true, "filmAutochrome": true, "filmDufaycolor": true, "filmPaget": true, "filmAlbumen": true}
 		film := family != "" && family != "camera"

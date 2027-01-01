@@ -6,6 +6,7 @@
 #include "film_toner.hpp"
 #include "geometry.hpp"
 #include "repair_patches.hpp"
+#include "repair_tone.hpp"
 #include "liquify.hpp"
 #include "skin_math.hpp"
 #include "depth.hpp"
@@ -44,7 +45,11 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
     // 只有拖曳會要求 1024；放開後的一般與原尺寸預覽仍使用完整顆粒取樣。
     const bool live = job.preview && job.previewMaxPixel <= 1024 && !(job.policy && job.policy->fullResolution);
     std::optional<film_cpu::AutoCorrection> automatic;
+    // 修補貼片保存線性像素；RAW 的原片使用相機顯影，貼片須換算成相同的顏色。
+    std::optional<std::vector<RepairPatch>> displayPatches;
     auto process = [&](const Image &original, const Json &adjustment, const film_cpu::Profile *profile, const std::string &style, bool useGPU) {
+      if(sceneReferred && style=="original" && !patches.empty() && !displayPatches)displayPatches=adapted_patches(patches,input,source);
+      const auto &repairs=sceneReferred && style=="original" && displayPatches?*displayPatches:patches;
       const CropGeometry geometry(original.width, original.height, job.recipe.adjustment);
       auto auxiliaryGeometry=[&](const Image &image) {
         auto fitted=film_cpu::sample_coefficients(image,original.width,original.height);
@@ -67,17 +72,17 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       Image input = [&] {
         // 鏡頭的暗角以原片中心為準；修訂後在裁切、變形與底片階調之前補回。
         if(current && devignette/100*correction>.005) {
-          auto repaired=film_cpu::lens_shading(apply_repair_patches(original,patches),{{"devignette",devignette}},correction,database);
+          auto repaired=film_cpu::lens_shading(apply_repair_patches(original,repairs),{{"devignette",devignette}},correction,database);
           if(!liquify.identity)repaired=apply_liquify(std::move(repaired),liquify,refined);
           if(geometry.is_identity(repaired))return repaired;
           return geometry.apply(repaired,refined);
         }
         if(!liquify.identity) {
-          auto warped=apply_liquify(apply_repair_patches(original,patches),liquify,refined);
+          auto warped=apply_liquify(apply_repair_patches(original,repairs),liquify,refined);
           if(geometry.is_identity(warped))return warped;
           return geometry.apply(warped,refined);
         }
-        if(!patches.empty() || !geometry.is_identity(original))return apply_repaired_geometry(original, patches, geometry, refined);
+        if(!repairs.empty() || !geometry.is_identity(original))return apply_repaired_geometry(original, repairs, geometry, refined);
         return original;
       }();
       if (automatic) input = automatic->protect_clipped(std::move(input), strength);

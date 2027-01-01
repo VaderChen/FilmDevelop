@@ -2,6 +2,7 @@
 #include "PhotoCompute.h"
 #include "codec.hpp"
 #include "repair.hpp"
+#include "repair_detail.hpp"
 #include "inference.hpp"
 #include "analysis.hpp"
 #include "vision.hpp"
@@ -211,6 +212,8 @@ class Worker {
   };
   std::vector<ProcessingImage> processing;
   std::string patchKey;
+  size_t patchWidth=0,patchHeight=0;
+  bool patchesScaled=false;
   std::vector<filmdevelop::RepairPatch> patches;
   film_cpu::Database &data() {
     if (!database)
@@ -321,7 +324,7 @@ class Worker {
         "bloom_radius", "bloom_threshold", "halation_amount", "halation_radius",
         "halation_threshold", "halation_base", "halation_ring", "print_toner", "toner_amount", "base_tint", "base_tint_amount", "film_width_mm", "grain_size",
         "grain_clumping", "grain_chroma", "grain_distribution", "grain_layering", "layer_response",
-        "interimage_amount", "layer_calibration", "color_revision", "effects_revision", "film_sharpness", "film_grain", "push_processing", "reciprocity_data", "dye_fading", "expired_years", "flash_exposure", "flash_color", "taking_light", "light_leak", "light_leak_position", "light_leak_spread",
+        "interimage_amount", "layer_calibration", "color_revision", "effects_revision", "film_sharpness", "film_grain", "push_processing", "shooting_exposure", "reciprocity_data", "dye_fading", "expired_years", "flash_exposure", "flash_color", "taking_light", "light_leak", "light_leak_position", "light_leak_spread",
         "monochrome_filter", "monochrome_filter_strength", "print_illuminant",
         "scanner_illuminant", "view_illuminant", "coupler_amount", "coupler_radius",
         "print_contrast", "scan_contrast", "scan_density_correction", "scan_exposure",
@@ -338,18 +341,29 @@ class Worker {
                        pathError))
       throw Failure("outputExists", "成品不得覆寫來源");
   }
-  const std::vector<filmdevelop::RepairPatch> &patchesFor(const Json &value) {
+  /// width、height 為將要套用貼片的影像大小。
+  const std::vector<filmdevelop::RepairPatch> &patchesFor(const Json &value,size_t sourceWidth,size_t sourceHeight) {
     if(!value.is_array() || value.size()>32)throw Failure("invalidRepair","修復紀錄格式或數量不符");
     const auto nextPatchKey=value.dump();
-    if(nextPatchKey!=patchKey) {
+    if(nextPatchKey!=patchKey || (patchesScaled && (sourceWidth!=patchWidth || sourceHeight!=patchHeight))) {
+      patchesScaled=false;
       std::vector<filmdevelop::RepairPatch> next;
       for(const auto &patch:value) {
         auto x=patch.at("x").get<double>(),y=patch.at("y").get<double>(),width=patch.at("width").get<double>(),height=patch.at("height").get<double>(),gain=patch.at("linearGain").get<double>();
         if(!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(width)||!std::isfinite(height)||!std::isfinite(gain)||width<=0||height<=0||gain<=0)
           throw Failure("invalidRepair","修復貼片大小、位置或增益不符");
-        next.push_back({x,y,width,height,gain,codec.decodeData(unbase64(patch.at("imageData").get<std::string>())),codec.decodeData(unbase64(patch.at("maskData").get<std::string>()),true)});
+        const auto bytes=unbase64(patch.at("imageData").get<std::string>());
+        auto picture=codec.decodeData(bytes),coverage=codec.decodeData(unbase64(patch.at("maskData").get<std::string>()),true);
+        // 原尺寸的貼片以 JPEG 保存；舊版的 PNG 貼片維持原本的取樣方式。
+        const bool detailed=bytes.size()>2 && bytes[0]==0xff && bytes[1]==0xd8;
+        if(detailed) {
+          picture=filmdevelop::repair::fitted(std::move(picture),width*sourceWidth,height*sourceHeight);
+          coverage=filmdevelop::repair::fitted(std::move(coverage),width*sourceWidth,height*sourceHeight);
+          patchesScaled=true;
+        }
+        next.push_back({x,y,width,height,gain,std::move(picture),std::move(coverage),detailed});
       }
-      patches=std::move(next);patchKey=nextPatchKey;
+      patches=std::move(next);patchKey=nextPatchKey;patchWidth=sourceWidth;patchHeight=sourceHeight;
     }
     return patches;
   }
@@ -416,7 +430,7 @@ class Worker {
       linear = &entry.linear;
       source = entry.original ? &*entry.original : linear;
     }
-    patchesFor(job.recipe.repairPatches);
+    patchesFor(job.recipe.repairPatches,source->width,source->height);
     const auto nextVisionKey=key+patchKey+(job.subjectMask?job.subjectMask->sha256:"");
     if(visionKey!=nextVisionKey){visionKey=nextVisionKey;subjectMask.reset();depthMap.reset();subjectProbed=false;}
     const bool subjectCacheHit=job.recipe.detectSubject && subjectProbed;
@@ -590,7 +604,8 @@ public:
     if(request.method=="analysis") {
       auto value=request.payload.get<filmdevelop::contract::AnalysisRequest>();
       auto decoded=codec.decode(value.input.path,0,false,value.input.rawDecoder,value.input.rawRendering.value_or(0));
-      auto prepared=filmdevelop::apply_repair_patches(std::move(decoded.image),patchesFor(value.recipe.repairPatches));
+      const auto &repairs=patchesFor(value.recipe.repairPatches,decoded.image.width,decoded.image.height);
+      auto prepared=filmdevelop::apply_repair_patches(std::move(decoded.image),repairs);
       return analyze_photo(prepared,codec,visionEngine().faces(resized(prepared,800)));
     }
     if(request.method=="infer")return infer_photo(request.payload.get<filmdevelop::contract::InferenceRequest>(),folder,[&](double value){emit(request.id,"progress",value);});
@@ -602,7 +617,8 @@ public:
       auto value=request.payload.get<filmdevelop::contract::RepairRequest>();
       if(value.recipe.repairPatches.size()>=32)throw Failure("tooManyRepairs","這張照片的修復次數已達上限，請先匯出成品再繼續。");
       auto decoded=codec.decode(value.input.path,0,false,value.input.rawDecoder,value.input.rawRendering.value_or(0));
-      auto source=filmdevelop::apply_repair_patches(std::move(decoded.image),patchesFor(value.recipe.repairPatches));
+      const auto &repairs=patchesFor(value.recipe.repairPatches,decoded.image.width,decoded.image.height);
+      auto source=filmdevelop::apply_repair_patches(std::move(decoded.image),repairs);
       return repair_photo(source,value.strokes,fs::u8path(value.modelDirectory),inferenceRuntime(),codec);
     }
     if (request.method == "rawProbe") {

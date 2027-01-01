@@ -151,6 +151,7 @@ extension PhotoStyleWebCoordinator {
             "filmFamily": style.libraryFamily,
             "isReversal": style.filmStock?.isReversal ?? false,
             "supportsPushProcessing": style.filmStock?.supportsPushProcessing ?? false,
+            "supportsShootingExposure": style.filmStock?.supportsShootingExposure ?? false,
             "supportsFilmSharpness": style.filmStock?.supportsFilmSharpness ?? false,
             "supportsReciprocityData": style.filmStock?.supportsReciprocityData ?? false,
             "supportsTakingLight": style.filmStock?.supportsTakingLight ?? false,

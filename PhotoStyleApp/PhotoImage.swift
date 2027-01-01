@@ -192,11 +192,13 @@ struct PhotoImage: Sendable {
         let bounds = CGRect(origin: .zero, size: size)
         var image = CIImage(image: self)!
         let opaquePNG = format == .png && bitDepth == 8
-        if opaquePNG {
+        // 系統的 JPEG 編碼器會縮減色度；高品質匯出保留完整色度。
+        let fullChroma = format == .jpeg && quality >= 0.9 && quality < 1
+        if opaquePNG || fullChroma {
             // Match the black preview background when rotation leaves transparent edges.
             image = image.composited(over: CIImage(color: .black)).cropped(to: bounds)
         }
-        let pixelFormat: CIFormat = opaquePNG ? .RGBX8 : (bitDepth == 16 ? .RGBA16 : .RGBA8)
+        let pixelFormat: CIFormat = opaquePNG || fullChroma ? .RGBX8 : (bitDepth == 16 ? .RGBA16 : .RGBA8)
         guard let bitmap = Self.context.createCGImage(
             image, from: bounds, format: pixelFormat,
             colorSpace: exportColorSpace?.cgColorSpace ?? (format == .jpeg || format == .webp || opaquePNG
@@ -207,6 +209,7 @@ struct PhotoImage: Sendable {
         if format == .webp {
             return PhotoWebPEncoder.encode(bitmap, quality: Float(min(1, max(0, quality)) * 100), lossless: webPLossless, colorSpace: bitmap.colorSpace)
         }
+        if fullChroma, let data = PhotoJPEGEncoder.encode(bitmap, quality: quality) { return data }
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data, format.contentType.identifier as CFString, 1, nil) else { return nil }
         var properties: [CFString: Any] = [kCGImagePropertyOrientation: 1]

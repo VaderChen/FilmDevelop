@@ -267,6 +267,10 @@
       "filmEffects",
       "film_grain"
     ],
+    "shootingExposure" : [
+      "filmEffects",
+      "shooting_exposure"
+    ],
     "pushProcessing" : [
       "filmEffects",
       "push_processing"
@@ -912,6 +916,12 @@
       "description" : "依 24 色卡的實測反射率修正各感光層的曝光，讓紅色不偏橘、膚色更準；有原廠特性曲線的底片，亮部與暗部的層次也依曲線呈現。中灰不變，0 為校正前的樣貌。",
       "maximum" : 100,
       "minimum" : 0,
+      "type" : "number"
+    },
+    "shootingExposure" : {
+      "description" : "拍攝時多曝（正）或少曝（負）幾級，沖印時再把中灰調回原位，因此不是單純變亮或變暗。多曝時暗部打開、亮部較早變淡，彩色底片顆粒變細、黑白底片變粗；少曝時暗部灰濁、細節消失，彩色底片顆粒變粗。能承受多少依底片而定：Portra 400 多曝 4 級仍然正常，Phoenix 200 多曝 1 級亮部就失去層次；底片飽和後，成品會偏亮、淡薄。暗部的灰濁程度依 Portra 400 的實際掃描校正。幻燈片、即影即有與歷史製程沒有沖印補償這一步，不適用。",
+      "maximum" : 4,
+      "minimum" : -2,
       "type" : "number"
     },
     "pushProcessing" : {

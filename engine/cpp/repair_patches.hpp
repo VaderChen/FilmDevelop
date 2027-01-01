@@ -6,6 +6,8 @@ namespace filmdevelop {
 struct RepairPatch {
     double x,y,width,height,gain;
     photocore::Image image,mask;
+    /// 舊紀錄的貼片是 PNG，外觀維持不變。
+    bool detailed=false;
 };
 template<bool Decode> inline double repair_transfer(double value) {
     if(!std::isfinite(value))throw std::invalid_argument("修復貼片像素非有限值");

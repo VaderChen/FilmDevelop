@@ -527,6 +527,7 @@
       filmSharpness: 0,
       filmGrain: 0,
       pushProcessing: 0,
+      shootingExposure: 0,
       reciprocityData: 0,
       dyeFading: 0,
       expiredYears: 0,
@@ -1688,6 +1689,7 @@
     layers.push(renderRange(L.text("色層抑制"), "couplerAmount", value("couplerAmount", 0), 0, 100, 1, "", L.text("模擬色層間的密度依賴顯影抑制；0 關閉，並非一般彩度。"), !filmStock));
     layers.push(renderRange(L.text("層間效應"), "interimageAmount", value("interimageAmount", 0), 0, 100, 1, "", L.text("已顯影的色層抑制相鄰色層，提高色彩分離與邊緣反差；均勻灰階維持不變，0 關閉。"), !filmStock || monochrome || singleLayer));
     layers.push(renderRange(L.text("抑制擴散範圍"), "couplerRadius", value("couplerRadius", 0.1), 0, 1, 0.01, "%", L.text("抑制劑影響鄰近區域的範圍，以畫面長邊百分比表示；需啟用色層抑制或層間效應。"), !filmStock));
+    shooting.push(renderRange(L.text("拍攝曝光"), "shootingExposure", value("shootingExposure", 0), -2, 4, 0.5, L.text(" 級"), L.text("拍攝時多曝（正）或少曝（負）幾級，沖印時再把中灰調回原位，因此不是單純變亮或變暗。多曝時暗部打開、亮部較早變淡，彩色底片顆粒變細、黑白底片變粗；少曝時暗部灰濁、細節消失，彩色底片顆粒變粗。能承受多少依底片而定：Portra 400 多曝 4 級仍然正常，Phoenix 200 多曝 1 級亮部就失去層次；底片飽和後，成品會偏亮、淡薄。暗部的灰濁程度依 Portra 400 的實際掃描校正。幻燈片、即影即有與歷史製程沒有沖印補償這一步，不適用。"), !(selected && selected.supportsShootingExposure)));
     shooting.push(renderRange(L.text("拍攝光線"), "takingLight", value("takingLight", 0), -100, 100, 1, "", L.text("底片依日光或鎢絲燈配色；光線不符又沒加濾鏡時會偏色，而且暗部與亮部偏得不一樣。正值偏暖，如日光底片拍鎢絲燈；負值偏藍，如燈光底片拍日光；±100 相當於日光與鎢絲燈互換。依各底片的感光光譜計算，與白平衡不同。黑白與色層特殊的底片不適用。"), !(selected && selected.supportsTakingLight)));
     shooting.push(renderRange(L.text("預先曝光"), "flashExposure", value("flashExposure", 0), 0, 100, 1, "%", L.text("拍攝前後讓整張底片均勻多受一點弱光，電影攝影常用來柔化反差、帶出暗部細節：暗部抬高、反差降低、色彩變淡。數值是補光占中灰曝光的百分比，12 約低三級、25 約低兩級，與業界各自定義的「幾 % flash」不能直接換算。負片會調回中灰亮度，亮部因此略暗；幻燈片與即影即有則整體變亮。"), !filmStock));
     shooting.push(renderRange(L.text("補光色溫"), "flashColor", value("flashColor", 0), -100, 100, 1, "", L.text("補光的顏色，主要留在暗部。正值偏暖，負值偏藍；±100 相當於 Kodak 85B 與 80A 濾鏡。需先提高預先曝光，黑白底片不適用。"), !filmStock || monochrome || value("flashExposure", 0) <= 0));
@@ -2887,7 +2889,7 @@
         var defaults = state.adjustmentDefaults || {};
         var key = row.dataset.resetAdjustment;
         // 選用欄位不寫入配方，宿主的預設值因此沒有它們。
-        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, colorRevision: 0, effectsRevision: 0, filmSharpness: 0, filmGrain: 0, pushProcessing: 0, reciprocityData: 0, dyeFading: 0, expiredYears: 0, flashExposure: 0, flashColor: 0, takingLight: 0, lightLeak: 0, lightLeakPosition: 90, lightLeakSpread: 50, halationRing: 0, tonerAmount: 100, baseTintAmount: 100 }[key] : defaults[key];
+        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, colorRevision: 0, effectsRevision: 0, filmSharpness: 0, filmGrain: 0, pushProcessing: 0, shootingExposure: 0, reciprocityData: 0, dyeFading: 0, expiredYears: 0, flashExposure: 0, flashColor: 0, takingLight: 0, lightLeak: 0, lightLeakPosition: 90, lightLeakSpread: 50, halationRing: 0, tonerAmount: 100, baseTintAmount: 100 }[key] : defaults[key];
         if (key === 'vignetteBalance') value = vignetteBalance(defaults);
         var plan = /^(highlight|midtone|shadow)Plan(.+)$/.exec(key);
         if (plan) {
@@ -3619,7 +3621,7 @@
       for (var i = 0; i < pixels.length; i += 4) for (var c = 0; c < 3; c++) rgb[c] += pixels[i + c] / (255 * width * height);
       state.whiteBalancePicking = false; refresh();
       flushPhotoEdits();
-      post('sampleWhiteBalance', { rgb: rgb, photoGeneration: state.photoGeneration,
+      post('sampleWhiteBalance', { rgb: rgb, x: x, y: y, photoGeneration: state.photoGeneration,
         previewRevision: state.previewRevision, style: state.selectedStyle, customFilmID: state.selectedCustomFilmID });
     }, true);
   }
@@ -3631,6 +3633,17 @@
       for (var c = 0; c < 3; c++) channels[c][pixels[i + c]]++;
     }
     return channels;
+  }
+
+  // 純黑、純白或單色背景會在少數幾格形成尖峰；以最高的一格縮放會把其餘亮度壓成一條線。
+  // 忽略最高的七格來決定高度，尖峰畫到上緣為止。只有少數幾種顏色的圖沒有分布可言，仍以最高的一格縮放。
+  function histogramScale(channels) {
+    var peak = 1, typical = 0;
+    channels.forEach(function (bins) {
+      var sorted = Array.from(bins).sort(function (a, b) { return b - a; });
+      peak = Math.max(peak, sorted[0]); typical = Math.max(typical, sorted[7]);
+    });
+    return typical ? Math.min(peak, Math.max(typical * 1.15, peak / 25)) : peak;
   }
 
   function updatePreviewHistogram() {
@@ -3656,7 +3669,7 @@
         colorSpace: 'srgb', pixelFormat: 'rgba-unorm8'
       }).data;
       var channels = rgbHistogramBins(pixels);
-      var peak = Math.max(1, ...channels.map(function (bins) { return Math.max(...bins); }));
+      var scale = histogramScale(channels);
       var graph = canvas.getContext('2d');
       graph.clearRect(0, 0, 256, 100);
       graph.globalCompositeOperation = 'source-over';
@@ -3665,7 +3678,7 @@
       graph.globalCompositeOperation = 'screen';
       ['#ff5252', '#53dc77', '#559cff'].forEach(function (color, c) {
         graph.beginPath(); graph.moveTo(0, 100);
-        for (var x = 0; x < 256; x++) graph.lineTo(x, 99 - channels[c][x] / peak * 94);
+        for (var x = 0; x < 256; x++) graph.lineTo(x, 99 - Math.min(1, channels[c][x] / scale) * 94);
         graph.lineTo(255, 100); graph.closePath();
         graph.fillStyle = color; graph.globalAlpha = 0.25; graph.fill();
         graph.globalAlpha = 1; graph.strokeStyle = color; graph.lineWidth = 1; graph.stroke();
