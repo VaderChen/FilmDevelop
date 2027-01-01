@@ -1262,3 +1262,27 @@ Windows 仍為未簽 Authenticode 的 Beta。本輪沒有在 macOS 14–26 實�
 - **重複曝光**：兩張照片的線性光量依比例相加後再進入感光計算。第二張屬於照片內容，不隨「套用調整參數」帶到其他照片；檔案移動後會顯示找不到檔案。
 - **逐張不同的顆粒**：`frame_variation` 依照片內容決定顆粒、灰塵與濾色粒的排列，只用於新選用的風格。
 - 新版調整過的紀錄無法用舊版程式讀取。
+
+正式成品驗證（**Windows 未在實機執行**）：
+
+| 驗證項目 | 結果 |
+| --- | --- |
+| macOS 正式 DMG | 標準與舊 Swift 升級相容包均通過 Developer ID 簽章、Apple 公證、票證與 Gatekeeper；所有執行檔的最低系統版本均不高於 macOS 14。標準 DMG 掛載後可用隔離資料啟動。 |
+| DMG 內的引擎 | 25 組完整尺寸 NEF 匯出與建置目錄內的引擎逐位元相同；舊照片與 build 1707、0955、2157 比較 186、194、198 組，逐位元相同；其中 build 0955 的第一次比對在機器同時執行其他工作時有 1 組最大相差 0.04／255，重跑後全部相同，build 0955 的引擎在同樣負載下重複計算也會偶爾出現同一個差異，不是新版造成的。66 張 RAW 測試原檔以系統與內建 LibRaw 兩種解碼都能開啟；原片中灰 L* 50 套用三款風格後的中位數為 50.2～50.7。 |
+| RAW 亮部修正 | 64 張不同機種的 RAW：沿用版本 2 時與 build 2157 逐位元相同；改用版本 3 時，改變的像素最多 0.16 %。 |
+| 引擎一致 | 風格與膚色 622 組、拍攝與沖洗參數 680 組、隨機設定 140 組、矩陣 891 組，macOS 與 C++／Vulkan 的平均差最大 0.080／255。 |
+| macOS 實際介面 | 真實 Wails 一般操作、移植、液化、滑桿相依 86 項與預覽快取 Smoke 通過。使用同一份原始碼與原生引擎，不是直接操作 DMG 內的 App。 |
+| Go 與封裝 | 12 個 internal 套件 race 與 vet 通過；Windows 183 個檔案通過私密資料稽核。 |
+| Swift 共用模組 | 617 項測試，4 項略過，沒有失敗。 |
+| Windows 正式 ZIP | 完整引擎交叉編譯與連結成功，183 個檔案的雜湊、x64 相依與解壓內容核對通過。**沒有在 Windows 啟動，也沒有執行 CPU、Vulkan、RAW、JPEG 匯出、WebView2 或更新測試。** |
+| CPU／Vulkan 替代檢查 | 同一份 C++ 在 Mac（MoltenVK）執行 20 項測試全部通過。這不能取代 Windows 實機。 |
+
+| 正式附件 | 大小 | SHA-256 |
+| --- | ---: | --- |
+| `FilmDevelop-1.27.0102-build0211-macos-arm64.dmg` | 89,172,213 bytes | `960d824af6e5ddb92879737b9b63316c6fdfd14b27019cae6d162b64cb124cc9` |
+| `FilmYourPhoto-1.27.0102-build-0211-arm64.dmg` | 94,163,022 bytes | `32768707d174c32452aa12b909d1adf62ea9a61814f884683ee5b6edf2a1ee52` |
+| `FilmDevelop-1.27.0102-build0211-windows-x64-portable.zip` | 325,674,243 bytes | `c8fba9e2dd3cac7d919fc4413eb444fca187d8e1b81b4da3988d5951aa627cbd` |
+
+兩個平台的成品來源均為 `dcaaaca`；封裝後僅更新本驗證文件。Release 隨附 `SHA256SUMS.txt` 與 `release-validation.json`。
+
+Windows 仍為未簽 Authenticode 的 Beta。本輪沒有在 macOS 14–26 實機測試，也沒有執行 MLX／GGUF 模型推論；重複曝光的第二張照片若需要 Adobe DNG Converter 轉檔，只以替代程式測過。
