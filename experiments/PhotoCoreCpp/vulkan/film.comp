@@ -743,6 +743,28 @@ void main() {
             }
             result = vec4((v + over) * px.a, px.a);
         }
+    } else if (work.op >= 114 && work.op <= 116) {
+        // 沖印店掃描的銳化與顆粒抑制；見 scan_sharpness.hpp。
+        if (px.a <= 0) result = work.op == 116 ? px : vec4(0);
+        else {
+            vec3 color = px.rgb / px.a, v = clamp(color, vec3(0), vec3(1)), m = mix(1.055 * pow(v, vec3(1 / 2.4)) - .055, 12.92 * v, lessThanEqual(v, vec3(.0031308)));
+            if (work.op == 114) result = vec4(m * px.a, px.a);
+            else if (b[i].a <= 0) result = work.op == 116 ? px : vec4(0);
+            else {
+                vec3 encoded = m;
+                m -= b[i].rgb / b[i].a;
+                float y = dot(m, W);
+                if (work.op == 115) result = vec4(vec3(y, m.x * m.y + m.y * m.z + m.x * m.z, dot(m, m)) * px.a, px.a);
+                else if (c[i].a > 0) {
+                    vec3 f = c[i].rgb / c[i].a;
+                    float edge = smoothstep(.25, .75, clamp(f.y / (f.z + 1e-7), 0, 1)),
+                          detail = p[0] * (-.7 * (1 - edge) * f.x + (-.5 + 2.5 * edge) * (y - f.x));
+                    vec3 o = clamp(encoded + detail - p[0] * (m - y), vec3(0), vec3(1));
+                    o = mix(pow((o + .055) / 1.055, vec3(2.4)), o / 12.92, lessThanEqual(o, vec3(.04045)));
+                    result = vec4((o + color - v) * px.a, px.a);
+                }
+            }
+        }
     } else if (work.op == 18) {
         vec3 v = clamp(px.rgb, vec3(0), vec3(1));
         for (int j = 0; j < 3; ++j) {

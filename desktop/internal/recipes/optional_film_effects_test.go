@@ -308,10 +308,10 @@ func TestLabScan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(recipe.Adjustment), "scan_dodging") || strings.Contains(string(recipe.Adjustment), "scan_balance") {
+	if strings.Contains(string(recipe.Adjustment), "scan_dodging") || strings.Contains(string(recipe.Adjustment), "scan_balance") || strings.Contains(string(recipe.Adjustment), "scan_sharpness") {
 		t.Fatal("預設關閉的配方不應寫入沖掃欄位")
 	}
-	for key, field := range map[string]string{"scanDodging": "scan_dodging", "scanBalance": "scan_balance"} {
+	for key, field := range map[string]string{"scanDodging": "scan_dodging", "scanBalance": "scan_balance", "scanSharpness": "scan_sharpness"} {
 		for value, valid := range map[string]bool{"0": true, "50": true, "100": true, "-1": false, "101": false, `"50"`: false} {
 			edited, err := library.Edit(contract.EditorRequest{Recipe: recipe, Changes: json.RawMessage(`[{"key":"` + key + `","value":` + value + `}]`)})
 			if valid != (err == nil) || valid && !strings.Contains(string(edited.Adjustment), `"`+field+`":`+value) {

@@ -233,7 +233,7 @@ enum PhotoStyleProcessor {
     ) throws -> PhotoImage {
         let stages = ["physical-input", "input-calibration", "subject-mask", "skin-mask",
                       "skin-white-balance", "white-balance", "sensor-denoise", "digital-exposure", "luminance-exposure", "emulsion-blur", "light-scatter", "emulsion",
-                      "development", "developer-chemistry", "raw-display-mapping", "film-look", "lab-scan", "skin-enhancement", "tone",
+                      "development", "developer-chemistry", "raw-display-mapping", "film-look", "lab-scan", "scan-sharpness", "skin-enhancement", "tone",
                       "tone-zones", "hdr", "crop-vignette", "depth-blur", "monochrome", "output-tone", "scanner", "print-toning"]
         var prepared: (pipeline: PhotoProcessingPipeline, input: PipelineInput)?
         // 「自然色彩」依原圖自動修正曝光與白平衡，換算成既有的調整。AI 分析過的照片由 AI 決定，不再疊加。
@@ -500,6 +500,12 @@ enum PhotoStyleProcessor {
                         PhotoFilmLabScan.measure(try pipeline.checkpoint(), effects: effects, strength: strength, stock: style.filmStock, context: pipeline.context)
                     }
                     if let lab { try pipeline.process("lab-scan", local: true) { lab.apply(to: $0) } }
+                }
+                if PhotoFilmScanSharpness.isActive(effects, strength: strength, stock: style.filmStock),
+                   try !pipeline.process("scan-sharpness", metal: PhotoFilmScanSharpness.pass(effects: effects, strength: strength, stock: style.filmStock)) {
+                    try pipeline.process("scan-sharpness") {
+                        PhotoFilmScanSharpness.apply(to: $0, effects: effects, strength: strength, stock: style.filmStock)
+                    }
                 }
                 if adjustsSkin, let skinMask {
                     try pipeline.process("skin-enhancement") {

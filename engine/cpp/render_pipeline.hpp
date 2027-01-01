@@ -4,6 +4,7 @@
 #include "film_revision.hpp"
 #include "auto_correction.hpp"
 #include "lab_scan.hpp"
+#include "scan_sharpness.hpp"
 #include "film_toner.hpp"
 #include "geometry.hpp"
 #include "repair_patches.hpp"
@@ -186,6 +187,7 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
         if (!profile && (!digital || style == "autoDetection")) current = combine(current, stage("digitalPrint", effects, current));
         if (!calibration.is_null() && calibration.value("stage", std::string("input")) == "output") current = stage("calibration", effects, current);
         if (profile && film_cpu::LabScan::active(film_cpu::Effects{effects}, strength, profile)) current = stage("labScan", effects, current);
+        if (profile && film_cpu::ScanSharpness::active(film_cpu::Effects{effects}, strength, profile, 1, 1)) current = stage("scanSharpness", effects, current);
         if (adjustsSkin) { current=stage("skinEnhancement",effects,current);nodes.back()["secondary"]=skinMask; }
         for (auto name : {"planTone", "tone", "labColor", "toneZones", "hdr", "lensShading"}) current = stage(name, effects, current);
         if(blurMask){current=stage("backgroundBlur",effects,current);nodes.back()["secondary"]=subjectIndex;nodes.back()["tertiary"]=depthIndex;nodes.back()["operation"]["focusedDepth"]=focusedDepth;}
@@ -289,6 +291,7 @@ inline photocore::Image render_style(const photocore::Image &input, const photoc
       if (!profile && (!digital || style == "autoDetection")) mixStage(print, false);
       input = calibrateInput(std::move(input), "output");
       input = film_cpu::lab_scan(std::move(input), e, strength, profile);
+      input = film_cpu::scan_sharpness(std::move(input), e, strength, profile);
       if(skinMask)input=film_cpu::skin_enhance(std::move(input),*skinMask,adjustment,correction,database,current,refined);
       skinMask.reset();
       input = film_cpu::plan_tone(std::move(input), adjustment, strength, mono, database);

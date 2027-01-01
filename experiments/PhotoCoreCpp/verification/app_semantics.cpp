@@ -350,6 +350,26 @@ int main(int argc,char **argv){try{
   require(warm(balanced)<.8*warm(amber)&&warm(balanced)>1.1,"偏暖的色偏沒有部分修正");
   require(same(render(plain,"filmPortra400",0,100,"film"),plain)&&same(render(lawn,"filmPortra400",0,100,"film"),lawn)&&same(render(amber,"filmTriX400",0,100,"film"),amber),"中性、綠地或黑白照片被修正");
  }
+ // 沖印店掃描的銳化：三色同步的邊緣變俐落，各自獨立的顆粒變平順；關閉、相片掃描與透明處不變；CPU 分段計算與 GPU 相同。
+ {
+  Image image(900,700);unsigned state=7;const auto noise=[&]{state=state*1664525u+1013904223u;return double(state>>8)/double(1<<24)-.5;};
+  for(size_t y=0;y<700;++y)for(size_t x=0;x<900;++x){const double edge=(x/100)%2?.4:.25,grain=y<350?.06:0;const double r=noise(),g=noise(),b=noise();image.pixels[y*900+x]=film_cpu::pixel(film_cpu::V(edge+grain*r,edge+grain*g,edge+grain*b),1);}
+  image.pixels[5]={0,0,0,0};image.pixels[6]={.15f,.15f,.15f,.5f};
+  const auto render=[&](double amount,const char *origin,double fraction) {
+   const auto &profile=data.profiles.at("filmPortra400");Json effects=profile.defaults;effects["scan_sharpness"]=amount;effects["scanner_source"]=origin;effects["effects_revision"]=3;effects["frame_fraction"]=fraction;
+   auto request=operation("scanSharpness",Json::object());request["effects"]=effects;request["stock"]="filmPortra400";request["monochrome"]=false;
+   const auto cpu=film_cpu::scan_sharpness(image,film_cpu::Effects{effects},1,&profile),gpu=compute(image,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   for(size_t k=0;k<image.pixels.size();++k){require(cpu.pixels[k].a==gpu.pixels[k].a,"掃描銳化改變了透明度");for(int c=0;c<3;++c)require(std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(gpu.pixels[k])[c])<3e-4,"掃描銳化 CPU／GPU 不一致");}
+   return cpu;
+  };
+  const auto same=[&](const Image &a){return std::memcmp(a.pixels.data(),image.pixels.data(),image.pixels.size()*sizeof(Pixel))==0;};
+  require(same(render(0,"film",1))&&same(render(100,"paper",1)),"關閉或相片掃描時仍有銳化");
+  const auto full=render(100,"film",.3),half=render(50,"film",.3);
+  const auto contrast=[](const Image &a){return a.pixels[600*900+100].g-a.pixels[600*900+99].g;};
+  require(contrast(half)>1.1*contrast(image)&&contrast(full)>1.1*contrast(half),"邊緣沒有變俐落");
+  const auto color=[](const Image &a){double sum=0,square=0,count=0;for(size_t y=40;y<310;++y)for(size_t x=130;x<170;++x){const auto &p=a.pixels[y*900+x];const double v=p.r-p.g;sum+=v;square+=v*v;++count;}return std::sqrt(square/count-sum*sum/count/count);};
+  require(color(full)<.5*color(image),"彩色顆粒沒有變平順");
+ }
  // 第三版的分區顆粒從第一格起就有作用；高光補償在片種預設值以下不變，其上平均增加到相同的滿值。
  for(int k=0;k<100;++k)require(film_cpu::zone_grain((k+1)/100.,.4,true)>film_cpu::zone_grain(k/100.,.4,true)+.005,"分區顆粒有沒作用的區段");
  require(film_cpu::zone_grain(.3,.4,false)==.4&&film_cpu::zone_grain(1,.4,true)==1&&film_cpu::zone_grain(0,.4,true)==.4,"分區顆粒的端點改變");

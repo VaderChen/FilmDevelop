@@ -324,7 +324,7 @@ class Worker {
         "bloom_radius", "bloom_threshold", "halation_amount", "halation_radius",
         "halation_threshold", "halation_base", "halation_ring", "print_toner", "toner_amount", "base_tint", "base_tint_amount", "film_width_mm", "grain_size",
         "grain_clumping", "grain_chroma", "grain_distribution", "grain_layering", "layer_response",
-        "interimage_amount", "layer_calibration", "color_revision", "effects_revision", "film_sharpness", "film_grain", "push_processing", "shooting_exposure", "reciprocity_data", "dye_fading", "fading_humidity", "display_light", "scan_dodging", "scan_balance", "expired_years", "flash_exposure", "flash_color", "taking_light", "light_leak", "light_leak_position", "light_leak_spread",
+        "interimage_amount", "layer_calibration", "color_revision", "effects_revision", "film_sharpness", "film_grain", "push_processing", "shooting_exposure", "reciprocity_data", "dye_fading", "fading_humidity", "display_light", "scan_dodging", "scan_balance", "scan_sharpness", "expired_years", "flash_exposure", "flash_color", "taking_light", "light_leak", "light_leak_position", "light_leak_spread",
         "monochrome_filter", "monochrome_filter_strength", "print_illuminant",
         "scanner_illuminant", "view_illuminant", "coupler_amount", "coupler_radius",
         "print_contrast", "scan_contrast", "scan_density_correction", "scan_exposure",

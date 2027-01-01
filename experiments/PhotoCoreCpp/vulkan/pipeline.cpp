@@ -5,6 +5,7 @@
 #include "film_sensitivity.hpp"
 #include "film_unmix.hpp"
 #include "lab_scan.hpp"
+#include "scan_sharpness.hpp"
 #include <filesystem>
 #include <optional>
 namespace photocore::vk {
@@ -182,6 +183,18 @@ Surface Pipeline::lab_scan(Surface source, const Effects &e, double strength, co
     context.dispatch(113, source, source, source, out, out,
                      floats({scan.gain.x, scan.gain.y, scan.gain.z, scan.rate, double(columns), double(rows)}),
                      context.upload_floats(scan.map), 0, "lab-scan");
+    return out;
+}
+Surface Pipeline::scan_sharpness(Surface source, const Effects &e, double strength, const Profile *profile) {
+    const auto setting = ScanSharpness::active(e, strength, profile, source.width, source.height);
+    if (!setting)
+        return source;
+    const auto low = gaussian(unary(114, source, {}, "scan-sharpness-encode"), setting->sigma, "scan-sharpness-low");
+    auto field = context.create(source.width, source.height);
+    context.dispatch(115, source, low, source, field, field, {}, table, 0, "scan-sharpness-field");
+    field = gaussian(std::move(field), setting->sigma, "scan-sharpness-spread");
+    auto out = context.create(source.width, source.height);
+    context.dispatch(116, source, low, field, out, out, floats({setting->amount}), table, 0, "scan-sharpness");
     return out;
 }
 Surface Pipeline::exposure(Surface source, const Exposure &s) {

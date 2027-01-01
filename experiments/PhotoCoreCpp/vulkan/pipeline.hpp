@@ -60,5 +60,6 @@ class Pipeline {
     Surface chemistry(Surface, const film_cpu::Effects &, double, bool, const film_cpu::Profile * = nullptr);
     Surface spectral(Surface, const film_cpu::Effects &, double, const film_cpu::Profile &);
     Surface lab_scan(Surface, const film_cpu::Effects &, double, const film_cpu::Profile *);
+    Surface scan_sharpness(Surface, const film_cpu::Effects &, double, const film_cpu::Profile *);
 };
 } // namespace photocore::vk
