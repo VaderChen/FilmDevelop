@@ -92,6 +92,9 @@ for name,recipe,backend,fmt,depth in variants:
     job=make_job(recipe,run/(name+'-go.'+fmt),backend,fmt,depth)
     p=go_job(job,name)
     direct=copy.deepcopy(job);direct['output']['path']=str(run/(name+'-native.'+fmt))
+    # 宿主替新選用的底片附上照片編號（檔案末 32 KB 雜湊的前 4 位元組）；直接呼叫引擎時須帶同一個，顆粒排列才相同。
+    if recipe['adjustment']['filmEffects'].get('frame_variation',0)>0:
+        direct['input']['frameSeed']=max(int.from_bytes(hashlib.sha256(bmp[-32768:]).digest()[:4],'big'),1)
     expected=native('render',direct)
     actual=json.loads(p.stdout)
     assert actual.pop('bytes')==Path(job['output']['path']).stat().st_size
