@@ -4,6 +4,21 @@
 
 <!-- 由 scripts/release_notes.py 產生；請修改 history.json。 -->
 
+## 1.27.0101 build 2157
+
+Compared with: **1.27.0101 build 0955**。
+
+- **Added**：Add Dust & scratches: dust, fine hairs and film-transport scratches on the film surface, with sizes and counts based on measurements of 35 mm film. They come out white with negatives and black with slides, stay in place when you crop, and can be rearranged. Find it on the Develop tab of a film look; off by default.
+- **Added**：The Film scan source is now called Develop & scan, with three steps a photo lab applies while scanning: Auto dodge and burn holds back bright skies and lifts shadows, Auto gray balance corrects only clear color casts, and Scan sharpening makes edges crisper while smoothing color grain. All are off by default.
+- **Added**：Add 2 aged looks: 1970s Color Print, a color snapshot kept in an album for about fifty years that has turned reddish and yellow, and Faded Eastmancolor, a movie release print faded for about thirty years with little but magenta left. Fading rates follow data published by Kodak; yellow and magenta in Faded Eastmancolor have no published figures and are estimated from real prints.
+- **Added**：Dye fading gains Storage humidity and Display light: dry storage turns prints reddish, damp storage yellows them, and long exposure to light shifts them toward cyan-green. The maximum is extended from 40 to 60 years.
+- **Added**：Date stamps can use the date taken or today, with a new camera-back format, 'YY MM DD. Frames add a 35 mm film border with true-to-scale sprocket holes. Saved photos keep their current date setting.
+- **Improved**：Cross Process is recalibrated against side-by-side shots of the same scenes: higher contrast and color, green shadows and midtones, yellow highlights, and whites that no longer look gray and reddish. Only newly chosen looks change; saved photos do not.
+- **Fixed**：Fix the preview keeping its old colors when switching the scan source on expired film. Also fix dead ranges in the highlight, midtone and shadow Grain sliders and in Highlight compensation, and some sliders staying disabled until the preview finished.
+- **Improved**：Please note: adjustments made in this version cannot be read by older versions of the app.
+
+[Source comparison](https://github.com/VaderChen/FilmDevelop/compare/v1.27.0101-build-0955...v1.27.0101-build-2157) · [Validation record](https://github.com/VaderChen/FilmDevelop/blob/v1.27.0101-build-2157/desktop/RESTORATION.md)
+
 ## 1.27.0101 build 0955
 
 Compared with: **1.26.1231 build 1707**。

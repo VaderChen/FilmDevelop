@@ -8,7 +8,7 @@ Give your photos a film look you love. Pick a film, adjust exposure, color and g
 
 ## Get the app
 
-[Download for Mac and Windows](https://github.com/VaderChen/FilmDevelop/releases/latest). Version **1.27.0101 build 0955**; Windows is labeled **Beta**.
+[Download for Mac and Windows](https://github.com/VaderChen/FilmDevelop/releases/latest). Version **1.27.0101 build 2157**; Windows is labeled **Beta**.
 
 Mac requires Apple Silicon and macOS 14+. Open the DMG and drag FilmDevelop into Applications. This release’s DMG and included app are Developer ID signed, Apple notarized and stapled. Windows requires Windows 10/11 x64 and WebView2. Fully extract the x64 portable ZIP and run FilmDevelop.exe. The VC++ x64 Runtime is included; the app is not Authenticode signed.
 
@@ -19,17 +19,15 @@ The old Swift Mac app can upgrade through Check for Updates. The FilmYourPhoto b
 <!-- release-summary:start -->
 ## What changed
 
-Compared with: **1.26.1231 build 1707**。
+Compared with: **1.27.0101 build 0955**。
 
-- **Improved**：Exposure, brightness, contrast, HDR, vibrance and skin smoothing are recalculated: brightening no longer blows out or shifts colors, HDR lifts only the shadows, and smoothing keeps facial features and skin texture. Only newly chosen looks change; saved photos do not.
-- **Improved**：Skin tones on film looks are corrected: they were too yellow and lacked color, and now follow measured skin reflectance, checked on portraits of Asian people. Classic Chrome and Classic Neg. are matched to in-camera JPEGs and look closer to Fujifilm’s own rendering. Clouds and white walls on Gold 200 are no longer too yellow.
-- **Added**：Add 4 looks: Kodachrome 1940s (rebuilt from statistics of 170 original transparencies at the Library of Congress), Paget Plate, Solarization and Fujifilm Bleach Bypass. Redscale is recalibrated against real photos, with bright yellow highlights.
-- **Added**：Add Shooting exposure, which simulates negative film that was over- or underexposed and then corrected in printing. Overexposure opens the shadows, underexposure makes them muddy, grain changes too, and how much a film can take depends on the film. Also add Light leak with adjustable strength, position and spread. Both are off by default.
-- **Improved**：The repair brush keeps more detail, so large areas and long thin strokes no longer turn blurry. Long strokes across a whole photo take longer than before, about 7 to 13 seconds. Also fix gray discs appearing over repaired areas when viewing the original of a RAW photo; photos repaired earlier need to be repaired again for this to go away.
-- **Improved**：Straightening, Liquify and adding a frame no longer soften the photo. Natural Color now automatically corrects photos that are too dark or have a color cast, and leaves normal photos almost untouched.
-- **Improved**：JPEG export at quality 90 to 99 keeps full color resolution, so red text and fine colored edges are cleaner. File size may go up or down depending on quality and photo.
-- **Fixed**：The white balance eyedropper now corrects against the result after the film look, so the picked point comes out closer to neutral gray. Applying copied adjustments keeps the target photo’s crop; choose Apply adjustments and crop to carry it over. The histogram is no longer flattened by spikes of pure black or white.
-- **Fixed**：Fix models failing to install when the model folder is on an exFAT or FAT32 external drive. Errors such as low disk space now explain the cause and what to do, in English, Japanese and Korean as well. Background blur no longer leaves a dark halo around hair.
+- **Added**：Add Dust & scratches: dust, fine hairs and film-transport scratches on the film surface, with sizes and counts based on measurements of 35 mm film. They come out white with negatives and black with slides, stay in place when you crop, and can be rearranged. Find it on the Develop tab of a film look; off by default.
+- **Added**：The Film scan source is now called Develop & scan, with three steps a photo lab applies while scanning: Auto dodge and burn holds back bright skies and lifts shadows, Auto gray balance corrects only clear color casts, and Scan sharpening makes edges crisper while smoothing color grain. All are off by default.
+- **Added**：Add 2 aged looks: 1970s Color Print, a color snapshot kept in an album for about fifty years that has turned reddish and yellow, and Faded Eastmancolor, a movie release print faded for about thirty years with little but magenta left. Fading rates follow data published by Kodak; yellow and magenta in Faded Eastmancolor have no published figures and are estimated from real prints.
+- **Added**：Dye fading gains Storage humidity and Display light: dry storage turns prints reddish, damp storage yellows them, and long exposure to light shifts them toward cyan-green. The maximum is extended from 40 to 60 years.
+- **Added**：Date stamps can use the date taken or today, with a new camera-back format, 'YY MM DD. Frames add a 35 mm film border with true-to-scale sprocket holes. Saved photos keep their current date setting.
+- **Improved**：Cross Process is recalibrated against side-by-side shots of the same scenes: higher contrast and color, green shadows and midtones, yellow highlights, and whites that no longer look gray and reddish. Only newly chosen looks change; saved photos do not.
+- **Fixed**：Fix the preview keeping its old colors when switching the scan source on expired film. Also fix dead ranges in the highlight, midtone and shadow Grain sliders and in Highlight compensation, and some sliders staying disabled until the preview finished.
 - **Improved**：Please note: adjustments made in this version cannot be read by older versions of the app.
 
 [Full changelog](CHANGELOG.en.md)
@@ -47,8 +45,8 @@ Compared with: **1.26.1231 build 1707**。
 | Feature | What you can do |
 | --- | --- |
 | Film collection and custom looks | Pick favorites, reorder them and adjust strength; rename, duplicate, import and export custom films. |
-| Development and texture | Adjust time, temperature, agitation, contrast, grain, glow and halation; explore color layers, emulsion, film sharpness, push/pull processing, shooting exposure, taking light, light leak, pre-flash, reciprocity, expired film, dye fading, retained silver, and black-and-white print toning and base tints. |
-| Scanning and printing | Choose scanner simulations, film or paper scanning, glossy, matte or warm fiber paper, manufacturer paper and print-film simulations, and adjust print lighting and warmth. |
+| Development and texture | Adjust time, temperature, agitation, contrast, grain, glow and halation; explore color layers, emulsion, film sharpness, push/pull processing, shooting exposure, taking light, light leak, pre-flash, reciprocity, expired film, dye fading, dust and scratches, retained silver, and black-and-white print toning and base tints. |
+| Scanning and printing | Choose scanner simulations, film or paper scanning, with optional auto dodge and burn, gray balance and scan sharpening, glossy, matte or warm fiber paper, manufacturer paper and print-film simulations, and adjust print lighting and warmth. |
 | RAW, exposure and color | Keep Original exposure and white balance, with lens correction for supported RAW files; use the white-balance eyedropper, zone exposure, contrast, vibrance, saturation and HDR. |
 | Portraits and detail | Skin smoothing, whitening and warmth, background and lens blur, noise reduction and vignette compensation. |
 | Live preview | Hover over films to try them, zoom into details, compare with the original and view the RGB histogram. |
