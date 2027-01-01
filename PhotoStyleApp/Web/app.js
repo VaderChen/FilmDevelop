@@ -1804,10 +1804,10 @@
         {id:"frontierSP500",title:L.text("Frontier SP500 模擬")}, {id:"noritsuHS1800",title:L.text("Noritsu HS-1800 模擬")}, {id:"flextightX5",title:L.text("Flextight X5 模擬")}, {id:"coolscan9000",title:L.text("Coolscan 9000 ED 模擬")}, {id:"epsonV850",title:L.text("Epson V850 Pro 模擬")}
       ].filter(function (option) { return film ? option.id !== "off" : option.id === "off"; }), !film, film ? L.text("中性保留原色；暖調帶暖中調與冷亮部；柔和人像降低彩度與反差；鮮明增加色彩與反差；冷色清透偏冷；復古褪色提亮黑位。") : L.text("數位模擬不使用底片掃描；此區已關閉並停用。選擇底片或原片後可使用。")),
       renderSelect(L.text("掃描來源"), "scannerSource", value("scannerSource", "film"), [
-        {id:"film",title:L.text("底片")}, {id:"paper",title:L.text("相片")}
+        {id:"film",title:L.text("底片沖掃")}, {id:"paper",title:L.text("相片")}
       ], !film || (reversal && !selected.supportsTransparencyPrint) || !!(selected && selected.isOriginal), reversal && selected.supportsTransparencyPrint
         ? L.text("直接掃描幻燈片，或先放大成 Ilfochrome 相片再掃描。")
-        : L.text("直接掃描底片，或先完成印相再掃描相片。選用相片配方會切換為相片，保留掃描風格。"))
+        : L.text("底片沖掃：照片先成像在底片上，沖洗後掃描底片，負片再扣除片基並反轉成正像。相片：沖洗後先印成相片，再掃描相片。選用相片配方會切換為相片，保留掃描風格。"))
     ];
     var color = [
       renderRange(L.text("色彩濃度"), "scanSaturation", value("scanSaturation", 50), 0, 100, 1, "", L.text("50 保留原色彩，0 轉為灰階。"), !enabled || monochrome),

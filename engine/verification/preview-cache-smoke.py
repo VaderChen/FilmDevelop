@@ -39,6 +39,7 @@ try:
     for name in ['cold','tone-brightness','tone-color','tone-hdr','tone-vignette','prefix-white-balance','prefix-default','prefix-grain','low-strength','low-strength-tone','monochrome','monochrome-tone','exposure','live','settled-again','live-again','crop','crop-rotation',
                  'crop-exposure','crop-exposure-warm','crop-policy','crop-backend','crop-full',
                  'crop-repair','crop-repair-warm','crop-repair-changed',
+                 'expired','expired-print',
                  'mask','mask-warm','crop-saved-mask','crop-saved-mask-warm','crop-saved-mask-changed',
                  'same-path-changed','lens-setting']:
         current=copy.deepcopy(job)
@@ -61,6 +62,10 @@ try:
         if name in ('low-strength-tone','monochrome-tone'):
             current['recipe']['adjustment']['brightness']=65
         if name=='exposure': current['recipe']['adjustment']['exposure']=6
+        # 過期的灰霧在乳劑之前加入，扣除多少取決於掃描來源；切換後不得沿用先前的底片成像。
+        if name.startswith('expired'):
+            current['recipe']['adjustment']['filmEffects']['expired_years']=40
+            if name=='expired-print': current['recipe']['adjustment']['filmEffects']['scanner_source']='paper'
         if name in ('live','live-again'):
             current['previewMaxPixel']=1024
             current['output']['maxPixel']=1024
