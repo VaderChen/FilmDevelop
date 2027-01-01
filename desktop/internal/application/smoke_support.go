@@ -83,7 +83,7 @@ func (a *App) RunMCPSmoke(ctx context.Context, exportPath string) error {
 	if err != nil {
 		return err
 	}
-	if len(result["tools"].([]any)) != 12 {
+	if len(result["tools"].([]any)) != 13 {
 		return fmt.Errorf("MCP 工具數量不符")
 	}
 	for _, test := range []struct {

@@ -24,7 +24,7 @@ public enum PhotoFilmSpectralProcessor {
             let paper = apply(to: image, stock: stock, effects: printing, strength: strength)
             return deferScannerRendering ? paper : PhotoPositiveScannerProcessor.apply(to: paper, effects: e)
         }
-        let image = PhotoFilmEffectsProcessor.applyExposure(to: image, effects: e)
+        let image = PhotoDeveloperChemistryProcessor.applyLayers(to: PhotoFilmEffectsProcessor.applyExposure(to: image, effects: e), effects: e, stock: stock)
         e.clearPrintExposure()
         guard let kernel = compiled.kernel,
               let index = PhotoFilmStock.allCases.firstIndex(of: stock),

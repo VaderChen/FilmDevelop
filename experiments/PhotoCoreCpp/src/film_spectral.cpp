@@ -94,11 +94,13 @@ Image spectral(Image source, const Effects &incoming, double strength, const Pro
     const V loss = layer_loss(e, p, film.gain), layerShift = layer_ev(e, p);
     const double chroma = scan_chroma(e, p), shoulder = scan_shoulder(e, p);
     const double radius = std::max(source.width, source.height) * e.get("coupler_radius", .1, 0, 1) / 100 * frame_scale(e);
-    // 曝光只作用於一列暫存，原像素留到混合完成才覆寫。
+    const LayerDevelopment development(e, p);
+    // 曝光與感光層的顯影差異只作用於一列暫存，原像素留到混合完成才覆寫。
     auto exposed_row = [&](std::size_t y) {
         const auto row = source.pixels.begin() + std::ptrdiff_t(y * source.width);
         std::vector<Pixel> line(row, row + std::ptrdiff_t(source.width));
         apply_exposure(line.data(), line.size(), exposure);
+        if (development.active()) for (auto &px : line) px = development(px);
         return line;
     };
     // 耦合抑制只讀取鄰域的 RGB 與覆蓋率；不透明影像的覆蓋率不必逐像素保存。

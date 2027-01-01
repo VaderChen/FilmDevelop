@@ -78,6 +78,7 @@ func (a *App) resolveDialog(message object) error {
 }
 
 var commitActions = map[string]bool{
+	"updateCalculation": true,
 	"setComputeBackend": true,
 	"openNativeFile":    true,
 	"saveCustomFilm":    true, "deleteCustomFilm": true, "showCustomFilmMenu": true, "showRecentPhotoDirectories": true,

@@ -66,6 +66,31 @@ inline double development_strength(const Effects &e) {
     const double v = e.get("development_amount") / 100;
     return revised(e) ? std::sqrt(v) * (1 + 2.5 * v) : std::sqrt(v);
 }
+// 第四版的三層顯影差異只作用在底片；之前連同混合用的原片一起染色，強度低於 100 的白色因此偏色（Gold 200 偏藍）。
+inline bool develops_layers(const Effects &e) { return e.get("effects_revision", 0, 0, 4) >= 4; }
+// 三層的反差差異：以中灰為準，越亮或越暗偏移越多，亮度不變。見 PhotoDeveloperChemistryProcessor.applyLayers。
+struct LayerDevelopment {
+    V layers;
+    LayerDevelopment(const Effects &e, const Profile &p) {
+        if (p.mono || !develops_layers(e)) return;
+        const Json s = e.json.value("developer_chemistry", Json::object());
+        if (s.is_object()) layers = V(number(s, "red", 0, -20, 20), number(s, "green", 0, -20, 20), number(s, "blue", 0, -20, 20)) / 100;
+    }
+    bool active() const { return layers.x != 0 || layers.y != 0 || layers.z != 0; }
+    Pixel operator()(Pixel p) const {
+        if (p.a <= 0) return p;
+        const V color = straight(p);
+        const double y = dot(color, exact_w);
+        if (y <= 1e-10) return p;
+        V result = color * exp(std::clamp(std::log10(y / .18), -3., 2.) * layers * std::log(10.));
+        double total = dot(result, exact_w);
+        if (total <= y * .0001) { result += y - total; total = y; }
+        result *= y / total;
+        const double lower = std::min({0., color.x, color.y, color.z}), minimum = std::min({result.x, result.y, result.z});
+        if (minimum < lower) result = V(y) + (result - y) * std::clamp((y - lower) / (y - minimum), 0., 1.);
+        return pixel(result * p.a, p.a);
+    }
+};
 // 顯影劑特性換成核心的參數；CPU 與 Vulkan 共用。
 struct DeveloperResponse {
     V curve, layers;
@@ -96,7 +121,7 @@ struct DeveloperResponse {
                 k = 2 * std::sqrt(2. / 9) * std::sinh(std::asinh(.75 * target * std::sqrt(4.5)) / 3);
             }
         }
-        layers = monochrome ? V(0) : V(number(s, "red", 0, -20, 20), number(s, "green", 0, -20, 20), number(s, "blue", 0, -20, 20)) / 100;
+        layers = monochrome || (profile && develops_layers(e)) ? V(0) : V(number(s, "red", 0, -20, 20), number(s, "green", 0, -20, 20), number(s, "blue", 0, -20, 20)) / 100;
         coordinate_scale = 3000. / longEdge * frame;
         radius = std::max(.5, 2 * longEdge / 3000 / frame);
         curve = V(contrast, number(s, "speedEV", 0, -1, 1), number(s, "compensation", 0, 0, 100) / 50);

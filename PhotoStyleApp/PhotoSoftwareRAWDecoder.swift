@@ -49,6 +49,15 @@ enum PhotoSoftwareRAWDecoder {
         return result
     }
 
+    /// 系統解碼器以中性灰補回飽和的通道，鮮豔的亮部因此變色；改依附近同色的像素補回，見 HighlightRecovery.hpp。
+    /// 無法讀取相機色彩資料時保留系統的結果。
+    static func recoverHighlights(in pixels: PhotoRAWCanvas.Pixels, data: Data, gain: Double) -> Bool {
+        data.withUnsafeBytes { bytes in
+            photo_raw_recover_highlights(bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count, pixels.base.assumingMemoryBound(to: Float.self),
+                                         Int32(pixels.width), Int32(pixels.height), pixels.rowBytes, gain) == 1
+        }
+    }
+
     static func decode(data: Data, halfSize: Bool, rendering: Int = 0, mappingDirectory: URL? = nil) -> PhotoImage? {
         guard let directory = mappingDirectory ?? Bundle.main.url(forResource: "RAWMapping", withExtension: nil) else { return nil }
         var pixels = PhotoRAWPixels()

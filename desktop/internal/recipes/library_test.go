@@ -263,8 +263,8 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 			adjustment["intensity"], projected["intensity"] = float64(50), float64(50)
 		}
 		// 新選用的風格一律採用新版計算；早先儲存的照片沒有這個欄位，維持原本的外觀。
-		if effects["effects_revision"] != float64(3) || projected["effectsRevision"] != float64(3) {
-			t.Errorf("%s 的效果計算為 %v，應為 3", id, effects["effects_revision"])
+		if effects["effects_revision"] != float64(4) || projected["effectsRevision"] != float64(4) {
+			t.Errorf("%s 的效果計算為 %v，應為 4", id, effects["effects_revision"])
 		}
 		delete(effects, "effects_revision")
 		// 新選用的風格，每張照片的顆粒與灰塵各自不同；這是內部欄位，不出現在介面。

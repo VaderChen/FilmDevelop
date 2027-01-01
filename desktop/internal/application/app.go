@@ -503,7 +503,8 @@ func (a *App) sendState(full bool) {
 		"computationItems":        a.computationItems(), "computationCompletedItems": a.computationCompleted,
 		"expandAdjustments":  a.expandAdjustments,
 		"isRenderingPreview": previewBusy, "isSavingImage": a.saving, "batchExport": a.batch,
-		"canUndo": len(a.undo) > 0, "canRedo": len(a.redo) > 0,
+		"calculationOutdated": a.calculationOutdated(),
+		"canUndo":             len(a.undo) > 0, "canRedo": len(a.redo) > 0,
 		"frameStyles": a.catalog["frameStyles"], "dateStyles": a.catalog["dateStyles"],
 		"filmIlluminants": a.catalog["filmIlluminants"], "printRecipes": a.catalog["printRecipes"],
 		"isRepairingImage": a.repairing, "isCancellingRepair": a.cancellingRepair, "repairStep": a.repairStep, "repairModelProgress": a.repairProgress, "repairRevision": a.repairRevision(),
@@ -795,6 +796,8 @@ func (a *App) handle(message object) error {
 		}
 		a.preview()
 		return nil
+	case "updateCalculation":
+		return a.updateCalculation(message)
 	case "saveImage":
 		if changes, ok := message["adjustments"]; ok {
 			if err := a.update(object{"adjustments": changes}); err != nil {

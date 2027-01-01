@@ -736,6 +736,17 @@ input:focus-visible {
   line-height: 1.48;
 }
 
+.calculation-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 580;
+}
+
 .panel-current + .film-section {
   margin-top: 12px;
 }

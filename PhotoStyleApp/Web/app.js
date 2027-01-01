@@ -970,9 +970,18 @@
       L.html('<div class="inspector-actions"><button class="preview-ai-button adjustment-reset-button" data-action="resetAdjustments" type="button" title="回到原片，並將影像、裁切、外框與日期調整恢復預設。"') + (!state.hasImage || photoIsBusy(state) ? ' disabled' : '') + L.html('>恢復預設值</button>'),
       L.html('<button id="previewRecompute" class="preview-ai-button" data-action="applyStyle" type="button" title="AI 輔助計算（⌘Return）" aria-keyshortcuts="Meta+Enter" ') +
         (state.selectedStyle === "original" || !state.hasImage || !state.ai.ready || state.ai.busy || photoIsBusy(state) ? "disabled" : "") + '>' + iconSvg("sparkles") + L.html('<span>AI 輔助計算</span></button></div></div></div>'),
+      renderCalculationNotice(),
       renderAdjustmentPanel(),
       '</aside></div>'
     ].join("");
+  }
+
+  // 已編輯的照片停在當時的計算；更新時數值不變，只換成最新的計算。
+  function renderCalculationNotice() {
+    if (!state.hasImage || !state.calculationOutdated) return '';
+    return '<div class="calculation-notice">' +
+      renderHelp(L.text("更新後各項數值不變，但會採用修正過的 RAW 亮部顏色與底片白色；越早編輯的照片變化越大，可以按「上一步」還原。選取多張照片時會一起更新。"), L.text("這張照片使用較早的計算")) +
+      '<button class="preview-ai-button" data-action="updateCalculation" type="button"' + (photoIsBusy(state) ? ' disabled' : '') + '>' + escapeHtml(L.text("更新計算")) + '</button></div>';
   }
 
   function renderPhotoThumbnail(item) {
@@ -1579,9 +1588,9 @@
       controls.push('<div class="help-label panel-current">' + renderHelp(L.text("LLM 風格參數採分區套用，詳細數值顯示於亮部、中調與暗部的「LLM 區域語意參數」。"), L.text("區域風格參數")) + '</div>');
     }
     controls.push(
-      renderSelect(L.text("效果計算"), "effectsRevision", String(clamp(Math.floor(adjustment.effectsRevision || 0), 0, 3)), [
-        { id: "3", title: L.text("新版") }, { id: "2", title: L.text("前一版") }, { id: "1", title: L.text("更早版") }, { id: "0", title: L.text("舊版") }
-      ], false, L.text("新版讓滑桿從頭到尾都有作用：分區顆粒疊加在整體顆粒上，高光補償平均增加，電影拷貝片改用自己的褪色速率，正片負沖改為實拍對照量得的高反差與偏色。前一版重做曝光、亮度、對比、HDR、鮮豔度與飽和度：提高曝光時天空與皮膚不再整片變白，亮度與對比不再吃掉暗部，亮部能壓回層次而不發灰，HDR 不再泛白，鮮豔度會保護膚色；磨皮只柔化膚質、保留五官，預覽與輸出一致；底片的膚色依實測皮膚光譜校正，不再偏黃。更早版讓顯影、藥水、顆粒、白平衡、降噪、暗角與磨皮等調整真正有作用，也不再跟著風格強度打折。早先儲存的照片停在原本的版本，外觀不變；切換後可能需要重新微調。"))
+      renderSelect(L.text("效果計算"), "effectsRevision", String(clamp(Math.floor(adjustment.effectsRevision || 0), 0, 4)), [
+        { id: "4", title: L.text("最新版") }, { id: "3", title: L.text("第三版") }, { id: "2", title: L.text("第二版") }, { id: "1", title: L.text("第一版") }, { id: "0", title: L.text("舊版") }
+      ], false, L.text("最新版讓感光層的顯影差異只作用在底片，風格強度低於 100 時白色不再偏色（Gold 200 原本偏藍）。第三版讓滑桿從頭到尾都有作用：分區顆粒疊加在整體顆粒上，高光補償平均增加，電影拷貝片改用自己的褪色速率，正片負沖改為實拍對照量得的高反差與偏色。第二版重做曝光、亮度、對比、HDR、鮮豔度與飽和度：提高曝光時天空與皮膚不再整片變白，亮度與對比不再吃掉暗部，亮部能壓回層次而不發灰，HDR 不再泛白，鮮豔度會保護膚色；磨皮只柔化膚質、保留五官，預覽與輸出一致；底片的膚色依實測皮膚光譜校正，不再偏黃。第一版讓顯影、藥水、顆粒、白平衡、降噪、暗角與磨皮等調整真正有作用，也不再跟著風格強度打折。早先儲存的照片停在原本的版本，外觀不變；切換後可能需要重新微調。"))
     );
     return renderAdjustmentCard("global", "", controls.join(""));
   }
@@ -1662,7 +1671,7 @@
     process.push(renderRange(L.text("攪拌補充"), "developmentAgitation", value("developmentAgitation", 50)));
     process.push(renderRange(L.text("顯影溫度"), "developerTemperature", value("developerTemperature", 20), 10, 40, 1, " °C", L.text("以 20°C 為參考的相對反應速率模型，溫度越高反差越強；需啟用顯影效果，不是特定藥水的時間表。Polaroid Spectra、669 與 667 依原廠 13°C 與 35°C 的曲線直接改變成品：低溫偏暗、高溫偏亮，彩色片的色調也隨之改變，不需啟用顯影效果。"), false));
     process.push(renderRange(L.text("顯影劑活性"), "developerActivity", value("developerActivity", 100), 20, 200, 1, "", L.text("顯影劑的相對活性，100 為參考；越高反差越強。需啟用顯影效果。"), false));
-    var filmOnly = disabled ? '<p class="panel-current">' + escapeHtml(L.text("舊版計算的增減感、顆粒與色層反差只作用在底片與原片。到數位調整的「整體」分頁，把「效果計算」改成新版，這裡就能調整。")) + '</p>' : "";
+    var filmOnly = disabled ? '<p class="panel-current">' + escapeHtml(L.text("舊版計算的增減感、顆粒與色層反差只作用在底片與原片。到數位調整的「整體」分頁，把「效果計算」改成最新版，這裡就能調整。")) + '</p>' : "";
     return renderAdjustmentCard("chemistry", null, [
       filmOnly,
       renderFilmSection(L.text("增減感與階調"), tone),
@@ -2739,6 +2748,16 @@
             return directorySelection.ids.has(item.id);
           }).map(function (item) { return item.id; });
           post("resetAdjustments", { style: state.selectedStyle, ids: resetIDs });
+          render();
+          return;
+        }
+        if (button.dataset.action === "updateCalculation") {
+          if (!state.hasImage || photoIsBusy(state)) return;
+          syncDirectorySelection();
+          flushPhotoEdits("updateCalculation", { ids: visibleDirectoryPhotos().filter(function (item) {
+            return directorySelection.ids.has(item.id);
+          }).map(function (item) { return item.id; }) });
+          discardPendingPhotoEdits();
           render();
           return;
         }

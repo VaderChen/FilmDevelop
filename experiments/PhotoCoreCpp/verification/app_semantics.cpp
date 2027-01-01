@@ -323,6 +323,26 @@ int main(int argc,char **argv){try{
   for(size_t k=0;k<grays.pixels.size();++k)for(int c=0;c<3;++c){light=std::max(light,std::abs(at(lit,k)[c]-at(dry,k)[c]));revision=std::max(revision,std::abs(at(old,k)[c]-at(dry,k)[c]));}
   require(light==0,"展示照度改變了電影拷貝");require(revision>.01,"第二版的電影拷貝改用了新速率");
  }
+ // 第四版的感光層顯影差異只作用在底片：顯影階段不再改變原片的白色，底片仍有各層的偏色；第三版沿用原本的做法。CPU 與 GPU 相同。
+ {
+  const auto &profile=data.profiles.at("filmGold200");Json effects=profile.defaults;
+  Image white(4,4);for(auto &p:white.pixels)p=film_cpu::pixel(film_cpu::V(.95),1);
+  const auto developed=[&](int revision){
+   effects["effects_revision"]=revision;
+   return film_cpu::rgb(film_cpu::chemistry(white,film_cpu::Effects{effects},1,false,&profile).pixels[0]);
+  };
+  const auto before=developed(3),after=developed(4);
+  require(before.z-before.x>.02&&std::abs(after.z-after.x)<1e-5,"原片的白色仍被顯影劑染色");
+  const auto film=[&](int revision){
+   effects["effects_revision"]=revision;auto request=operation("spectral",Json::object());request["effects"]=effects;request["stock"]="filmGold200";
+   const auto cpu=film_cpu::spectral(grays,film_cpu::Effects{effects},1,profile,data),gpu=compute(grays,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   for(size_t k=0;k<grays.pixels.size();++k)for(int c=0;c<3;++c)require(std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(gpu.pixels[k])[c])<2e-4,"感光層顯影差異 CPU／GPU 不一致");
+   return cpu;
+  };
+  const auto old=film(3),now=film(4);double change=0;
+  for(size_t k=0;k<grays.pixels.size();++k)for(int c=0;c<3;++c)change=std::max(change,std::abs(film_cpu::rgb(old.pixels[k])[c]-film_cpu::rgb(now.pixels[k])[c]));
+  require(change>.002,"感光層的顯影差異沒有作用在底片");
+ }
  // 第三版的正片負沖：灰階反差高於正常沖洗的正片與第二版，中間調偏綠，兩端接近中性；CPU 與 GPU 相同。
  {
   const auto render=[&](const char *stock,int revision) {

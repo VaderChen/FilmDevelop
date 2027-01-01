@@ -215,7 +215,7 @@ func (a *App) previewMenu(message object) error {
 	if len(paths) == 1 {
 		items = append(items, contextMenuItem{ID: "copy", Label: "複製調整參數"})
 	}
-	items = append(items, contextMenuItem{ID: "apply", Label: "套用調整參數", Disabled: !copied}, contextMenuItem{ID: "applyWithCrop", Label: "套用調整參數與裁切", Disabled: !copied}, contextMenuItem{ID: "reset", Label: "恢復預設值"}, menuSeparator())
+	items = append(items, contextMenuItem{ID: "apply", Label: "套用調整參數", Disabled: !copied}, contextMenuItem{ID: "applyWithCrop", Label: "套用調整參數與裁切", Disabled: !copied}, contextMenuItem{ID: "updateCalculation", Label: "更新計算"}, contextMenuItem{ID: "reset", Label: "恢復預設值"}, menuSeparator())
 	if len(paths) == 1 {
 		items = append(items, contextMenuItem{ID: "duplicate", Label: "複製照片"}, contextMenuItem{ID: "reveal", Label: "顯示於檔案管理員"})
 	}
@@ -242,7 +242,7 @@ func (a *App) previewMenu(message object) error {
 				return e
 			}
 			return a.batchPhotos(paths, "export", dir)
-		case "copy", "apply", "applyWithCrop", "reset", "duplicate":
+		case "copy", "apply", "applyWithCrop", "updateCalculation", "reset", "duplicate":
 			return a.batchPhotos(paths, command, "")
 		default:
 			a.reply("handlePreviewMenu", object{"command": command})
@@ -597,6 +597,23 @@ func (a *App) batchPhotos(paths []string, operation, directory string) error {
 							currentChanged = true
 						}
 						a.organization.Edited[photos.Identity(path)] = operation != "reset"
+						a.mu.Unlock()
+					}
+				case "updateCalculation":
+					a.mu.Lock()
+					current := path == a.source
+					changed := a.updateDocumentCalculation(path, doc)
+					a.mu.Unlock()
+					if changed && !doc.Fresh {
+						err = a.store.Save(key, *doc)
+					}
+					if err == nil && current {
+						a.mu.Lock()
+						before := a.snapshot()
+						a.installUpdatedCalculation()
+						a.recordChange(before)
+						err = a.refreshUI()
+						currentChanged = true
 						a.mu.Unlock()
 					}
 				case "duplicate":

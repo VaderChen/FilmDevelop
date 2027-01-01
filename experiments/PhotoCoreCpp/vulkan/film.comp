@@ -720,6 +720,20 @@ void main() {
             z = mix(pow((z + .055) / 1.055, vec3(2.4)), z / 12.92, lessThanEqual(z, vec3(.04045)));
             result = p[3] > .5 ? vec4(px.rgb * (1 - cover), px.a) : vec4((z + v - l) * px.a, px.a);
         }
+    } else if (work.op == 118) {
+        // 三層感光層的顯影差異；見 film_revision.hpp 的 LayerDevelopment。
+        result = px;
+        vec3 color = straight(px);
+        float lum = dot(color, EW);
+        if (px.a > 0 && lum > 1e-10) {
+            vec3 v = color * exp(clamp(log(lum / .18) / LN10, -3, 2) * pv(0) * LN10);
+            float total = dot(v, EW);
+            if (total <= lum * .0001) { v += lum - total; total = lum; }
+            v *= lum / total;
+            float lower = min(0, min(color.r, min(color.g, color.b))), minimum = min(v.r, min(v.g, v.b));
+            if (minimum < lower) v = lum + (v - lum) * clamp((lum - lower) / (lum - minimum), 0, 1);
+            result = vec4(v * px.a, px.a);
+        }
     } else if (work.op == 112) {
         // 分格平均；每格的邊界與 AutoCorrection::sample 相同。
         uvec2 cells = uvec2(work.width, work.height), size = uvec2(work.aw, work.ah), first = uvec2(x, y) * size / cells,

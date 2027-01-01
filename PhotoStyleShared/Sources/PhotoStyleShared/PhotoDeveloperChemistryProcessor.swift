@@ -115,6 +115,31 @@ public enum PhotoDeveloperChemistryProcessor {
     }
     """).replacingOccurrences(of: "vec", with: "float")
 
+    private static let layerKernel = PhotoGPUColorKernel.make("developerLayers", parameters: "__sample source, vec3 layers", body: """
+    if(source.a<=0.0) return source;
+    vec3 rgb=source.rgb/source.a;
+    vec3 weights=vec3(0.2126390059,0.7151686788,0.0721923154);
+    float y=dot(rgb,weights);
+    if(y<=1.0e-10) return source;
+    vec3 result=rgb*exp(clamp(log(y/0.18)/log(10.0),-3.0,2.0)*layers*log(10.0));
+    float total=dot(result,weights);
+    if(total<=y*0.0001) { result+=vec3(y-total); total=y; }
+    result*=y/total;
+    float lower=min(0.0,min(rgb.r,min(rgb.g,rgb.b)));
+    float minimum=min(result.r,min(result.g,result.b));
+    if(minimum<lower) result=vec3(y)+(result-vec3(y))*clamp((y-lower)/(y-minimum),0.0,1.0);
+    return vec4(result*source.a,source.a);
+    """)
+
+    /// 三層感光層的反差差異：以中灰為準，越亮或越暗偏移越多，亮度不變。只作用在底片，不染到混合用的原片。
+    static func applyLayers(to image: CIImage, effects: PhotoFilmEffects, stock: PhotoFilmStock) -> CIImage {
+        let s = effects.developerChemistry.clamped()
+        guard effects.developsLayers, !stock.isMonochrome, s.red != 0 || s.green != 0 || s.blue != 0,
+              let layerKernel, let linear = image.matchedFromWorkingSpace(to: space),
+              let output = layerKernel.apply(extent: image.extent, arguments: [linear, CIVector(x: s.red / 100, y: s.green / 100, z: s.blue / 100)]) else { return image }
+        return (output.matchedToWorkingSpace(from: space) ?? image).cropped(to: image.extent)
+    }
+
     public static func apply(to image: CIImage, settings: PhotoDeveloperSettings,
                              strength: Double = 1, monochrome: Bool = false,
                              revised: Bool = false, frame: Double = 1,

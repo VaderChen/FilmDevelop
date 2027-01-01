@@ -250,6 +250,8 @@ Surface Pipeline::spectral(Surface source, const Effects &incoming, double stren
                 e.get("print_exposure_shadows", ex.global_ev, -16, 16)};
     ex.protect_highlights = e.json.value("highlightProtectionEnabled", true);
     source = exposure(source, ex);
+    if (const film_cpu::LayerDevelopment development(e, p); development.active())
+        source = unary(118, source, floats({development.layers.x, development.layers.y, development.layers.z}), "layer-development");
     bool scanning = e.text("scanner_profile", "off") != "off";
     const std::string printIlluminant = print_light(e, p.mono);
     auto &printLight = db.lights.at(printIlluminant);

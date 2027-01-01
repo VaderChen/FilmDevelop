@@ -244,7 +244,9 @@ enum PhotoImageDecoder {
         // Finish RAW decoding before any preview, statistics or development
         // branch resamples it. A deferred RAW provider can replay decoding
         // and return corrupt tiles when those branches request different scales.
-        guard var decoded = renderedRAW(output, context: context, highPrecision: true, canvas: canvas) else { return nil }
+        let gain = exp2(Double(rawFilter.baselineExposure) + PhotoRAWDecoder.middleExposure(rawFilter))
+        let recover: PhotoRAWCanvas.Finish? = rawRendering >= 3 ? { PhotoSoftwareRAWDecoder.recoverHighlights(in: $0, data: data, gain: gain) } : nil
+        guard var decoded = renderedRAW(output, context: context, highPrecision: true, canvas: canvas, finish: recover) else { return nil }
         // CIRAWFilter can succeed yet return only near-zero pixels for a NEF.
         // Require contradictory, visible camera-JPEG content before replacing
         // a dark RAW: real black frames and ordinary underexposure stay RAW.
@@ -289,15 +291,29 @@ enum PhotoImageDecoder {
 
     /// 一律存成線性 extended sRGB。FP32 保留負值與高光，廣色域相機的顏色不會被裁切；
     /// 後續階段的運算本來就在這個色彩空間，不必每個階段換算一次。
-    private static func renderedRAW(_ output: CIImage, context: CIContext, highPrecision: Bool, canvas: PhotoRAWCanvas?) -> PhotoImage? {
+    private static func renderedRAW(_ output: CIImage, context: CIContext, highPrecision: Bool, canvas: PhotoRAWCanvas?,
+                                    finish: PhotoRAWCanvas.Finish? = nil) -> PhotoImage? {
         let colorSpace = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
-        if let pixels = canvas?.render(output, colorSpace: colorSpace) {
+        if let pixels = canvas?.render(output, colorSpace: colorSpace, finish: finish) {
             var result = PhotoImage(cgImage: pixels.cgImage, requiresRAWDisplayMapping: highPrecision)
             result.sharedPixels = pixels
             return result
         }
-        return PhotoImageRenderPrecision.renderedImage(from: output, context: context, highPrecision: highPrecision,
-                                                       colorSpace: colorSpace, scale: 1, deferred: false)
+        let rendered = PhotoImageRenderPrecision.renderedImage(from: output, context: context, highPrecision: highPrecision,
+                                                               colorSpace: colorSpace, scale: 1, deferred: false)
+        guard let finish, let rendered else { return rendered }
+        return rewritten(rendered, by: finish)
+    }
+
+    /// 沒有共用記憶體的大圖：複製一份像素再修改。
+    private static func rewritten(_ image: PhotoImage, by finish: PhotoRAWCanvas.Finish) -> PhotoImage {
+        guard let bitmap = image.cgImage, bitmap.bitsPerComponent == 32, bitmap.bitsPerPixel == 128, bitmap.bitmapInfo.contains(.floatComponents),
+              let space = bitmap.colorSpace, var pixels = bitmap.dataProvider?.data as Data?, pixels.count >= bitmap.bytesPerRow * bitmap.height else { return image }
+        let changed = pixels.withUnsafeMutableBytes { finish(.init(base: $0.baseAddress!, width: bitmap.width, height: bitmap.height, rowBytes: bitmap.bytesPerRow)) }
+        guard changed, let provider = CGDataProvider(data: pixels as CFData),
+              let result = CGImage(width: bitmap.width, height: bitmap.height, bitsPerComponent: 32, bitsPerPixel: 128, bytesPerRow: bitmap.bytesPerRow,
+                                   space: space, bitmapInfo: bitmap.bitmapInfo, provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return image }
+        return PhotoImage(cgImage: result, requiresRAWDisplayMapping: image.requiresRAWDisplayMapping)
     }
 
     /// Inspect stable FP32 storage directly: no second RAW decode, resampling or GPU allocation.
@@ -349,9 +365,12 @@ enum PhotoImageDecoder {
 /// 下一次 render 會覆寫內容；要保留的像素須先由 previews 複製出去。
 final class PhotoRAWCanvas {
     private var pixels: PhotoSharedPixels?
+    struct Pixels { let base: UnsafeMutableRawPointer, width: Int, height: Int, rowBytes: Int }
+    /// 算圖完成、交出唯讀檢視之前直接改寫像素；回傳是否有修改。
+    typealias Finish = (Pixels) -> Bool
 
     /// 建立失敗時回傳 nil，由呼叫端改用一般解碼。
-    func render(_ image: CIImage, colorSpace: CGColorSpace) -> PhotoSharedPixels? {
+    func render(_ image: CIImage, colorSpace: CGColorSpace, finish: Finish? = nil) -> PhotoSharedPixels? {
         let extent = image.extent
         guard extent == extent.integral, !extent.isEmpty, !extent.isInfinite,
               max(extent.width, extent.height) <= CGFloat(PhotoSharedPixels.maximumEdge) else { return nil }
@@ -378,6 +397,12 @@ final class PhotoRAWCanvas {
                     .startTask(toRender: image, from: rows, to: destination, at: CGPoint(x: 0, y: y)).waitUntilCompleted()) != nil
             }
             guard finished else { return nil }
+        }
+        if let finish, CVPixelBufferLockBaseAddress(buffer, []) == kCVReturnSuccess {
+            if let base = CVPixelBufferGetBaseAddress(buffer) {
+                _ = finish(.init(base: base, width: width, height: height, rowBytes: CVPixelBufferGetBytesPerRow(buffer)))
+            }
+            CVPixelBufferUnlockBaseAddress(buffer, [])
         }
         pixels = PhotoSharedPixels(buffer: buffer, colorSpace: colorSpace)
         return pixels

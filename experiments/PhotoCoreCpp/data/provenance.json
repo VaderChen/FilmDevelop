@@ -15,7 +15,7 @@
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoDeepShadowLuminanceModel.swift": "572048547a9f52ebc9c4f896b61c7a7e591c41bab3783a4a451249caa75300bb",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoDepthBlurPlanner.swift": "cc4f3018a68424f0b50efb9e2506dd2c945a1709390ed89509125d4b18c7e0f3",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoDetailSampler.swift": "3e861a12865d8223f5ceac14d84839d2341b89c75ee36e67489936811f30c00e",
-    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoDeveloperChemistryProcessor.swift": "d75494f5d7e89d5a15fa0fba3c9e2d644047b2f456b6ea9732db8f5c0acf0015",
+    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoDeveloperChemistryProcessor.swift": "105d1f852e26e039b23bb19651105d9fe72f9296fbfc44ab88ff23f4c363ab01",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoDeveloperSettings.swift": "dc9d342d6e360f05b8a11dfe9cc2682efe7b4f3d04b9210c3bf0a92f13a2d20c",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoEditorControls.swift": "f01513f8faab098702073b22ad8d545955295c007c1725d2fedcc6f6988ce025",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoEmulsionExposureProcessor.swift": "ff34d135e26ff2e90416e8749aa91719a3c178dc7db7dd3cea178847f1ae5069",
@@ -36,7 +36,7 @@
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmDyeData.swift": "4073357dc1309da32cc4e791f280bf81811fcda0bdfa59ad7ba31fb4223d3c00",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmEffects.swift": "ef069329ec6b989dad8eaac7c52c5443803d6519be04153ed06b5910ea17f7b6",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmEffectsProcessor.swift": "142f530287aba44fb614b4293b69ad1ecb2377f701f6ffb0ce48646540485dc8",
-    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmEffectsRevision.swift": "a75038abeb7b88ed0ed1b96c3664d6331ad88cdf2b716a325ac9bdf3822deeef",
+    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmEffectsRevision.swift": "d54fbf16062ce0374c1eccbbdfabe6fb4768c50451f1af05b93e1e3ab132fe9b",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmExpiry.swift": "ca79b1325535f4d68eb3256e319e556309bfb78145402e1adba44aba759d481b",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmExposureProcessor.swift": "b470a7bc9af33b6953fc216e68789c11e036104a71643877dd7b509c252405c5",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmFading.swift": "53ee456d0819018ee75ae8fc7aeb385e75b0070953f0107b149154fda39c8af7",
@@ -62,7 +62,7 @@
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmSensitivityData.swift": "94777c7cf3e0199b45239f29ac094f004a4a0ef74647453ae6524666d446f3f7",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmSharpness.swift": "451b105ffef0ebc9f242362840473c8c1501adc5a00eccd9393180500a51ad11",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmShootingExposure.swift": "0791040105aac92bd91f5cade5b4c815d8b43d23a51fe23a39163f64164b4fd5",
-    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmSpectralProcessor.swift": "ddbd8f2d393e375f3af56a4b3612c077e2995df61a73d51f33a3e3719a6c243e",
+    "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmSpectralProcessor.swift": "65f124cdf8a8a985e27d927a6202d493d3056daf9bbb43b6761462f3cf7cc593",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmSpectralProfile.swift": "f93db5ce8887fb74046846df364f30120b9849947cfe40d5a652eefea907ceb1",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmSpectralReconstruction.swift": "a535ec2074ad3f3e160130b09b85b5dd728e0700e8dee93702a1add76728cd71",
     "PhotoStyleShared/Sources/PhotoStyleShared/PhotoFilmSpectralTable.swift": "f1ba66a2bf2ceee73cef699064b84457923e2d4c3d538fb75dd8da1625b7e651",
@@ -112,6 +112,6 @@
   "swift_version": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)\nTarget: arm64-apple-macosx27.2.0",
   "assets_sha256": {
     "spectral-table.f32": "450cf86eebf4d514d659a125dca35e869df1e9df3ea0e31b56f48255471fb780",
-    "film-profiles.json": "0d6b71e4ad74b16bafbcb94b2101290303e5b99b950d2a86865e42e6ae3b8634"
+    "film-profiles.json": "535d7e646814b006d69525db621c866ce54b47b7d30a443624a9c2bf58ccb4ac"
   }
 }

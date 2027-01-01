@@ -1,6 +1,7 @@
 #include "PhotoRAW.h"
 #include "RasterOutput.hpp"
 #include "OptimizedMapping.hpp"
+#include "HighlightRecovery.hpp"
 #include <map>
 #include <mutex>
 #include <algorithm>
@@ -179,6 +180,32 @@ extern "C" int photo_raw_metadata(const unsigned char* bytes, size_t length, Pho
     } catch(const std::exception& e) {lastError=e.what();*out={};return -1;}
     catch(...) {lastError="Unknown RAW metadata error";*out={};return -1;}
 }
+extern "C" int photo_raw_recover_highlights(const unsigned char* bytes, size_t length, float* rgba, int width, int height, size_t rowBytes, double gain) {
+    try {
+        if (!bytes || !length || !rgba || width < 64 || height < 64 || rowBytes < size_t(width) * 16 || rowBytes % sizeof(float) || !(gain > 0) || !std::isfinite(gain))
+            throw std::runtime_error("Invalid highlight input");
+        std::array<std::array<double, 3>, 3> matrix{};
+        std::array<double, 3> balance{};
+        {
+            std::lock_guard<std::mutex> lock(decoderMutex);
+            auto raw = std::make_unique<photoraw::CpuRaw>();
+            checked(raw->open_buffer(const_cast<unsigned char*>(bytes), length));
+            const auto& color = raw->imgdata.color;
+            if (raw->imgdata.idata.colors != 3 || !(color.cam_mul[1] > 0)) { lastError.clear(); return 0; }
+            double determinant = 0;
+            for (int i = 0; i < 3; ++i) {
+                balance[i] = color.cam_mul[i] / color.cam_mul[1];
+                for (int j = 0; j < 3; ++j) matrix[i][j] = color.rgb_cam[i][j];
+            }
+            for (int i = 0; i < 3; ++i) determinant += matrix[0][i] * (matrix[1][(i + 1) % 3] * matrix[2][(i + 2) % 3] - matrix[1][(i + 2) % 3] * matrix[2][(i + 1) % 3]);
+            if (!(std::abs(determinant) > 1e-3) || !std::isfinite(determinant)) { lastError.clear(); return 0; }
+            for (double v : balance) if (!(v > .1 && v < 20)) { lastError.clear(); return 0; }
+        }
+        const bool changed = photoraw::HighlightRecovery(rgba, size_t(width), size_t(height), rowBytes / sizeof(float), matrix, balance, gain).apply();
+        lastError.clear(); return changed ? 1 : 0;
+    } catch (const std::exception& e) { lastError = e.what(); return -1; }
+    catch (...) { lastError = "Unknown highlight error"; return -1; }
+}
 extern "C" void photo_raw_free(PhotoRAWPixels* out) {
     if(!out) return;
     std::free(out->linear_rgba); std::free(out->display_rgb); *out = {};
@@ -253,7 +280,7 @@ extern "C" int photo_raw_decode(const unsigned char* bytes, size_t length, int h
         }
         if(linear.width != display.width || linear.height != display.height)
             throw std::runtime_error("RAW output dimensions differ");
-        multiply(linear, exposure + (rendering < PHOTO_RAW_RENDERING_CURRENT ? 0 : gain > 1 ? footageMiddleExposure : middleExposure));
+        multiply(linear, exposure + (rendering < PHOTO_RAW_RENDERING_MIDDLE ? 0 : gain > 1 ? footageMiddleExposure : middleExposure));
         out->width=linear.width; out->height=linear.height; out->mapping_applied=mapping!=nullptr;
         out->linear_rgba=reinterpret_cast<float*>(linear.storage.release());
         out->display_rgb=display.storage.release();

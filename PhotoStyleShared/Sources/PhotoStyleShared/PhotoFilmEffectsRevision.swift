@@ -13,7 +13,7 @@ import Foundation
 /// - 強度與濾鏡濃度在 1 以下與 99 以上原本會被當成 0 與 100，改為精確混合。
 ///   片種預設值都在低段，換算刻意讓低段接近原本的數值，只有拉高時才明顯。
 extension PhotoFilmEffects {
-    public static let currentRevision = 3.0
+    public static let currentRevision = 4.0
     public var revised: Bool { (effectsRevision ?? 0) >= 1 }
     /// 第二版更換數位修圖的算法：曝光、分區曝光、亮度、對比、HDR、飽和度與鮮豔度（PhotoTonalCurveProcessor）、
     /// 磨皮（PhotoSkinRetouchProcessor.soften），並依實測光譜校正底片的膚色（PhotoFilmSensitivityData.skinLift）。
@@ -21,6 +21,9 @@ extension PhotoFilmEffects {
     /// 第三版讓兩項滑桿從頭到尾都有作用：分區顆粒（PhotoToneZoneProcessor.resolvedGrainAmounts）與高光補償（evenCompensation）。
     /// 片種預設值的成品與第二版相同。
     public var graduated: Bool { (effectsRevision ?? 0) >= 3 }
+    /// 第四版的三層顯影差異（developer_chemistry 的紅、綠、藍）只作用在底片。之前連同強度混合用的原片一起染色，
+    /// 強度低於 100 的白色因此偏色，Gold 200 偏藍最明顯；強度 100 的成品與第三版幾乎相同。
+    public var developsLayers: Bool { (effectsRevision ?? 0) >= 4 }
 
     // MARK: 裁切
     /// 裁切後的長邊占原圖長邊的比例；算圖時由呼叫端填入，不屬於配方。
@@ -112,6 +115,8 @@ extension PhotoFilmEffects {
     /// 片種有原廠溫度資料時，溫度已在底片曲線計算，此處不重複。
     public func developer(stock: PhotoFilmStock?) -> PhotoDeveloperSettings {
         var result = developerChemistry.clamped()
+        // 感光層的差異改由底片成像套用，不再染到混合用的原片。
+        if stock != nil, developsLayers { (result.red, result.green, result.blue) = (0, 0, 0) }
         if graduated {
             result.compensation = Self.evenCompensation(result.compensation, from: stock?.defaultEffects.developerChemistry.compensation ?? 0)
         }
