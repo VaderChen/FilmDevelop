@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -15,12 +16,16 @@ struct AutoCorrection {
 
     static AutoCorrection measure(const Image &image) { return estimate(sample(image)); }
 
+    static std::pair<std::size_t, std::size_t> cells(std::size_t width, std::size_t height) {
+        const std::size_t edge = std::max(width, height), limit = 160;
+        auto count = [&](std::size_t size) { return edge <= limit ? size : std::max<std::size_t>(1, (size * limit + edge / 2) / edge); };
+        return {count(width), count(height)};
+    }
+
     // 每格取平均後的線性影像，長邊 160 格；透明的格略過。
     static Sample sample(const Image &image) {
         Sample result;
-        const std::size_t edge = std::max(image.width, image.height), limit = 160;
-        auto cells = [&](std::size_t size) { return edge <= limit ? size : std::max<std::size_t>(1, (size * limit + edge / 2) / edge); };
-        result.width = cells(image.width); result.height = cells(image.height);
+        std::tie(result.width, result.height) = cells(image.width, image.height);
         result.pixels.resize(result.width * result.height);
         if (result.pixels.empty()) return result;
         parallel_rows(result.height, image.width * (image.height / result.height), [&](std::size_t y) {

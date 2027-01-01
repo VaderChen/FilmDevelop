@@ -532,6 +532,8 @@
       dyeFading: 0,
       fadingHumidity: 100,
       displayLight: 0,
+      scanDodging: 0,
+      scanBalance: 0,
       expiredYears: 0,
       flashExposure: 0,
       flashColor: 0,
@@ -1796,6 +1798,7 @@
     var reversal = !!(selected && selected.isReversal);
     var value = function (key, fallback) { return adjustment[key] == null ? fallback : adjustment[key]; };
     var enabled = film && value("scannerProfile", "off") !== "off";
+    var labScan = enabled && !selected.isOriginal && value("scannerSource", "film") === "film";
     var method = [
       renderSelect(L.text("掃描風格"), "scannerProfile", film ? (value("scannerProfile", "neutral") === "off" ? "neutral" : value("scannerProfile", "neutral")) : "off", [
         {id:"off",title:L.text("關閉")}, {id:"neutral",title:L.text("中性掃描")}, {id:"warmCool",title:L.text("暖調掃描")},
@@ -1807,7 +1810,9 @@
         {id:"film",title:L.text("底片沖掃")}, {id:"paper",title:L.text("相片")}
       ], !film || (reversal && !selected.supportsTransparencyPrint) || !!(selected && selected.isOriginal), reversal && selected.supportsTransparencyPrint
         ? L.text("直接掃描幻燈片，或先放大成 Ilfochrome 相片再掃描。")
-        : L.text("底片沖掃：照片先成像在底片上，沖洗後掃描底片，負片再扣除片基並反轉成正像。相片：沖洗後先印成相片，再掃描相片。選用相片配方會切換為相片，保留掃描風格。"))
+        : L.text("底片沖掃：照片先成像在底片上，沖洗後掃描底片，負片再扣除片基並反轉成正像。相片：沖洗後先印成相片，再掃描相片。選用相片配方會切換為相片，保留掃描風格。")),
+      renderRange(L.text("自動加減光"), "scanDodging", value("scanDodging", 0), 0, 100, 1, "", L.text("沖印店掃描時逐張做的加減光：壓低過亮的天空、提亮暗部，細節的反差與顏色不變，全白的地方維持白。份量由每張照片的明暗差距決定，反差小的照片幾乎不變。50 自然，100 最強，0 關閉。掃描來源須為「底片沖掃」。"), !labScan),
+      renderRange(L.text("自動灰平衡"), "scanBalance", value("scanBalance", 0), 0, 100, 1, "", L.text("沖印店掃描時逐張校正色偏，例如日光底片拍鎢絲燈的橘色。確定是偏色才修正，並保留一部分；綠地、花田與顏色正常的照片不變。0 關閉。掃描來源須為「底片沖掃」，黑白底片不適用。"), !labScan || monochrome)
     ];
     var color = [
       renderRange(L.text("色彩濃度"), "scanSaturation", value("scanSaturation", 50), 0, 100, 1, "", L.text("50 保留原色彩，0 轉為灰階。"), !enabled || monochrome),
@@ -2899,7 +2904,7 @@
         var defaults = state.adjustmentDefaults || {};
         var key = row.dataset.resetAdjustment;
         // 選用欄位不寫入配方，宿主的預設值因此沒有它們。
-        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, colorRevision: 0, effectsRevision: 0, filmSharpness: 0, filmGrain: 0, pushProcessing: 0, shootingExposure: 0, reciprocityData: 0, dyeFading: 0, fadingHumidity: 100, displayLight: 0, expiredYears: 0, flashExposure: 0, flashColor: 0, takingLight: 0, lightLeak: 0, lightLeakPosition: 90, lightLeakSpread: 50, halationRing: 0, tonerAmount: 100, baseTintAmount: 100 }[key] : defaults[key];
+        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, colorRevision: 0, effectsRevision: 0, filmSharpness: 0, filmGrain: 0, pushProcessing: 0, shootingExposure: 0, reciprocityData: 0, dyeFading: 0, fadingHumidity: 100, displayLight: 0, scanDodging: 0, scanBalance: 0, expiredYears: 0, flashExposure: 0, flashColor: 0, takingLight: 0, lightLeak: 0, lightLeakPosition: 90, lightLeakSpread: 50, halationRing: 0, tonerAmount: 100, baseTintAmount: 100 }[key] : defaults[key];
         if (key === 'vignetteBalance') value = vignetteBalance(defaults);
         var plan = /^(highlight|midtone|shadow)Plan(.+)$/.exec(key);
         if (plan) {

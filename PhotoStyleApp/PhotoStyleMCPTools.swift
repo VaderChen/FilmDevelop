@@ -25,6 +25,8 @@ enum PhotoStyleMCPTools {
         ranges["scanSaturation"] = 0...100
         ranges["scanDensityCorrection"] = 0...100
         ranges["scanFlare"] = 0...100
+        ranges["scanDodging"] = 0...100
+        ranges["scanBalance"] = 0...100
         ranges["scanMidtoneWarmth"] = -100...100
         ranges["scanHighlightWarmth"] = -100...100
         ranges["layerResponse"] = 0...100
@@ -103,6 +105,8 @@ enum PhotoStyleMCPTools {
             "scannerIlluminant": "底掃穿透光源，片基自動平衡；與印相、觀看光源分開。",
             "scanSaturation": "底掃色彩濃度，50 為中性，0 灰階；黑白底片維持灰階。",
             "scanDensityCorrection": "負片密度域色層去耦合程度，100 完整校正；正片與黑白略過。",
+            "scanDodging": "沖印店掃描時逐張做的加減光：壓低過亮的天空、提亮暗部，細節的反差與顏色不變，全白的地方維持白。份量由每張照片的明暗差距決定，反差小的照片幾乎不變。50 自然，100 最強，0 關閉。掃描來源須為「底片沖掃」。",
+            "scanBalance": "沖印店掃描時逐張校正色偏，例如日光底片拍鎢絲燈的橘色。確定是偏色才修正，並保留一部分；綠地、花田與顏色正常的照片不變。0 關閉。掃描來源須為「底片沖掃」，黑白底片不適用。",
             "scanFlare": "掃描器雜散光，0 關閉，100 相當於片基參考透射訊號的 0.5%。",
             "scanMidtoneWarmth": "底掃中調冷暖，正暖負冷，0 保留所選底掃風格。",
             "scanHighlightWarmth": "底掃亮部冷暖，正暖負冷，純白附近減弱染色。",

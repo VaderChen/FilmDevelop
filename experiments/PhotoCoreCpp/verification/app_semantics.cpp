@@ -321,6 +321,35 @@ int main(int argc,char **argv){try{
   double green=0;for(size_t k=0;k<crossed.pixels.size();++k){const auto v=film_cpu::rgb(crossed.pixels[k]);green=std::max(green,v.y-v.x);}
   require(green>.02,"正片負沖的中間調沒有偏綠");
  }
+ // 沖印店掃描：壓低亮部、提亮暗部，全白、全黑與透明處不動；只修正一致的色偏，綠地、黑白底片與相片掃描不受影響；CPU 與 GPU 相同。
+ {
+  const auto scene=[&](film_cpu::V tint,double top=.72) {
+   Image image(300,200);
+   for(size_t y=0;y<200;++y)for(size_t x=0;x<300;++x){const double texture=1+.25*std::sin(x*.35)*std::cos(y*.29),level=y<80?top:.03;film_cpu::V v=tint*(level*(top>.8&&y<80?1:texture));
+    image.pixels[y*300+x]=film_cpu::pixel(film_cpu::V(std::min(v.x,1.),std::min(v.y,1.),std::min(v.z,1.)),1);}
+   image.pixels[0]={1,1,1,1};image.pixels[1]={0,0,0,1};image.pixels[2]={0,0,0,0};image.pixels[3]={.3f,.3f,.3f,.5f};return image;
+  };
+  const auto render=[&](const Image &image,const char *stock,double dodging,double balance,const char *origin) {
+   const auto &profile=data.profiles.at(stock);Json effects=profile.defaults;effects["scan_dodging"]=dodging;effects["scan_balance"]=balance;effects["scanner_source"]=origin;
+   auto request=operation("labScan",Json::object());request["effects"]=effects;request["stock"]=stock;request["monochrome"]=profile.mono;
+   const auto cpu=film_cpu::lab_scan(image,film_cpu::Effects{effects},1,&profile),gpu=compute(image,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   for(size_t k=0;k<image.pixels.size();++k){require(cpu.pixels[k].a==gpu.pixels[k].a,"沖掃改變了透明度");for(int c=0;c<3;++c)require(std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(gpu.pixels[k])[c])<2e-4,"沖掃 CPU／GPU 不一致");}
+   return cpu;
+  };
+  const auto same=[](const Image &a,const Image &b){return std::memcmp(a.pixels.data(),b.pixels.data(),a.pixels.size()*sizeof(Pixel))==0;};
+  const auto mean=[](const Image &image,size_t first,size_t last){film_cpu::V sum(0);for(size_t k=first*300;k<last*300;++k)sum=sum+film_cpu::rgb(image.pixels[k]);return sum/double((last-first)*300);};
+  const Image plain=scene(film_cpu::V(1)),amber=scene(film_cpu::V(1.25,.95,.5)),lawn=scene(film_cpu::V(.75,1.1,.4));
+  require(same(render(plain,"filmPortra400",0,0,"film"),plain)&&same(render(plain,"filmPortra400",100,100,"paper"),plain),"關閉或相片掃描時仍有作用");
+  const auto half=render(plain,"filmPortra400",50,0,"film"),full=render(plain,"filmPortra400",100,0,"film");
+  require(mean(full,0,60).y<mean(half,0,60).y&&mean(half,0,60).y<mean(plain,0,60).y-.005,"沒有壓低亮部");
+  require(mean(full,120,200).y>mean(half,120,200).y&&mean(half,120,200).y>mean(plain,120,200).y*1.1,"沒有提亮暗部");
+  require(std::memcmp(&full.pixels[0],&plain.pixels[0],3*sizeof(Pixel))==0,"全白、全黑或透明處改變");
+  const Image backdrop=scene(film_cpu::V(1),.85);require(mean(render(backdrop,"filmPortra400",100,0,"film"),0,60).y>.82,"接近全白的背景被壓成灰色");
+  const auto warm=[&](const Image &image){const auto v=mean(image,120,200);return v.x/v.z;};
+  const auto balanced=render(amber,"filmPortra400",0,100,"film");
+  require(warm(balanced)<.8*warm(amber)&&warm(balanced)>1.1,"偏暖的色偏沒有部分修正");
+  require(same(render(plain,"filmPortra400",0,100,"film"),plain)&&same(render(lawn,"filmPortra400",0,100,"film"),lawn)&&same(render(amber,"filmTriX400",0,100,"film"),amber),"中性、綠地或黑白照片被修正");
+ }
  // 第三版的分區顆粒從第一格起就有作用；高光補償在片種預設值以下不變，其上平均增加到相同的滿值。
  for(int k=0;k<100;++k)require(film_cpu::zone_grain((k+1)/100.,.4,true)>film_cpu::zone_grain(k/100.,.4,true)+.005,"分區顆粒有沒作用的區段");
  require(film_cpu::zone_grain(.3,.4,false)==.4&&film_cpu::zone_grain(1,.4,true)==1&&film_cpu::zone_grain(0,.4,true)==.4,"分區顆粒的端點改變");

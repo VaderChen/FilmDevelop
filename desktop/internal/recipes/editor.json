@@ -362,6 +362,14 @@
       "filmEffects",
       "display_light"
     ],
+    "scanDodging" : [
+      "filmEffects",
+      "scan_dodging"
+    ],
+    "scanBalance" : [
+      "filmEffects",
+      "scan_balance"
+    ],
     "expiredYears" : [
       "filmEffects",
       "expired_years"
@@ -1188,6 +1196,18 @@
     "displayLight" : {
       "description" : "相片掛在牆上或放在櫥窗時每天照 12 小時的照度，照的年數就是染料褪色的年數。0 為收在相簿裡；一般室內約 120 lux，窗邊約 1300 lux。見光時洋紅染料最先消失，相片偏青綠，而且亮部比暗部褪得快，與暗處褪色偏紅相反。洋紅與青依 Kodak Ektacolor 74 與 37 相紙的實測，黃染料沒有數據，取與青相同。需先提高染料褪色，掃描來源選「相片」；電影拷貝片不適用。",
       "maximum" : 1500,
+      "minimum" : 0,
+      "type" : "number"
+    },
+    "scanDodging" : {
+      "description" : "沖印店掃描時逐張做的加減光：壓低過亮的天空、提亮暗部，細節的反差與顏色不變，全白的地方維持白。份量由每張照片的明暗差距決定，反差小的照片幾乎不變。50 自然，100 最強，0 關閉。掃描來源須為「底片沖掃」。",
+      "maximum" : 100,
+      "minimum" : 0,
+      "type" : "number"
+    },
+    "scanBalance" : {
+      "description" : "沖印店掃描時逐張校正色偏，例如日光底片拍鎢絲燈的橘色。確定是偏色才修正，並保留一部分；綠地、花田與顏色正常的照片不變。0 關閉。掃描來源須為「底片沖掃」，黑白底片不適用。",
+      "maximum" : 100,
       "minimum" : 0,
       "type" : "number"
     },

@@ -220,6 +220,9 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
     public var fadingHumidity: Double?
     /// 相片展示時的照度（lux），見 PhotoFilmFading。nil 或 0 為收在暗處。
     public var displayLight: Double?
+    /// 沖印店掃描的自動加減光與自動灰平衡，見 PhotoFilmLabScan。nil 或 0 為關閉。
+    public var scanDodging: Double?
+    public var scanBalance: Double?
     /// 底片過期的年數，見 PhotoFilmExpiry。nil 或 0 為新片。
     public var expiredYears: Double?
     /// 預先曝光占中灰曝光的百分比與補光的色溫，見 PhotoFilmPreflash。nil 或 0 為不補光。
@@ -261,6 +264,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         dyeFading = other.dyeFading
         fadingHumidity = other.fadingHumidity
         displayLight = other.displayLight
+        scanDodging = other.scanDodging
+        scanBalance = other.scanBalance
         expiredYears = other.expiredYears
         flashExposure = other.flashExposure
         flashColor = other.flashColor
@@ -309,6 +314,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         dyeFading: Double? = nil,
         fadingHumidity: Double? = nil,
         displayLight: Double? = nil,
+        scanDodging: Double? = nil,
+        scanBalance: Double? = nil,
         expiredYears: Double? = nil,
         flashExposure: Double? = nil,
         flashColor: Double? = nil,
@@ -391,6 +398,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         self.dyeFading = dyeFading
         self.fadingHumidity = fadingHumidity
         self.displayLight = displayLight
+        self.scanDodging = scanDodging
+        self.scanBalance = scanBalance
         self.expiredYears = expiredYears
         self.flashExposure = flashExposure
         self.flashColor = flashColor
@@ -480,6 +489,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             dyeFading: dyeFading.map { bound($0, PhotoFilmFading.range, 0) },
             fadingHumidity: fadingHumidity.map { bound($0, PhotoFilmFading.humidityRange, 100) },
             displayLight: displayLight.map { bound($0, PhotoFilmFading.displayRange, 0) },
+            scanDodging: scanDodging.map { bound($0, 0...100, 0) },
+            scanBalance: scanBalance.map { bound($0, 0...100, 0) },
             expiredYears: expiredYears.map { bound($0, PhotoFilmExpiry.range, 0) },
             flashExposure: flashExposure.map { bound($0, 0...100, 0) },
             flashColor: flashColor.map { bound($0, -100...100, 0) },
@@ -565,6 +576,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
         case dyeFading = "dye_fading"
         case fadingHumidity = "fading_humidity"
         case displayLight = "display_light"
+        case scanDodging = "scan_dodging"
+        case scanBalance = "scan_balance"
         case expiredYears = "expired_years"
         case flashExposure = "flash_exposure"
         case flashColor = "flash_color"
@@ -659,6 +672,8 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             dyeFading: try values.decodeIfPresent(Double.self, forKey: .dyeFading),
             fadingHumidity: try values.decodeIfPresent(Double.self, forKey: .fadingHumidity),
             displayLight: try values.decodeIfPresent(Double.self, forKey: .displayLight),
+            scanDodging: try values.decodeIfPresent(Double.self, forKey: .scanDodging),
+            scanBalance: try values.decodeIfPresent(Double.self, forKey: .scanBalance),
             expiredYears: try values.decodeIfPresent(Double.self, forKey: .expiredYears),
             flashExposure: try values.decodeIfPresent(Double.self, forKey: .flashExposure),
             flashColor: try values.decodeIfPresent(Double.self, forKey: .flashColor),

@@ -709,6 +709,40 @@ void main() {
         float converted = p[3] > 0 ? p[3] * (1 - exp(-d / p[3])) : p[4] * d, t = clamp((d - 1.9) / .22, 0, 1);
         vec3 shift = converted * vec3(p[0], p[1], p[2]) + p[5] * t * t * (3 - 2 * t);
         result = vec4(px.rgb * mix(vec3(1), exp2(-3.321928 * shift), p[6]), px.a);
+    } else if (work.op == 112) {
+        // 分格平均；每格的邊界與 AutoCorrection::sample 相同。
+        uvec2 cells = uvec2(work.width, work.height), size = uvec2(work.aw, work.ah), first = uvec2(x, y) * size / cells,
+              last = max(first + 1, (uvec2(x, y) + 1) * size / cells);
+        result = vec4(0);
+        for (uint j = first.y; j < last.y; ++j) {
+            vec4 row = vec4(0);
+            for (uint k = first.x; k < last.x; ++k) row += a[j * work.aw + k];
+            result += row / float(last.x - first.x);
+        }
+        result /= float(last.y - first.y);
+    } else if (work.op == 113) {
+        // 沖印店掃描的自動加減光與灰平衡；見 lab_scan.hpp。
+        if (px.a <= 0) result = px;
+        else {
+            const float contrast = 1.35 * .69314718;
+            vec3 color = px.rgb / px.a, v = clamp(color, vec3(0), vec3(1)), over = color - v;
+            v = v * pv(0) / (1 - v + v * pv(0));
+            if (p[3] > 0) {
+                ivec2 cells = ivec2(p[4], p[5]);
+                vec2 q = (vec2(x, y) + .5) / vec2(work.width, work.height) * vec2(cells) - .5, k = floor(q), f = q - k;
+                vec2 corner[4];
+                for (int n = 0; n < 4; ++n) {
+                    ivec2 at = clamp(ivec2(k) + ivec2(n & 1, n >> 1), ivec2(0), cells - 1);
+                    corner[n] = vec2(lut[2 * (at.y * cells.x + at.x)], lut[2 * (at.y * cells.x + at.x) + 1]);
+                }
+                vec2 m = mix(mix(corner[0], corner[1], f.x), mix(corner[2], corner[3], f.x), f.y);
+                float lum = clamp(dot(v, W), 1e-6, 1 - 1e-6),
+                      base = m.x * clamp((log(lum / (1 - lum)) - log(.18 / .82)) / contrast, -8, 6) + m.y,
+                      g = exp(contrast * clamp(-p[3] * (base > 0 ? base * .5 * (1 - .9 * smoothstep(1., 3.5, base)) : base), -2, 2));
+                v = v * g / (1 - v + v * g);
+            }
+            result = vec4((v + over) * px.a, px.a);
+        }
     } else if (work.op == 18) {
         vec3 v = clamp(px.rgb, vec3(0), vec3(1));
         for (int j = 0; j < 3; ++j) {

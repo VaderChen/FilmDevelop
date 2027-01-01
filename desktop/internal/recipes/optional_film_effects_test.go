@@ -297,3 +297,26 @@ func TestFadingHumidity(t *testing.T) {
 		}
 	}
 }
+
+// 沖印店掃描的自動加減光與灰平衡：既有配方不加欄位，預設關閉。
+func TestLabScan(t *testing.T) {
+	library, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	recipe, err := library.Default("filmPortra400")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(recipe.Adjustment), "scan_dodging") || strings.Contains(string(recipe.Adjustment), "scan_balance") {
+		t.Fatal("預設關閉的配方不應寫入沖掃欄位")
+	}
+	for key, field := range map[string]string{"scanDodging": "scan_dodging", "scanBalance": "scan_balance"} {
+		for value, valid := range map[string]bool{"0": true, "50": true, "100": true, "-1": false, "101": false, `"50"`: false} {
+			edited, err := library.Edit(contract.EditorRequest{Recipe: recipe, Changes: json.RawMessage(`[{"key":"` + key + `","value":` + value + `}]`)})
+			if valid != (err == nil) || valid && !strings.Contains(string(edited.Adjustment), `"`+field+`":`+value) {
+				t.Fatal("沖掃設定的範圍不符", key, value, err)
+			}
+		}
+	}
+}

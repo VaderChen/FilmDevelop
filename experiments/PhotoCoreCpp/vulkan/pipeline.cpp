@@ -4,6 +4,7 @@
 #include "film_mosaic.hpp"
 #include "film_sensitivity.hpp"
 #include "film_unmix.hpp"
+#include "lab_scan.hpp"
 #include <filesystem>
 #include <optional>
 namespace photocore::vk {
@@ -168,6 +169,19 @@ Surface Pipeline::chemistry(Surface source, const Effects &e, double strength, b
                         "chemistry-gaussian");
     auto out = context.create(source.width, source.height);
     context.dispatch(12, source, mean, source, out, out, params, table, 0, "chemistry");
+    return out;
+}
+Surface Pipeline::lab_scan(Surface source, const Effects &e, double strength, const Profile *profile) {
+    if (!LabScan::active(e, strength, profile))
+        return source;
+    const auto [columns, rows] = AutoCorrection::cells(source.width, source.height);
+    auto means = context.create(columns, rows);
+    context.dispatch(112, source, source, source, means, means, {}, table, 0, "lab-scan-cells");
+    const LabScan scan(AutoCorrection::sample(context.download(means)), e, strength, *profile);
+    auto out = context.create(source.width, source.height);
+    context.dispatch(113, source, source, source, out, out,
+                     floats({scan.gain.x, scan.gain.y, scan.gain.z, scan.rate, double(columns), double(rows)}),
+                     context.upload_floats(scan.map), 0, "lab-scan");
     return out;
 }
 Surface Pipeline::exposure(Surface source, const Exposure &s) {

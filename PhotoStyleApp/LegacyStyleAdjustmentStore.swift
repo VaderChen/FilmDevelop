@@ -305,6 +305,8 @@ enum PhotoAdjustmentWebPayload {
             "dyeFading": adjustment.filmEffects.dyeFading ?? 0,
             "fadingHumidity": adjustment.filmEffects.fadingHumidity ?? 100,
             "displayLight": adjustment.filmEffects.displayLight ?? 0,
+            "scanDodging": adjustment.filmEffects.scanDodging ?? 0,
+            "scanBalance": adjustment.filmEffects.scanBalance ?? 0,
             "expiredYears": adjustment.filmEffects.expiredYears ?? 0,
             "flashExposure": adjustment.filmEffects.flashExposure ?? 0,
             "flashColor": adjustment.filmEffects.flashColor ?? 0,
