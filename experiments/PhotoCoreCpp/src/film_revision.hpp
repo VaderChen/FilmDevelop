@@ -8,6 +8,10 @@ inline bool revised(const Json &adjustment) { return revised(Effects{adjustment.
 // 第二版更換數位修圖的算法（tonal_curve.hpp、skin_soften），並依實測光譜校正底片的膚色（film_sensitivity.hpp 的 skin_lift）。
 inline bool refined(const Effects &e) { return e.get("effects_revision", 0, 0, 2) >= 2; }
 inline bool refined(const Json &adjustment) { return refined(Effects{adjustment.value("filmEffects", Json::object())}); }
+// 第三版讓分區顆粒與高光補償的滑桿從頭到尾都有作用；片種預設值的成品不變。
+inline bool graduated(const Effects &e) { return e.get("effects_revision", 0, 0, 3) >= 3; }
+// 分區顆粒：原本取較大者，第三版在整體之上補足剩餘的份量。
+inline double zone_grain(double zone, double share, bool graduated) { return graduated ? share + (1 - share) * zone : std::max(share, zone); }
 // 濾鏡裝在鏡頭前，修訂後不隨風格強度變淡。
 inline double filter_strength(const Effects &e, double strength) { return revised(e) ? (strength > 0 ? 1. : 0.) : strength; }
 // 裁切後的長邊占原圖的比例，由共用管線在算圖時填入。
@@ -76,8 +80,16 @@ struct DeveloperResponse {
             if (extent != 1.7)
                 contrast = std::clamp(contrast * std::pow((1 - std::exp(-extent / 1.7)) / (1 - std::exp(-1.)), .8 * std::sqrt(amount)), .6, 1.5);
         }
-        const double g = number(s, "grain", 0, 0, 100) / 100, a = number(s, "acutance", 0, 0, 100) / 100,
-                     k = number(s, "compensation", 0, 0, 100) / 100, frame = visible_frame(e);
+        const double g = number(s, "grain", 0, 0, 100) / 100, a = number(s, "acutance", 0, 0, 100) / 100, frame = visible_frame(e);
+        double k = number(s, "compensation", 0, 0, 100) / 100;
+        // 強度 2k + 3k³ 集中在最後一段；第三版由片種預設值到 100 平均增加，預設值以下不變。
+        if (graduated(e)) {
+            const double start = profile ? number(profile->defaults.value("developer_chemistry", Json::object()), "compensation", 0, 0, 100) / 100 : 0;
+            if (k > start && start < 1) {
+                const double base = 2 * start + 3 * start * start * start, target = base + (5 - base) * (k - start) / (1 - start);
+                k = 2 * std::sqrt(2. / 9) * std::sinh(std::asinh(.75 * target * std::sqrt(4.5)) / 3);
+            }
+        }
         layers = monochrome ? V(0) : V(number(s, "red", 0, -20, 20), number(s, "green", 0, -20, 20), number(s, "blue", 0, -20, 20)) / 100;
         coordinate_scale = 3000. / longEdge * frame;
         radius = std::max(.5, 2 * longEdge / 3000 / frame);

@@ -32,6 +32,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     case filmSolarization
     case filmKodachrome1940
     case filmPrint1970
+    case filmEastmanPrint
 
     public var title: String { descriptor.title }
     public var subtitle: String { descriptor.subtitle }
@@ -49,7 +50,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
              .filmScala200, .filmTechnicalPan, .filmHighSpeedInfrared, .filmPortra400BW, .filmTMaxP3200,
              .filmRecording2475, .filmKonicaInfrared750, .filmNeopan1600, .filmKodalith, .filmCommercial, .filmSolarization: return "monochrome"
         case .filmBleachBypass, .filmCrossProcess, .filmLomoPurple, .filmLomoTurquoise, .filmLomoMetropolis, .filmSwitchAzure,
-             .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmAutochrome, .filmDufaycolor, .filmPaget, .filmCyanotype, .filmAlbumen, .filmPalladium, .filmAgfacolor, .filmPrint1970: return "creative"
+             .filmTechnicolor, .filmTechnicolorTwoColor, .filmRedscale, .filmAutochrome, .filmDufaycolor, .filmPaget, .filmCyanotype, .filmAlbumen, .filmPalladium, .filmAgfacolor, .filmPrint1970, .filmEastmanPrint: return "creative"
         case .filmPolaroidSX70, .filmPolaroidSpectra, .filmInstax, .filmPolaroid669, .filmPolaroid667, .filmPolaroid55, .filmPolaroid600: return "instant"
         }
     }
@@ -126,7 +127,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
     public var defaultStrength: Double {
         switch self {
         case .filmHighSpeedInfrared, .filmKonicaInfrared750, .filmKodalith, .filmLomoPurple, .filmLomoTurquoise, .filmLomoMetropolis,
-             .filmSwitchAzure, .filmSolarization, .filmKodachrome1940, .filmPrint1970: return 100
+             .filmSwitchAzure, .filmSolarization, .filmKodachrome1940, .filmPrint1970, .filmEastmanPrint: return 100
         default: return strengthAnchor
         }
     }
@@ -198,6 +199,11 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
             effects.filmWidthMM = 28
             effects.scannerSource = .paper; effects.paperProfile = .professional; effects.paperScatter = 10
             effects.dyeFading = 50; effects.fadingHumidity = 25 // 實物掃描的白點多半只有微黃
+        case .filmEastmanPrint:
+            // 成品是放了約三十年的電影拷貝；負片沿用 5247。拷貝片的染料光譜與曲線取後來的 2383，褪色速率才是 1982 年以前的量測。
+            effects.interimageAmount = 60
+            effects.scannerSource = .paper; effects.paperProfile = .cinema
+            effects.dyeFading = 30; effects.fadingHumidity = 0
         case .filmEastman5248, .filmVision50D, .filmVision250D, .filmVision200T, .filmVision500T: effects.interimageAmount = 75
         // 染料、感光光譜與灰階曲線都和 E100 幾乎相同，原廠自述「最鮮豔」的彩度只能來自層間效應。
         // 上述同場景掃描以 50～60 最接近；90 時藍、綠比實拍濃約 15%。
@@ -268,7 +274,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         // 柯達電影負片的層間效應是為了抵銷染料互染而設計；掃描時完全分色再加上層間效應會重複校正，綠葉變成螢光綠。
         // 與量測的「負片印在 2383 上」比較，六款都以 25～50 最接近。
         switch self {
-        case .filmVision50D, .filmVision250D, .filmVision200T, .filmVision500T, .filmEastman5247, .filmPrint1970, .filmEastman5248: effects.scanDensityCorrection = 35
+        case .filmVision50D, .filmVision250D, .filmVision200T, .filmVision500T, .filmEastman5247, .filmPrint1970, .filmEastmanPrint, .filmEastman5248: effects.scanDensityCorrection = 35
         // 其餘染料重疊明顯、綠葉過濃的負片取 60：掃描與同一張負片的印片在色度上的平均差距降 1～5（24 色卡），膚色偏黃仍在可接受範圍。
         case .filmSuperia400, .filmSuperia1600, .filmUltra100, .filmUltra50, .filmPortraitXPS160, .filmEktar100, .filmReala100, .filmEternaVivid160, .filmVerita200D:
             effects.scanDensityCorrection = 60
@@ -347,7 +353,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmSuperia1600: return (40, 9, 6, 0)
         case .filmTMax100: return (10, 1, 0, 0)
         case .filmVerita200D: return (20, 4, 4, 8)
-        case .filmEastman5247, .filmPrint1970: return (18, 5, 4, 7)
+        case .filmEastman5247, .filmPrint1970, .filmEastmanPrint: return (18, 5, 4, 7)
         case .filmEastman5248: return (16, 4, 4, 7)
         case .filmEktachrome100VS: return (14, 2, 2, 0)
         case .filmPortra400BW: return (18, 3, 0, 0)
@@ -406,6 +412,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmEktachrome7239: return "依原廠資料重建的電視新聞用反轉片；三層感光重疊較多，色彩樸素而略帶舊時代氣息，亮部收得緩、顆粒明顯。"
         case .filmEktachrome64T: return "依原廠資料重建的攝影棚燈光幻燈片；反差柔和、亮部過渡慢，紅綠藍分得清楚，長時間曝光也很穩定。以白平衡正確的照片為準；把「拍攝光線」調成負值，就是在日光下不加濾鏡的偏藍效果。"
         case .filmPrint1970: return "放在相簿裡約五十年的彩色相片：青染料先褪，黑色變成紅棕，白底泛黃，反差變淡。相紙的褪色依 Kodak Ektacolor 37 的原廠量測計算；底片以同年代的 Eastman 5247 代替，不是當年消費型底片的資料。"
+        case .filmEastmanPrint: return "1950 到 1980 年代初的電影拷貝，在片庫放了約三十年：青染料剩不到三成、黃染料約剩一半，洋紅幾乎不變，整個畫面變成粉紅與暗紅，黑色不再深。青染料的褪色依 Kodak 公布的拷貝片數據，黃與洋紅沒有公布值，依實際拷貝的影格估計；負片以 Eastman 5247 為準。"
         case .filmEastman5247: return "依原廠資料重建的鎢光電影負片，1970 到 80 年代電影的主力；橙黃偏金、藍天略帶紫、青色轉藍，綠葉濃，反差紮實。"
         case .filmEastman5248: return "依原廠資料重建的 1990 年代鎢光電影負片 5248；顆粒細、邊緣銳利，各色均衡、膚色偏暖，亮部比 VISION3 早收。"
         case .filmEktachrome100VS: return "依原廠資料重建的高彩度幻燈片；階調接近 E100，紅、綠、藍卻濃得多，綠葉尤其鮮翠，灰階仍維持中性。"
@@ -484,6 +491,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmEktachrome7239: method = "television-news reversal film with published layer sensitivities and curve; broad overlapping layers give plain, slightly dated color, gradual highlights and visible grain"
         case .filmEktachrome64T: method = "tungsten-balanced studio slide film rebuilt from published layer sensitivities, curve, sharpness and dye spectra; gentle contrast, gradual highlights, clean well separated color and fine grain"
         case .filmPrint1970: method = "color snapshot printed on 1970s chromogenic paper and kept in an album for about fifty years; cyan dye faded first, blacks turned reddish brown, whites yellowed, contrast softened"
+        case .filmEastmanPrint: method = "1950s to early 1980s color release print after about thirty years of storage; the cyan dye is almost gone and much of the yellow has faded, leaving a pink to magenta image with weak, reddish blacks"
         case .filmEastman5247: method = "1970s and 80s tungsten-balanced motion-picture negative with published layer sensitivities, curve and sharpness; golden oranges and yellows, blue skies leaning slightly violet, cyans shifted toward blue, dense foliage and firm contrast"
         case .filmEastman5248: method = "1990s tungsten-balanced motion-picture negative with published layer sensitivities, curve, grain and sharpness; fine grain, crisp edges, balanced color with slightly warm skin, and highlights that roll off earlier than VISION3"
         case .filmEktachrome100VS: method = "very high saturation slide film rebuilt from published layer sensitivities, curve, sharpness and dye spectra; tones close to E100 with much denser reds, greens and blues, especially vivid foliage and neutral grays"
@@ -599,6 +607,7 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         case .filmEktachrome7239: return .init("Ektachrome VNF 7239", "電視新聞・樸素舊色", ["C2A27C", "7F8468", "4F7390"], 18, 1.15, 18)
         case .filmEktachrome64T: return .init("Ektachrome 64T", "燈光幻燈・柔階分色清楚", ["C9A184", "6C9A8C", "3C6EA6"], 17, 0.8, 10)
         case .filmPrint1970: return .init("1970s Color Print", "老相簿・泛黃偏紅・淡反差", ["C98F63", "8C6A4A", "E8D9B0"], 22, 1, 12)
+        case .filmEastmanPrint: return .init("Faded Eastmancolor", "褪色老拷貝・只剩洋紅", ["E9A9A6", "B4606C", "5B2436"], 25, 0.9, 12)
         case .filmEastman5247: return .init("Eastman 5247", "七〇年代電影・金橙濃郁", ["C98A55", "8A8350", "46697A"], 25, 0.9, 12)
         case .filmEastman5248: return .init("Eastman EXR 100T", "九〇年代電影・乾淨均衡", ["CDA27E", "6E8A74", "3E668C"], 25, 0.75, 10)
         case .filmEktachrome100VS: return .init("Ektachrome E100VS", "極豔反轉・灰階中性", ["C2362F", "3F9A57", "2A5FB0"], 13, 0.8, 10)

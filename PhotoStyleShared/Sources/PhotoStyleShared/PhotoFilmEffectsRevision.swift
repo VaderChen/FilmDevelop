@@ -13,11 +13,14 @@ import Foundation
 /// - 強度與濾鏡濃度在 1 以下與 99 以上原本會被當成 0 與 100，改為精確混合。
 ///   片種預設值都在低段，換算刻意讓低段接近原本的數值，只有拉高時才明顯。
 extension PhotoFilmEffects {
-    public static let currentRevision = 2.0
+    public static let currentRevision = 3.0
     public var revised: Bool { (effectsRevision ?? 0) >= 1 }
     /// 第二版更換數位修圖的算法：曝光、分區曝光、亮度、對比、HDR、飽和度與鮮豔度（PhotoTonalCurveProcessor）、
     /// 磨皮（PhotoSkinRetouchProcessor.soften），並依實測光譜校正底片的膚色（PhotoFilmSensitivityData.skinLift）。
     public var refined: Bool { (effectsRevision ?? 0) >= 2 }
+    /// 第三版讓兩項滑桿從頭到尾都有作用：分區顆粒（PhotoToneZoneProcessor.resolvedGrainAmounts）與高光補償（evenCompensation）。
+    /// 片種預設值的成品與第二版相同。
+    public var graduated: Bool { (effectsRevision ?? 0) >= 3 }
 
     // MARK: 裁切
     /// 裁切後的長邊占原圖長邊的比例；算圖時由呼叫端填入，不屬於配方。
@@ -98,10 +101,20 @@ extension PhotoFilmEffects {
         let x = (agitation - 50) / 50
         return min(6, (0.4 + 2.6 * time / 100) * activity / 100 * pow(2, (temperature - 20) / 10 + 0.4857 * x - 0.2512 * x * x))
     }
+    /// 高光補償的強度是 2k + 3k³，作用集中在最後一段：從預設的 30 拉到 50 幾乎看不出來，90 到 100 卻突然很重。
+    /// 第三版在片種預設值以下維持原樣，由預設值到 100 改為平均增加；傳回強度相同的第二版數值。
+    static func evenCompensation(_ value: Double, from start: Double) -> Double {
+        guard value > start, start < 100 else { return value }
+        let k = start / 100, base = 2 * k + 3 * k * k * k, target = base + (5 - base) * (value - start) / (100 - start)
+        return 100 * 2 * sqrt(2.0 / 9) * sinh(asinh(0.75 * target * sqrt(4.5)) / 3) // 3k³ + 2k = target 的實根
+    }
     /// 顯影越久、越熱、藥水越強或攪拌越勤，反差越高並逐漸趨近上限：γ = γ∞ (1 − e^(−t/τ))。以標準條件為 1，依顯影效果的強度套用。
     /// 片種有原廠溫度資料時，溫度已在底片曲線計算，此處不重複。
     public func developer(stock: PhotoFilmStock?) -> PhotoDeveloperSettings {
         var result = developerChemistry.clamped()
+        if graduated {
+            result.compensation = Self.evenCompensation(result.compensation, from: stock?.defaultEffects.developerChemistry.compensation ?? 0)
+        }
         guard revised, developmentAmount > 0 else { return result }
         let measured = stock.map { PhotoFilmTemperature.response($0, celsius: developerTemperature) != nil } ?? false
         let extent = Self.developmentExtent(time: developmentTime, temperature: measured ? 20 : developerTemperature, activity: developerActivity, agitation: developmentAgitation)

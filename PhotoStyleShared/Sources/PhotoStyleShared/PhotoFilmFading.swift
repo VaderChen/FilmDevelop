@@ -18,6 +18,11 @@ import simd
 ///   密度 1.0 少 3%（Anderson 與 Larson，1987），換成 κ = 1.287e-5。青：Ektacolor 37 RC 在窗邊一年約 5000 klux·h，陰影少 0.05
 ///   （Wilhelm，1979），扣掉同一年的暗褪後約為洋紅的三分之一。黃沒有數據，取與青相同。以上三筆都轉引自 McElhone，同刊 5，1993；
 ///   文中也指出各張相片的差異很大。暗褪與見光褪色同時進行，先算見光再算暗褪。
+/// - 電影拷貝（第三版計算；之前與相紙相同）：1982 年以前的 Eastman 彩色拷貝片。Kodak 公布 ECP 7381 在 18°C、50% RH，
+///   密度 1.0 損失 0.1、0.2、0.4 各需 4、11、18 年（EBU Tech 3289 表 3.3），最小平方法得青染料每年 0.0262，三點的誤差在 ±0.05 以內。
+///   同一份資料的溫度係數（24°C 為 1、19°C 為 1/2、30°C 為 2）與濕度係數（40% 為 1、60% 為 2）以對數內插，
+///   換成乾燥（24°C、40% RH）每年 0.044、潮濕（26°C、60% RH）每年 0.112。另外兩層沒有公布，由實際拷貝求得，見 cinema。
+///   拷貝印在透明片基上，沒有相紙的泛黃，也不展示，因此不計底色變化與見光褪色。
 /// - 負片：同一篇對 Vericolor III 的預測，最不穩定的黃染料 34 年損失 10%；另外兩層只知道更穩定，取相同上限。
 /// - Kodachrome：同一篇指出任一染料要一百年以上才損失 10%，取其上限。
 /// - Agfacolor 電影正片：沒有數據，沿用幻燈片。Meyer（Bild und Ton 3/1953）記載青染料在暗處最先消失、拷貝轉紅，次序相同；
@@ -35,6 +40,8 @@ public enum PhotoFilmFading {
     static let slide = SIMD3(0.0240, 0.0011, 0.0033), paper = SIMD3(0.0159, 0.0069, 0.0066)
     static let negative = SIMD3(repeating: 0.0031), kodachrome = SIMD3(repeating: 0.00105)
     static let stain = 0.007
+    /// 濕度 0 與 100 時的青染料速率，乘上三層的比例。
+    static let dryCinema = 0.0442, humidCinema = 0.1116, cinema = SIMD3(1, 0.05, 0.5)
     static let dryPaper = SIMD3(0.01241, 0.0026, 0.0026), dryStain = 0.0025
 
     /// remaining 為各層染料剩下的比例；shift 在掃描負片時為中灰的密度變化，在相紙上為泛黃增加的染料量。
@@ -67,6 +74,9 @@ public enum PhotoFilmFading {
         if profile.reversal { return Change(remaining: left(rates(profile))) }
         if e.scannerProfile == .off {
             let humidity = min(1, max(0, (e.fadingHumidity ?? 100) / 100))
+            if e.graduated, PhotoFilmPrintMaterial.cinema(e.paperProfile) != nil {
+                return Change(remaining: left(cinema * (dryCinema + (humidCinema - dryCinema) * humidity)))
+            }
             var change = humidity == 1 ? Change(remaining: left(paper), shift: .init(0, 0, stain * years))
                 : Change(remaining: left(dryPaper + (paper - dryPaper) * humidity), shift: .init(0, 0, (dryStain + (stain - dryStain) * humidity) * years))
             if let lux = e.displayLight, lux > 0 {

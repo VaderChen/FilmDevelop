@@ -242,8 +242,8 @@ func restoreOriginalDefaults(t *testing.T, styles []any) {
 			adjustment["intensity"], projected["intensity"] = float64(50), float64(50)
 		}
 		// 新選用的風格一律採用新版計算；早先儲存的照片沒有這個欄位，維持原本的外觀。
-		if effects["effects_revision"] != float64(2) || projected["effectsRevision"] != float64(2) {
-			t.Errorf("%s 的效果計算為 %v，應為 2", id, effects["effects_revision"])
+		if effects["effects_revision"] != float64(3) || projected["effectsRevision"] != float64(3) {
+			t.Errorf("%s 的效果計算為 %v，應為 3", id, effects["effects_revision"])
 		}
 		delete(effects, "effects_revision")
 		delete(projected, "effectsRevision")
@@ -369,8 +369,8 @@ func TestMergedFilmsPointToVisibleFilms(t *testing.T) {
 			t.Errorf("%s 的配方必須保留：%v", id, err)
 		}
 	}
-	if visible != 43 {
-		t.Errorf("選單上有 %d 款底片，應為 43 款", visible)
+	if visible != 44 {
+		t.Errorf("選單上有 %d 款底片，應為 44 款", visible)
 	}
 }
 

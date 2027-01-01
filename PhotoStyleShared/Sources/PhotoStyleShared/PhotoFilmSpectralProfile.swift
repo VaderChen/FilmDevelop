@@ -177,7 +177,7 @@ struct PhotoFilmSpectralProfile: Sendable {
              .filmReala100, .filmDoubleX, .filmTMax400, .filmVelvia100, .filmEternaVivid160,
              .filmSuperia1600, .filmTMax100, .filmVerita200D, .filmUltra100, .filmPortraitXPS160, .filmUltra50, .filmScala200,
              .filmVista200, .filmTechnicalPan, .filmCyanotype, .filmAlbumen, .filmPalladium, .filmAgfacolor, .filmHighSpeedInfrared, .filmEktachrome64T,
-             .filmEastman5247, .filmPrint1970, .filmEastman5248, .filmEktachrome100VS, .filmPortra400BW, .filmTMaxP3200,
+             .filmEastman5247, .filmPrint1970, .filmEastmanPrint, .filmEastman5248, .filmEktachrome100VS, .filmPortra400BW, .filmTMaxP3200,
              .filmEktachromeP1600, .filmPolaroid667, .filmPolaroid55,
              .filmRecording2475, .filmKonicaInfrared750, .filmNeopan1600, .filmKodalith, .filmSolarization:
             break
@@ -357,7 +357,7 @@ struct PhotoFilmSpectralProfile: Sendable {
             toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 0.95; scannerChroma = 1.24
             // 設計值：原廠說明「膚色溫暖、飽和度較高、黑色扎實」，沒有公布可換算的數字。
             layerEV = .init(0.05, 0.01, -0.04)
-        case .filmEastman5247, .filmPrint1970:
+        case .filmEastman5247, .filmPrint1970, .filmEastmanPrint:
             toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 0.97; scannerChroma = 1.12
         case .filmEastman5248:
             toe = -6.6; shoulder = 4.4; bend = 1.2; printSlope = 0.96; scannerChroma = 1.04
@@ -476,7 +476,7 @@ struct PhotoFilmSpectralProfile: Sendable {
         // Kodak H-1-5206；相機級數 0 即 18% 灰。亮部 +5 級起收緊，比 VISION3 早。
         case .filmVerita200D: measuredCurve = .init(-5.85, 5.22, 2.05, 3.00)
         // Kodak TI0835 與 H-1-7248。5247 的圖只到中灰以上 3.7 級，三層在這裡仍是直線，肩部取 5 級；擬合誤差為密度 0.006 與 0.002。
-        case .filmEastman5247, .filmPrint1970: measuredCurve = .init(-4.12, 5.00, 2.25, 2.47)
+        case .filmEastman5247, .filmPrint1970, .filmEastmanPrint: measuredCurve = .init(-4.12, 5.00, 2.25, 2.47)
         case .filmEastman5248: measuredCurve = .init(-4.55, 3.69, 2.66, 2.24)
         // Kodak F-4012；擬合誤差為密度 0.007。
         case .filmPortra400BW: measuredCurve = .init(-4.03, 6.12, 1.55, 2.78)

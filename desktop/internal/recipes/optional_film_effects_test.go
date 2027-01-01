@@ -107,7 +107,7 @@ func TestLayerCalibrationKeepsSavedRecipes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fields, err := library.Project(recipe); err != nil || fields["layerCalibration"] != float64(100) || fields["filmSharpness"] != float64(100) || fields["filmGrain"] != float64(100) || fields["colorRevision"] != float64(100) || fields["effectsRevision"] != float64(2) {
+	if fields, err := library.Project(recipe); err != nil || fields["layerCalibration"] != float64(100) || fields["filmSharpness"] != float64(100) || fields["filmGrain"] != float64(100) || fields["colorRevision"] != float64(100) || fields["effectsRevision"] != float64(3) {
 		t.Fatal("新選用的底片應採用感光層校正、原廠清晰度、底片顆粒特性、色彩修訂與新版效果計算", err)
 	}
 	var document map[string]any

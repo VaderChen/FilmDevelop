@@ -74,7 +74,7 @@ enum PhotoFilmReciprocity {
         case .filmSuperia1600: return [.init(2, 0), .init(4, 2.0 / 3), .init(16, 1.5), .init(64, 2)]
         case .filmEternaVivid160: return [.init(0.1, 0), .init(1, 1.0 / 3)]
         // Kodak TI0835：1 秒加開 1/2 級並加 CC10Y；H-1-7248：1 秒加開 1/3 級。
-        case .filmEastman5247, .filmPrint1970: return [.init(0.1, 0), .init(1, 0.5, filter: yellow(10))]
+        case .filmEastman5247, .filmPrint1970, .filmEastmanPrint: return [.init(0.1, 0), .init(1, 0.5, filter: yellow(10))]
         case .filmEastman5248: return [.init(0.1, 0), .init(1, 1.0 / 3)]
         // Kodak F-4012：1/10,000～120 秒不需補償；更久沒有公布，取 T-MAX 400 每十倍時間的幅度。
         case .filmPortra400BW: return [.init(120, 0), .init(1200, 1)]

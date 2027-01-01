@@ -137,14 +137,19 @@ public enum PhotoToneZoneProcessor {
         highlightAmount: Double,
         midtoneAmount: Double,
         shadowAmount: Double,
-        silver: Double = 0
+        silver: Double = 0,
+        graduated: Bool = false
     ) -> PhotoToneZoneGrainAmounts {
         let globalAmount = clamped(globalAmount)
+        // 原本取整體與分區較大者，分區值低於整體時完全沒有作用。第三版改為在整體之上補足剩餘的份量：0 不變，100 到頂。
+        func resolved(_ zone: Double, _ share: Double) -> Double {
+            graduated ? share + (1 - share) * clamped(zone) : max(clamped(zone), share)
+        }
         // 銀粒的分配與染料相反，見 PhotoFilmGrain；這組份量與淨密度平方根的誤差在 ±14% 以內。
         return .init(
-            highlights: max(clamped(highlightAmount), globalAmount * (0.45 + 0.55 * silver)),
-            midtones: max(clamped(midtoneAmount), globalAmount * 0.75),
-            shadows: max(clamped(shadowAmount), globalAmount * (1 - 0.55 * silver))
+            highlights: resolved(highlightAmount, globalAmount * (0.45 + 0.55 * silver)),
+            midtones: resolved(midtoneAmount, globalAmount * 0.75),
+            shadows: resolved(shadowAmount, globalAmount * (1 - 0.55 * silver))
         )
     }
 

@@ -287,7 +287,7 @@ enum PhotoStyleProcessor {
         let amounts = PhotoToneZoneProcessor.resolvedGrainAmounts(
             globalAmount: min(1, adjustment.grain / 100 * strength * exposedGrain), highlightAmount: adjustment.highlightGrain / 100 * strength,
             midtoneAmount: adjustment.midtoneGrain / 100 * strength, shadowAmount: adjustment.shadowGrain / 100 * strength,
-            silver: PhotoFilmGrain.silver(effects: effects, stock: style.filmStock))
+            silver: PhotoFilmGrain.silver(effects: effects, stock: style.filmStock), graduated: effects.graduated)
         let whitening = adjustment.skinWhitening / 100 * correction
         let smoothing = adjustment.skinSmoothing / 100 * correction
         let warmth = adjustment.skinWarmth / 100 * correction

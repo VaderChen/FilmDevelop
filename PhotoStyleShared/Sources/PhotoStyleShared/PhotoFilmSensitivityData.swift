@@ -61,7 +61,7 @@ struct PhotoFilmSensitivityData: Sendable {
     /// 紅感層的均方根誤差由 0.26 級降為 0.19 級。
     static func redLift(_ stock: PhotoFilmStock) -> Double {
         switch stock {
-        case .filmEastman5247, .filmPrint1970: return 0.777
+        case .filmEastman5247, .filmPrint1970, .filmEastmanPrint: return 0.777
         case .filmLomoTurquoise, .filmSwitchAzure: return 0 // 成紅層感的是藍光
         default: return redLift
         }
@@ -101,7 +101,7 @@ struct PhotoFilmSensitivityData: Sendable {
         case .filmBleachBypass, .filmCrossProcess: return .init(0.048, -0.019)
         case .filmCineStill800T, .filmVision500T: return .init(0.105, -0.017)
         case .filmDufaycolor, .filmPaget: return .init(0.027, 0.034)
-        case .filmEastman5247, .filmPrint1970: return .init(0.1, -0.049)
+        case .filmEastman5247, .filmPrint1970, .filmEastmanPrint: return .init(0.1, -0.049)
         case .filmEastman5248: return .init(0.1, 0.092)
         case .filmEktachrome100: return .init(0.106, -0.059)
         case .filmEktachrome100VS: return .init(0.108, -0.059)
@@ -224,7 +224,7 @@ struct PhotoFilmSensitivityData: Sendable {
                 blue: [0.044, 0.2546, 0.403, 0.2264, 0.0641, 0.0076, 0.0003, 0, 0, 0, 0, 0, 0],
                 calibration: [.init(0.748, 0.186, 0.066), .init(-0.372, 1.401, -0.029), .init(0.016, -0.004, 0.988)])
         // 鎢光片以 3200 K 光源換算。
-        case .filmEastman5247, .filmPrint1970:
+        case .filmEastman5247, .filmPrint1970, .filmEastmanPrint:
             return .init(
                 red: [0, 0, 0, 0, 0, 0, 0.0001, 0.005, 0.0663, 0.1804, 0.4091, 0.3191, 0.0199],
                 green: [0, 0, 0.0002, 0.0054, 0.0245, 0.099, 0.3528, 0.4423, 0.0746, 0.0011, 0, 0, 0],

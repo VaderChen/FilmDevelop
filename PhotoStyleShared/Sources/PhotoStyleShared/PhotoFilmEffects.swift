@@ -464,7 +464,7 @@ public struct PhotoFilmEffects: Codable, Equatable, Sendable {
             interimageAmount: interimageAmount.map { bound($0, 0...100, 0) },
             layerCalibration: layerCalibration.map { bound($0, 0...100, 0) },
             colorRevision: colorRevision.map { bound($0, 0...100, 0) },
-            effectsRevision: effectsRevision.map { bound($0, 0...2, 0) },
+            effectsRevision: effectsRevision.map { bound($0, 0...PhotoFilmEffects.currentRevision, 0) },
             frameFraction: frameFraction.map { bound($0, 0.01...1, 1) },
             filmSharpness: filmSharpness.map { bound($0, 0...100, 0) },
             filmGrain: filmGrain.map { bound($0, 0...100, 0) },

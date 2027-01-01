@@ -30,9 +30,10 @@ struct EmulsionSettings {
         if (profile) grain = std::min(1., grain * exposed_grain(e, *profile));
         // 黑白底片的顆粒隨銀密度增加，影調分配與染料相反；見 PhotoFilmGrain.swift。
         const double silver = mono && profile && profile->mono && !profile->reversal && !profile->chromogenic ? e.get("film_grain") / 100 : 0;
-        amounts = V(std::max(grain * (1 - .55 * silver), number(a, "shadowGrain", 0, 0, 100) / 100 * strength),
-                    std::max(grain * .75, number(a, "midtoneGrain", 0, 0, 100) / 100 * strength),
-                    std::max(grain * (.45 + .55 * silver), number(a, "highlightGrain", 0, 0, 100) / 100 * strength));
+        const bool graded = graduated(e);
+        amounts = V(zone_grain(number(a, "shadowGrain", 0, 0, 100) / 100 * strength, grain * (1 - .55 * silver), graded),
+                    zone_grain(number(a, "midtoneGrain", 0, 0, 100) / 100 * strength, grain * .75, graded),
+                    zone_grain(number(a, "highlightGrain", 0, 0, 100) / 100 * strength, grain * (.45 + .55 * silver), graded));
         if (!mono && profile && profile->layer_grain) separation = e.get("film_grain") / 100 * (revised(e) ? e.get("grain_chroma") / 100 : 1);
         if (separation > 0) gains = layer_gains(*profile->layer_grain);
         halo = strength * std::sqrt(e.get("halation_amount") / 100);

@@ -53,7 +53,7 @@ extension PhotoFilmStock {
         case .filmVerita200D: return .init(contrast: 1, compensation: 30, grain: 6, acutance: 16)
         case .filmEktachrome7239: return .init(compensation: 24, grain: 10, acutance: 12)
         case .filmEktachrome64T: return .init(compensation: 24, grain: 5, acutance: 18)
-        case .filmEastman5247, .filmPrint1970: return .init(compensation: 30, grain: 7, acutance: 16)
+        case .filmEastman5247, .filmPrint1970, .filmEastmanPrint: return .init(compensation: 30, grain: 7, acutance: 16)
         case .filmEastman5248: return .init(compensation: 34, grain: 5, acutance: 18)
         case .filmEktachrome100VS: return .init(compensation: 16, grain: 5, acutance: 22)
         case .filmEktachromeP1600: return .init(compensation: 16, grain: 18, acutance: 16)

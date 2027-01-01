@@ -286,6 +286,37 @@ int main(int argc,char **argv){try{
    if(lux>1000)require(middle.y/middle.x>1.1*before.y/before.x,"見光的相片沒有偏青綠");
   }
  }
+ // 第三版的電影拷貝：青染料先褪、黃其次，洋紅幾乎不動；潮濕較快；片基不泛黃、沒有見光褪色；第二版沿用相紙的褪色。
+ for(const char *paperKind:{"cinema","cinemaPremier","cinemaEterna"}) {
+  const auto &profile=data.profiles.at("filmEastmanPrint");
+  Json effects=profile.defaults;effects["scanner_profile"]="off";effects["scanner_source"]="paper";effects["paper_profile"]=paperKind;effects["effects_revision"]=3;
+  const auto render=[&](double years,double humidity,double lux,int revision) {
+   effects["dye_fading"]=years;effects["fading_humidity"]=humidity;effects["display_light"]=lux;effects["effects_revision"]=revision;
+   auto request=operation("spectral",Json::object());request["effects"]=effects;request["stock"]="filmEastmanPrint";request["monochrome"]=profile.mono;
+   const auto cpu=film_cpu::spectral(grays,film_cpu::Effects{effects},1,profile,data),gpu=compute(grays,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   for(size_t k=0;k<grays.pixels.size();++k)for(int c=0;c<3;++c)require(std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(gpu.pixels[k])[c])<2e-4,"電影拷貝褪色 CPU／GPU 不一致");
+   return cpu;
+  };
+  const auto fresh=render(0,0,0,3),dry=render(30,0,0,3),humid=render(30,100,0,3),lit=render(30,0,1300,3),old=render(30,0,0,2);
+  const auto at=[](const Image &image,size_t k){return film_cpu::rgb(image.pixels[k]);};
+  const auto middle=at(dry,9),before=at(fresh,9);
+  require(middle.x/before.x>1.5*middle.y/before.y&&middle.z/before.z>middle.y/before.y&&middle.x/before.x>middle.z/before.z,"褪色的電影拷貝沒有只剩洋紅");
+  require(at(humid,9).x>at(dry,9).x,"潮濕保存的電影拷貝沒有褪得更快");
+  double light=0,revision=0;
+  for(size_t k=0;k<grays.pixels.size();++k)for(int c=0;c<3;++c){light=std::max(light,std::abs(at(lit,k)[c]-at(dry,k)[c]));revision=std::max(revision,std::abs(at(old,k)[c]-at(dry,k)[c]));}
+  require(light==0,"展示照度改變了電影拷貝");require(revision>.01,"第二版的電影拷貝改用了新速率");
+ }
+ // 第三版的分區顆粒從第一格起就有作用；高光補償在片種預設值以下不變，其上平均增加到相同的滿值。
+ for(int k=0;k<100;++k)require(film_cpu::zone_grain((k+1)/100.,.4,true)>film_cpu::zone_grain(k/100.,.4,true)+.005,"分區顆粒有沒作用的區段");
+ require(film_cpu::zone_grain(.3,.4,false)==.4&&film_cpu::zone_grain(1,.4,true)==1&&film_cpu::zone_grain(0,.4,true)==.4,"分區顆粒的端點改變");
+ for(const char *stock:{"filmPortra400","filmTriX400","filmProvia100F","filmEastman5247"}) {
+  const auto &profile=data.profiles.at(stock);Json effects=profile.defaults;
+  const double start=profile.defaults.value("developer_chemistry",Json::object()).value("compensation",0.);
+  const auto strength=[&](double compensation,int revision){effects["effects_revision"]=revision;effects["developer_chemistry"]["compensation"]=compensation;return film_cpu::DeveloperResponse(film_cpu::Effects{effects},profile.mono,&profile,3000).curve.z;};
+  require(strength(start,3)==strength(start,2)&&std::abs(strength(100,3)-strength(100,2))<1e-12,"高光補償的端點改變");
+  const double step=(strength(100,3)-strength(start,3))/10;
+  for(int k=0;k<10;++k)require(std::abs(strength(start+(100-start)*(k+1)/10,3)-strength(start+(100-start)*k/10,3)-step)<1e-9,"高光補償沒有平均增加");
+ }
  // 幻燈片印成 Ilfochrome 相片：CPU 與 GPU 一致；中灰不變、灰階仍為中性、黑位較淺；負片、黑白與即影即有選用時不變。
  Image colorPatches(6,6);
  for(size_t k=0;k<colorPatches.pixels.size();++k)colorPatches.pixels[k]=film_cpu::pixel(film_cpu::V(.02+.16*double(k%6),.02+.16*double(k/6),.02+.09*double((k*7)%11)),1);

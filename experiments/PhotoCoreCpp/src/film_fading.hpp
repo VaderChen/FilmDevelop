@@ -18,6 +18,11 @@ struct Fading {
             // 相紙的保存濕度：0 為 24°C、40% RH，100（舊紀錄）為 26°C、60% RH。
             const V humid(.0159, .0069, .0066), dry(.01241, .0026, .0026);
             const double humidity = e.get("fading_humidity", 100, 0, 100) / 100;
+            // 電影拷貝有自己的褪色速率，也沒有紙基的泛黃與見光褪色。
+            if (graduated(e) && e.text("paper_profile", "reference").rfind("cinema", 0) == 0) {
+                remaining = left(V(1, .05, .5) * (.0442 + (.1116 - .0442) * humidity));
+                return;
+            }
             remaining = left(humidity == 1 ? humid : dry + (humid - dry) * humidity);
             shift = V(0, 0, (humidity == 1 ? .007 : .0025 + (.007 - .0025) * humidity) * years);
             const double exposure = e.get("display_light", 0, 0, 1500) * 12 * 365.25 / 1000 * years;
