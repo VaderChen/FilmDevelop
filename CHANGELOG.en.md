@@ -4,6 +4,19 @@
 
 <!-- 由 scripts/release_notes.py 產生；請修改 history.json。 -->
 
+## 1.27.0102 build 0211
+
+Compared with: **1.27.0101 build 2157**。
+
+- **Fixed**：Fix vivid highlights changing color in RAW photos on macOS: brightly lit objects such as fluorescent yellow-green clothing no longer turn orange at their brightest once a look is applied. The green sensor channel was clipping first; it is now rebuilt from nearby pixels of the same color. The software RAW decoder was not affected.
+- **Fixed**：Fix Gold 200 tinting whites such as windows and bright skies blue when Style Strength is below 100. Midtones are practically unchanged.
+- **Added**：Add Update calculation: photos you have already edited keep their look. To apply the fixes above, press Update calculation at the top of the adjustment panel; every setting keeps its value and you can undo it. To update several photos at once, select them and right-click.
+- **Added**：Add Double exposure: choose a second photo on the Develop tab of a film look. The light from both photos is added before the film is exposed and developed together, with controls for share, size, position and mirroring.
+- **Improved**：Each photo now has its own grain, dust and scratch pattern instead of sharing one. This applies to newly chosen looks only.
+- **Improved**：Please note: adjustments made in this version cannot be read by older versions of the app.
+
+[Source comparison](https://github.com/VaderChen/FilmDevelop/compare/v1.27.0101-build-2157...v1.27.0102-build-0211) · [Validation record](https://github.com/VaderChen/FilmDevelop/blob/v1.27.0102-build-0211/desktop/RESTORATION.md)
+
 ## 1.27.0101 build 2157
 
 Compared with: **1.27.0101 build 0955**。
