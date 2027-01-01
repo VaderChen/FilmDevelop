@@ -350,6 +350,27 @@ int main(int argc,char **argv){try{
   require(warm(balanced)<.8*warm(amber)&&warm(balanced)>1.1,"偏暖的色偏沒有部分修正");
   require(same(render(plain,"filmPortra400",0,100,"film"),plain)&&same(render(lawn,"filmPortra400",0,100,"film"),lawn)&&same(render(amber,"filmTriX400",0,100,"film"),amber),"中性、綠地或黑白照片被修正");
  }
+ // 底片上的灰塵與刮痕：負片變白、正片變黑，沒有痕跡的像素逐位元不變；裁切不移動痕跡；CPU 與 GPU 相同。
+ {
+  Image image(1200,800);for(size_t i=0;i<image.pixels.size();++i){const double v=double(i%1200)/1200;image.pixels[i]=film_cpu::pixel(film_cpu::V(v,v*v,1.2*v),1);}
+  image.pixels[5]={0,0,0,0};
+  const auto render=[&](const char *stock,double dust,double scratches,const Json &frame,const Image &source) {
+   const auto &profile=data.profiles.at(stock);Json effects=profile.defaults;effects["film_dust"]=dust;effects["film_scratches"]=scratches;effects["effects_revision"]=3;effects.update(frame);
+   auto request=operation("filmDust",Json::object());request["effects"]=effects;request["originX"]=frame.value("_origin_x",0);request["originY"]=frame.value("_origin_y",0);request["stock"]=stock;request["monochrome"]=false;
+   const auto cpu=film_cpu::film_dust(source,film_cpu::Effects{effects},1,&profile),gpu=compute(source,{{"schema",2},{"nodes",Json::array({{{"source",0},{"operation",request}}})}},{});
+   for(size_t k=0;k<source.pixels.size();++k){require(cpu.pixels[k].a==gpu.pixels[k].a,"灰塵改變了透明度");for(int c=0;c<3;++c)require(std::abs(film_cpu::rgb(cpu.pixels[k])[c]-film_cpu::rgb(gpu.pixels[k])[c])<2e-4,"灰塵 CPU／GPU 不一致");}
+   return cpu;
+  };
+  require(std::memcmp(render("filmPortra400",0,0,Json::object(),image).pixels.data(),image.pixels.data(),image.pixels.size()*sizeof(Pixel))==0,"關閉時仍有灰塵");
+  for(const bool dark:{false,true}) {
+   const auto marked=render(dark?"filmVelvia50":"filmPortra400",100,100,Json::object(),image);size_t changed=0;
+   for(size_t k=0;k<image.pixels.size();++k){if(std::memcmp(&marked.pixels[k],&image.pixels[k],sizeof(Pixel))==0)continue;++changed;require(dark?marked.pixels[k].g<=image.pixels[k].g:marked.pixels[k].g>=image.pixels[k].g,"痕跡的明暗方向錯誤");}
+   require(changed>3000&&changed<image.pixels.size()/10,"痕跡的數量不合理");
+  }
+  Image flat(1200,800);for(auto &p:flat.pixels)p={.1f,.1f,.1f,1};Image part(500,400);for(auto &p:part.pixels)p={.1f,.1f,.1f,1};
+  const auto whole=render("filmPortra400",80,80,Json::object(),flat),cut=render("filmPortra400",80,80,{{"_frame_width",1200},{"_frame_height",800},{"_origin_x",300},{"_origin_y",150}},part);
+  for(size_t y=0;y<400;++y)for(size_t x=0;x<500;++x)require(std::abs(cut.pixels[y*500+x].g-whole.pixels[(y+800-150-400)*1200+x+300].g)<1e-5,"裁切移動了痕跡");
+ }
  // 沖印店掃描的銳化：三色同步的邊緣變俐落，各自獨立的顆粒變平順；關閉、相片掃描與透明處不變；CPU 分段計算與 GPU 相同。
  {
   Image image(900,700);unsigned state=7;const auto noise=[&]{state=state*1664525u+1013904223u;return double(state>>8)/double(1<<24)-.5;};

@@ -309,6 +309,7 @@ Database::Database(const std::string &folder) {
         }
         p.viewed_directly = j.value("viewedDirectly", false);
         p.red_nearest_base = j.value("redNearestBase", false);
+        p.dark_dust = j.value("darkDust", false);
         p.transparency = j.value("transparency", false);
         if (p.transparency)
             p.enlarging_dyes = v13(j.at("enlargingDyes"));

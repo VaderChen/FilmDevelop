@@ -233,7 +233,7 @@ enum PhotoStyleProcessor {
     ) throws -> PhotoImage {
         let stages = ["physical-input", "input-calibration", "subject-mask", "skin-mask",
                       "skin-white-balance", "white-balance", "sensor-denoise", "digital-exposure", "luminance-exposure", "emulsion-blur", "light-scatter", "emulsion",
-                      "development", "developer-chemistry", "raw-display-mapping", "film-look", "lab-scan", "scan-sharpness", "skin-enhancement", "tone",
+                      "development", "developer-chemistry", "raw-display-mapping", "film-look", "film-dust", "lab-scan", "scan-sharpness", "skin-enhancement", "tone",
                       "tone-zones", "hdr", "crop-vignette", "depth-blur", "monochrome", "output-tone", "scanner", "print-toning"]
         var prepared: (pipeline: PhotoProcessingPipeline, input: PipelineInput)?
         // 「自然色彩」依原圖自動修正曝光與白平衡，換算成既有的調整。AI 分析過的照片由 AI 決定，不再疊加。
@@ -493,6 +493,13 @@ enum PhotoStyleProcessor {
                             calibration: adjustment.colorCalibration?.stage == .output ? adjustment.colorCalibration : nil)
                     }
                     return try applyLook(to: $0, style: style, adjustment: adjustment, strength: strength, isRAW: source.requiresRAWDisplayMapping, compute: compute, renderContext: pipeline.context)
+                }
+                // 灰塵在掃描之前就在底片上，要先於沖掃的加減光與銳化。
+                if PhotoFilmDust.isActive(effects, strength: strength, stock: style.filmStock),
+                   try !pipeline.process("film-dust", metal: PhotoFilmDust.pass(effects: effects, strength: strength, stock: style.filmStock, frame: source.extent, extent: pipeline.extent)) {
+                    try pipeline.process("film-dust") {
+                        PhotoFilmDust.apply(to: $0, effects: effects, strength: strength, stock: style.filmStock, frame: source.extent)
+                    }
                 }
                 if PhotoFilmLabScan.isActive(effects, strength: strength, stock: style.filmStock) {
                     // 壓縮量由整張成品決定，先完成底片成像再讀回小圖。

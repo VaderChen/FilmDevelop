@@ -37,7 +37,7 @@ final class PhotoProcessingPipeline {
         static let filmLookEffects: Set<String> = ["layer_response", "coupler_amount", "coupler_radius", "interimage_amount", "layer_calibration", "color_revision",
             "monochrome_filter", "monochrome_filter_strength", "print_contrast", "print_illuminant", "view_illuminant",
             "scanner_profile", "scanner_illuminant", "scan_exposure", "scan_contrast", "scan_saturation",
-            "scan_density_correction", "scan_dodging", "scan_balance", "scan_sharpness", "scan_flare", "scan_midtone_warmth", "scan_highlight_warmth",
+            "scan_density_correction", "scan_dodging", "scan_balance", "scan_sharpness", "film_dust", "film_scratches", "dust_pattern", "scan_flare", "scan_midtone_warmth", "scan_highlight_warmth",
             "paper_profile", "paper_white", "paper_scatter", "paper_density_offset", "silver_retention"]
 
         /// adjustsSkin 決定前段是否建立膚色遮罩；膚色強度本身只影響後段。

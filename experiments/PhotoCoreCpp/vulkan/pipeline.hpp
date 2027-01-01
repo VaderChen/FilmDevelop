@@ -59,6 +59,7 @@ class Pipeline {
     Surface develop(Surface, const film_cpu::Effects &, double);
     Surface chemistry(Surface, const film_cpu::Effects &, double, bool, const film_cpu::Profile * = nullptr);
     Surface spectral(Surface, const film_cpu::Effects &, double, const film_cpu::Profile &);
+    Surface film_dust(Surface, const film_cpu::Effects &, double, const film_cpu::Profile *);
     Surface lab_scan(Surface, const film_cpu::Effects &, double, const film_cpu::Profile *);
     Surface scan_sharpness(Surface, const film_cpu::Effects &, double, const film_cpu::Profile *);
 };

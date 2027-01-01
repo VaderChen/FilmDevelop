@@ -320,3 +320,28 @@ func TestLabScan(t *testing.T) {
 		}
 	}
 }
+
+// 灰塵與刮痕不在內建風格的預設值內；排列編號由 1 開始。
+func TestFilmDust(t *testing.T) {
+	library, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	recipe, err := library.Default("filmPortra400")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"film_dust", "film_scratches", "dust_pattern"} {
+		if strings.Contains(string(recipe.Adjustment), field) {
+			t.Fatalf("內建風格不應帶有 %s", field)
+		}
+	}
+	for key, field := range map[string]string{"filmDust": "film_dust", "filmScratches": "film_scratches", "dustPattern": "dust_pattern"} {
+		for value, valid := range map[string]bool{"1": true, "100": true, "0": key != "dustPattern", "101": false, "-1": false} {
+			edited, err := library.Edit(contract.EditorRequest{Recipe: recipe, Changes: json.RawMessage(`[{"key":"` + key + `","value":` + value + `}]`)})
+			if valid != (err == nil) || valid && !strings.Contains(string(edited.Adjustment), `"`+field+`":`+value) {
+				t.Fatalf("%s=%s：%v %s", key, value, err, edited.Adjustment)
+			}
+		}
+	}
+}

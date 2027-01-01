@@ -71,6 +71,7 @@ class AppBridge {
         if (stage == "lightScatter") return p.light_scatter(std::move(image), e, strength, film);
         if (stage == "emulsion") return p.emulsion(std::move(image), e, request.at("adjustment"), strength, mono, request.value("preview", false), request.value("live", false), film);
         if (stage == "development") return p.develop(std::move(image), e, strength);
+        if (stage == "filmDust") return p.film_dust(std::move(image), e, strength, film);
         if (stage == "labScan") return p.lab_scan(std::move(image), e, strength, film);
         if (stage == "scanSharpness") return p.scan_sharpness(std::move(image), e, strength, film);
         if (stage == "chemistry") return p.chemistry(std::move(image), e, strength, mono, film);

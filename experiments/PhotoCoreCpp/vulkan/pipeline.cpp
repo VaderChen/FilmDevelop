@@ -4,6 +4,7 @@
 #include "film_mosaic.hpp"
 #include "film_sensitivity.hpp"
 #include "film_unmix.hpp"
+#include "film_dust.hpp"
 #include "lab_scan.hpp"
 #include "scan_sharpness.hpp"
 #include <filesystem>
@@ -184,6 +185,17 @@ Surface Pipeline::lab_scan(Surface source, const Effects &e, double strength, co
                      floats({scan.gain.x, scan.gain.y, scan.gain.z, scan.rate, double(columns), double(rows)}),
                      context.upload_floats(scan.map), 0, "lab-scan");
     return out;
+}
+Surface Pipeline::film_dust(Surface source, const Effects &e, double strength, const Profile *profile) {
+    const FilmDust marks(e, strength, profile, source.width, source.height);
+    if (!marks.active)
+        return source;
+    auto p = floats({double(FilmDust::tile), double(marks.columns), double(marks.index.size() / marks.columns), double(marks.dark), marks.white});
+    p.reserve(p.size() + marks.index.size() + marks.values.size());
+    for (const auto start : marks.index)
+        p.push_back(start < 0 ? -1.f : float(start / (FilmDust::tile * FilmDust::tile)));
+    p.insert(p.end(), marks.values.begin(), marks.values.end());
+    return unary(117, source, p, "film-dust");
 }
 Surface Pipeline::scan_sharpness(Surface source, const Effects &e, double strength, const Profile *profile) {
     const auto setting = ScanSharpness::active(e, strength, profile, source.width, source.height);

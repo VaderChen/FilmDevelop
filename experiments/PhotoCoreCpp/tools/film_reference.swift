@@ -56,6 +56,7 @@ import simd
             }
             if p.stock.isViewedDirectly { item["viewedDirectly"]=true }
             if p.stock.isRedNearestBase { item["redNearestBase"]=true }
+            if p.stock.showsDustDark { item["darkDust"]=true }
             if p.stock.isTransparency { item["transparency"]=true; item["enlargingDyes"]=p.enlargingDyes.map(v) }
             if PhotoFilmFading.applies(to: p.stock) { let r=PhotoFilmFading.rates(p); item["fading"]=[r.x,r.y,r.z] }
             if let nodes=PhotoFilmTemperature.nodes(p.stock) { item["temperature"]=nodes.map { [$0.celsius,$0.loss.x,$0.loss.y,$0.loss.z,$0.gain.x,$0.gain.y,$0.gain.z] } }

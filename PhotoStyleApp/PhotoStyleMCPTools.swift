@@ -28,6 +28,9 @@ enum PhotoStyleMCPTools {
         ranges["scanDodging"] = 0...100
         ranges["scanBalance"] = 0...100
         ranges["scanSharpness"] = 0...100
+        ranges["filmDust"] = 0...100
+        ranges["filmScratches"] = 0...100
+        ranges["dustPattern"] = 1...100
         ranges["scanMidtoneWarmth"] = -100...100
         ranges["scanHighlightWarmth"] = -100...100
         ranges["layerResponse"] = 0...100
@@ -109,6 +112,9 @@ enum PhotoStyleMCPTools {
             "scanDodging": "沖印店掃描時逐張做的加減光：壓低過亮的天空、提亮暗部，細節的反差與顏色不變，全白的地方維持白。份量由每張照片的明暗差距決定，反差小的照片幾乎不變。50 自然，100 最強，0 關閉。掃描來源須為「底片沖掃」。",
             "scanBalance": "沖印店掃描時逐張校正色偏，例如日光底片拍鎢絲燈的橘色。確定是偏色才修正，並保留一部分；綠地、花田與顏色正常的照片不變。0 關閉。掃描來源須為「底片沖掃」，黑白底片不適用。",
             "scanSharpness": "沖印店掃描時的銳化：三色同時變化的邊緣與紋理變俐落，各色獨立的彩色顆粒變平順；黑白底片的顆粒會跟著變銳利。放大檢視時最明顯。50 適中，100 最強，0 關閉。掃描來源須為「底片沖掃」。",
+            "filmDust": "底片表面的灰塵與細毛在掃描或放大時擋住光：負片的成品是白點與白絲，正片是黑點。數量與大小依 35 mm 底片的實測統計，100 為嚴重髒污，20 接近沒擦乾淨的底片，0 關閉。痕跡固定在底片上，裁切時不會移動；片幅越大，痕跡相對越小。",
+            "filmScratches": "片基上的細刮痕，多半沿著走片方向：負片的成品是白線，正片是黑線。數值越高條數越多，0 關閉。",
+            "dustPattern": "換一組灰塵與刮痕的位置。同一組設定每次都相同，整批照片可各選不同數值。需先提高灰塵與毛屑或刮痕。",
             "scanFlare": "掃描器雜散光，0 關閉，100 相當於片基參考透射訊號的 0.5%。",
             "scanMidtoneWarmth": "底掃中調冷暖，正暖負冷，0 保留所選底掃風格。",
             "scanHighlightWarmth": "底掃亮部冷暖，正暖負冷，純白附近減弱染色。",

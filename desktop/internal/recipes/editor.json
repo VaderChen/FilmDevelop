@@ -374,6 +374,18 @@
       "filmEffects",
       "scan_sharpness"
     ],
+    "filmDust" : [
+      "filmEffects",
+      "film_dust"
+    ],
+    "filmScratches" : [
+      "filmEffects",
+      "film_scratches"
+    ],
+    "dustPattern" : [
+      "filmEffects",
+      "dust_pattern"
+    ],
     "expiredYears" : [
       "filmEffects",
       "expired_years"
@@ -1219,6 +1231,24 @@
       "description" : "沖印店掃描時的銳化：三色同時變化的邊緣與紋理變俐落，各色獨立的彩色顆粒變平順；黑白底片的顆粒會跟著變銳利。放大檢視時最明顯。50 適中，100 最強，0 關閉。掃描來源須為「底片沖掃」。",
       "maximum" : 100,
       "minimum" : 0,
+      "type" : "number"
+    },
+    "filmDust" : {
+      "description" : "底片表面的灰塵與細毛在掃描或放大時擋住光：負片的成品是白點與白絲，正片是黑點。數量與大小依 35 mm 底片的實測統計，100 為嚴重髒污，20 接近沒擦乾淨的底片，0 關閉。痕跡固定在底片上，裁切時不會移動；片幅越大，痕跡相對越小。",
+      "maximum" : 100,
+      "minimum" : 0,
+      "type" : "number"
+    },
+    "filmScratches" : {
+      "description" : "片基上的細刮痕，多半沿著走片方向：負片的成品是白線，正片是黑線。數值越高條數越多，0 關閉。",
+      "maximum" : 100,
+      "minimum" : 0,
+      "type" : "number"
+    },
+    "dustPattern" : {
+      "description" : "換一組灰塵與刮痕的位置。同一組設定每次都相同，整批照片可各選不同數值。需先提高灰塵與毛屑或刮痕。",
+      "maximum" : 100,
+      "minimum" : 1,
       "type" : "number"
     },
     "reciprocityData" : {

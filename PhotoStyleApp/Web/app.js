@@ -535,6 +535,9 @@
       scanDodging: 0,
       scanBalance: 0,
       scanSharpness: 0,
+      filmDust: 0,
+      filmScratches: 0,
+      dustPattern: 1,
       expiredYears: 0,
       flashExposure: 0,
       flashColor: 0,
@@ -1653,7 +1656,7 @@
     var monochrome = !!(selected && selected.isMonochrome);
     var value = function (key, fallback) { return adjustment[key] == null ? fallback : adjustment[key]; };
     var grainHelp = L.text("以多層晶體捕光呈現顆粒、細節遮蔽與底片返照。") + text("grainBaselineHint") + L.text("尺寸以長邊 3000 像素為基準，預覽與匯出依原圖比例調整；聚集程度控制晶體聚集，彩色比例控制各色層差異。黑白風格維持中性顆粒。");
-    var printing = [], grain = [], sharpness = [], layers = [], shooting = [], aging = [], glow = [], filter = [], toning = [];
+    var printing = [], grain = [], sharpness = [], layers = [], shooting = [], aging = [], dust = [], glow = [], filter = [], toning = [];
     grain.push(renderRange(L.text("顆粒量"), "grain", value("grain", 0), 0, 100, 1, "", grainHelp));
     var filmStock = !!(selected && selected.filmFamily && selected.filmFamily !== "camera");
     // 藍曬、蛋白相紙與鈀金相紙只有一種著色物質，沒有各自獨立的感色層。
@@ -1709,6 +1712,9 @@
     aging.push(renderRange(L.text("染料褪色"), "dyeFading", value("dyeFading", 0), 0, 60, 1, L.text(" 年"), L.text("模擬彩色照片在暗處存放多年後的褪色。幻燈片依 1964 年 Ektachrome 的實測，青染料最先消失，畫面轉紅；掃描來源選「相片」時依 Kodak Ektacolor 37 相紙的實測，青染料先褪、白底逐漸泛黃，程度隨保存濕度而定；相紙選電影拷貝片時依 Kodak 公布的 1982 年以前拷貝片，青染料最先消失、黃染料次之，最後只剩洋紅，整個畫面變成粉紅；選「底片」時掃描的是負片，依 Vericolor III，變化很小。較新的底片與相紙穩定得多，請視為等效年數。黑白、加色、特藝彩色與即影即有不適用。"), !(selected && selected.supportsDyeFading)));
     aging.push(renderRange(L.text("保存濕度"), "fadingHumidity", value("fadingHumidity", 100), 0, 100, 1, "", L.text("相片褪色時的保存環境。0 為乾燥（24°C、濕度 40%）：只有青染料明顯消失，相片偏紅；100 為潮濕（26°C、濕度 60%）：三層染料都褪，紙基泛黃，相片偏黃褐。依 Kodak Ektacolor 37 相紙在兩種條件下的原廠量測；電影拷貝片依 Kodak 公布的溫度與濕度係數換算，潮濕時約快 2.5 倍，片基不泛黃。需先提高染料褪色，掃描來源選「相片」；幻燈片與底片掃描只有一種條件的數據，不適用。"), !(selected && selected.supportsDyeFading) || selected.isReversal || directFilmScan));
     aging.push(renderRange(L.text("展示照度"), "displayLight", value("displayLight", 0), 0, 1500, 10, " lux", L.text("相片掛在牆上或放在櫥窗時每天照 12 小時的照度，照的年數就是染料褪色的年數。0 為收在相簿裡；一般室內約 120 lux，窗邊約 1300 lux。見光時洋紅染料最先消失，相片偏青綠，而且亮部比暗部褪得快，與暗處褪色偏紅相反。洋紅與青依 Kodak Ektacolor 74 與 37 相紙的實測，黃染料沒有數據，取與青相同。需先提高染料褪色，掃描來源選「相片」；電影拷貝片不適用。"), !(selected && selected.supportsDyeFading) || selected.isReversal || directFilmScan));
+    dust.push(renderRange(L.text("灰塵與毛屑"), "filmDust", value("filmDust", 0), 0, 100, 1, "", L.text("底片表面的灰塵與細毛在掃描或放大時擋住光：負片的成品是白點與白絲，正片是黑點。數量與大小依 35 mm 底片的實測統計，100 為嚴重髒污，20 接近沒擦乾淨的底片，0 關閉。痕跡固定在底片上，裁切時不會移動；片幅越大，痕跡相對越小。"), !filmStock));
+    dust.push(renderRange(L.text("刮痕"), "filmScratches", value("filmScratches", 0), 0, 100, 1, "", L.text("片基上的細刮痕，多半沿著走片方向：負片的成品是白線，正片是黑線。數值越高條數越多，0 關閉。"), !filmStock));
+    dust.push(renderRange(L.text("痕跡排列"), "dustPattern", value("dustPattern", 1), 1, 100, 1, "", L.text("換一組灰塵與刮痕的位置。同一組設定每次都相同，整批照片可各選不同數值。需先提高灰塵與毛屑或刮痕。"), !filmStock || (!value("filmDust", 0) && !value("filmScratches", 0))));
     var bloomHelp = L.text('讓明亮邊緣泛出中性的柔和光暈。強度設為 0 時關閉，提高強度即可啟用。範圍為原圖長邊的百分比，提高範圍會擴大光暈；降低亮部門檻可涵蓋更多亮部，提高門檻則集中於最亮區域。');
     glow.push(renderRange(L.text("柔光強度"), "bloomAmount", value("bloomAmount", 0), 0, 100, 1, "", bloomHelp));
     glow.push(renderFilmDisclosure("bloom", [
@@ -1752,6 +1758,7 @@
       renderFilmSection(L.text("感光層與色彩"), layers),
       renderFilmSection(L.text("拍攝條件"), shooting),
       renderFilmSection(L.text("過期與褪色"), aging),
+      renderFilmSection(L.text("灰塵與刮痕"), dust),
       renderFilmSection(L.text("柔光與紅暈"), glow),
       renderFilmSection(L.text("黑白濾鏡"), filter),
       renderFilmSection(L.text("黑白調色與染色"), toning)
@@ -2906,7 +2913,7 @@
         var defaults = state.adjustmentDefaults || {};
         var key = row.dataset.resetAdjustment;
         // 選用欄位不寫入配方，宿主的預設值因此沒有它們。
-        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, colorRevision: 0, effectsRevision: 0, filmSharpness: 0, filmGrain: 0, pushProcessing: 0, shootingExposure: 0, reciprocityData: 0, dyeFading: 0, fadingHumidity: 100, displayLight: 0, scanDodging: 0, scanBalance: 0, scanSharpness: 0, expiredYears: 0, flashExposure: 0, flashColor: 0, takingLight: 0, lightLeak: 0, lightLeakPosition: 90, lightLeakSpread: 50, halationRing: 0, tonerAmount: 100, baseTintAmount: 100 }[key] : defaults[key];
+        var value = defaults[key] == null ? { grainLayering: 0, interimageAmount: 0, layerCalibration: 0, colorRevision: 0, effectsRevision: 0, filmSharpness: 0, filmGrain: 0, pushProcessing: 0, shootingExposure: 0, reciprocityData: 0, dyeFading: 0, fadingHumidity: 100, displayLight: 0, scanDodging: 0, scanBalance: 0, scanSharpness: 0, filmDust: 0, filmScratches: 0, dustPattern: 1, expiredYears: 0, flashExposure: 0, flashColor: 0, takingLight: 0, lightLeak: 0, lightLeakPosition: 90, lightLeakSpread: 50, halationRing: 0, tonerAmount: 100, baseTintAmount: 100 }[key] : defaults[key];
         if (key === 'vignetteBalance') value = vignetteBalance(defaults);
         var plan = /^(highlight|midtone|shadow)Plan(.+)$/.exec(key);
         if (plan) {

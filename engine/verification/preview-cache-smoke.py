@@ -39,7 +39,7 @@ try:
     for name in ['cold','tone-brightness','tone-color','tone-hdr','tone-vignette','prefix-white-balance','prefix-default','prefix-grain','low-strength','low-strength-tone','monochrome','monochrome-tone','exposure','live','settled-again','live-again','crop','crop-rotation',
                  'crop-exposure','crop-exposure-warm','crop-policy','crop-backend','crop-full',
                  'crop-repair','crop-repair-warm','crop-repair-changed',
-                 'expired','expired-print','lab-scan','lab-scan-stronger','lab-scan-tone','scan-sharpness','scan-sharpness-weaker',
+                 'expired','expired-print','lab-scan','lab-scan-stronger','lab-scan-tone','scan-sharpness','scan-sharpness-weaker','film-dust','film-dust-pattern','film-scratches',
                  'mask','mask-warm','crop-saved-mask','crop-saved-mask-warm','crop-saved-mask-changed',
                  'same-path-changed','lens-setting']:
         current=copy.deepcopy(job)
@@ -71,6 +71,8 @@ try:
             current['recipe']['adjustment']['filmEffects'].update(scan_dodging=50 if name=='lab-scan' else 100,scan_balance=100)
             if name=='lab-scan-tone': current['recipe']['adjustment']['brightness']=65
         if name.startswith('scan-sharpness'): current['recipe']['adjustment']['filmEffects']['scan_sharpness']=100 if name=='scan-sharpness' else 40
+        if name.startswith('film-dust'): current['recipe']['adjustment']['filmEffects'].update(film_dust=80,dust_pattern=1 if name=='film-dust' else 2)
+        if name=='film-scratches': current['recipe']['adjustment']['filmEffects']['film_scratches']=90
         if name in ('live','live-again'):
             current['previewMaxPixel']=1024
             current['output']['maxPixel']=1024

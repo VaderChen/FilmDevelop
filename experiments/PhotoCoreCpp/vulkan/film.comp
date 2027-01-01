@@ -709,6 +709,17 @@ void main() {
         float converted = p[3] > 0 ? p[3] * (1 - exp(-d / p[3])) : p[4] * d, t = clamp((d - 1.9) / .22, 0, 1);
         vec3 shift = converted * vec3(p[0], p[1], p[2]) + p[5] * t * t * (3 - 2 * t);
         result = vec4(px.rgb * mix(vec3(1), exp2(-3.321928 * shift), p[6]), px.a);
+    } else if (work.op == 117) {
+        // 底片上的灰塵與刮痕；遮蓋表由 CPU 產生，見 film_dust.hpp。
+        int edge = int(p[0]), columns = int(p[1]), rows = int(p[2]), start = int(p[5 + int(y) / edge * columns + int(x) / edge]);
+        float cover = start < 0 ? 0 : p[5 + columns * rows + start * edge * edge + int(y) % edge * edge + int(x) % edge];
+        result = px;
+        if (cover > 0 && px.a > 0) {
+            vec3 v = px.rgb / px.a, l = clamp(v, vec3(0), vec3(1)), e = mix(1.055 * pow(l, vec3(1 / 2.4)) - .055, 12.92 * l, lessThanEqual(l, vec3(.0031308)));
+            vec3 z = e + max(vec3(p[4]) - e, vec3(0)) * cover;
+            z = mix(pow((z + .055) / 1.055, vec3(2.4)), z / 12.92, lessThanEqual(z, vec3(.04045)));
+            result = p[3] > .5 ? vec4(px.rgb * (1 - cover), px.a) : vec4((z + v - l) * px.a, px.a);
+        }
     } else if (work.op == 112) {
         // 分格平均；每格的邊界與 AutoCorrection::sample 相同。
         uvec2 cells = uvec2(work.width, work.height), size = uvec2(work.aw, work.ah), first = uvec2(x, y) * size / cells,

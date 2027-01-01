@@ -94,6 +94,8 @@ public enum PhotoFilmStock: String, CaseIterable, Codable, Sendable {
         !isMonochrome && !isAdditive && !isContactPrint && family != "instant"
             && ![.filmTechnicolor, .filmTechnicolorTwoColor, .filmAerochrome, .filmRedscale].contains(self)
     }
+    /// 灰塵擋住光線時成品變黑的正片；負片、由負片印製的相片與即影即有則變白。
+    var showsDustDark: Bool { isReversal && !isContactPrint && !isPrintedNegative && family != "instant" }
     /// 能放進放大機的彩色幻燈片。即影即有與接觸印相本身就是相片；黑白幻燈片沒有對應的彩色相紙。
     public var isTransparency: Bool { isReversal && !isMonochrome && family != "instant" && !isContactPrint }
     /// 有沒有自己或同級底片的清晰度與長時間曝光資料；沒有時對應的調整不起作用，介面依此停用。
