@@ -139,7 +139,7 @@ public enum PhotoFilmMetalStage {
                     pass.tile(resources.density, to: pass.first, padded: true, wide: true)
                     pass.tile(resources.densityRows, from: pass.first, to: pass.second, padded: true)
                 }
-                pass.tile(resources.response, from: pass.second, to: destination.memory)
+                pass.tile(response.origin == .zero ? resources.response : resources.responseFromOrigin, from: pass.second, to: destination.memory)
             }
         }
     }
@@ -181,7 +181,7 @@ public enum PhotoFilmMetalStage {
 
     private struct Resources: @unchecked Sendable {
         let device: MTLDevice, queue: MTLCommandQueue
-        let colorRows, colorColumns, opticsRows, opticsColumns, develop, density, densityRows, response, reduceRows, reduceColumns, resizeColumns, blurRows, blurColumns, bloomEnergy, bloomCompose: MTLComputePipelineState
+        let colorRows, colorColumns, opticsRows, opticsColumns, develop, density, densityRows, response, responseFromOrigin, reduceRows, reduceColumns, resizeColumns, blurRows, blurColumns, bloomEnergy, bloomCompose: MTLComputePipelineState
 
         func encode(_ encoder: MTLComputeCommandEncoder, _ state: MTLComputePipelineState, _ parameters: Parameters, input: MTLBuffer?, output: MTLBuffer,
                     source: MTLBuffer?, _ width: Int, _ height: Int) {
@@ -360,12 +360,13 @@ public enum PhotoFilmMetalStage {
         guard let colorRows = state("colorRows"), let colorColumns = state("colorColumns"),
               let opticsRows = state("opticsRows"), let opticsColumns = state("opticsColumns"), let develop = state("develop"),
               let density = state("density"), let densityRows = state("densityRows"), let response = state("response"),
+              let responseFromOrigin = state("responseFromOrigin"),
               let reduceRows = state("reduceRows"), let reduceColumns = state("reduceColumns"),
               let resizeColumns = state("resizeColumns"), let blurRows = state("blurRows"), let blurColumns = state("blurColumns"),
               let bloomEnergy = state("bloomEnergy"), let bloomCompose = state("bloomCompose") else { return nil }
         return Resources(device: device, queue: queue, colorRows: colorRows, colorColumns: colorColumns,
                          opticsRows: opticsRows, opticsColumns: opticsColumns, develop: develop,
-                         density: density, densityRows: densityRows, response: response, reduceRows: reduceRows, reduceColumns: reduceColumns,
+                         density: density, densityRows: densityRows, response: response, responseFromOrigin: responseFromOrigin, reduceRows: reduceRows, reduceColumns: reduceColumns,
                          resizeColumns: resizeColumns, blurRows: blurRows, blurColumns: blurColumns, bloomEnergy: bloomEnergy, bloomCompose: bloomCompose)
     }()
     static var isAvailable: Bool { resources != nil }
@@ -514,7 +515,13 @@ public enum PhotoFilmMetalStage {
         for(int i=1;i<=k.radius;++i) sum+=weights[i].r*(centre[-i]+centre[i]);
         rows[p.y*k.scratchTexels+p.x]=sum;
     }
-    kernel void response(device const float2 *rows [[buffer(0)]], device float4 *result [[buffer(1)]], ARGUMENTS) {
+    \(responseKernel("response", origin: "0.0f,0.0f"))
+    \(responseKernel("responseFromOrigin", origin: "k.coordinateOrigin"))
+    """
+
+    /// 沒有照片編號時用原點寫死的版本：座標改成參數會讓編譯器以不同順序捨入，已儲存的照片就不再逐位元相同。
+    private static func responseKernel(_ name: String, origin: String) -> String { """
+    kernel void \(name)(device const float2 *rows [[buffer(0)]], device float4 *result [[buffer(1)]], ARGUMENTS) {
         int2 p=int2(position),at=k.origin+p;
         float2 mean=float2(0.0f,1.0f);
         if(k.detail.y>0.0f) {
@@ -525,7 +532,7 @@ public enum PhotoFilmMetalStage {
         // 顆粒座標沿用 Core Image 的方向：原點在左下角，取像素中心。
         float2 coordinate=float2(float(at.x)+0.5f,float(k.image.y-at.y)-0.5f);
         result[at.y*k.destinationTexels+at.x]=developerChemistryResponse(developed(source,correction,k,at),
-            float4(float3(mean.x),mean.y),k.curve,k.layers,k.detail,float3(k.coordinateOrigin,k.coordinateScale),k.amount,coordinate);
+            float4(float3(mean.x),mean.y),k.curve,k.layers,k.detail,float3(\(origin),k.coordinateScale),k.amount,coordinate);
     }
-    """
+    """ }
 }
